@@ -15,6 +15,8 @@ const PALETTE := [Color("101e29"), Color("1b3442"), Color("294b59"), Color("3c63
 	Color("56818b"), Color("76a5aa"), Color("a3c6c3"), Color("9b8b70"),
 	Color("bbaa8c"), Color("d8c6a3"), Color("f1deba"), Color("fff0ce"),
 	Color("9f4e22"), Color("cf692b"), Color("ed923a"), Color("ffc05a")]
+const ATTACK_COLORS := {Color("9f4e22"): Color("b57926"), Color("cf692b"): Color("f6b83f"),
+	Color("ed923a"): Color("ffe4a0"), Color("ffc05a"): Color("fff8dc")}
 
 
 func _initialize() -> void:
@@ -63,11 +65,30 @@ func _initialize() -> void:
 			push_error("PNG 저장 실패: " + path)
 			quit(1)
 			return
+		# 정렬된 평상 프레임의 색만 바꿔 공격 상태에서도 형태·피벗을 유지한다.
+		var attack := _attack(frame)
+		var changed := 0
+		for y in 64:
+			for x in 64:
+				var a := frame.get_pixel(x, y)
+				var b := attack.get_pixel(x, y)
+				if a.a != b.a:
+					push_error("평상·공격 상태의 외곽 불일치: " + NAMES[i])
+					quit(1)
+					return
+				if a != b:
+					changed += 1
+		var attack_path: String = OUT + "player_b_attack_" + NAMES[i] + ".png"
+		if changed == 0 or attack.save_png(attack_path) != OK:
+			push_error("공격 상태 PNG 저장 실패: " + NAMES[i])
+			quit(1)
+			return
 		var entry := {"name": NAMES[i], "path": path, "bounds": [bounds.position.x,
 			bounds.position.y, bounds.size.x, bounds.size.y], "nozzle_source_x": NOZZLE_X[i],
-			"nozzle_center_x": nozzle_sum / nozzle_count}
+			"nozzle_center_x": nozzle_sum / nozzle_count, "attack_path": attack_path,
+			"attack_changed_pixels": changed}
 		manifest.frames.append(entry)
-		print("EXPORT ", NAMES[i], " ", frame.get_size(), " bounds ", bounds)
+		print("EXPORT ", NAMES[i], " ", frame.get_size(), " bounds ", bounds, " attack changed ", changed)
 	var file := FileAccess.open(OUT + "player_b_frames.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(manifest, "\t") + "\n")
 	quit()
@@ -83,3 +104,20 @@ func _nearest(c: Color) -> Color:
 			distance = d
 			best = p
 	return best
+
+
+func _energy(c: Color) -> bool:
+	return c.a == 1.0 and ATTACK_COLORS.has(c)
+
+
+func _attack(idle: Image) -> Image:
+	var attack := idle.duplicate() as Image
+	for y in range(28, 52):
+		for x in range(1, 63):
+			var c := idle.get_pixel(x, y)
+			if not _energy(c):
+				continue
+			var inner := _energy(idle.get_pixel(x - 1, y)) and _energy(idle.get_pixel(x + 1, y)) \
+				and _energy(idle.get_pixel(x, y - 1)) and _energy(idle.get_pixel(x, y + 1))
+			attack.set_pixel(x, y, Color("fff8dc") if inner else ATTACK_COLORS[c])
+	return attack
