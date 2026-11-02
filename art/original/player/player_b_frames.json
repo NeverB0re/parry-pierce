@@ -1,0 +1,79 @@
+{
+	"cell": [
+		64,
+		64
+	],
+	"frames": [
+		{
+			"bounds": [
+				19,
+				12,
+				17,
+				40
+			],
+			"name": "l2",
+			"nozzle_center_x": 32.0,
+			"nozzle_source_x": 231.0,
+			"path": "res://art/original/player/player_b_idle_l2.png"
+		},
+		{
+			"bounds": [
+				17,
+				12,
+				29,
+				40
+			],
+			"name": "l1",
+			"nozzle_center_x": 31.5,
+			"nozzle_source_x": 600.0,
+			"path": "res://art/original/player/player_b_idle_l1.png"
+		},
+		{
+			"bounds": [
+				14,
+				12,
+				36,
+				40
+			],
+			"name": "m",
+			"nozzle_center_x": 32.0,
+			"nozzle_source_x": 1045.0,
+			"path": "res://art/original/player/player_b_idle_m.png"
+		},
+		{
+			"bounds": [
+				18,
+				12,
+				29,
+				40
+			],
+			"name": "r1",
+			"nozzle_center_x": 32.5,
+			"nozzle_source_x": 1484.0,
+			"path": "res://art/original/player/player_b_idle_r1.png"
+		},
+		{
+			"bounds": [
+				28,
+				12,
+				18,
+				40
+			],
+			"name": "r2",
+			"nozzle_center_x": 32.0,
+			"nozzle_source_x": 1868.0,
+			"path": "res://art/original/player/player_b_idle_r2.png"
+		}
+	],
+	"nose": "up",
+	"nozzle": [
+		32,
+		49
+	],
+	"pivot": [
+		32,
+		32
+	],
+	"runtime_applied": false,
+	"source": "res://docs/art/player-b-bank-poses-v1.png"
+}
