@@ -91,6 +91,7 @@ func draw() -> void:
 			c.draw_line(aim_pt + Vector2(-95, 0), aim_pt + Vector2(-50, 0), Color(C_UNPARRY_CORE, 0.6), 3.0)
 			c.draw_line(aim_pt + Vector2(95, 0), aim_pt + Vector2(50, 0), Color(C_UNPARRY_CORE, 0.6), 3.0)
 		"lock":                                          # 멈춤: 쏠 굵기만큼의 테두리가 빠르게 깜빡인다
+			CombatArt.charge(c, origin, clampf(t / LOCK, 0.0, 1.0), C_UNPARRY_CORE)
 			var n := dir.orthogonal() * HALF
 			c.draw_colored_polygon(PackedVector2Array([origin + n, e + n, e - n, origin - n]), Color(C_UNPARRY, 0.1 + 0.12 * blink))
 			c.draw_line(origin + n, e + n, Color(C_UNPARRY_CORE, 0.8 * blink), 3.0)
@@ -103,7 +104,7 @@ func draw() -> void:
 			var fl := 0.92 + 0.16 * sin(boss.t * 40.0)
 			c.draw_line(origin, e, Color(C_UNPARRY, 0.1 * a), HALF * 5.0 * fl)       # 넓은 빛무리
 			c.draw_line(origin, e, Color(C_UNPARRY, 0.25 * a), HALF * 3.0 * fl)
-			c.draw_line(origin, e, Color(C_UNPARRY, 0.85 * a), HALF * 2.0)
-			c.draw_line(origin, e, Color(C_UNPARRY_CORE, 0.95 * a), HALF * 0.9)
-			c.draw_line(origin, e, Color(1, 1, 1, 0.8 * a), HALF * 0.3)
+			CombatArt.beam(c, origin, e, HALF * 2.0, a)
+
+
 			c.draw_circle(origin, HALF * 1.6 * fl, Color(C_UNPARRY_CORE, 0.6 * a))

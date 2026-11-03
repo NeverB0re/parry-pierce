@@ -84,8 +84,8 @@ func draw() -> void:
 	var fl := 0.9 + 0.2 * sin(boss.t * 30.0)
 	c.draw_rect(Rect2(x - 220.0 * fl, TOP, 440.0 * fl, -TOP), Color(C_UNPARRY, 0.07))      # 넓은 빛무리 (판정 없음)
 	c.draw_rect(Rect2(x - HALF * 3.0, TOP, HALF * 6.0, -TOP), Color(C_UNPARRY, 0.14))
-	c.draw_rect(Rect2(x - HALF, TOP, HALF * 2.0, -TOP), Color(C_UNPARRY, 0.6 * fl))
-	c.draw_line(Vector2(x, TOP), Vector2(x, 0), Color(C_UNPARRY_CORE, 0.95), 6.0)
+	CombatArt.beam(c, Vector2(x, TOP), Vector2(x, 0), HALF * 2.0, 0.95)
+
 	var y := fposmod(boss.t * 400.0, 260.0) + TOP         # 벽을 타고 흐르는 결계 무늬
 	while y < 0.0:
 		c.draw_line(Vector2(x - HALF, y), Vector2(x + HALF, y + 40.0), Color(1, 0.85, 0.95, 0.35), 3.0)

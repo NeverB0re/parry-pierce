@@ -1041,7 +1041,7 @@ func _draw_core() -> void:
 	for k in smoke:
 		var life := fmod(t * 0.5 + k * 0.17, 1.0)
 		var sp := hc + Vector2(sin(k * 2.3 + t * 0.8) * 120.0, -110.0 - life * 190.0)
-		draw_circle(sp, 14.0 + life * 30.0, Color(0.3, 0.3, 0.33, 0.35 * (1.0 - life)))
+		CombatArt.stamp(self, "smoke", sp, Vector2.ONE * (28.0 + life * 60.0), Color(1, 1, 1, 0.35 * (1.0 - life)))
 	if f > 0.3 and fmod(t * 2.0, 1.0) < 0.3:                   # 균열에서 튀는 불꽃
 		for k in 3:
 			var cr: PackedVector2Array = cracks[(int(t * 2.0) + k * 3) % maxi(1, n)]

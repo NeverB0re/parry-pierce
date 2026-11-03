@@ -85,5 +85,4 @@ func draw() -> void:
 	var sz := lerpf(18.0, 70.0, k * k)
 	c.draw_line(origin.lerp(target, maxf(0.0, k * k - 0.1)), q, Color(1.0, 0.65, 0.3, 0.35), sz * 0.8)
 	c.draw_circle(q, sz * 1.5, Color(1.0, 0.6, 0.25, 0.25))
-	c.draw_circle(q, sz, Color(1.0, 0.75, 0.4, 0.95))
-	c.draw_circle(q, sz * 0.55, Color(1, 0.95, 0.8))
+	CombatArt.stamp(c, "shell", q, Vector2.ONE * sz * 2.28)

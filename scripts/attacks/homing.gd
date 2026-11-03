@@ -49,4 +49,5 @@ func draw() -> void:
 	var blink := 0.5 + 0.5 * sin(boss.t * 22.0)
 	for o in origins:
 		var p: Vector2 = o[1]
+		CombatArt.charge(c, p, k, Color(1.0, 0.88, 0.35))
 		c.draw_arc(p, 60.0 - 24.0 * k, 0.0, TAU, 28, Color(1.0, 0.95, 0.7, (0.3 + 0.6 * k) * blink), 3.0)

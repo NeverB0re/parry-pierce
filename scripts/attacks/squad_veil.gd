@@ -299,8 +299,8 @@ func unparry_point(ppos: Vector2) -> Vector2:
 func _line(cv: CanvasItem, a: Vector2, b: Vector2, k: float, fl: float) -> void:
 	cv.draw_line(a, b, Color(C_UNPARRY, 0.08 * k), 170.0 * fl)     # 넓은 빛무리 (판정 없음)
 	cv.draw_line(a, b, Color(C_UNPARRY, 0.18 * k), 64.0 * fl)
-	cv.draw_line(a, b, Color(C_UNPARRY, 0.8 * k), 22.0)
-	cv.draw_line(a, b, Color(C_UNPARRY_CORE, 0.95 * k), 7.0)
+	CombatArt.beam(cv, a, b, 22.0, k)
+	CombatArt.stamp(cv, "beam_end", b, Vector2.ONE * 24.0, Color(1, 1, 1, k), (b - a).angle())
 
 
 func draw() -> void:
@@ -346,5 +346,4 @@ func draw() -> void:
 					continue
 				var fade := 1.0 - maxf(0.0, rr - PULSE_MAX * 0.8) / (PULSE_MAX * 0.2)
 				cv.draw_arc(p["o"], rr, 0.0, TAU, 96, Color(C_UNPARRY, 0.08 * fade), 130.0)
-				cv.draw_arc(p["o"], rr, 0.0, TAU, 96, Color(C_UNPARRY, 0.75 * fade), 36.0)
-				cv.draw_arc(p["o"], rr, 0.0, TAU, 96, Color(C_UNPARRY_CORE, 0.95 * fade), 7.0)
+				CombatArt.arc(cv, p["o"], rr, 0.0, TAU, 96, 36.0, fade)

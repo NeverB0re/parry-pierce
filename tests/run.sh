@@ -33,6 +33,7 @@ fi
 
 run test_rules.gd
 run test_player_art.gd
+run test_combat_art.gd
 run smoke.gd
 run smoke.gd -- --touch
 run smoke_stages.gd

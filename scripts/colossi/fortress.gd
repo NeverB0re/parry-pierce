@@ -786,7 +786,7 @@ func _draw_casemate() -> void:
 	if not alive and not dead:                                         # 부서진 포좌: 연기
 		for k in 5:
 			var life := fmod(t * 0.5 + k * 0.2, 1.0)
-			draw_circle(c + Vector2(sin(t + k * 1.7) * 60.0, -life * 300.0), 30.0 + life * 60.0, Color(0.25, 0.24, 0.25, 0.4 * (1.0 - life)))
+			CombatArt.stamp(self, "smoke", c + Vector2(sin(t + k * 1.7) * 60.0, -life * 300.0), Vector2.ONE * (60.0 + life * 120.0), Color(1, 1, 1, 0.4 * (1.0 - life)))
 	for sd in [-1.0, 1.0]:                                             # 포방패를 여닫는 유압 실린더 (열리면 늘어난다)
 		var a2: Vector2 = Vector2(c.x + sd * (half_w + 30.0), rc.position.y + 40.0)
 		var b2 := a2 + Vector2(sd * (90.0 + 80.0 * op), 120.0)
@@ -957,7 +957,7 @@ func _draw_smoke() -> void:
 		for k in 6:
 			var life := fmod(t * 0.3 + k / 6.0 + (0.33 if s > 0.0 else 0.0), 1.0)
 			var p := o + Vector2(s * life * 120.0 + sin(t * 1.5 + k * 1.7) * 18.0, -life * 380.0)
-			draw_circle(p, 22.0 + life * 60.0, Color(0.22, 0.2, 0.2, 0.3 * (1.0 - life)))
+			CombatArt.stamp(self, "smoke", p, Vector2.ONE * (44.0 + life * 120.0), Color(1, 1, 1, 0.3 * (1.0 - life)))
 
 
 

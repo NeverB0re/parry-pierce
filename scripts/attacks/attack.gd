@@ -4,6 +4,7 @@ extends RefCounted
 ## 끝나면 boss.finish_attack() 을 부른다.
 
 const Ev := preload("res://scripts/ev.gd")
+const CombatArt := preload("res://scripts/combat_art.gd")
 
 var boss                     # 이 공격을 쓰는 콜로서스 (start_attack 이 채운다)
 var kind := ""               # 공격 이름 (튜토리얼·디버그·HUD 가 읽는다)

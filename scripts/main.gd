@@ -147,6 +147,7 @@ func _ready() -> void:
 	boss = load(Stages.LIST[stage_idx]["script"]).new()
 	add_child(boss)
 	player = Player.new()
+	player.z_index = 5                       # 공용 효과(4) 위에서 몸체·무적 테두리를 보장. 앞쪽 용암(5)은 뒤에 추가되어 계속 가린다.
 	player.main = self
 	player.boss = boss
 	add_child(player)
@@ -729,6 +730,7 @@ func _cure_heat(at: Vector2) -> void:
 	heat -= 1
 	heat_t = _heat_cool_time()
 	tele.add("heat_cure")
+	fx.mark("energy", at, 44.0, 0.25)
 	sfx.play("heal", -2.0, 0.0)
 	fx.ring(at, Color(1.0, 0.75, 0.35), 90.0, 0.35, 4.0, true)
 	fx.burst(at, 8, Color(1.0, 0.8, 0.45), 380.0, 0.3, 2.5)
@@ -737,6 +739,7 @@ func _cure_heat(at: Vector2) -> void:
 ## 퍼펙트 패리 급 임팩트 (적에게 가하는 일격에 쓴다)
 ## sync = 완전 동조(퍼펙트 회피 버프) 일격: 같은 규모, 색만 청록 계열
 func _perfect_impact(at: Vector2, dir: Vector2, sync := false) -> void:
+	fx.mark("impact", at, 140.0, 0.18, Color(0.7, 1, 1) if sync else Color(1, 0.85, 0.5), dir.angle())
 	_buzz(80)
 	hitstop = maxf(hitstop, 0.3)
 	zoom_punch = 1.0
@@ -769,6 +772,7 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	hb["dmg"] = dmg                              # 관측자 대검: 쳐낸 검이 코어에 꽂혀 이만큼 피해 (도착할 때 REFLECT_HIT)
 	boss.on_parried(hb)                          # 팔: 휩쓸던 반대쪽으로 밀려나 잠시 멈춘다 (관절 노출) / 프레스: 걸려서 도로 올라간다
 	var at := p.lerp(contact, 0.4)
+	fx.mark("impact", at, 120.0, 0.2, Color(1.0, 0.9, 0.65), dir.angle())
 	last_strike_t = run_time
 	if hb.has("part"):                           # 부위에 달린 공격(팔·촉수)이면 그 부위에 피해. 프레스는 끊기만 한다
 		tele.hit("intercept_power" if kind == "power" else "intercept", dmg)
@@ -931,6 +935,7 @@ func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 		wingman_t = WINGMAN_TIME
 	var hp_pos: Vector2 = hb["pos"]
 	var contact := p.lerp(hp_pos, 0.25) if not hb.has("rect") else p
+	fx.mark("impact", contact, 120.0 if perfect else 72.0, 0.18, Color(0.7, 1.0, 1.0))
 	_buzz(70 if perfect else 40)
 	if perfect:
 		hitstop = 0.2
@@ -1016,6 +1021,7 @@ func _reflect() -> void:
 ## 둔탁한 금속음(맑게 울리는 패리음 대신) + 표면을 따라 미끄러지는 회색 강철 불꽃 + 플레이어 쪽 방패 호 + 안으로 오그라드는 회색 링.
 ## 피해 표시(주황 폭발 스프라이트·적의 번쩍임)는 없다. away = 접점에서 플레이어 쪽
 func _parry_push_feedback(at: Vector2, away := Vector2.UP) -> void:
+	fx.mark("deflect", at, 100.0, 0.24, Color.WHITE, away.angle())
 	tele.add("parry_push")
 	_buzz(30)
 	hitstop = maxf(hitstop, 0.06)
@@ -1065,6 +1071,7 @@ func _drain_boss_events() -> void:
 			Ev.BOLT_POP:
 				fx.burst(pos, 8, Color(1.0, 0.78, 0.42), 300.0, 0.3)
 			Ev.PART_BREAK:                       # 부위 파괴: 크게 터지고 떨어져 나간다
+				fx.mark("smoke", pos, 120.0, 0.7)
 				tele.mark("part_break", run_time)
 				hitstop = 0.16
 				shake = 22.0
@@ -1083,6 +1090,7 @@ func _drain_boss_events() -> void:
 				fx.burst(pos, 22, Color(1.0, 0.7, 0.35), 800.0, 0.5, 3.0)
 				fx.burst(pos, 10, Color(0.55, 0.58, 0.64), 500.0, 0.8, 5.0, 1200.0)
 			Ev.CORE_STAGE:                       # 코어 껍질이 한 단계 더 부서진다
+				fx.mark("crack_high" if int(ev.get("stage", 1)) >= 3 else "crack_low", pos, 150.0, 0.45)
 				hitstop = maxf(hitstop, 0.12)
 				shake = maxf(shake, 18.0)
 				sfx.play("crack", 4.0)
@@ -1173,6 +1181,7 @@ func _drain_boss_events() -> void:
 # ── player.gd 에서 호출 ───────────────────────────────
 ## kind: "dash"(일반 돌진, 청백·가볍게) / "charge"(차지 돌진, 주황·묵직하게)
 func on_dash(pos: Vector2, dir: Vector2, kind := "dash") -> void:
+	if kind == "dash": fx.mark("deflect", pos, 64.0, 0.16, Color(0.7, 0.95, 1.0), dir.angle())
 	if kind == "charge" and player.sync_charge:    # 완전 동조 차지: PERFECT 리버스 드라이브와 같은 출발 연출, 청록
 		drive_from = pos
 		sfx.play("dash_big", 4.0, 0.0)
@@ -1257,6 +1266,7 @@ func _respawn() -> void:
 ## 퍼펙트 회피: 일반은 과하지 않게(짧은 슬로우, 옅은 틴트, 얇은 링 하나).
 ## strong(패리 불가 공격을 피함)은 확실히 더 크게 — 긴 슬로우, 금빛·청록 이중 링, 입자
 func on_perfect_evade(pos: Vector2, strong := false) -> void:
+	fx.mark("energy", pos, 68.0 if strong else 40.0, 0.2)
 	tele.add("perfect_evade_strong" if strong else "perfect_evade")
 	if player.stats.sync_clear:                  # 동조 코어: 기체 둘레의 적 탄이 사라진다
 		var n: int = boss.shots.clear_near(pos, SYNC_CLEAR_R)
@@ -1335,6 +1345,7 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 		boss.shield_hit_n = hit["n"]
 		_parry_push_feedback(contact, -dir)
 		return
+	fx.mark("impact", contact, 90.0 if kind == "dash" else 130.0, 0.18, Color(1.0, 0.9, 0.65), dir.angle())
 	tele.hit(kind, dmg)
 	if buffed:
 		tele.add("sync_strong_hit" if strong else "sync_hit")
@@ -1394,6 +1405,8 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 
 ## 코어 파괴 = 승리
 func _core_destroyed(pos: Vector2) -> void:
+	fx.sprite(pos, 1, 580.0, 0.65)
+	fx.mark("smoke", pos, 260.0, 0.8)
 	tele.mark("core", run_time)
 	tele.finish("win", run_time, lives, _tele_extra())
 	state = State.WON

@@ -8,6 +8,7 @@ extends RefCounted
 ## 반사 코어·반격 코어로 되돌린 탄은 플레이어 것(mine)이 되어 청백색으로 바뀌고, 표적에 닿으면 피해를 준다.
 
 enum Kind { BOLT, LAVA, SMALL, HOMING, SHELL }   # 일반 주탄 / 용융물 덩어리(포물선) / 잔탄 / 유도탄(크고 느리게 쫓아옴) / 대구경 포탄(크고 느린 주탄, 규칙은 주탄과 같다)
+const CombatArt := preload("res://scripts/combat_art.gd")
 
 const R := 16.0                       # 주탄 판정 반지름
 const RADII := [16.0, 16.0, 10.0, 24.0, 40.0]  # 종류별 판정 반지름
@@ -47,12 +48,7 @@ var orb := PackedFloat64Array()       # 묶음 안의 각도
 var orb_r := PackedFloat64Array()
 var steer := PackedFloat64Array()     # 유도탄 선회력 (0 = 기본 HOMING_TURN, 그 밖 = 이 값으로 앞쪽 목표만 쫓는다)
 static var _next_grp := 1
-
-static var _tex_bolt: Texture2D
-static var _tex_lava: Texture2D
-static var _tex_small: Texture2D
-static var _tex_homing: Texture2D
-
+static var _textures: Array[Texture2D] = []
 
 func size() -> int:
 	return pos.size()
@@ -278,11 +274,8 @@ func take_hits(boss) -> Array[Dictionary]:
 func draw(ci: CanvasItem) -> void:
 	if pos.is_empty():
 		return
-	if _tex_bolt == null:
-		_tex_bolt = _make_tex(C_BOLT)
-		_tex_lava = _make_tex(C_LAVA)
-		_tex_small = _make_small_tex()
-		_tex_homing = _make_homing_tex()
+	if _textures.is_empty():
+		for i in 10: _textures.append(CombatArt.tex(CombatArt.NAMES[i]))
 	var tails := PackedVector2Array()
 	var lava_tails := PackedVector2Array()
 	var mine_tails := PackedVector2Array()
@@ -316,21 +309,20 @@ func draw(ci: CanvasItem) -> void:
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
 	for i in pos.size():
 		var k := kind[i]
-		var half: Vector2 = Vector2.ONE * float(RADII[k]) * 1.8
-		var mod := Color(0.75, 1.0, 1.0) if mine[i] == 1 else Color.WHITE
+		var half: Vector2 = Vector2.ONE * float(RADII[k]) * 1.14
+		var mod := Color.WHITE
+		var tex: Texture2D = _textures[k + (5 if mine[i] == 1 else 0)]
 		if k == Kind.SMALL:
 			half = Vector2.ONE * RADII[k] * 2.1
 			if mine[i] == 0:
 				mod = Color(1, 1, 1, blink)
-			ci.draw_texture_rect(_tex_small, Rect2(pos[i] - half, half * 2.0), false, mod)
+			ci.draw_texture_rect(tex, Rect2(pos[i] - half, half * 2.0), false, mod)
 			continue
 		if mine[i] == 0 and life[i] < END_BLINK and fmod(life[i] * END_BLINK_HZ, 1.0) < 0.45:   # 곧 사라진다: 직전에 빠르게 점멸
 			continue
 		var hot: bool = k == Kind.HOMING and mine[i] == 0
 		var fade := 1.0
-		if hot:
-			half = Vector2.ONE * float(RADII[k]) * 2.1
-		var tex: Texture2D = _tex_lava if k == Kind.LAVA else (_tex_homing if hot else _tex_bolt)
+		if k == Kind.HOMING: half = Vector2.ONE * RADII[k] * 1.6
 		if k == Kind.SHELL and mine[i] == 1:        # 되돌린 대구경 포탄: 플레이어 색(푸른빛)으로 크고 무겁게
 			ci.draw_circle(pos[i], RADII[k] * 3.0 + 10.0 * pulse, Color(C_RETURN, 0.12))
 			ci.draw_circle(pos[i], RADII[k] * 2.0 + 6.0 * pulse, Color(C_RETURN, 0.22))
@@ -338,8 +330,7 @@ func draw(ci: CanvasItem) -> void:
 			for j in 6:
 				var a0 := spin * 0.9 + j * TAU / 6.0
 				ci.draw_arc(pos[i], RADII[k] + 26.0, a0, a0 + 0.5, 6, Color(C_RETURN, 0.8), 5.0)
-			ci.draw_circle(pos[i], RADII[k], C_RETURN)                       # 몸도 푸르게 (금색 그림을 물들이면 초록빛이 된다)
-			ci.draw_circle(pos[i], RADII[k] * 0.55, Color(0.9, 0.97, 1.0))
+			ci.draw_texture_rect(tex, Rect2(pos[i] - half, half * 2.0), false)
 			continue
 		if k == Kind.SHELL and mine[i] == 0:        # 대구경 포탄: 크고 무겁게 — 번지는 열기, 맥동하는 금빛 고리 둘, 도는 날
 			ci.draw_circle(pos[i], RADII[k] * 3.0 + 10.0 * pulse, Color(1.0, 0.6, 0.2, 0.08))
@@ -357,63 +348,3 @@ func draw(ci: CanvasItem) -> void:
 			for j in segs:
 				var a0 := spin * (1.6 if hot else 1.0) + j * TAU / float(segs)
 				ci.draw_arc(pos[i], rr, a0, a0 + (1.0 if hot else 1.3), 8, Color(C_MINE, 0.9) if mine[i] == 1 else Color(1.0, 0.45, 0.2, 0.95 * fade), 4.0 if hot else 3.0)
-
-
-## 잔탄 텍스처: 네 갈래로 뾰족한 주황 별 (가운데는 밝은 노랑, 테두리는 짙은 갈색, 번짐 없음) — 금색 둥근 주탄과 모양부터 다르게
-static func _make_small_tex() -> Texture2D:
-	var n := 48
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var c := (n - 1) * 0.5
-	for y in n:
-		for x in n:
-			var q := Vector2(absf(x - c), absf(y - c)) / (n * 0.5)
-			var d := sqrt(q.x) + sqrt(q.y)              # 아스트로이드(네 갈래 별) 거리
-			var col := Color(0, 0, 0, 0)
-			if d <= 0.55:
-				col = Color(1.0, 0.93, 0.6)
-			elif d <= 0.85:
-				col = C_SMALL
-			elif d <= 1.0:
-				col = Color(0.5, 0.17, 0.02)
-			img.set_pixel(x, y, col)
-	return ImageTexture.create_from_image(img)
-
-
-## 유도탄 텍스처: 흰 심 + 주황 금색 몸 + 붉은 테두리와 붉은 불길 번짐 (금색 = 패리 가능은 그대로, 더 눈에 띄고 위험해 보이게)
-static func _make_homing_tex() -> Texture2D:
-	var n := 64
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var c := (n - 1) * 0.5
-	for y in n:
-		for x in n:
-			var d := Vector2(x - c, y - c).length() / (n * 0.5)
-			var col := Color(0, 0, 0, 0)
-			if d <= 0.25:
-				col = Color(1, 1, 0.85)
-			elif d <= 0.5:
-				col = Color(1.0, 0.7, 0.14)
-			elif d <= 0.66:
-				col = Color(1.0, 0.28, 0.08, 0.95)
-			elif d <= 1.0:
-				col = Color(C_HOMING, 0.3)
-			img.set_pixel(x, y, col)
-	return ImageTexture.create_from_image(img)
-
-
-## 탄 텍스처: 반지름 비율 0.55 까지 금색 몸, 0.28 까지 흰 심, 바깥은 옅은 번짐 (그리는 크기 = 반지름 × 3.6)
-static func _make_tex(outer: Color) -> Texture2D:
-	var n := 64
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var c := (n - 1) * 0.5
-	for y in n:
-		for x in n:
-			var d := Vector2(x - c, y - c).length() / (n * 0.5)
-			var col := Color(0, 0, 0, 0)
-			if d <= 0.28:
-				col = Color(1, 1, 0.9)
-			elif d <= 0.555:
-				col = C_BOLT
-			elif d <= 1.0:
-				col = Color(outer, 0.22)
-			img.set_pixel(x, y, col)
-	return ImageTexture.create_from_image(img)

@@ -140,6 +140,6 @@ func draw() -> void:
 			continue
 		c.draw_line(s, e, Color(C_UNPARRY, 0.08), 180.0 * fl)          # 넓은 빛무리 (판정 없음)
 		c.draw_line(s, e, Color(C_UNPARRY, 0.18), 70.0 * fl)
-		c.draw_line(s, e, Color(C_UNPARRY, 0.8), 24.0)
-		c.draw_line(s, e, Color(C_UNPARRY_CORE, 0.95), 7.0)
+		CombatArt.beam(c, s, e, 24.0)
+		CombatArt.stamp(c, "beam_end", e, Vector2.ONE * 28.0, Color.WHITE, (e - s).angle())
 		c.draw_circle(e, 40.0 * fl, Color(C_UNPARRY, 0.3))

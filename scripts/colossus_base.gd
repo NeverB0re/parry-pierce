@@ -8,6 +8,7 @@ extends Node2D
 ## 외부 시스템 번호는 짝수 = 왼쪽, 홀수 = 오른쪽 (파편이 튀는 방향).
 
 const Ev := preload("res://scripts/ev.gd")
+const CombatArt := preload("res://scripts/combat_art.gd")
 const Projectiles := preload("res://scripts/projectiles.gd")
 
 const C_HEART := Color(1.0, 0.42, 0.22)          # 약점(외부 시스템·코어)의 빛
@@ -70,6 +71,7 @@ var flinch_on_hit := true            # false 면 피해로는 움찔하지 않�
 
 
 func reset() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST      # 탄·광선·손상 도트가 카메라 축소에서도 번지지 않게
 	phase = 1
 	open_t = 0.0
 	dead = false
@@ -726,9 +728,7 @@ func _draw_exposed_core(c: Vector2, r: float, col: Color) -> void:
 	var rr := r * (0.78 + 0.08 * beat)
 	draw_circle(p, rr * 1.25, Color(col, 0.9))
 	draw_circle(p, rr, Color(1.0, 0.93, 0.8))
-	for k in 5:                                                      # 표면 균열 (안쪽 빛보다 어둡게)
-		var a := k * TAU / 5.0 + 0.4
-		draw_polyline(PackedVector2Array([p + Vector2.from_angle(a) * rr * 0.15, p + Vector2.from_angle(a + 0.35) * rr * 0.55, p + Vector2.from_angle(a + 0.1) * rr * 0.98]), Color(col.darkened(0.3), 0.9), 3.0)
+	CombatArt.stamp(self, "crack_high", p, Vector2.ONE * r * 1.5, Color(1, 1, 1, 0.65 + 0.35 * beat))
 	draw_circle(p + Vector2(-rr * 0.3, -rr * 0.3), rr * 0.25, Color(1, 1, 1))
 
 
@@ -885,7 +885,7 @@ func _draw_part_damage(i: int, p: Vector2, r: float, pulse: float) -> void:
 		for k in 4:
 			var life := fmod(t * 0.6 + k * 0.25 + i * 0.13, 1.0)
 			var sp := p + Vector2(sin(t + k * 1.7) * 14.0 + (k - 1.5) * 10.0, -r * 0.5 - life * 160.0)
-			draw_circle(sp, 12.0 + life * 26.0, Color(0.32, 0.33, 0.36, 0.45 * (1.0 - life)))
+			CombatArt.stamp(self, "smoke", sp, Vector2.ONE * (24.0 + life * 52.0), Color(1, 1, 1, 0.45 * (1.0 - life)))
 
 
 # ── 콜로서스마다 채울 것 ───────────────────────────────

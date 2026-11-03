@@ -1006,10 +1006,7 @@ func _reticle(c: Vector2, r: float) -> void:
 	for k in 4:                                    # 모서리 꺾쇠
 		var a := rot + PI * 0.25 + k * PI * 0.5
 		var corner := c + Vector2.from_angle(a) * rr * 1.18
-		var e1 := Vector2.from_angle(a + PI * 0.75) * arm
-		var e2 := Vector2.from_angle(a - PI * 0.75) * arm
-		draw_polyline(PackedVector2Array([corner + e1, corner, corner + e2]), Color(C_RETICLE, 0.3), 7.0)
-		draw_polyline(PackedVector2Array([corner + e1, corner, corner + e2]), C_RETICLE, 3.0)
+		Sprites.CombatArt.stamp(self, "corner", corner - Vector2.from_angle(a) * arm * 0.5, Vector2.ONE * arm * 1.5, Color.WHITE, a + PI * 0.25)
 	for k in 4:                                    # 안쪽 눈금
 		var d := Vector2.from_angle(rot + k * PI * 0.5)
 		draw_line(c + d * (rr + 10.0), c + d * (rr - 10.0), C_RETICLE, 2.5)

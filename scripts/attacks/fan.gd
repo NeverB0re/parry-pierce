@@ -67,6 +67,7 @@ func draw() -> void:
 		return
 	var c: CanvasItem = boss
 	var gl: float = boss.glow_of(cannon)
+	CombatArt.charge(c, origin, gl, Color(1.0, 0.88, 0.35))
 	for e in [-0.5, 0.5]:
 		c.draw_line(origin, origin + Vector2.from_angle(aim + e * SPREAD) * 800.0, Color(C_WARN, 0.06 + 0.2 * gl), 2.0)
 	c.draw_line(origin, origin + Vector2.from_angle(aim) * 1000.0, Color(1.0, 0.88, 0.35, 0.15 + 0.4 * gl), 3.0)

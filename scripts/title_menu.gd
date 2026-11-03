@@ -160,8 +160,8 @@ func _build() -> void:
 	hint.position = Vector2(24, -44 * ui_scale)
 	root.add_child(hint)
 
-	# 아래 가운데: 도트 그림 출처 (CC-BY 3.0 표기)
-	var credit := _label("Art: Ravenmore \"Space Rage\" (CC-BY 3.0) · Font: Galmuri (OFL 1.1)", 12, Color(0.7, 0.75, 0.85, 0.55))
+	# 아래 가운데: 자체 도트·글꼴 출처
+	var credit := _label("Art: Parry Pierce original · Font: Galmuri (OFL 1.1)", 12, Color(0.7, 0.75, 0.85, 0.55))
 	credit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	credit.offset_top = -34.0 * ui_scale
 	credit.offset_bottom = -10.0 * ui_scale

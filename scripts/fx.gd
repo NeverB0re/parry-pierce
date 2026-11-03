@@ -2,6 +2,7 @@ extends Node2D
 ## 불꽃/파편/충격파 링. 월드 좌표.
 
 const Sprites := preload("res://scripts/sprites.gd")
+const CombatArt := preload("res://scripts/combat_art.gd")
 
 var parts: Array[Dictionary] = []
 var rings: Array[Dictionary] = []
@@ -9,6 +10,9 @@ var rays: Array[Dictionary] = []
 var sprites: Array[Dictionary] = []
 var streaks: Array[Dictionary] = []    # 잔상 궤적 {a, b, color, life, max}
 var absorbs: Array[Dictionary] = []    # 흡수 빛알 {from, delay, life, max} — 빨아들인 보라 줄기가 기체로 빨려 든다
+var marks: Array[Dictionary] = []      # 짧은 도트 섬광·튕김·회수 (판정 없음)
+var _impact: Texture2D
+var _debris: Texture2D
 var absorb_target: Node2D              # 빨려 들 곳 (main 이 플레이어를 넣는다)
 const C_ABSORB_FROM := Color(0.85, 0.3, 0.7)
 const C_ABSORB_TO := Color(0.5, 1.0, 0.88)
@@ -17,6 +21,9 @@ const ABSORB_UNZIP := 9000.0           # 닿은 곳에서 멀어질수록 아주
 
 
 func _ready() -> void:
+	CombatArt.warm()
+	_impact = CombatArt.tex("impact")
+	_debris = CombatArt.tex("debris")
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST      # 도트가 번지지 않게
 	z_index = 4
 
@@ -28,6 +35,11 @@ func clear() -> void:
 	sprites.clear()
 	streaks.clear()
 	absorbs.clear()
+	marks.clear()
+
+
+func mark(name: String, at: Vector2, size: float, life := 0.2, tint := Color.WHITE, angle := 0.0) -> void:
+	marks.append({"name": name, "pos": at, "size": size, "life": life, "max": life, "color": tint, "angle": angle})
 
 
 ## 도트 폭발 애니메이션. kind 1(주황 불꽃)/2(주황 링)/3(청록 링), size = 화면에서 보이는 지름(px).
@@ -97,6 +109,7 @@ func step(dt: float) -> void:
 	_tick(rings, dt)
 	_tick(rays, dt)
 	_tick(streaks, dt)
+	_tick(marks, dt)
 	i = absorbs.size() - 1
 	while i >= 0:
 		var ab: Dictionary = absorbs[i]
@@ -135,6 +148,11 @@ static func _tick(arr: Array[Dictionary], dt: float) -> void:
 
 func _draw() -> void:
 	_draw_absorbs()
+	for m in marks:
+		var k := float(m["life"]) / float(m["max"])
+		var c: Color = m["color"]
+		c.a *= minf(1.0, k * 2.0)
+		CombatArt.stamp(self, m["name"], m["pos"], Vector2.ONE * float(m["size"]) * (0.7 + 0.3 * k), c, m["angle"])
 	for s in streaks:
 		var k := float(s["life"]) / float(s["max"])     # 1 → 0
 		var a: Vector2 = s["a"]
@@ -164,6 +182,7 @@ func _draw() -> void:
 		var tex: Texture2D = Sprites.explosion(kind, int(k * Sprites.explosion_frames(kind)))
 		var sz: float = sp["size"]
 		var tint: Color = sp["tint"]
+		tint.a *= minf(1.0, float(sp["life"]) / float(sp["max"]) * 5.0) if not sp["reverse"] else minf(1.0, k * 5.0)
 		draw_texture_rect(tex, Rect2((sp["pos"] as Vector2) - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, tint)
 	for p in parts:
 		var k := float(p["life"]) / float(p["max"])
@@ -171,7 +190,10 @@ func _draw() -> void:
 		c.a *= k
 		var pos: Vector2 = p["pos"]
 		var v: Vector2 = p["vel"]
-		draw_line(pos, pos - v * 0.035, c, float(p["size"]) * (0.5 + 0.5 * k))
+		var gray := absf(c.r - c.g) < 0.15 and absf(c.g - c.b) < 0.15
+		var texture := _debris if gray and float(p["grav"]) > 0.0 else _impact
+		var size := float(p["size"]) * (0.5 + 0.5 * k)
+		CombatArt.stamp_texture(self, texture, pos - v * 0.0175, Vector2(maxf(size * 2.0, v.length() * 0.035), size * 2.0), c, v.angle())
 	for r in rays:
 		var k := 1.0 - float(r["life"]) / float(r["max"])
 		var d: Vector2 = r["dir"]
@@ -206,7 +228,7 @@ func _draw_absorbs() -> void:
 		var from: Vector2 = ab["from"]
 		if float(ab["delay"]) > 0.0:
 			draw_circle(from, 22.0, Color(C_ABSORB_FROM, 0.22))
-			draw_texture_rect(Sprites.player_tex("spark"), Rect2(from - Vector2.ONE * 12.0, Vector2.ONE * 24.0), false, Color(1.0, 0.75, 0.95, 0.9))
+			draw_texture_rect(CombatArt.tex("energy_neutral"), Rect2(from - Vector2.ONE * 12.0, Vector2.ONE * 24.0), false, Color(C_ABSORB_FROM, 0.9))
 			continue
 		var u := 1.0 - float(ab["life"]) / float(ab["max"])
 		var e := u * u * (3.0 - 2.0 * u)
@@ -214,4 +236,4 @@ func _draw_absorbs() -> void:
 		var c := C_ABSORB_FROM.lerp(C_ABSORB_TO, u)
 		draw_line(p, from.lerp(tgt, maxf(0.0, e - 0.25)), Color(c, 0.5), 5.0)      # 짧은 꼬리 (빨려 드는 방향이 보이게)
 		var size := Vector2.ONE * lerpf(22.0, 8.0, u)
-		draw_texture_rect(Sprites.player_tex("spark"), Rect2(p - size * 0.5, size), false, Color(c.lightened(0.3), 0.95))
+		draw_texture_rect(CombatArt.tex("energy_neutral"), Rect2(p - size * 0.5, size), false, Color(c.lightened(0.3), 0.95))

@@ -111,5 +111,12 @@ func draw() -> void:
 			continue
 		var pop := maxf(0.0, 1.0 - (t - _on_at(i)) / 0.25)    # 켜지는 순간 번쩍
 		c.draw_line(a, b, Color(C_UNPARRY, 0.1 + 0.15 * pop), 110.0 * fl)    # 넓은 빛무리 (판정 없음)
-		c.draw_line(a, b, Color(C_UNPARRY, 0.75), 20.0 + 10.0 * pop)
-		c.draw_line(a, b, Color(C_UNPARRY_CORE, 0.95), 5.0 + 3.0 * pop)
+		CombatArt.beam(c, a, b, 20.0 + 10.0 * pop, 0.95)
+		CombatArt.stamp(c, "beam_end", b, Vector2.ONE * 24.0, Color.WHITE, (b - a).angle())
+
+	# 두 줄기가 실제로 켜져 있는 교점만 강조한다. 흡수된 줄기에는 남지 않는다.
+	for i in lines.size():
+		if absorbed.has(i) or t < _on_at(i) or not lines[i]["vert"]: continue
+		for j in lines.size():
+			if absorbed.has(j) or t < _on_at(j) or lines[j]["vert"]: continue
+			CombatArt.stamp(c, "beam_cross", Vector2(lines[i]["at"], lines[j]["at"]), Vector2.ONE * 28.0)

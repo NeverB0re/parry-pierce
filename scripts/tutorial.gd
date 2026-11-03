@@ -323,6 +323,7 @@ func _build_ui() -> void:
 
 # ═══ 애니메이션 무대 ═══════════════════════════════════
 class Stage extends Control:
+	const CombatArt := preload("res://scripts/combat_art.gd")
 	const Sprites := preload("res://scripts/sprites.gd")
 	const Loc := preload("res://scripts/loc.gd")
 	const GOLD := Color(1.0, 0.86, 0.3)
@@ -368,17 +369,13 @@ class Stage extends Control:
 	## 돌진패리 그림의 주탄: 탄막 요새 주포 탄처럼 큰 금색 주탄 + 둘레를 도는 호위탄 고리 (게임과 같은 모양)
 	func _shell(p: Vector2, v := Vector2.LEFT) -> void:
 		draw_line(p, p - v.normalized() * 44.0, Color(GOLD, 0.35), 14.0)
-		draw_circle(p, 20.0, Color(GOLD, 0.25))
-		draw_circle(p, 14.0, GOLD)
-		draw_circle(p, 7.0, Color(1, 1, 0.9))
+		CombatArt.stamp(self, "shell", p, Vector2.ONE * 32.0)
 		for j in 10:
 			_small(p + Vector2.from_angle(t * 1.3 + j * TAU / 10.0) * 46.0, Vector2.from_angle(t * 1.3 + j * TAU / 10.0 + PI * 0.5))
 
 	func _bolt(p: Vector2, v := Vector2.LEFT) -> void:
 		draw_line(p, p - v.normalized() * 34.0, Color(GOLD, 0.35), 8.0)
-		draw_circle(p, 12.0, Color(GOLD, 0.25))
-		draw_circle(p, 8.0, GOLD)
-		draw_circle(p, 4.0, Color(1, 1, 0.9))
+		CombatArt.stamp(self, "bolt", p, Vector2.ONE * 19.0)
 
 	func _ring(p: Vector2, r: float, c: Color, w := 2.0) -> void:
 		draw_arc(p, r, 0.0, TAU, 40, c, w)
@@ -769,8 +766,7 @@ class Stage extends Control:
 		var r := (tt - 1.2) * SPEED
 		if tt >= 1.2 and r < 620.0:
 			draw_arc(gem, r, -1.1, 1.1, 48, Color(UNP, 0.45), 22.0)
-			draw_arc(gem, r, -1.1, 1.1, 48, Color(UNP, 0.95), 9.0)
-			draw_arc(gem, r, -1.1, 1.1, 48, UNP_C, 3.0)
+			CombatArt.arc(self, gem, r, -1.1, 1.1, 48, 9.0)
 		var dash_t0 := reach - 0.14                                   # 닿기 직전, 고리가 오는 쪽(왼쪽)으로 달려든다
 		var dashing := tt >= dash_t0 and tt < dash_t0 + 0.28
 		var pos := ship
@@ -801,12 +797,7 @@ class Stage extends Control:
 	## 잔탄: 작고 뾰족한 주황 별 (게임과 같은 모양)
 	func _small(p: Vector2, v := Vector2.LEFT) -> void:
 		draw_line(p, p - v.normalized() * 14.0, Color(SMALL_C, 0.4), 4.0)
-		var r := 11.0
-		var pts := PackedVector2Array()
-		for j in 8:
-			pts.append(p + Vector2.from_angle(j * TAU / 8.0) * (r if j % 2 == 0 else r * 0.35))
-		draw_colored_polygon(pts, SMALL_C if int(t * 14.0) % 2 == 0 else Color(SMALL_C, 0.75))
-		draw_circle(p, 2.5, Color(1.0, 0.93, 0.6))
+		CombatArt.stamp(self, "small", p, Vector2.ONE * 27.0, Color(1, 1, 1, 1.0 if int(t * 14.0) % 2 == 0 else 0.75))
 
 	## 게임의 과열 링 (player._draw_heat_ring 과 같은 모양): 기체 둘레 세 칸, 맞을 때마다 한 칸씩 차오른다. brk = 셀이 깨진 순간 붉게 깜빡임
 	func _heat_ring(p: Vector2, filled: int, flash_k := -1, flash := 0.0, brk := 0.0) -> void:

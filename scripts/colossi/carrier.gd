@@ -701,7 +701,7 @@ func _draw_burning(p: Vector2, sc: float) -> void:
 	draw_circle(p, 46.0 * sc * fl, Color(1.0, 0.5, 0.12, 0.35))
 	for k in 3:
 		var q := p + Vector2.from_angle(t * 9.0 + k * TAU / 3.0) * 22.0 * sc
-		draw_circle(q, 16.0 * sc * fl, Color(1.0, 0.75, 0.3, 0.8))
+		draw_texture_rect(CombatArt.explosion(1, 3 + (int(t * 12.0) + k) % 3), Rect2(q - Vector2.ONE * 22.0 * sc * fl, Vector2.ONE * 44.0 * sc * fl), false, Color(1, 1, 1, 0.8))
 
 
 ## 배경의 항공모함 (선체 기준 좌표로 그린 뒤 ship_to_world 로 옮긴다): 장갑 선체 + 비행갑판 + 함교 + 갑판 포탑 + 격납고 + 하부 포대 + 주포 + 엔진.
@@ -764,7 +764,7 @@ func _draw_ship() -> void:
 	draw_rect(Rect2(1070, -400, 60, 168), C_HULL_DARK)              # 굴뚝
 	for k in 3:
 		var life := fmod(t * 0.4 + k * 0.33, 1.0)
-		draw_circle(Vector2(1100 + life * 60.0, -420 - life * 220.0), 26.0 + life * 50.0, Color(0.3, 0.32, 0.36, 0.3 * (1.0 - life)))
+		CombatArt.stamp(self, "smoke", Vector2(1100 + life * 60.0, -420 - life * 220.0), Vector2.ONE * (52.0 + life * 100.0), Color(1, 1, 1, 0.3 * (1.0 - life)))
 	# 격납고: 남은 편대가 있으면 안쪽이 그 편대 색으로 밝다
 	for s in HANGARS.size():
 		var h: Vector2 = HANGARS[s]
@@ -803,7 +803,7 @@ func _draw_ship() -> void:
 		draw_circle(p, 15.0 * fl, Color(1.0, 0.9, 0.5))
 		for k in 3:
 			var life := fmod(t * 0.5 + k * 0.33 + p.x * 0.001, 1.0)
-			draw_circle(p + Vector2(sin(t + k) * 24.0, -50.0 - life * 260.0), 24.0 + life * 50.0, Color(0.2, 0.2, 0.24, 0.4 * (1.0 - life)))
+			CombatArt.stamp(self, "smoke", p + Vector2(sin(t + k) * 24.0, -50.0 - life * 260.0), Vector2.ONE * (48.0 + life * 100.0), Color(0.7, 0.7, 0.7, 0.4 * (1.0 - life)))
 	draw_colored_polygon(PackedVector2Array([Vector2(-2000, -950), Vector2(2000, -950), Vector2(2000, 300), Vector2(-2000, 300)]), Color(C_HAZE, 0.38))   # 거리의 안개 (배경으로 물러나 보이게)
 	if split_k() > 0.0:                                                # 마지막 편대가 부서졌다: 금이 번지고 선체가 갈라진다 (안개 위에 또렷하게)
 		_draw_hull_split(split_k())

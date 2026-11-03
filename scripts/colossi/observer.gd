@@ -616,7 +616,7 @@ func _draw_core() -> void:
 	for k in smoke:
 		var life := fmod(t * 0.5 + k * 0.17, 1.0)
 		var sp := hc + Vector2(sin(k * 2.3 + t * 0.8) * 120.0, -140.0 - life * 190.0)
-		draw_circle(sp, 14.0 + life * 30.0, Color(0.3, 0.3, 0.33, 0.35 * (1.0 - life)))
+		CombatArt.stamp(self, "smoke", sp, Vector2.ONE * (28.0 + life * 60.0), Color(1, 1, 1, 0.35 * (1.0 - life)))
 	var heart_rim: float = core.flash               # 맞은 순간 잠깐 하트 테두리가 붉게
 	if focus_glow > 0.0:                           # 방향 지정·차지 중: 노릴 수 있는 심장이 빛나고 하트 테두리가 붉게
 		var in_reach := hc.distance_to(focus_from) <= focus_reach + 200.0
@@ -897,7 +897,7 @@ func _draw_vents() -> void:
 		for k in 5:
 			var life := fmod(t * 0.45 + k * 0.2 + (0.5 if s > 0.0 else 0.0), 1.0)
 			var p := o + Vector2(s * (20.0 + life * 70.0) + sin(t * 2.0 + k) * 12.0, -life * 260.0)
-			draw_circle(p, 18.0 + life * 46.0, Color(0.55, 0.58, 0.62, 0.22 * (1.0 - life)))
+			CombatArt.stamp(self, "smoke", p, Vector2.ONE * (36.0 + life * 92.0), Color(1, 1, 1, 0.22 * (1.0 - life)))
 
 
 ## 머리: 플레이어 쪽으로 천천히 고개를 돌리고(살짝 기울임) 숨 쉬듯 까딱인다 (그림만)

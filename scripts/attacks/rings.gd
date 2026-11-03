@@ -85,6 +85,7 @@ func draw() -> void:
 	var bt: float = boss.t
 	if t < wind:                                  # 예고: 심장부에서 보라 고리가 맥동하며 모인다
 		var k := t / wind
+		CombatArt.charge(c, origin, k, C_UNPARRY_CORE)
 		var blink := 0.6 + 0.4 * sin(bt * 22.0)
 		c.draw_circle(origin, 60.0 + 80.0 * k, Color(C_UNPARRY, 0.2 * k))
 		c.draw_arc(origin, 300.0 * (1.0 - k) + 70.0, 0.0, TAU, 64, Color(C_UNPARRY_CORE, (0.3 + 0.5 * k) * blink), 4.0)
@@ -93,6 +94,6 @@ func draw() -> void:
 		if rr < 0.0 or rr > MAX_R or dodged_rings.has(k):   # 빨아들인 고리는 사라진다
 			continue
 		c.draw_arc(origin, rr, 0.0, TAU, 160, Color(C_UNPARRY, 0.07), 140.0)        # 넓은 빛무리 (판정 없음)
-		c.draw_arc(origin, rr, 0.0, TAU, 160, Color(C_UNPARRY, 0.7), HALF * 2.0)
-		c.draw_arc(origin, rr, 0.0, TAU, 160, Color(C_UNPARRY_CORE, 0.9), 6.0)
+		CombatArt.arc(c, origin, rr, 0.0, TAU, 160, HALF * 2.0, 0.95)
+
 		c.draw_arc(origin, rr + SPEED * 0.25, 0.0, TAU, 160, Color(C_UNPARRY, 0.15), 3.0)   # 앞쪽 희미한 예고선

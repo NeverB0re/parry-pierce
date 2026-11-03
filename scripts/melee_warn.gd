@@ -6,6 +6,7 @@ extends RefCounted
 
 const C := Color(1.0, 0.16, 0.12)         # 근접 = 진홍
 const C_HOT := Color(1.0, 0.82, 0.7)      # 테두리 안쪽 밝은 선
+const CombatArt := preload("res://scripts/combat_art.gd")
 
 ## 위험구간 poly (월드 좌표) 를 ci 에 그린다. 반드시 ci 의 _draw 안에서 부른다
 static func zone(ci: CanvasItem, poly: PackedVector2Array, level: int, now: float) -> void:
@@ -14,6 +15,7 @@ static func zone(ci: CanvasItem, poly: PackedVector2Array, level: int, now: floa
 	var blink := 0.5 + 0.5 * sin(now * 26.0)
 	var outline := poly.duplicate()
 	outline.append(poly[0])
+	ci.draw_polyline(outline, Color(0.02, 0.05, 0.09, 0.65), 7.0)
 	match level:
 		0:
 			ci.draw_polyline(outline, Color(C, 0.45), 3.0)
@@ -32,13 +34,7 @@ static func zone(ci: CanvasItem, poly: PackedVector2Array, level: int, now: floa
 static func tag(ci: CanvasItem, pos: Vector2, level: int, now: float, order := -1) -> void:
 	var a := 1.0 if level < 2 else 0.55 + 0.45 * sin(now * 24.0)
 	var s := 44.0 if level >= 1 else 30.0
-	var tri := PackedVector2Array([pos + Vector2(0, -s), pos + Vector2(-s * 0.95, s * 0.62), pos + Vector2(s * 0.95, s * 0.62)])
-	ci.draw_colored_polygon(tri, Color(C, 0.7 * a))
-	var ol := tri.duplicate()
-	ol.append(tri[0])
-	ci.draw_polyline(ol, Color(1, 1, 1, 0.75 * a), 3.0)
-	ci.draw_rect(Rect2(pos.x - 4.0, pos.y - s * 0.42, 8.0, s * 0.62), Color(1, 1, 1, a))
-	ci.draw_circle(pos + Vector2(0, s * 0.4), 5.0, Color(1, 1, 1, a))
+	CombatArt.stamp(ci, "warning", pos + Vector2(0, -s * 0.1), Vector2.ONE * s * 2.0, Color(1, 1, 1, a))
 	for k in order + 1:
 		var q := pos + Vector2((k - order * 0.5) * 26.0, s * 0.62 + 24.0)
 		ci.draw_circle(q, 10.0, Color(C, 0.8 * a))
@@ -90,5 +86,6 @@ static func _hatch(ci: CanvasItem, poly: PackedVector2Array, color: Color, now: 
 	while x < hi.x:
 		var seg := PackedVector2Array([Vector2(x, hi.y), Vector2(x + h, lo.y)])
 		for part in Geometry2D.intersect_polyline_with_polygon(seg, poly):
+			ci.draw_polyline(part, Color(0.02, 0.05, 0.09, color.a), 11.0)
 			ci.draw_polyline(part, color, 7.0)
 		x += step

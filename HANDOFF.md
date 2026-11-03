@@ -1,8 +1,19 @@
 # 인수인계서 — Parry Pierce
 
-> 기준: v0.133, 갱신 2026-11-03. 반응로 기존 기록은 v0.130 기준을 보존한다.
+> 기준: v0.134, 갱신 2026-11-03. 반응로 기존 기록은 v0.130 기준을 보존한다.
 > 이전 대화나 에이전트 메모리를 볼 수 없는 AI 에이전트도 이 문서만으로 이어서 작업할 수 있게 썼다.
 > 게임 규칙의 기준은 [docs/RULES.md](docs/RULES.md)다. 이 문서와 어긋나면 RULES.md와 코드를 믿고, 이 문서를 고친다.
+
+## v0.134 — C 전투 이펙트
+
+사용자가 기획서 C 진행을 요청해 AT-01~AT-03, FX-01~FX-03을 자체 도트 54장과 공유 경로 도형으로 연결했다. 탄 5종·반환형, 광선·결계·흡수, 경고·조준·충전, 11/9/9 폭발, 타격·패리·요격·회피·튕김, 손상·연기·화염·회수다. 기존 입력·타이밍·판정·탄 수·피해·흡수 규칙은 유지한다. 플레이어를 공용 FX보다 앞에 그려 몸체와 무적 테두리를 보호한다. 상세 연결·실제 줌·성능·검증은 [docs/ART_combat_v0134.md](docs/ART_combat_v0134.md).
+
+- 런타임 `art/original/combat/`, 생성 원본·프롬프트 `art/source/combat/`, 정리 도구 `tools/art/export_combat.gd`, 공유 그림 `scripts/combat_art.gd`.
+- 무료 Space Rage의 마지막 폭발 사용처까지 교체했다. 기존 파일·출처는 보관하며 `.gdignore`로 패키지에서 제외한다. 타이틀·배포 안내도 갱신했다. 아래 v0.131의 계속 사용 설명은 당시 이력이다.
+- `tests/test_combat_art.gd`를 `tests/run.sh`에 추가했다. 명암·줌·스테이지 캡처는 `tests/capture/combat_art.gd`, `combat_stages.gd`.
+- 캐시/배열 구조와 효과 수를 유지한다. 900입자+12폭발의 도트 텍스처 비용은 이전보다 증가했다. 헤드리스 CPU 측정일 뿐 GPU·웹 성능이나 플레이 체감의 근거로 확대하지 않는다.
+- 최종 전체 테스트 통과·트레이스 같음. Windows Telemetry `ParryPierce0.134.exe` 내보내기 및 내장 패키지의 아군/설정 21,376 확인, 전투/제외 185 확인 모두 FAILS 0. 최신 버전 exe는 0.133과 0.134다.
+- 보스 몸체·환경 전체의 신규 아트는 아직 별도 범위다. 원격 푸시·공개 배포는 하지 않았다.
 
 ## v0.133 사용자 피드백 — 무적·잔탄·크기
 
@@ -42,7 +53,7 @@
 | 저장소 | https://github.com/NeverB0re/parry-pierce (공개), 브랜치는 `main`만 사용 |
 | Godot 콘솔 실행 파일 | `C:/Users/JMS/Documents/Godot/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe` (앞의 `.exe`까지 폴더 이름이다) |
 | butler (itch 업로드) | `C:/butler-windows-amd64/butler.exe` |
-| 현재 버전 | `project.godot`의 `config/version="0.133"`, 다음은 0.134 |
+| 현재 버전 | `project.godot`의 `config/version="0.134"`, 다음은 0.135 |
 | 배포 상태 | GitHub 릴리즈와 itch.io 모두 v0.127이 최신 |
 | 저장 위치 | `%APPDATA%\Godot\app_userdata\Parry Pierce (prototype)\` (`profile.cfg`, `settings.cfg`, `tutorial.cfg`, `telemetry/`) |
 
@@ -90,7 +101,7 @@
 1. `project.godot`의 `config/version`을 올린다. `export_presets.cfg`의 버전은 올리지 않는다(7장 참고).
 2. `tests/run.sh`를 통과시킨다.
 3. 프리셋 **"Windows Telemetry"**로 `ParryPierce0.XXX.exe`를 내보낸다.
-4. 폴더의 버전 번호 exe는 **최신 2개만** 남긴다. 지금은 0.132와 0.133이다. `logs/`의 기록은 지우지 않는다.
+4. 폴더의 버전 번호 exe는 **최신 2개만** 남긴다. 지금은 0.133과 0.134다. `logs/`의 기록은 지우지 않는다.
 5. 커밋하고 푸시한다. 메시지 형식은 `v0.130: 영어로 변경 요약`, 문서 수정은 `docs: 요약`이다.
 
 - 버전 번호에서 **1.0은 정식 출시용으로 남겨 둔다.** 0.99 다음이 0.101이었고, 점 뒤를 정수로 계속 올린다.

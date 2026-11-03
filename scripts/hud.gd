@@ -163,18 +163,11 @@ func _unparry_edge(s: Vector2, sp: Vector2) -> void:
 	var dir := d.normalized()
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
 	var core := Color(1.0, 0.62, 0.86)
-	var deep := Color(0.6, 0.08, 0.36)
 	var a := dir * 18.0                                     # 화살표 (바깥 = 공격 쪽)
 	var o := dir.orthogonal() * 13.0
 	draw_colored_polygon(PackedVector2Array([p + a, p - a * 0.6 + o, p - a * 0.2, p - a * 0.6 - o]), Color(core, 0.75 + 0.25 * pulse))
 	var wc := p - dir * 44.0                                # ⚠ 표지 (화살표 안쪽)
-	var wt := PackedVector2Array([wc + Vector2(0, -22), wc + Vector2(-25, 16), wc + Vector2(25, 16)])
-	draw_colored_polygon(wt, Color(deep, 0.6 + 0.3 * pulse))
-	var wo := wt.duplicate()
-	wo.append(wt[0])
-	draw_polyline(wo, Color(core, 0.7 + 0.3 * pulse), 3.0)
-	draw_rect(Rect2(wc.x - 3.0, wc.y - 9.0, 6.0, 13.0), Color(1, 1, 1, 0.9))
-	draw_circle(wc + Vector2(0, 10.0), 3.0, Color(1, 1, 1, 0.9))
+	Sprites.CombatArt.stamp(self, "warning_purple", wc, Vector2.ONE * 52.0, Color(1, 1, 1, 0.75 + 0.25 * pulse))
 
 
 ## 목숨 아이콘: 플레이어 기체 스프라이트. 잃은 목숨은 어둡게 식은 회색 + 금 간 모양

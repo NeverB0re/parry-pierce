@@ -94,9 +94,9 @@ func draw() -> void:
 			var a := 1.0 if phase == "on" else 1.0 - clampf(t / FADE, 0.0, 1.0)
 			var fl := 0.92 + 0.08 * sin(bt * 40.0)
 			c.draw_rect(Rect2(-HALF * 1.6 * fl, top, HALF * 3.2 * fl, bot - top), Color(C_UNPARRY, 0.12 * a))
-			c.draw_rect(Rect2(-HALF, top, HALF * 2.0, bot - top), Color(C_UNPARRY, 0.8 * a))
-			c.draw_rect(Rect2(-HALF * 0.5, top, HALF, bot - top), Color(C_UNPARRY_CORE, 0.9 * a))
-			c.draw_rect(Rect2(-HALF * 0.15, top, HALF * 0.3, bot - top), Color(1, 1, 1, 0.8 * a))
+			CombatArt.beam(c, Vector2(0, top), Vector2(0, bot), HALF * 2.0, a)
+
+
 			for q in 6:                                  # 광선을 타고 흐르는 빛 덩어리
 				var yy := top + fposmod(bt * 900.0 + q * 420.0, bot - top)
 				c.draw_circle(Vector2(0, yy), HALF * 0.7, Color(C_UNPARRY_CORE, 0.25 * a))
