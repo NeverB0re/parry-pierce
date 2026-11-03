@@ -141,14 +141,19 @@ func _draw() -> void:
 		var b: Vector2 = s["b"]
 		var c: Color = s["color"]
 		var tail := a.lerp(b, 1.0 - k)                  # 출발점 쪽부터 걷힌다
-		draw_line(tail, b, Color(c, 0.35 * k), 34.0 * k + 4.0)
-		draw_line(tail, b, Color(1, 1, 1, 0.8 * k), 8.0 * k + 2.0)
+		draw_set_transform((tail + b) * 0.5, (b - tail).angle() - PI * 0.5)
+		var sz := Vector2(34.0 * k + 4.0, tail.distance_to(b))
+		draw_texture_rect(Sprites.player_tex("tail"), Rect2(-sz * 0.5, sz), false, Color(c, 0.65 * k))
+		draw_set_transform(Vector2.ZERO)
 		var n := int(a.distance_to(b) / 90.0)
 		for q in n:
 			var p := a.lerp(b, (q + 0.5) / maxf(1.0, n))
 			if (p - a).length() < (tail - a).length():
 				continue
-			draw_circle(p, 26.0 * (0.4 + 0.6 * k), Color(c, 0.22 * k))
+			draw_set_transform(p, (b - a).angle() + PI * 0.5)
+			var size := Vector2.ONE * 64.0 * (0.4 + 0.6 * k)
+			draw_texture_rect(Sprites.ship("r", 0.0), Rect2(-size * 0.5, size), false, Color(c, 0.28 * k))
+			draw_set_transform(Vector2.ZERO)
 	for sp in sprites:
 		if float(sp["delay"]) > 0.0:
 			continue
@@ -201,11 +206,12 @@ func _draw_absorbs() -> void:
 		var from: Vector2 = ab["from"]
 		if float(ab["delay"]) > 0.0:
 			draw_circle(from, 22.0, Color(C_ABSORB_FROM, 0.22))
-			draw_circle(from, 9.0, Color(1.0, 0.75, 0.95, 0.9))
+			draw_texture_rect(Sprites.player_tex("spark"), Rect2(from - Vector2.ONE * 12.0, Vector2.ONE * 24.0), false, Color(1.0, 0.75, 0.95, 0.9))
 			continue
 		var u := 1.0 - float(ab["life"]) / float(ab["max"])
 		var e := u * u * (3.0 - 2.0 * u)
 		var p := from.lerp(tgt, e)
 		var c := C_ABSORB_FROM.lerp(C_ABSORB_TO, u)
 		draw_line(p, from.lerp(tgt, maxf(0.0, e - 0.25)), Color(c, 0.5), 5.0)      # 짧은 꼬리 (빨려 드는 방향이 보이게)
-		draw_circle(p, lerpf(8.0, 3.0, u), Color(c.lightened(0.3), 0.95))
+		var size := Vector2.ONE * lerpf(22.0, 8.0, u)
+		draw_texture_rect(Sprites.player_tex("spark"), Rect2(p - size * 0.5, size), false, Color(c.lightened(0.3), 0.95))

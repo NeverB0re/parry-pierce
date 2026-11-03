@@ -183,9 +183,6 @@ func _draw_life(o: Vector2, alive: bool, heat := 0.0) -> void:
 	var sz := Vector2(46, 46)
 	var r := Rect2(o - sz * 0.5, sz)
 	var tex := Sprites.ship("b", 0.0)
-	var cr: Array = [
-		[Vector2(-6, -18), Vector2(2, -4)], [Vector2(2, -4), Vector2(-4, 4)],
-		[Vector2(-4, 4), Vector2(6, 16)], [Vector2(2, -4), Vector2(12, 0)]]
 	if alive:
 		if heat <= 0.0:
 			draw_texture_rect(tex, r, false)
@@ -193,17 +190,10 @@ func _draw_life(o: Vector2, alive: bool, heat := 0.0) -> void:
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * (0.006 + 0.012 * heat))
 		draw_circle(o, 27.0, Color(1.0, 0.4, 0.1, (0.1 + 0.28 * heat) * (0.6 + 0.4 * pulse)))
 		draw_texture_rect(tex, r, false, Color(1.0, 1.0 - 0.12 * heat, 1.0 - 0.3 * heat))
-		var n := 2 if heat < 0.75 else 4                 # 처음엔 가는 금, 더 쌓이면 갈라진다
-		for k in n:
-			var a: Vector2 = o + cr[k][0]
-			var b: Vector2 = o + cr[k][1]
-			draw_line(a, b, Color(0.05, 0.03, 0.03, 0.9), 3.0)
-			draw_line(a, b, Color(1.0, 0.6, 0.2, 0.6 + 0.4 * pulse), 1.5)
+		draw_texture_rect(Sprites.damage(0.0, heat >= 0.75), r, false, Color(1, 1, 1, 0.6 + 0.4 * pulse))
 		return
 	draw_texture_rect(tex, r, false, Color(0.28, 0.29, 0.33, 0.8))
-	var ed := Color(0.05, 0.05, 0.07, 0.9)
-	for k in 4:
-		draw_line(o + cr[k][0], o + cr[k][1], ed, 2.0)
+	draw_texture_rect(Sprites.damage(0.0, true), r, false, Color(0.2, 0.2, 0.2, 0.9))
 
 
 func _draw_vignette(s: Vector2) -> void:

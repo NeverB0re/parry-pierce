@@ -353,10 +353,11 @@ class Stage extends Control:
 
 	func _flame(p: Vector2, heading: float, len := 18.0) -> void:
 		var back := Vector2.from_angle(heading + PI)
-		var side := back.orthogonal()
 		var b := p + back * 14.0
-		draw_colored_polygon(PackedVector2Array([b + side * 5.0, b - side * 5.0, b + back * len]), Color(0.95, 0.15, 0.05))
-		draw_colored_polygon(PackedVector2Array([b + side * 2.5, b - side * 2.5, b + back * len * 0.6]), Color(1.0, 0.8, 0.3))
+		var h := len * 48.0 / 21.0
+		draw_set_transform(b, heading + PI * 0.5)
+		draw_texture_rect(Sprites.flame(1, int(t * 12.0)), Rect2(-8.0, -h / 48.0, 16.0, h), false)
+		draw_set_transform(Vector2.ZERO)
 
 	## 돌진패리 그림의 주탄: 탄막 요새 주포 탄처럼 큰 금색 주탄 + 둘레를 도는 호위탄 고리 (게임과 같은 모양)
 	func _shell(p: Vector2, v := Vector2.LEFT) -> void:

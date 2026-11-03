@@ -11,7 +11,7 @@
 - 안드로이드: 릴리즈의 `ParryPierce-android.apk`를 폰에 내려받아 설치 ("출처를 알 수 없는 앱 설치" 허용 필요, 디버그 서명, arm64, 가로 화면)
 - 소스: Godot **4.7** 에서 이 폴더(`project.godot`)를 열고 F5
 
-사운드는 전부 합성하고, 보스·배경은 코드로 그립니다. 플레이어 기체·노즐 화염·폭발 이펙트는 도트 스프라이트(Ravenmore "Space Rage", [art/CREDITS.md](art/CREDITS.md))를 씁니다.
+사운드는 전부 합성하고, 보스·배경은 코드로 그립니다. v0.131부터 플레이어·호위기·노즐 화염·실드·상태 효과는 자체 B 기체 도트 에셋을 씁니다([제작·검증 기록](docs/ART_player_v0131.md)). 공용 폭발은 Ravenmore "Space Rage"를 계속 사용합니다([art/CREDITS.md](art/CREDITS.md)).
 
 ## 조작
 | 입력 | 동작 |

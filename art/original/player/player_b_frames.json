@@ -84,6 +84,6 @@
 		32,
 		32
 	],
-	"runtime_applied": false,
+	"runtime_applied": true,
 	"source": "res://docs/art/player-b-bank-poses-v1.png"
 }

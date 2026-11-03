@@ -1,8 +1,19 @@
 # 인수인계서 — Parry Pierce
 
-> 기준: v0.130 + 문서 커밋 `f4ce1fc`, 작성 2026-11-01.
+> 기준: v0.131, 갱신 2026-11-03. 반응로 기존 기록은 v0.130 기준을 보존한다.
 > 이전 대화나 에이전트 메모리를 볼 수 없는 AI 에이전트도 이 문서만으로 이어서 작업할 수 있게 썼다.
 > 게임 규칙의 기준은 [docs/RULES.md](docs/RULES.md)다. 이 문서와 어긋나면 RULES.md와 코드를 믿고, 이 문서를 고친다.
+
+## 2026-11-03 갱신 — 아군 도트 에셋
+
+사용자가 승인한 관측자 전투 시안과 선택한 B 기체를 기준으로 `docs/PLAN_art_assets.md`의 **PL-01~PL-07 제작·게임 연결을 완료**했다. 기체 평상/공격 10장, 화염·실드·과열·패리·동조·요격·드라이브·호위기까지다. 수치·입력·판정은 유지했다. 상세 구현·테스트·CPU 비교·렌더 캡처는 [docs/ART_player_v0131.md](docs/ART_player_v0131.md)를 읽는다.
+
+- 최종 전체 테스트: 규칙·새 아군 에셋 검사·6스테이지/터치 스모크 통과, 트레이스 같음.
+- 로컬 `Windows Telemetry` 빌드: `ParryPierce0.131.exe`. 내장 패키지의 프로젝트 설정·메인 씬·아군 에셋·불필요 파일 제외 검사 21,361개 통과. 원격 푸시·배포는 하지 않았다.
+- 보스·배경은 아직 기존 코드 그래픽이다. 다음 아트 범위는 관측자 부품과 손상 단계이며, 사용자가 새 작업을 요청할 때 진행한다.
+- 공용 폭발은 Space Rage를 계속 쓰므로 출처 표시는 남아 있다. `sprites.gd`의 기체·화염만 자체 에셋으로 교체했다.
+- 런타임 PNG: `art/original/player/`, 생성 원본·프롬프트: `art/source/player/`, 오프라인 내보내기: `tools/art/`. 원본·도구는 `.gdignore` 아래 두고 반복 렌더 중에 생성·로드하지 않는다.
+- 상태·전투·메타·튜토리얼 캡처는 `tests/capture/player_states.gd`, `player_in_game.gd`로 재현한다. 사용자의 저장·텔레메트리를 끈다.
 
 ## 0. 먼저 할 일
 
@@ -23,7 +34,7 @@
 | 저장소 | https://github.com/NeverB0re/parry-pierce (공개), 브랜치는 `main`만 사용 |
 | Godot 콘솔 실행 파일 | `C:/Users/JMS/Documents/Godot/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe` (앞의 `.exe`까지 폴더 이름이다) |
 | butler (itch 업로드) | `C:/butler-windows-amd64/butler.exe` |
-| 현재 버전 | `project.godot`의 `config/version="0.130"`, 다음은 0.131 |
+| 현재 버전 | `project.godot`의 `config/version="0.131"`, 다음은 0.132 |
 | 배포 상태 | GitHub 릴리즈와 itch.io 모두 v0.127이 최신 |
 | 저장 위치 | `%APPDATA%\Godot\app_userdata\Parry Pierce (prototype)\` (`profile.cfg`, `settings.cfg`, `tutorial.cfg`, `telemetry/`) |
 
@@ -71,7 +82,7 @@
 1. `project.godot`의 `config/version`을 올린다. `export_presets.cfg`의 버전은 올리지 않는다(7장 참고).
 2. `tests/run.sh`를 통과시킨다.
 3. 프리셋 **"Windows Telemetry"**로 `ParryPierce0.XXX.exe`를 내보낸다.
-4. 폴더의 버전 번호 exe는 **최신 2개만** 남긴다. 지금은 0.129와 0.130이다. `logs/`의 기록은 지우지 않는다.
+4. 폴더의 버전 번호 exe는 **최신 2개만** 남긴다. 지금은 0.130과 0.131이다. `logs/`의 기록은 지우지 않는다.
 5. 커밋하고 푸시한다. 메시지 형식은 `v0.130: 영어로 변경 요약`, 문서 수정은 `docs: 요약`이다.
 
 - 버전 번호에서 **1.0은 정식 출시용으로 남겨 둔다.** 0.99 다음이 0.101이었고, 점 뒤를 정수로 계속 올린다.

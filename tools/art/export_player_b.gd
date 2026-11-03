@@ -27,7 +27,7 @@ func _initialize() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var manifest := {"source": SOURCE, "cell": [64, 64], "pivot": [32, 32],
-		"nose": "up", "nozzle": [32, 49], "runtime_applied": false, "frames": []}
+		"nose": "up", "nozzle": [32, 49], "runtime_applied": true, "frames": []}
 	for i in NAMES.size():
 		var frame := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 		var region: Rect2i = REGIONS[i]
