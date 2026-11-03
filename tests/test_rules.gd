@@ -1268,8 +1268,11 @@ func _v037_test() -> void:
 		b.shots.spawn(p.position + Vector2(5, 0), Vector2.ZERO, 5.0, 0.0, 0.0, K.SMALL)
 		_step(1)
 		if n == 0:
+			_check("first graze starts damaged-shield feedback", p.graze_flash > 0.0)
 			_check("small bullet: gauge +1, no cell lost, no stun, sync kept, brief invuln (heat %d, lives %d, stun %.2f, invuln %.2f)" % [main.heat, main.lives, p.stun, p.invuln],
 				main.heat == 1 and main.lives == lives0 and p.stun <= 0.0 and p.invuln > 0.0 and p.buffed and b.shots.is_empty())
+		elif n == 1:
+			_check("second graze depletes shield without losing a cell", main.heat == 2 and main.lives == lives0 and p.graze_flash > 0.0)
 	_check("3 small hits break one cell, gauge resets, still no stun (heat %d, lives %d)" % [main.heat, main.lives], main.heat == 0 and main.lives == lives0 - 1 and p.stun <= 0.0)
 	p.position = Vector2(-700, -1500)
 	p.vel = Vector2.ZERO

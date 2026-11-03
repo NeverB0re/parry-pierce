@@ -64,7 +64,6 @@ const QUICK_TIME := 3.0          # 요격 성공: 이 시간 안의 다음 차�
 const STRIKE_PASS := 0.25         # 적중 직후 이 시간 안에 시작한 일반 돌진은, 방금 맞힌 표적의 원 안쪽에서만 충돌하지 않는다 (적 안에서 빠져나오는 돌진이 멈추지 않게)
 const DASH_INVULN := 0.16        # 일반 돌진(0.28초)의 무적 구간
 const SMALL_GUARD := 0.25        # 일반 돌진이 끝난 직후 이 시간 동안 잔탄에 맞지 않는다 (옅은 실드)
-const HEAT_RING_R := 64.0        # 잔탄 체력 링 (초기 빌드의 외부 시스템 원형 체력바 모양): 돌진 쿨다운 링 바깥
 const HEAT_RING_HOLD := 1.0      # 다 회복된 뒤 이만큼 보였다가
 const HEAT_RING_FADE := 0.4      # 이만큼에 걸쳐 사라진다
 const HEAT_RING_BREAK := 0.7     # 셋째 피격으로 셀이 깨질 때 빈 링이 붉게 깜빡이는 시간
@@ -126,6 +125,7 @@ var heat_cells := 0              # 링에 차오른 칸 = 쌓인 과열 (바뀌�
 var heat_flash := 0.0            # 칸이 깎이거나 돌아온 순간의 번쩍임
 var heat_flash_k := 0            # 번쩍이는 칸
 var heat_break := 0.0            # 셀이 깨진 직후: 빈 링이 붉게 깜빡인다
+var graze_flash := 0.0           # 잔탄 피격 표시 전용. 냉각으로 단계가 바뀔 때는 흔들리지 않는다.
 var parry_active := false
 var parry_held := false
 var parry_t := 0.0
@@ -189,6 +189,7 @@ func reset(pos: Vector2, platform := false) -> void:
 	heat_cells = 0
 	heat_flash = 0.0
 	heat_break = 0.0
+	graze_flash = 0.0
 	small_guard = 0.0
 	strike_pass_t = 0.0
 	pass_target = {}
@@ -841,6 +842,7 @@ func clash_damage() -> int:
 ## 과열 링: 잔탄에 맞을 때마다 한 칸씩 차오르고(main.heat), 가득 차면 실드 셀이 깨진다. 식거나 드라이브로 적을 맞히면 한 칸 빠진다.
 ## 과열이 있으면 보이고, 다 식으면 잠시 뒤 사라진다. 칸이 바뀌면 그 칸이 번쩍인다
 func _step_heat_ring(dt: float) -> void:
+	graze_flash = maxf(0.0, graze_flash - dt * 3.5)
 	var cells: int = int(main.heat)
 	heat_flash = maxf(0.0, heat_flash - dt * 3.0)
 	heat_break = maxf(0.0, heat_break - dt)
@@ -858,6 +860,10 @@ func _step_heat_ring(dt: float) -> void:
 func on_heat_break() -> void:
 	heat_break = HEAT_RING_BREAK
 	heat_vis = HEAT_RING_HOLD + HEAT_RING_FADE
+
+
+func on_small_hit() -> void:
+	graze_flash = 1.0
 
 
 ## 요격 성공 (main.gd): 기본 시스템 — 차지 쿨다운이 바로 초기화된다 (연속 요격). 강습 코어가 있으면 연쇄 요격 단계도 오른다
@@ -1032,7 +1038,7 @@ func _laser(dir: Vector2, reach: float, c: Color) -> void:
 
 
 ## 기체 스프라이트 (64×64, 기수가 위쪽이라 +x 기준 각도에서 90도 더 돌린다)
-const SHIP_SIZE := 72.0           # 64px 셀을 월드 72단위로. 판정은 그대로다.
+const SHIP_SIZE := 80.0           # 표시만 약 11% 확대. 판정 반지름은 그대로다.
 const NOZZLE_BACK := SHIP_SIZE * 17.0 / 64.0
 
 
@@ -1058,8 +1064,12 @@ func _draw_rocket(off: Vector2, ang: float, tint: Color, edged := true) -> void:
 	draw_set_transform(off, ang + PI * 0.5)
 	if edged:
 		var rect := Rect2(-Vector2.ONE * SHIP_SIZE * 0.5, Vector2.ONE * SHIP_SIZE)
-		draw_texture_rect(Sprites.outline(bank, true), rect, false, Color(0.015, 0.025, 0.045, tint.a * 0.95))
-		draw_texture_rect(Sprites.outline(bank, false), rect, false, Color(0.92, 0.98, 1.0, tint.a * 0.9))
+		if is_immune() and not frozen:
+			var opacity := 1.0 if _immune_left() > 0.3 or int(Time.get_ticks_msec() / 60) % 2 == 0 else 0.4
+			Sprites.draw_immune_edge(self, rect, bank, opacity * tint.a)
+		else:
+			draw_texture_rect(Sprites.outline(bank, true), rect, false, Color(0.015, 0.025, 0.045, tint.a * 0.95))
+			draw_texture_rect(Sprites.outline(bank, false), rect, false, Color(0.92, 0.98, 1.0, tint.a * 0.9))
 	draw_texture_rect(tex, Rect2(Vector2(-SHIP_SIZE, -SHIP_SIZE) * 0.5, Vector2(SHIP_SIZE, SHIP_SIZE)), false, tint)
 	draw_set_transform(Vector2.ZERO, 0.0)
 
@@ -1128,28 +1138,21 @@ func _draw_gold_tail(k: float, sync := false) -> void:
 		_effect("spark", sp, Vector2.ONE * (9.0 - 6.0 * ph), Color(0.7, 1.0, 1.0, 0.9 * (1.0 - ph)) if sync else Color(1.0, 0.9, 0.5, 0.9 * (1.0 - ph)))
 
 
-## 무적이 남은 시간 (실드가 끝나기 직전 깜빡임용). 돌진·조준·발사 중엔 넉넉하게 본다
+## 잔탄 누적 표시: 기존 3칸 정보·회복·피격 점멸을 기체 아래 막대로 유지한다.
 func _draw_heat_ring() -> void:
-	var a := clampf(heat_vis / HEAT_RING_FADE, 0.0, 1.0)
-	var hmax: int = main.HEAT_MAX
-	var seg := TAU / hmax
-	var full := Color(1.0, 0.62, 0.18)
-	if heat_break > 0.0:                       # 셀이 깨졌다: 빈 칸들이 붉게 깜빡인다
-		var on := fmod(heat_break * 8.0, 1.0) > 0.4
-		for k in hmax:
-			_status_arc(Vector2.ZERO, HEAT_RING_R, -PI * 0.5 + k * seg + 0.14, -PI * 0.5 + (k + 1) * seg - 0.14, 12,
-				Color(1.0, 0.2, 0.12, (0.9 if on else 0.3) * a), 5.0)
-		return
-	for k in hmax:
-		var a0 := -PI * 0.5 + k * seg + 0.14
-		var a1 := -PI * 0.5 + (k + 1) * seg - 0.14
-		if k < heat_cells:                     # 차오른 과열 칸
-			var c := full.lerp(Color.WHITE, heat_flash if k == heat_flash_k else 0.0)
-			_status_arc(Vector2.ZERO, HEAT_RING_R, a0, a1, 12, Color(c, 0.9 * a), 5.0)
-		else:                                  # 빈 칸: 어두운 자리만 (방금 빠졌으면 하얗게 사라진다)
-			_status_arc(Vector2.ZERO, HEAT_RING_R, a0, a1, 12, Color(0.3, 0.16, 0.1, 0.55 * a), 3.0)
-			if k == heat_flash_k and heat_flash > 0.0:
-				_status_arc(Vector2.ZERO, HEAT_RING_R + 6.0 * (1.0 - heat_flash), a0, a1, 12, Color(1, 1, 1, heat_flash * a), 5.0)
+	# 실드가 사라진 뒤 원형 게이지가 실드로 오인되지 않게 작은 3칸 막대로 표시한다.
+	var alpha := clampf(heat_vis / HEAT_RING_FADE, 0.0, 1.0)
+	for k in int(main.HEAT_MAX):
+		var rect := Rect2(-23.0 + k * 16.0, 54.0, 13.0, 5.0)
+		draw_rect(rect.grow(2.0), Color(0.01, 0.02, 0.04, alpha))
+		var color := Color(0.25, 0.2, 0.14, alpha)
+		if heat_break > 0.0:
+			color = Color(1.0, 0.25, 0.15, alpha * (0.4 + 0.6 * float(int(heat_break * 10.0) % 2)))
+		elif k < heat_cells:
+			color = Color(1.0, 0.65, 0.2, alpha)
+			if k == heat_flash_k:
+				color = color.lerp(Color(1, 1, 1, alpha), heat_flash)
+		draw_rect(rect, color)
 
 
 func _immune_left() -> float:
@@ -1228,14 +1231,9 @@ func _draw() -> void:
 		draw_texture_rect(Sprites.damage(bank, hl >= 0.75), Rect2(-Vector2.ONE * SHIP_SIZE * 0.5, Vector2.ONE * SHIP_SIZE), false, Color(1, 1, 1, 0.6 + 0.4 * hq))
 		draw_set_transform(Vector2.ZERO)
 
-	# 무적 실드: 무적인 동안은 언제나 푸른 벌집 실드 하나로 보여 준다 (돌진·공격 돌진·발사·적중 후 튕김·피격 후·퍼펙트 회피 후).
-	# 끝나기 직전엔 깜빡인다. 기체 위에 그려 가려지지 않게, 기체보다 넓게
-	if is_immune() and not frozen:
-		var left := _immune_left()
-		var sa := 1.0 if left > 0.3 or int(Time.get_ticks_msec() / 60) % 2 == 0 else 0.35
-		HexShield.draw(self, Vector2.ZERO, 44.0, sa, Time.get_ticks_msec() * 0.001)
-	elif small_guard > 0.0 and not frozen:          # 돌진 직후: 잔탄만 막아 주는 옅은 실드
-		HexShield.draw(self, Vector2.ZERO, 40.0, 0.4, Time.get_ticks_msec() * 0.001, false)
+	# 원형 실드는 잔탄 피격 단계 전용. 무적은 위에서 몸체 외곽으로 표시한다.
+	if not frozen:
+		HexShield.draw_damage(self, Vector2.ZERO, 44.0, int(main.heat), graze_flash, Time.get_ticks_msec() * 0.001)
 	if attack:
 		_effect("parry", Vector2.ZERO, Vector2.ONE * 80.0, Color(C_ATTACK, 0.8))
 

@@ -30,6 +30,7 @@ var btn: Button
 
 
 func _ready() -> void:
+	Sprites.warm_player()
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
@@ -329,7 +330,6 @@ class Stage extends Control:
 	const UNP := Color(0.6, 0.08, 0.36)
 	const UNP_C := Color(1.0, 0.62, 0.86)
 	const SMALL_C := Color(1.0, 0.58, 0.12)
-	const HexShield := preload("res://scripts/hex_shield.gd")
 	var kind := ""
 	var t := 0.0
 	var font: Font
@@ -358,6 +358,12 @@ class Stage extends Control:
 		draw_set_transform(b, heading + PI * 0.5)
 		draw_texture_rect(Sprites.flame(1, int(t * 12.0)), Rect2(-8.0, -h / 48.0, 16.0, h), false)
 		draw_set_transform(Vector2.ZERO)
+
+	func _immune_ship(p: Vector2, heading: float) -> void:
+		draw_set_transform(p, heading + PI * 0.5)
+		Sprites.draw_immune_edge(self, Rect2(-27, -27, 54, 54), 0.0, 1.0)
+		draw_set_transform(Vector2.ZERO)
+		_ship(p, heading)
 
 	## 돌진패리 그림의 주탄: 탄막 요새 주포 탄처럼 큰 금색 주탄 + 둘레를 도는 호위탄 고리 (게임과 같은 모양)
 	func _shell(p: Vector2, v := Vector2.LEFT) -> void:
@@ -449,7 +455,7 @@ class Stage extends Control:
 					_ship(Vector2(sx - 26.0 * (k + 1), y), 0.0, 0.18, "b")
 			_ship(Vector2(sx, y), 0.0)
 			if dashing:
-				HexShield.draw(self, Vector2(sx, y), 34.0, 1.0, t)
+				_immune_ship(Vector2(sx, y), 0.0)
 			if tt < d0:
 				_flame(Vector2(sx, y), 0.0)
 			_bolt(Vector2(bx, y), Vector2.LEFT)
@@ -558,7 +564,7 @@ class Stage extends Control:
 		if dashing:
 			for k in 3:
 				_ship(Vector2(sx - 26.0 * (k + 1), y), 0.0, 0.18, "b")
-			HexShield.draw(self, Vector2(sx, y), 34.0, 1.0, t)
+			_immune_ship(Vector2(sx, y), 0.0)
 		_ship(Vector2(sx, y), 0.0)
 		if tt < d0:
 			_flame(Vector2(sx, y), 0.0)
@@ -776,7 +782,7 @@ class Stage extends Control:
 		var strong := tt >= dash_t0 + 0.15
 		_ship(pos, PI)
 		if dashing:
-			HexShield.draw(self, pos, 34.0, 1.0, t)
+			_immune_ship(pos, PI)
 		if tt >= dash_t0 - 0.6 and tt < dash_t0:
 			_txt(Loc.t("돌진!"), Vector2(pos.x - 20.0, pos.y + 54.0), 17, GOLD)
 			_mouse(Vector2(size.x - 40.0, 70.0), tt >= dash_t0 - 0.1, false)

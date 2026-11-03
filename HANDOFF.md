@@ -1,8 +1,12 @@
 # 인수인계서 — Parry Pierce
 
-> 기준: v0.132, 갱신 2026-11-03. 반응로 기존 기록은 v0.130 기준을 보존한다.
+> 기준: v0.133, 갱신 2026-11-03. 반응로 기존 기록은 v0.130 기준을 보존한다.
 > 이전 대화나 에이전트 메모리를 볼 수 없는 AI 에이전트도 이 문서만으로 이어서 작업할 수 있게 썼다.
 > 게임 규칙의 기준은 [docs/RULES.md](docs/RULES.md)다. 이 문서와 어긋나면 RULES.md와 코드를 믿고, 이 문서를 고친다.
+
+## v0.133 사용자 피드백 — 무적·잔탄·크기
+
+최신 무적 표시는 **푸른 몸체 테두리**다. 원형 실드는 잔탄 첫 피격에 흔들리고 갈라진 모습으로 나타나며, 두 번째에 파편 후 소멸, 세 번째에 기존대로 셀 피해다. 원형 과열 게이지 정보는 작은 3칸 막대로 옮겼다. 기체 표시만 72→80(약 11%)으로 키웠으며 판정·피벗·냉각은 그대로다. 튜토리얼도 반영했다. [docs/BODY_SHIELD_v0133.md](docs/BODY_SHIELD_v0133.md)에 검토 화면·테스트·패키지 검증을 정리했다. 아래 v0.132의 무적 원형 실드 설명은 당시 이력이다.
 
 ## v0.132 시인성 피드백 반영
 
@@ -38,7 +42,7 @@
 | 저장소 | https://github.com/NeverB0re/parry-pierce (공개), 브랜치는 `main`만 사용 |
 | Godot 콘솔 실행 파일 | `C:/Users/JMS/Documents/Godot/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe` (앞의 `.exe`까지 폴더 이름이다) |
 | butler (itch 업로드) | `C:/butler-windows-amd64/butler.exe` |
-| 현재 버전 | `project.godot`의 `config/version="0.132"`, 다음은 0.133 |
+| 현재 버전 | `project.godot`의 `config/version="0.133"`, 다음은 0.134 |
 | 배포 상태 | GitHub 릴리즈와 itch.io 모두 v0.127이 최신 |
 | 저장 위치 | `%APPDATA%\Godot\app_userdata\Parry Pierce (prototype)\` (`profile.cfg`, `settings.cfg`, `tutorial.cfg`, `telemetry/`) |
 
@@ -86,7 +90,7 @@
 1. `project.godot`의 `config/version`을 올린다. `export_presets.cfg`의 버전은 올리지 않는다(7장 참고).
 2. `tests/run.sh`를 통과시킨다.
 3. 프리셋 **"Windows Telemetry"**로 `ParryPierce0.XXX.exe`를 내보낸다.
-4. 폴더의 버전 번호 exe는 **최신 2개만** 남긴다. 지금은 0.131과 0.132이다. `logs/`의 기록은 지우지 않는다.
+4. 폴더의 버전 번호 exe는 **최신 2개만** 남긴다. 지금은 0.132와 0.133이다. `logs/`의 기록은 지우지 않는다.
 5. 커밋하고 푸시한다. 메시지 형식은 `v0.130: 영어로 변경 요약`, 문서 수정은 `docs: 요약`이다.
 
 - 버전 번호에서 **1.0은 정식 출시용으로 남겨 둔다.** 0.99 다음이 0.101이었고, 점 뒤를 정수로 계속 올린다.

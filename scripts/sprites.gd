@@ -44,13 +44,19 @@ static func outline(bank: float, outer: bool) -> Texture2D:
 	return _outlines["%d_%s" % [i, outer]]
 
 
+static func draw_immune_edge(ci: CanvasItem, rect: Rect2, bank: float, opacity: float) -> void:
+	var i := clampi(int(round(bank * 2.0)) + 2, 0, 4)
+	ci.draw_texture_rect(_outlines["%d_aura" % i], rect, false, Color(0.01, 0.04, 0.09, opacity))
+	ci.draw_texture_rect(outline(bank, true), rect, false, Color(0.12, 0.7, 1.0, opacity))
+	ci.draw_texture_rect(outline(bank, false), rect, false, Color(0.7, 0.97, 1.0, opacity))
+
+
 static func _warm_outlines() -> void:
 	if not _outlines.is_empty():
 		return
 	for i in 5:
 		var source := ship("b", (i - 2) * 0.5).get_image()
-		for outer in [false, true]:
-			var radius := 4 if outer else 2
+		for radius in [2, 4, 6]:
 			var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 			for y in 64:
 				for x in 64:
@@ -60,7 +66,8 @@ static func _warm_outlines() -> void:
 						for dx in range(-radius, radius + 1):
 							if dx * dx + dy * dy <= radius * radius and x + dx >= 0 and x + dx < 64 and y + dy >= 0 and y + dy < 64:
 								image.set_pixel(x + dx, y + dy, Color.WHITE)
-			_outlines["%d_%s" % [i, outer]] = ImageTexture.create_from_image(image)
+			var key := "%d_aura" % i if radius == 6 else "%d_%s" % [i, radius == 4]
+			_outlines[key] = ImageTexture.create_from_image(image)
 
 
 ## 플레이 전에 한 번만 읽어 첫 패리·과열 때 파일 접근을 피한다.

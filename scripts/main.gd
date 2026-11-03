@@ -861,6 +861,7 @@ func _graze(hb: Dictionary) -> void:
 	_tele_after_strike()
 	var p: Vector2 = player.position
 	heat += 1
+	player.on_small_hit()
 	heat_t = _heat_cool_time()
 	if heat < HEAT_MAX:
 		player.invuln = maxf(player.invuln, GRAZE_INVULN)
