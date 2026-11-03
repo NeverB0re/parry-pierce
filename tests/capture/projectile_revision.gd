@@ -37,7 +37,17 @@ func _initialize() -> void:
 					panel.shots.spawn(at, direction * 200, 4, 0.4, 0.0, kinds[k])
 					var last := panel.shots.size() - 1
 					panel.shots.mine[last] = friendly
-					panel.shots.wake_dir[last] = direction.rotated(-0.8)
+					if kinds[k] == Shots.Kind.HOMING:
+						# 실제 조향을 진행한 기록을 최종 배치 위치로 평행 이동한다.
+						var demo := Shots.new()
+						var start := Vector2(0, -500)
+						demo.spawn(start, direction * 200, 4, 0.4, 0, Shots.Kind.HOMING)
+						for frame in 36: demo.step(1.0 / 60.0, start + direction.rotated(PI * 0.5) * 400, start + direction.rotated(PI * 0.5) * 400)
+						var shift: Vector2 = at - demo.pos[0]
+						var history: PackedVector2Array = demo.wake[0].duplicate()
+						for j in history.size(): history[j] += shift
+						panel.shots.wake[last] = history
+						panel.shots.vel[last] = demo.vel[0]
 			for i in 36:
 				var at := Vector2(60 + (i % 12) * 82, 360 + (i / 12) * 65)
 				panel.shots.spawn(at, Vector2(1, -0.1) * 200, 4, 0.3, 0.0, Shots.Kind.BOLT if i % 11 == 0 else Shots.Kind.SMALL)
@@ -55,6 +65,6 @@ func _process(_dt: float) -> bool:
 
 func _capture() -> void:
 	await RenderingServer.frame_post_draw
-	var err := root.get_texture().get_image().save_png("res://docs/art/projectile-visibility-v0135.png")
+	var err := root.get_texture().get_image().save_png("res://docs/art/projectile-visibility-v0136.png")
 	print("PROJECTILE CAPTURE ", err)
 	quit(err)

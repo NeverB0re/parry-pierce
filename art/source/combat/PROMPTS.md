@@ -1,5 +1,7 @@
 # 전투 이펙트 생성 기록
 
+후속 v0.136: `homing-round-source.png`는 사용자가 다시 첨부한 첫 구형 시안을 내장 이미지 편집 도구로 참조한 본체다. 실제 프롬프트·32셀·6색 정리는 `docs/PROJECTILES_v0136.md`, `tools/art/export_homing_round.gd`에 있다.
+
 후속 v0.135: `homing-a-source.png`의 실제 제작 프롬프트와 셀·색 정리 기록은 `docs/PROJECTILES_v0135.md`에 있다. 내장 도구로 v4 A 시안을 참고해 만들었고, 꼬리는 그리지 않은 본체 원본이다.
 
 2026-11-03, 내장 `image_gen` 도구, 모두 `transparent_background=true`.

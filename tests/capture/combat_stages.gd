@@ -16,6 +16,16 @@ func _setup(scene: String) -> void:
 	for i in 80:
 		var at := Vector2(-1000 + (i % 20) * 105, -1900 + (i / 20) * 135)
 		main.boss.shots.spawn(at, Vector2.DOWN * 100, 4.0, 0.0, 0.0, main.boss.shots.Kind.BOLT if i % 17 == 0 else main.boss.shots.Kind.SMALL)
+	for at in [Vector2(-300, -1660), Vector2(150, -1770)]:
+		var demo = main.boss.shots.get_script().new()
+		var start := Vector2(0, -500)
+		demo.spawn(start, Vector2.DOWN * 200, 4, 0.4, 0, demo.Kind.HOMING)
+		for frame in 36: demo.step(1.0 / 60.0, start + Vector2(400, 0), start + Vector2(400, 0))
+		var shift: Vector2 = at - demo.pos[0]
+		var history: PackedVector2Array = demo.wake[0].duplicate()
+		for j in history.size(): history[j] += shift
+		main.boss.shots.spawn(at, demo.vel[0], 4, 0.4, 0, demo.Kind.HOMING)
+		main.boss.shots.wake[-1] = history
 	main.fx.sprite(Vector2(-400, -1300), 1, 150, 0.4)
 	main.fx.sprites[0]["life"] = 0.25
 	main.fx.mark("deflect", Vector2(320, -1450), 80, 0.3)

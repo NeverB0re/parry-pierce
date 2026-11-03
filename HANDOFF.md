@@ -1,8 +1,17 @@
 # 인수인계서 — Parry Pierce
 
-> 기준: v0.135, 갱신 2026-11-03. 반응로 기존 기록은 v0.130 기준을 보존한다.
+> 기준: v0.136, 갱신 2026-11-03. 반응로 기존 기록은 v0.130 기준을 보존한다.
 > 이전 대화나 에이전트 메모리를 볼 수 없는 AI 에이전트도 이 문서만으로 이어서 작업할 수 있게 썼다.
 > 게임 규칙의 기준은 [docs/RULES.md](docs/RULES.md)다. 이 문서와 어긋나면 RULES.md와 코드를 믿고, 이 문서를 고친다.
+
+## v0.136 — 첫 구형 유도탄 확정·꼬리 개선
+
+사용자가 처음 구형 시안을 다시 첨부하고 **이대로 진행**하도록 확정했다. [선택 기준·제작·검증](docs/PROJECTILES_v0136.md). 주황 테두리·작은 우상단 반사광의 구체를 연결했고 본체는 회전시키지 않는다. 유도탄 꼬리는 실제 위치 기록을 따라 짧게 휘며, 반사 시 이력 초기화·빠른 반환탄의 길이 제한을 둔다. 주탄·잔탄 꼬리도 선명한 색과 어두운 받침으로 보강했다. 속도·선회·판정·피해·탄 수는 유지한다.
+
+- `homing_round.png` / `return_homing_round.png`, 오프라인 정리 `tools/art/export_homing_round.gd`. 기존 A 원본·에셋은 보관한다. 시작 시 캐시 56장 유지.
+- 복잡한 구형 4안은 미채택, 후속 세 가지 모션 비교는 선택 확정으로 중단했다. 아래의 v0.135 '선택 대기' 설명은 당시 이력이다.
+- 보스 전용 추진 미사일은 보스 제작 때까지 보류한다. 관측자 어깨 위 독립 포대 시안도 아직 런타임에 적용하지 않았다.
+- 전체 `tests/run.sh` 통과·트레이스 같음, 공용 아트 203 확인 FAILS 0. Windows Telemetry 0.136 내보내기 및 내장 패키지의 아군·설정 21,376 / 공용 아트·제외 206 확인 모두 FAILS 0. 패키지 반응로 600프레임 스모크 통과. 최신 exe는 0.135와 0.136이다. 상세는 `docs/PROJECTILES_v0136.md`. 원격 푸시·배포는 하지 않았다.
 
 ## v0.135 — 공통 탄·꼬리 적용
 
@@ -67,7 +76,7 @@
 | 저장소 | https://github.com/NeverB0re/parry-pierce (공개), 브랜치는 `main`만 사용 |
 | Godot 콘솔 실행 파일 | `C:/Users/JMS/Documents/Godot/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe` (앞의 `.exe`까지 폴더 이름이다) |
 | butler (itch 업로드) | `C:/butler-windows-amd64/butler.exe` |
-| 현재 버전 | `project.godot`의 `config/version="0.135"`, 다음은 0.136 |
+| 현재 버전 | `project.godot`의 `config/version="0.136"`, 다음은 0.137 |
 | 배포 상태 | GitHub 릴리즈와 itch.io 모두 v0.127이 최신 |
 | 저장 위치 | `%APPDATA%\Godot\app_userdata\Parry Pierce (prototype)\` (`profile.cfg`, `settings.cfg`, `tutorial.cfg`, `telemetry/`) |
 
@@ -115,7 +124,7 @@
 1. `project.godot`의 `config/version`을 올린다. `export_presets.cfg`의 버전은 올리지 않는다(7장 참고).
 2. `tests/run.sh`를 통과시킨다.
 3. 프리셋 **"Windows Telemetry"**로 `ParryPierce0.XXX.exe`를 내보낸다.
-4. 폴더의 버전 번호 exe는 **최신 2개만** 남긴다. 지금은 0.134와 0.135다. `logs/`의 기록은 지우지 않는다.
+4. 폴더의 버전 번호 exe는 **최신 2개만** 남긴다. 지금은 0.135와 0.136이다. `logs/`의 기록은 지우지 않는다.
 5. 커밋하고 푸시한다. 메시지 형식은 `v0.130: 영어로 변경 요약`, 문서 수정은 `docs: 요약`이다.
 
 - 버전 번호에서 **1.0은 정식 출시용으로 남겨 둔다.** 0.99 다음이 0.101이었고, 점 뒤를 정수로 계속 올린다.

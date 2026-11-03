@@ -368,13 +368,13 @@ class Stage extends Control:
 
 	## 돌진패리 그림의 주탄: 탄막 요새 주포 탄처럼 큰 금색 주탄 + 둘레를 도는 호위탄 고리 (게임과 같은 모양)
 	func _shell(p: Vector2, v := Vector2.LEFT) -> void:
-		CombatArt.tail(self, p, v, 36.0, 8.0, Color(GOLD, 0.24))
+		CombatArt.tail(self, p, v, 43.2, 10.24, Color(GOLD, 0.82))
 		CombatArt.stamp(self, "bolt", p, Vector2.ONE * 36.0)
 		for j in 10:
 			_small(p + Vector2.from_angle(t * 1.3 + j * TAU / 10.0) * 46.0, Vector2.from_angle(t * 1.3 + j * TAU / 10.0 + PI * 0.5))
 
 	func _bolt(p: Vector2, v := Vector2.LEFT) -> void:
-		CombatArt.tail(self, p, v, 20.0, 5.0, Color(GOLD, 0.24))
+		CombatArt.tail(self, p, v, 43.2, 10.24, Color(GOLD, 0.82))
 		CombatArt.stamp(self, "bolt", p, Vector2.ONE * 25.0)
 
 	func _ring(p: Vector2, r: float, c: Color, w := 2.0) -> void:
@@ -796,7 +796,7 @@ class Stage extends Control:
 
 	## 잔탄: 작고 뾰족한 주황 별 (게임과 같은 모양)
 	func _small(p: Vector2, v := Vector2.LEFT) -> void:
-		CombatArt.tail(self, p, v, 8.0, 2.0, Color(SMALL_C, 0.18))
+		CombatArt.tail(self, p, v, 16.0, 5.0, Color(SMALL_C, 0.72))
 		CombatArt.stamp(self, "small", p, Vector2.ONE * 16.0, Color(1, 1, 1, 1.0 if int(t * 14.0) % 2 == 0 else 0.75))
 
 	## 게임의 과열 링 (player._draw_heat_ring 과 같은 모양): 기체 둘레 세 칸, 맞을 때마다 한 칸씩 차오른다. brk = 셀이 깨진 순간 붉게 깜빡임

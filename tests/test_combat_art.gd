@@ -43,27 +43,53 @@ func _initialize() -> void:
 		widths.append(img.get_used_rect().size.x / 32.0 * Shots.DRAW_SIZES[k].x)
 	check(widths[1] > widths[0] * 1.8 and widths[2] > widths[1] and widths[3] > widths[2], "visible size hierarchy")
 	check(Art.projectile(Shots.Kind.BOLT, false) == Art.projectile(Shots.Kind.LAVA, false), "one main projectile family")
-	var a := Art.tex("homing_a").get_image()
-	var b := Art.tex("return_homing_a").get_image()
-	check(a.get_used_rect().size == Vector2i(28, 20), "directional homing proportions")
+	var a := Art.tex("homing_round").get_image()
+	var b := Art.tex("return_homing_round").get_image()
+	check(a.get_used_rect().size == Vector2i(28, 28), "round homing proportions")
+	check(a.get_pixel(2, 2).a == 0 and a.get_pixel(29, 29).a == 0, "round homing corners clear")
 	var same_alpha := true
 	for y in 32:
 		for x in 32:
 			if a.get_pixel(x, y).a != b.get_pixel(x, y).a: same_alpha = false
 	check(same_alpha, "return homing silhouette")
 	var shots := Shots.new()
-	shots.spawn(Vector2(0, -500), Vector2.RIGHT * 200, 4, 0.5, 0, Shots.Kind.HOMING)
 	shots.spawn(Vector2(100, -500), Vector2.RIGHT * 200, 0.01)
+	shots.spawn(Vector2(0, -500), Vector2.RIGHT * 200, 4, 0.5, 0, Shots.Kind.HOMING)
 	shots.step(0.02, Vector2(0, -1000), Vector2(0, -900))
-	check(shots.size() == 1 and shots.wake_dir.size() == 1, "wake compaction")
-	check(absf(shots.wake_dir[0].angle()) < absf(shots.vel[0].angle()), "visual wake lags actual turn")
+	check(shots.size() == 1 and shots.wake.size() == 1, "wake compaction after earlier shot expires")
+	check(shots.wake[0][0] == Vector2(0, -500), "wake keeps actual spawn position")
+	var visited := PackedVector2Array([Vector2(0, -500), shots.pos[0]])
+	for frame in 120:
+		shots.step(1.0 / 60.0, Vector2(150, -1000), Vector2(0, -900))
+		visited.append(shots.pos[0])
+	var follows_path := true
+	for p in shots.wake[0]:
+		if not visited.has(p): follows_path = false
+	check(follows_path and shots.wake[0].size() > 2 and shots.wake[0].size() <= Shots.WAKE_POINTS, "bounded wake contains only visited positions")
+	shots.spawn(Vector2(500, -500), Vector2.LEFT * 200, 4, 0.5, 0, Shots.Kind.HOMING)
+	shots.step(0.05, Vector2(0, -1000), Vector2(0, -900))
+	var second_history := shots.wake[1].duplicate()
 	shots.reflect_one(0, Vector2(-100, -500))
-	check(shots.wake_dir[0].is_equal_approx(shots.vel[0].normalized()), "reflection wake reset")
+	check(shots.wake[0] == PackedVector2Array([shots.pos[0]]), "reflection wake resets at current position")
+	check(shots.wake[1] == second_history, "reflection preserves other shot history")
+	shots.step(0.02, Vector2(0, -1000), Vector2(-100, -500))
+	check(shots.wake[0].size() == 2, "reflected shot records new path")
+	var kept_history := shots.wake[1].duplicate()
 	shots.remove(0)
-	check(shots.wake_dir.is_empty(), "wake removal")
-	shots.spawn(Vector2.ZERO, Vector2.RIGHT, 4)
+	check(shots.wake.size() == 1 and shots.wake[0] == kept_history, "wake removal preserves next shot")
+	shots.remove(0)
+	check(shots.wake.is_empty(), "wake removal")
+	shots.spawn(Vector2(0, -500), Vector2.RIGHT * 200, 4, 0.4, 0, Shots.Kind.HOMING)
+	shots.reflect_one(0, Vector2(1000, -1000))
+	for frame in 30: shots.step(1.0 / 60.0, Vector2.ZERO, Vector2(1000, -1000))
+	var wake_length := 0.0
+	for j in range(1, shots.wake[0].size()): wake_length += shots.wake[0][j - 1].distance_to(shots.wake[0][j])
+	check(wake_length <= Shots.WAKE_LENGTH and shots.wake[0].size() > 1, "fast reflected trail stays short")
 	shots.clear()
-	check(shots.wake_dir.is_empty(), "wake clear")
+	shots.spawn(Vector2.ZERO, Vector2.RIGHT, 4)
+	check(shots.wake[0].is_empty(), "ordinary shots do not store positions")
+	shots.clear()
+	check(shots.wake.is_empty(), "wake clear")
 	for kind in range(1, 4):
 		var count := 11 if kind == 1 else 9
 		check(Sprites.explosion_frames(kind) == count, "animation frame count")
@@ -85,6 +111,7 @@ func _initialize() -> void:
 	if OS.get_cmdline_user_args().has("--packaged"):
 		check(not ResourceLoader.exists("res://art/SpaceRage/SpaceRage/Explosions/explosion_1_01.png"), "legacy pack excluded")
 		check(not FileAccess.file_exists("res://art/source/combat/combat-source.png"), "source excluded")
+		check(not FileAccess.file_exists("res://art/source/combat/homing-round-source.png"), "round source excluded")
 	print("COMBAT ART checked ", checks, " FAILS ", fails)
 	quit(0 if fails == 0 else 1)
 

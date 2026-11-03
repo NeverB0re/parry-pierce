@@ -2,7 +2,7 @@ extends RefCounted
 ## 공용 전투 도트. 경로·판정은 호출자가 소유하고 이 클래스는 그림만 만든다.
 const BASE := "res://art/original/combat/"
 const NAMES := ["bolt", "lava", "small", "homing", "shell", "return_bolt", "return_lava", "return_small", "return_homing", "return_shell", "beam", "beam_end", "beam_cross", "warning", "corner", "impact", "deflect", "debris", "smoke", "energy"]
-const PROJECTILE_NAMES := ["bolt", "bolt", "small", "homing_a", "bolt"]
+const PROJECTILE_NAMES := ["bolt", "bolt", "small", "homing_round", "bolt"]
 static var cache := {}
 static var quad_uvs := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
 
@@ -12,8 +12,8 @@ static func tex(name: String) -> Texture2D:
 
 static func warm() -> void:
 	for name in NAMES: tex(name)
-	tex("homing_a")
-	tex("return_homing_a")
+	tex("homing_round")
+	tex("return_homing_round")
 	for name in ["warning_purple", "energy_neutral", "crack_low", "crack_high", "muzzle"]: tex(name)
 	for kind in range(1, 4):
 		for frame in (11 if kind == 1 else 9): explosion(kind, frame)
@@ -44,6 +44,7 @@ static func tail(ci: CanvasItem, at: Vector2, direction: Vector2, length: float,
 	var d := direction.normalized()
 	if d == Vector2.ZERO: return
 	var n := Vector2(-d.y, d.x) * width * 0.5
+	ci.draw_polygon(PackedVector2Array([at + n * 1.5, at - n * 1.5, at - d * length]), PackedColorArray([Color("172b3a"), Color("172b3a"), Color(0.09, 0.17, 0.23, 0.0)]))
 	ci.draw_polygon(PackedVector2Array([at + n, at - n, at - d * length]), PackedColorArray([color, color, Color(color, 0.0)]))
 
 ## 고리는 기존 분할 수를 보존한 하나의 텍스처 메시로 그린다.

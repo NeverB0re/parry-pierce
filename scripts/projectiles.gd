@@ -2,7 +2,7 @@ extends RefCounted
 ## 탄 시스템: 탄을 딕셔너리 대신 배열 묶음(위치·속도·수명·나이·중력·종류·주인)으로 들고 한꺼번에 움직이고 그린다.
 ## 탄 하나 = 같은 인덱스의 값들. 지울 때도 순서를 지킨다(먼저 쏜 탄이 먼저 판정된다).
 ## 주탄과 잔탄은 색·모양·크기를 모두 다르게 해서 한눈에 구별한다:
-##  - 주탄(BOLT·LAVA): 둥근 금색과 밝은 심. HOMING은 붉은 주황 외곽의 A 물방울 탄두. 패리하면 리버스 드라이브 (금색 = 보상이 있는 패리)
+##  - 주탄(BOLT·LAVA): 둥근 금색과 밝은 심. HOMING은 주황 테두리와 작은 반사광의 구형. 패리하면 리버스 드라이브 (금색 = 보상이 있는 패리)
 ##  - 잔탄(SMALL): 작고 뾰족한 주황빛(붉은 기가 도는 노랑) 별, 번짐 없음, 짧게 깜빡임. 맞으면 아프지만 패리해도 흡수될 뿐 (조준 없음).
 ##    패리할 수 있으니 금색 계열이지만, 붉은 기와 별 모양으로 둥근 금색 주탄과 구별한다
 ## 반사 코어·반격 코어로 되돌린 탄은 플레이어 것(mine)이 되어 청백색으로 바뀌고, 표적에 닿으면 피해를 준다.
@@ -30,7 +30,7 @@ const KILL_FLOOR := -6.0
 const KILL_TOP := -3100.0
 const C_BOLT := Color(1.0, 0.88, 0.35)
 const C_MINE := Color(0.7, 0.95, 1.0)  # 반사된(플레이어) 탄
-const C_HOMING := Color(1.0, 0.3, 0.12)  # 유도탄: 금색 몸에 붉은 불길 (쫓아오는 위험한 주탄)
+const C_HOMING := Color(0.95, 0.51, 0.24)  # 유도탄: 금색 구체 뒤의 차분한 주황 꼬리
 const C_SMALL := Color(1.0, 0.58, 0.12)  # 잔탄: 붉은 기가 도는 노랑(주황) — 패리 가능 = 금색 계열, 주탄 금색보다 붉게
 
 var pos := PackedVector2Array()
@@ -45,10 +45,13 @@ var grp := PackedInt32Array()         # 묶음 번호 (0 = 없음). 묶음의 �
 var orb := PackedFloat64Array()       # 묶음 안의 각도
 var orb_r := PackedFloat64Array()
 var steer := PackedFloat64Array()     # 유도탄 선회력 (0 = 기본 HOMING_TURN, 그 밖 = 이 값으로 앞쪽 목표만 쫓는다)
-var wake_dir := PackedVector2Array()  # 그림 전용 지연 방향. 조향 꼬리만 휘며 이동·판정에는 쓰지 않는다.
+var wake: Array[PackedVector2Array] = []  # 유도탄만 실제 지나온 위치를 짧게 보관한다. 이동·판정에는 쓰지 않는다.
+const WAKE_POINTS := 12
+const WAKE_SPACING := 6.0
+const WAKE_LENGTH := 72.0  # 빠른 반환탄도 꼬리를 길게 늘이지 않는다
 static var _next_grp := 1
 static var _textures: Array[Texture2D] = []
-const DRAW_SIZES := [Vector2(44, 44), Vector2(44, 44), Vector2(26.6667, 26.6667), Vector2(76.8, 76.8), Vector2(96, 96)]
+const DRAW_SIZES := [Vector2(44, 44), Vector2(44, 44), Vector2(26.6667, 26.6667), Vector2(64, 64), Vector2(96, 96)]
 
 func size() -> int:
 	return pos.size()
@@ -71,7 +74,7 @@ func clear() -> void:
 	orb.clear()
 	orb_r.clear()
 	steer.clear()
-	wake_dir.clear()
+	wake.clear()
 
 
 func spawn(p: Vector2, v: Vector2, lf: float, a := 0.0, g := 0.0, k := Kind.BOLT, group := 0, orbit_a := 0.0, orbit_r := 0.0, turn := 0.0) -> void:
@@ -87,7 +90,7 @@ func spawn(p: Vector2, v: Vector2, lf: float, a := 0.0, g := 0.0, k := Kind.BOLT
 	orb.append(orbit_a)
 	orb_r.append(orbit_r)
 	steer.append(turn)
-	wake_dir.append(v.normalized())
+	wake.append(PackedVector2Array([p]) if k == Kind.HOMING else PackedVector2Array())
 
 
 ## 새 묶음 번호 (대구경 포탄 + 호위탄)
@@ -109,7 +112,7 @@ func remove(i: int) -> void:
 	orb.remove_at(i)
 	orb_r.remove_at(i)
 	steer.remove_at(i)
-	wake_dir.remove_at(i)
+	wake.remove_at(i)
 
 
 func is_lava(i: int) -> bool:
@@ -161,7 +164,7 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 		orb[w] = orb[i]
 		orb_r[w] = orb_r[i]
 		steer[w] = steer[i]
-		wake_dir[w] = wake_dir[i].slerp(v.normalized(), 1.0 - exp(-dt * 8.0)) if kind[i] == Kind.HOMING else wake_dir[i]
+		wake[w] = wake[i]
 		w += 1
 	if w < pos.size():
 		pos.resize(w)
@@ -176,8 +179,22 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 		orb.resize(w)
 		orb_r.resize(w)
 		steer.resize(w)
-		wake_dir.resize(w)
+		wake.resize(w)
 	_follow_groups()
+	# 유도탄에만 위치열을 만든다. 호위탄 위치 보정 뒤의 실제 위치도 반영한다.
+	for i in pos.size():
+		if kind[i] != Kind.HOMING: continue
+		var history := wake[i]
+		if history.is_empty() or pos[i].distance_squared_to(history[0]) >= WAKE_SPACING * WAKE_SPACING:
+			history.insert(0, pos[i])
+			if history.size() > WAKE_POINTS: history.resize(WAKE_POINTS)
+			var length := 0.0
+			for j in range(1, history.size()):
+				length += history[j - 1].distance_to(history[j])
+				if length > WAKE_LENGTH:
+					history.resize(j)
+					break
+			wake[i] = history
 	return popped
 
 
@@ -237,7 +254,7 @@ func reflect_one(i: int, target: Vector2) -> void:
 	grp[i] = 0
 	mine[i] = 1
 	vel[i] = (target - pos[i]).normalized() * REFLECT_SPEED
-	wake_dir[i] = vel[i].normalized()         # 반사 직후 꼬리가 이전 방향으로 길게 꺾이지 않게
+	if kind[i] == Kind.HOMING: wake[i] = PackedVector2Array([pos[i]])  # 반사 전 적색 궤적은 연결하지 않는다
 	grav[i] = 0.0
 	age[i] = WARMUP
 	life[i] = 4.0
@@ -276,56 +293,65 @@ func take_hits(boss) -> Array[Dictionary]:
 	return out
 
 
-## 꼬리는 한 메시로 모아 끝을 가늘고 옅게 한다. 유도탄만 지연 방향을 따라 짧게 휜다.
+## 밝은 꼬리와 어두운 받침을 한 메시로 모은다. 유도탄은 실제 위치 기록을 따라 휜다.
 func _draw_tails(ci: CanvasItem) -> void:
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
-	indices.resize(pos.size() * 9)
+	# 잔탄이 많은 장면에서 삼각형마다 인덱스를 append하지 않도록 한 번 확보한다.
+	indices.resize(pos.size() * 6 + kind.count(Kind.HOMING) * WAKE_POINTS * 12)
 	var index_at := 0
+	var path := PackedVector2Array()
 	for i in pos.size():
 		var k := kind[i]
 		var d := vel[i].normalized()
 		if d == Vector2.ZERO: continue
 		var r: float = RADII[k]
 		var p0 := pos[i] - d * r * 0.65
-		var n := Vector2(-d.y, d.x) * r * (0.18 if k == Kind.SMALL else 0.28)
+		var half_width := r * (0.25 if k == Kind.SMALL else 0.32)
 		var color := C_MINE if mine[i] == 1 else (C_SMALL if k == Kind.SMALL else (C_HOMING if k == Kind.HOMING else C_BOLT))
-		color.a = 0.18 if k == Kind.SMALL else (0.32 if k == Kind.HOMING else 0.24)
-		var base := points.size()
-		points.append(p0 + n)
-		points.append(p0 - n)
-		colors.append(color)
-		colors.append(color)
+		color.a = 0.72 if k == Kind.SMALL else 0.82
 		if k == Kind.HOMING:
-			var lag := wake_dir[i] if wake_dir[i] != Vector2.ZERO else d
-			var p2 := p0 - lag * r * 3.0
-			var control := p0 - d * r * 1.8
-			var mid := p0 * 0.25 + control * 0.5 + p2 * 0.25
-			var mn := Vector2(-(p2 - p0).y, (p2 - p0).x).normalized() * n.length() * 0.45
-			points.append(mid + mn)
-			points.append(mid - mn)
-			points.append(p2)
-			colors.append(Color(color, color.a * 0.4))
-			colors.append(Color(color, color.a * 0.4))
-			colors.append(Color(color, 0.0))
-			indices[index_at] = base
-			indices[index_at + 1] = base + 1
-			indices[index_at + 2] = base + 2
-			indices[index_at + 3] = base + 1
-			indices[index_at + 4] = base + 3
-			indices[index_at + 5] = base + 2
-			indices[index_at + 6] = base + 2
-			indices[index_at + 7] = base + 3
-			indices[index_at + 8] = base + 4
-			index_at += 9
-		else:
-			points.append(p0 - d * r * (1.0 if k == Kind.SMALL else 2.0))
-			colors.append(Color(color, 0.0))
-			indices[index_at] = base
-			indices[index_at + 1] = base + 1
-			indices[index_at + 2] = base + 2
-			index_at += 3
+			path.clear()
+			path.append(pos[i])
+			for p in wake[i]:
+				if path[-1].distance_squared_to(p) > 0.25: path.append(p)
+			if path.size() < 2: continue
+		for layer in 2:
+			var tint := Color(Color("172b3a"), 0.85) if layer == 0 else color
+			var width := half_width * (1.5 if layer == 0 else 1.0)
+			var base := points.size()
+			if k != Kind.HOMING:
+				var n := Vector2(-d.y, d.x) * width
+				points.append(p0 + n)
+				points.append(p0 - n)
+				points.append(p0 - d * r * (1.6 if k == Kind.SMALL else 2.7))
+				colors.append(tint)
+				colors.append(tint)
+				colors.append(Color(tint, 0.0))
+				indices[index_at] = base
+				indices[index_at + 1] = base + 1
+				indices[index_at + 2] = base + 2
+				index_at += 3
+				continue
+			for j in path.size():
+				var t := j / float(path.size() - 1)
+				var tangent := (path[mini(j + 1, path.size() - 1)] - path[maxi(j - 1, 0)]).normalized()
+				var n := Vector2(-tangent.y, tangent.x) * width * (1.0 - t)
+				points.append(path[j] + n)
+				points.append(path[j] - n)
+				var faded := Color(tint, tint.a * (1.0 - t * t))
+				colors.append(faded)
+				colors.append(faded)
+				if j == 0: continue
+				var at := base + j * 2
+				indices[index_at] = at - 2
+				indices[index_at + 1] = at - 1
+				indices[index_at + 2] = at
+				indices[index_at + 3] = at - 1
+				indices[index_at + 4] = at + 1
+				indices[index_at + 5] = at
+				index_at += 6
 	if not points.is_empty():
 		indices.resize(index_at)
 		RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), indices, points, colors)
@@ -346,7 +372,5 @@ func draw(ci: CanvasItem) -> void:
 		var tex: Texture2D = _textures[k + (5 if mine[i] == 1 else 0)]
 		var mod := Color(1, 1, 1, blink) if k == Kind.SMALL and mine[i] == 0 else Color.WHITE
 		var sz: Vector2 = DRAW_SIZES[k]
-		if k == Kind.HOMING:
-			CombatArt.stamp_texture(ci, tex, pos[i], sz, mod, vel[i].angle())
-		else:
-			ci.draw_texture_rect(tex, Rect2(pos[i] - sz * 0.5, sz), false, mod)
+		# 구체의 반사광은 고정하고 경로 꼬리로 진행 방향을 보여 준다.
+		ci.draw_texture_rect(tex, Rect2(pos[i] - sz * 0.5, sz), false, mod)
