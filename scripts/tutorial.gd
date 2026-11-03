@@ -797,7 +797,7 @@ class Stage extends Control:
 	## 잔탄: 작고 뾰족한 주황 별 (게임과 같은 모양)
 	func _small(p: Vector2, v := Vector2.LEFT) -> void:
 		CombatArt.tail(self, p, v, 16.0, 5.0, Color(SMALL_C, 0.72))
-		CombatArt.stamp(self, "small", p, Vector2.ONE * 16.0, Color(1, 1, 1, 1.0 if int(t * 14.0) % 2 == 0 else 0.75))
+		CombatArt.stamp(self, "small", p, Vector2.ONE * 19.2, Color(1, 1, 1, 1.0 if int(t * 14.0) % 2 == 0 else 0.75))
 
 	## 게임의 과열 링 (player._draw_heat_ring 과 같은 모양): 기체 둘레 세 칸, 맞을 때마다 한 칸씩 차오른다. brk = 셀이 깨진 순간 붉게 깜빡임
 	func _heat_ring(p: Vector2, filled: int, flash_k := -1, flash := 0.0, brk := 0.0) -> void:

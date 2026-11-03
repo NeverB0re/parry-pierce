@@ -65,6 +65,6 @@ func _process(_dt: float) -> bool:
 
 func _capture() -> void:
 	await RenderingServer.frame_post_draw
-	var err := root.get_texture().get_image().save_png("res://docs/art/projectile-visibility-v0136.png")
+	var err := root.get_texture().get_image().save_png("res://docs/art/projectile-visibility-v0137.png")
 	print("PROJECTILE CAPTURE ", err)
 	quit(err)

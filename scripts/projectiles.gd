@@ -51,7 +51,7 @@ const WAKE_SPACING := 6.0
 const WAKE_LENGTH := 72.0  # 빠른 반환탄도 꼬리를 길게 늘이지 않는다
 static var _next_grp := 1
 static var _textures: Array[Texture2D] = []
-const DRAW_SIZES := [Vector2(44, 44), Vector2(44, 44), Vector2(26.6667, 26.6667), Vector2(64, 64), Vector2(96, 96)]
+const DRAW_SIZES := [Vector2(44, 44), Vector2(44, 44), Vector2(32, 32), Vector2(64, 64), Vector2(96, 96)]
 
 func size() -> int:
 	return pos.size()

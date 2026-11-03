@@ -41,7 +41,7 @@ func _initialize() -> void:
 	for k in [Shots.Kind.SMALL, Shots.Kind.BOLT, Shots.Kind.HOMING, Shots.Kind.SHELL]:
 		var img := Art.projectile(k, false).get_image()
 		widths.append(img.get_used_rect().size.x / 32.0 * Shots.DRAW_SIZES[k].x)
-	check(widths[1] > widths[0] * 1.8 and widths[2] > widths[1] and widths[3] > widths[2], "visible size hierarchy")
+	check(widths[1] > widths[0] * 1.5 and widths[2] > widths[1] and widths[3] > widths[2], "visible size hierarchy")
 	check(Art.projectile(Shots.Kind.BOLT, false) == Art.projectile(Shots.Kind.LAVA, false), "one main projectile family")
 	var a := Art.tex("homing_round").get_image()
 	var b := Art.tex("return_homing_round").get_image()
