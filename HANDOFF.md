@@ -1,8 +1,18 @@
 # 인수인계서 — Parry Pierce
 
-> 기준: v0.134, 갱신 2026-11-03. 반응로 기존 기록은 v0.130 기준을 보존한다.
+> 기준: v0.135, 갱신 2026-11-03. 반응로 기존 기록은 v0.130 기준을 보존한다.
 > 이전 대화나 에이전트 메모리를 볼 수 없는 AI 에이전트도 이 문서만으로 이어서 작업할 수 있게 썼다.
 > 게임 규칙의 기준은 [docs/RULES.md](docs/RULES.md)다. 이 문서와 어긋나면 RULES.md와 코드를 믿고, 이 문서를 고친다.
+
+## v0.135 — 공통 탄·꼬리 적용
+
+사용자가 추천 순서 진행을 승인해 첫 단계인 공통 탄·꼬리를 연결했다. 작은 별 잔탄, 금색 원형 주탄·용융물, 노란 중심·붉은 주황 외곽의 A 물방울 유도탄, 같은 원형을 키운 패리 가능 대구경 주탄이다. 잔탄과 주탄의 표시 너비를 약 1:1.9로 구분했다. 유도탄은 속도 방향으로 회전하고 꼬리는 최근 조향을 짧게 따라간다. 모든 꼬리는 한 삼각형 메시로 끝이 가늘고 옅어지며, 판정·물리·피해·탄 수·패턴은 유지한다. 튜토리얼도 맞췄다. [제작·검증 기록](docs/PROJECTILES_v0135.md).
+
+- 추가 PNG 2장: `homing_a.png`, `return_homing_a.png`, 총 56장 캐시. 원본 `art/source/combat/homing-a-source.png`, 오프라인 도구 `tools/art/export_homing_a.gd`.
+- 전체 `tests/run.sh` 통과, 트레이스 같음. 공용 아트 196 확인 FAILS 0. `Windows Telemetry` 내보내기와 내장 패키지의 아군/설정 21,376, 공용 아트/제외 198 확인 모두 FAILS 0. 패키지 반응로 600프레임 스모크 통과. 최신 exe는 0.134와 0.135다.
+- **보스 전용 짤뚱한 불꽃 추진 미사일은 보스 제작 때까지 보류**다. 현재 모함의 배경 기믹탄을 바꾸지 않았다.
+- 다음 단계인 관측자 전체 실루엣 시안을 만들었다. **사용자 수정: 어깨포는 어깨 내부에서 나오지 않고 어깨 장갑 위의 독립 포대**다. [수정 시안·제작 기록](docs/art/observer-silhouette-v1.md). 아직 관측자 런타임 아트에는 적용하지 않았다.
+- 원격 푸시·공개 배포는 하지 않았다. 아래의 v0.134 '후속 시안 미적용' 설명은 당시 이력이다.
 
 ## v0.134 — C 전투 이펙트
 
@@ -55,7 +65,7 @@
 | 저장소 | https://github.com/NeverB0re/parry-pierce (공개), 브랜치는 `main`만 사용 |
 | Godot 콘솔 실행 파일 | `C:/Users/JMS/Documents/Godot/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe` (앞의 `.exe`까지 폴더 이름이다) |
 | butler (itch 업로드) | `C:/butler-windows-amd64/butler.exe` |
-| 현재 버전 | `project.godot`의 `config/version="0.134"`, 다음은 0.135 |
+| 현재 버전 | `project.godot`의 `config/version="0.135"`, 다음은 0.136 |
 | 배포 상태 | GitHub 릴리즈와 itch.io 모두 v0.127이 최신 |
 | 저장 위치 | `%APPDATA%\Godot\app_userdata\Parry Pierce (prototype)\` (`profile.cfg`, `settings.cfg`, `tutorial.cfg`, `telemetry/`) |
 
@@ -103,7 +113,7 @@
 1. `project.godot`의 `config/version`을 올린다. `export_presets.cfg`의 버전은 올리지 않는다(7장 참고).
 2. `tests/run.sh`를 통과시킨다.
 3. 프리셋 **"Windows Telemetry"**로 `ParryPierce0.XXX.exe`를 내보낸다.
-4. 폴더의 버전 번호 exe는 **최신 2개만** 남긴다. 지금은 0.133과 0.134다. `logs/`의 기록은 지우지 않는다.
+4. 폴더의 버전 번호 exe는 **최신 2개만** 남긴다. 지금은 0.134와 0.135다. `logs/`의 기록은 지우지 않는다.
 5. 커밋하고 푸시한다. 메시지 형식은 `v0.130: 영어로 변경 요약`, 문서 수정은 `docs: 요약`이다.
 
 - 버전 번호에서 **1.0은 정식 출시용으로 남겨 둔다.** 0.99 다음이 0.101이었고, 점 뒤를 정수로 계속 올린다.
