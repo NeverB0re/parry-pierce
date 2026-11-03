@@ -8,6 +8,7 @@ const SHIP_FRAMES := ["l2", "l1", "m", "r1", "r2"]       # 왼쪽으로 많이 �
 const EXPLOSION_FRAMES := {1: 11, 2: 9, 3: 9}            # 폭발 1(주황 불꽃) / 2(주황 링) / 3(청록 링)
 
 static var _cache := {}
+static var _outlines := {}
 
 
 static func _load(rel: String) -> Texture2D:
@@ -37,6 +38,31 @@ static func damage(bank: float, severe: bool) -> Texture2D:
 	return player_tex("crack_%s_%s" % ["high" if severe else "low", SHIP_FRAMES[i]])
 
 
+## 시인성용 외곽은 시작 시 한 번만 생성한다. 평상·공격은 알파가 같아 공유한다.
+static func outline(bank: float, outer: bool) -> Texture2D:
+	var i := clampi(int(round(bank * 2.0)) + 2, 0, 4)
+	return _outlines["%d_%s" % [i, outer]]
+
+
+static func _warm_outlines() -> void:
+	if not _outlines.is_empty():
+		return
+	for i in 5:
+		var source := ship("b", (i - 2) * 0.5).get_image()
+		for outer in [false, true]:
+			var radius := 4 if outer else 2
+			var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+			for y in 64:
+				for x in 64:
+					if source.get_pixel(x, y).a < 0.5:
+						continue
+					for dy in range(-radius, radius + 1):
+						for dx in range(-radius, radius + 1):
+							if dx * dx + dy * dy <= radius * radius and x + dx >= 0 and x + dx < 64 and y + dy >= 0 and y + dy < 64:
+								image.set_pixel(x + dx, y + dy, Color.WHITE)
+			_outlines["%d_%s" % [i, outer]] = ImageTexture.create_from_image(image)
+
+
 ## 플레이 전에 한 번만 읽어 첫 패리·과열 때 파일 접근을 피한다.
 static func warm_player() -> void:
 	for bank in SHIP_FRAMES:
@@ -50,6 +76,7 @@ static func warm_player() -> void:
 		player_tex("wingman_%d" % i)
 		for strength in 3:
 			flame(strength, i)
+	_warm_outlines()
 
 
 ## 이전 1~5 호출도 새 화염을 사용한다.

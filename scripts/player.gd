@@ -1007,7 +1007,7 @@ func _reticle(c: Vector2, r: float) -> void:
 	for k in 4:                                    # 안쪽 눈금
 		var d := Vector2.from_angle(rot + k * PI * 0.5)
 		draw_line(c + d * (rr + 10.0), c + d * (rr - 10.0), C_RETICLE, 2.5)
-	draw_arc(c, rr, 0.0, TAU, 40, Color(C_RETICLE, 0.35), 1.5)
+	_status_arc(c, rr, 0.0, TAU, 40, Color(C_RETICLE, 0.35), 1.5)
 	draw_line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(1.0, 0.75, 0.7, 0.9), 2.0)
 	draw_line(c + Vector2(0, -9), c + Vector2(0, 9), Color(1.0, 0.75, 0.7, 0.9), 2.0)
 
@@ -1028,7 +1028,7 @@ func _laser(dir: Vector2, reach: float, c: Color) -> void:
 	var tip := dir * reach
 	draw_circle(tip, 5.0, Color(c, 0.9))
 	draw_circle(tip, 3.0, Color(1, 1, 1))
-	draw_arc(tip, 12.0, 0.0, TAU, 16, Color(c, 0.7), 2.0)
+	_status_arc(tip, 12.0, 0.0, TAU, 16, Color(c, 0.7), 2.0)
 
 
 ## 기체 스프라이트 (64×64, 기수가 위쪽이라 +x 기준 각도에서 90도 더 돌린다)
@@ -1036,15 +1036,30 @@ const SHIP_SIZE := 72.0           # 64px 셀을 월드 72단위로. 판정은 �
 const NOZZLE_BACK := SHIP_SIZE * 17.0 / 64.0
 
 
+func _status_arc(center: Vector2, radius: float, start: float, end: float, points: int, color: Color, width: float) -> void:
+	var zoom := maxf(0.1, absf(get_global_transform_with_canvas().get_scale().x))
+	var stroke := maxf(width, 1.4 / zoom)
+	draw_arc(center, radius, start, end, points, Color(0.01, 0.02, 0.04, color.a), stroke + 3.0 / zoom)
+	draw_arc(center, radius, start, end, points, color, stroke)
+
+
 func _effect(name: String, at: Vector2, size: Vector2, tint := Color.WHITE, angle := 0.0) -> void:
 	draw_set_transform(at, angle)
+	if name in ["parry", "charge", "aura", "hook"]:
+		var edge := 1.2 / maxf(0.1, absf(get_global_transform_with_canvas().get_scale().x))
+		for offset in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			draw_texture_rect(Sprites.player_tex(name), Rect2(-size * 0.5 + offset * edge, size), false, Color(0.01, 0.02, 0.04, tint.a))
 	draw_texture_rect(Sprites.player_tex(name), Rect2(-size * 0.5, size), false, tint)
 	draw_set_transform(Vector2.ZERO)
 
 
-func _draw_rocket(off: Vector2, ang: float, tint: Color) -> void:
+func _draw_rocket(off: Vector2, ang: float, tint: Color, edged := true) -> void:
 	var tex := Sprites.ship(_ship_col, bank)
 	draw_set_transform(off, ang + PI * 0.5)
+	if edged:
+		var rect := Rect2(-Vector2.ONE * SHIP_SIZE * 0.5, Vector2.ONE * SHIP_SIZE)
+		draw_texture_rect(Sprites.outline(bank, true), rect, false, Color(0.015, 0.025, 0.045, tint.a * 0.95))
+		draw_texture_rect(Sprites.outline(bank, false), rect, false, Color(0.92, 0.98, 1.0, tint.a * 0.9))
 	draw_texture_rect(tex, Rect2(Vector2(-SHIP_SIZE, -SHIP_SIZE) * 0.5, Vector2(SHIP_SIZE, SHIP_SIZE)), false, tint)
 	draw_set_transform(Vector2.ZERO, 0.0)
 
@@ -1122,7 +1137,7 @@ func _draw_heat_ring() -> void:
 	if heat_break > 0.0:                       # 셀이 깨졌다: 빈 칸들이 붉게 깜빡인다
 		var on := fmod(heat_break * 8.0, 1.0) > 0.4
 		for k in hmax:
-			draw_arc(Vector2.ZERO, HEAT_RING_R, -PI * 0.5 + k * seg + 0.14, -PI * 0.5 + (k + 1) * seg - 0.14, 12,
+			_status_arc(Vector2.ZERO, HEAT_RING_R, -PI * 0.5 + k * seg + 0.14, -PI * 0.5 + (k + 1) * seg - 0.14, 12,
 				Color(1.0, 0.2, 0.12, (0.9 if on else 0.3) * a), 5.0)
 		return
 	for k in hmax:
@@ -1130,11 +1145,11 @@ func _draw_heat_ring() -> void:
 		var a1 := -PI * 0.5 + (k + 1) * seg - 0.14
 		if k < heat_cells:                     # 차오른 과열 칸
 			var c := full.lerp(Color.WHITE, heat_flash if k == heat_flash_k else 0.0)
-			draw_arc(Vector2.ZERO, HEAT_RING_R, a0, a1, 12, Color(c, 0.9 * a), 5.0)
+			_status_arc(Vector2.ZERO, HEAT_RING_R, a0, a1, 12, Color(c, 0.9 * a), 5.0)
 		else:                                  # 빈 칸: 어두운 자리만 (방금 빠졌으면 하얗게 사라진다)
-			draw_arc(Vector2.ZERO, HEAT_RING_R, a0, a1, 12, Color(0.3, 0.16, 0.1, 0.55 * a), 3.0)
+			_status_arc(Vector2.ZERO, HEAT_RING_R, a0, a1, 12, Color(0.3, 0.16, 0.1, 0.55 * a), 3.0)
 			if k == heat_flash_k and heat_flash > 0.0:
-				draw_arc(Vector2.ZERO, HEAT_RING_R + 6.0 * (1.0 - heat_flash), a0, a1, 12, Color(1, 1, 1, heat_flash * a), 5.0)
+				_status_arc(Vector2.ZERO, HEAT_RING_R + 6.0 * (1.0 - heat_flash), a0, a1, 12, Color(1, 1, 1, heat_flash * a), 5.0)
 
 
 func _immune_left() -> float:
@@ -1168,7 +1183,7 @@ func _draw() -> void:
 	if evade:
 		for k in [3, 6, 9, 12]:
 			if k < trail.size():
-				_draw_rocket(trail[k] - position, facing, Color(C_EVADE, 0.28 - k * 0.018))
+				_draw_rocket(trail[k] - position, facing, Color(C_EVADE, 0.28 - k * 0.018), false)
 
 	# 퍼펙트 회피 버프(동조): 다음 공격이 강화됐음을 알리는 청백 오라. 패리 불가 공격을 피해 얻은 강한 버프(완전 동조, 4배)와
 	# 리버스 드라이브 중에는 기체 뒤로 금빛 꼬리가 길게 늘어진다
@@ -1220,7 +1235,7 @@ func _draw() -> void:
 		var sa := 1.0 if left > 0.3 or int(Time.get_ticks_msec() / 60) % 2 == 0 else 0.35
 		HexShield.draw(self, Vector2.ZERO, 44.0, sa, Time.get_ticks_msec() * 0.001)
 	elif small_guard > 0.0 and not frozen:          # 돌진 직후: 잔탄만 막아 주는 옅은 실드
-		HexShield.draw(self, Vector2.ZERO, 40.0, 0.4, Time.get_ticks_msec() * 0.001)
+		HexShield.draw(self, Vector2.ZERO, 40.0, 0.4, Time.get_ticks_msec() * 0.001, false)
 	if attack:
 		_effect("parry", Vector2.ZERO, Vector2.ONE * 80.0, Color(C_ATTACK, 0.8))
 
@@ -1236,7 +1251,7 @@ func _draw() -> void:
 		var total := stats.aim_time_perfect if aim_perfect else stats.aim_time
 		var c := Color(0.5, 1.0, 0.88, 0.95) if aim_boost else Color(0.75, 0.92, 1.0, 0.95)   # 돌진패리: 청록
 		_effect("parry", Vector2.ZERO, Vector2.ONE * 76.0, Color(c, 0.5))
-		draw_arc(Vector2.ZERO, 46.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(aim_left / total, 0.0, 1.0), 40, c, 4.0)
+		_status_arc(Vector2.ZERO, 46.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(aim_left / total, 0.0, 1.0), 40, c, 4.0)
 		_laser(aim, parry_dash_reach(), c)
 	elif is_hovering_charge():
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.03)
@@ -1251,8 +1266,8 @@ func _draw() -> void:
 	# 돌진 쿨다운: 플레이어 주변 얇은 링이 차오른다 (다 차면 다시 돌진)
 	if dash_cd > 0.0 and dash_t <= 0.0:
 		var ca := 1.0 if charging or pending_kind != "" else 0.7   # 누르고 기다리는 중이면 또렷하게
-		draw_arc(Vector2.ZERO, 54.0, 0.0, TAU, 48, Color(C_EVADE, 0.15), 3.0)      # 실드·패리 자세 바깥 (차지 쿨다운 막대와 겹치지 않게)
-		draw_arc(Vector2.ZERO, 54.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - dash_cd / stats.dash_cooldown), 48, Color(C_EVADE, ca), 3.0)
+		_status_arc(Vector2.ZERO, 54.0, 0.0, TAU, 48, Color(C_EVADE, 0.15), 3.0)      # 실드·패리 자세 바깥 (차지 쿨다운 막대와 겹치지 않게)
+		_status_arc(Vector2.ZERO, 54.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - dash_cd / stats.dash_cooldown), 48, Color(C_EVADE, ca), 3.0)
 
 	# 잔탄 체력 링: 3칸. 잔탄에 맞으면 깎인 모습이 보이고, 식어서 다 차면 잠시 뒤 사라진다
 	if heat_vis > 0.0:

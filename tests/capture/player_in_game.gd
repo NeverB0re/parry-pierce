@@ -4,10 +4,14 @@ const Loc := preload("res://scripts/loc.gd")
 var main
 var ticks := 0
 var idx := -1
+var tag := "player-v0131"
 const SCENES := ["combat", "map", "cores", "tutorial"]
 
 
 func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out-tag="):
+			tag = arg.trim_prefix("--out-tag=")
 	Loc.persist = false
 	Loc.lang = "en" if OS.get_cmdline_user_args().has("--en") else "ko"
 	main = load("res://main.tscn").instantiate()
@@ -75,5 +79,5 @@ func _setup(scene: String) -> void:
 func _capture(scene: String) -> void:
 	await RenderingServer.frame_post_draw
 	var suffix := "-en" if OS.get_cmdline_user_args().has("--en") else ""
-	var err := root.get_texture().get_image().save_png("res://docs/art/player-v0131-%s%s.png" % [scene, suffix])
+	var err := root.get_texture().get_image().save_png("res://docs/art/%s-%s%s.png" % [tag, scene, suffix])
 	print("GAME CAPTURE ", scene, " ", err)

@@ -14,6 +14,11 @@ func _initialize() -> void:
 		_check(idle.get_size() == Vector2i(64, 64) and attack.get_size() == idle.get_size(), "64px cell")
 		_check(idle.get_used_rect() == attack.get_used_rect(), "state bounds")
 		_check(idle.get_used_rect().position.y == 12 and idle.get_used_rect().size.y == 40, "bank alignment")
+		var inner := Sprites.outline(bank, false).get_image()
+		var outer := Sprites.outline(bank, true).get_image()
+		_check(inner.get_size() == Vector2i(64, 64), "outline cell")
+		_check(inner.get_used_rect().encloses(idle.get_used_rect()), "inner outline covers ship")
+		_check(outer.get_used_rect().encloses(inner.get_used_rect()), "outer outline covers inner")
 		var diff := 0
 		for y in 64:
 			for x in 64:
@@ -49,7 +54,7 @@ func _initialize() -> void:
 		_check(image.get_size() == Vector2i(24, 24), "wingman cell")
 		_check(image.get_used_rect().size != Vector2i.ZERO, "wingman visible")
 	if OS.get_cmdline_user_args().has("--packaged"):
-		_check(ProjectSettings.get_setting("application/config/version", "") == "0.131", "package project settings")
+		_check(ProjectSettings.get_setting("application/config/version", "") == "0.132", "package project settings")
 		_check(ProjectSettings.get_setting("application/config/name", "") == "Parry Pierce (prototype)", "package save name")
 		var scene: PackedScene = load("res://main.tscn")
 		var game := scene.instantiate()
