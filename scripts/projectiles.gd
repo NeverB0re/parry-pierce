@@ -2,7 +2,7 @@ extends RefCounted
 ## 탄 시스템: 탄을 딕셔너리 대신 배열 묶음(위치·속도·수명·나이·중력·종류·주인)으로 들고 한꺼번에 움직이고 그린다.
 ## 탄 하나 = 같은 인덱스의 값들. 지울 때도 순서를 지킨다(먼저 쏜 탄이 먼저 판정된다).
 ## 주탄과 잔탄은 색·모양·크기를 모두 다르게 해서 한눈에 구별한다:
-##  - 주탄(BOLT·LAVA·HOMING): 크고 둥근 금색 + 흰 심 + 금빛 번짐. 패리하면 리버스 드라이브 (금색 = 보상이 있는 패리)
+##  - 주탄(BOLT·LAVA): 둥근 금색과 밝은 심. HOMING은 붉은 주황 외곽의 A 물방울 탄두. 패리하면 리버스 드라이브 (금색 = 보상이 있는 패리)
 ##  - 잔탄(SMALL): 작고 뾰족한 주황빛(붉은 기가 도는 노랑) 별, 번짐 없음, 짧게 깜빡임. 맞으면 아프지만 패리해도 흡수될 뿐 (조준 없음).
 ##    패리할 수 있으니 금색 계열이지만, 붉은 기와 별 모양으로 둥근 금색 주탄과 구별한다
 ## 반사 코어·반격 코어로 되돌린 탄은 플레이어 것(mine)이 되어 청백색으로 바뀌고, 표적에 닿으면 피해를 준다.
@@ -29,9 +29,7 @@ const KILL_X := 1250.0                # 이 밖으로 나가면 사라진다 (�
 const KILL_FLOOR := -6.0
 const KILL_TOP := -3100.0
 const C_BOLT := Color(1.0, 0.88, 0.35)
-const C_LAVA := Color(1.0, 0.35, 0.12)
 const C_MINE := Color(0.7, 0.95, 1.0)  # 반사된(플레이어) 탄
-const C_RETURN := Color(0.4, 0.75, 1.0)   # 되돌린 대구경 포탄 (플레이어 색, 푸르게)
 const C_HOMING := Color(1.0, 0.3, 0.12)  # 유도탄: 금색 몸에 붉은 불길 (쫓아오는 위험한 주탄)
 const C_SMALL := Color(1.0, 0.58, 0.12)  # 잔탄: 붉은 기가 도는 노랑(주황) — 패리 가능 = 금색 계열, 주탄 금색보다 붉게
 
@@ -47,8 +45,10 @@ var grp := PackedInt32Array()         # 묶음 번호 (0 = 없음). 묶음의 �
 var orb := PackedFloat64Array()       # 묶음 안의 각도
 var orb_r := PackedFloat64Array()
 var steer := PackedFloat64Array()     # 유도탄 선회력 (0 = 기본 HOMING_TURN, 그 밖 = 이 값으로 앞쪽 목표만 쫓는다)
+var wake_dir := PackedVector2Array()  # 그림 전용 지연 방향. 조향 꼬리만 휘며 이동·판정에는 쓰지 않는다.
 static var _next_grp := 1
 static var _textures: Array[Texture2D] = []
+const DRAW_SIZES := [Vector2(44, 44), Vector2(44, 44), Vector2(26.6667, 26.6667), Vector2(76.8, 76.8), Vector2(96, 96)]
 
 func size() -> int:
 	return pos.size()
@@ -71,6 +71,7 @@ func clear() -> void:
 	orb.clear()
 	orb_r.clear()
 	steer.clear()
+	wake_dir.clear()
 
 
 func spawn(p: Vector2, v: Vector2, lf: float, a := 0.0, g := 0.0, k := Kind.BOLT, group := 0, orbit_a := 0.0, orbit_r := 0.0, turn := 0.0) -> void:
@@ -86,6 +87,7 @@ func spawn(p: Vector2, v: Vector2, lf: float, a := 0.0, g := 0.0, k := Kind.BOLT
 	orb.append(orbit_a)
 	orb_r.append(orbit_r)
 	steer.append(turn)
+	wake_dir.append(v.normalized())
 
 
 ## 새 묶음 번호 (대구경 포탄 + 호위탄)
@@ -107,6 +109,7 @@ func remove(i: int) -> void:
 	orb.remove_at(i)
 	orb_r.remove_at(i)
 	steer.remove_at(i)
+	wake_dir.remove_at(i)
 
 
 func is_lava(i: int) -> bool:
@@ -158,6 +161,7 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 		orb[w] = orb[i]
 		orb_r[w] = orb_r[i]
 		steer[w] = steer[i]
+		wake_dir[w] = wake_dir[i].slerp(v.normalized(), 1.0 - exp(-dt * 8.0)) if kind[i] == Kind.HOMING else wake_dir[i]
 		w += 1
 	if w < pos.size():
 		pos.resize(w)
@@ -172,6 +176,7 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 		orb.resize(w)
 		orb_r.resize(w)
 		steer.resize(w)
+		wake_dir.resize(w)
 	_follow_groups()
 	return popped
 
@@ -232,6 +237,7 @@ func reflect_one(i: int, target: Vector2) -> void:
 	grp[i] = 0
 	mine[i] = 1
 	vel[i] = (target - pos[i]).normalized() * REFLECT_SPEED
+	wake_dir[i] = vel[i].normalized()         # 반사 직후 꼬리가 이전 방향으로 길게 꺾이지 않게
 	grav[i] = 0.0
 	age[i] = WARMUP
 	life[i] = 4.0
@@ -270,81 +276,77 @@ func take_hits(boss) -> Array[Dictionary]:
 	return out
 
 
-## 꼬리는 한꺼번에, 몸은 텍스처 한 장으로 (금빛 번짐 + 금색 몸 + 흰 심). 유도탄은 도는 고리, 반사된 탄은 청백색
-func draw(ci: CanvasItem) -> void:
-	if pos.is_empty():
-		return
-	if _textures.is_empty():
-		for i in 10: _textures.append(CombatArt.tex(CombatArt.NAMES[i]))
-	var tails := PackedVector2Array()
-	var lava_tails := PackedVector2Array()
-	var mine_tails := PackedVector2Array()
-	var small_tails := PackedVector2Array()
-	var homing_tails := PackedVector2Array()
-	for i in pos.size():
-		var p := pos[i]
-		var tail := p - vel[i].normalized() * (26.0 if kind[i] == Kind.SMALL else (90.0 if kind[i] == Kind.SHELL else 50.0))
-		if mine[i] == 1:
-			mine_tails.append_array(PackedVector2Array([p, tail]))
-		elif kind[i] == Kind.SMALL:
-			small_tails.append_array(PackedVector2Array([p, tail]))
-		elif kind[i] == Kind.HOMING:
-			homing_tails.append_array(PackedVector2Array([p, tail]))
-		elif kind[i] == Kind.LAVA:
-			lava_tails.append_array(PackedVector2Array([p, tail]))
-		else:
-			tails.append_array(PackedVector2Array([p, tail]))
-	if not tails.is_empty():
-		ci.draw_multiline(tails, Color(C_BOLT, 0.35), 10.0)
-	if not homing_tails.is_empty():
-		ci.draw_multiline(homing_tails, Color(C_HOMING, 0.5), 14.0)
-	if not lava_tails.is_empty():
-		ci.draw_multiline(lava_tails, Color(C_LAVA, 0.35), 10.0)
-	if not mine_tails.is_empty():
-		ci.draw_multiline(mine_tails, Color(C_MINE, 0.5), 8.0)
-	if not small_tails.is_empty():
-		ci.draw_multiline(small_tails, Color(C_SMALL, 0.4), 4.0)
-	var blink := 0.82 + 0.18 * float(int(Time.get_ticks_msec() / 70) % 2)
-	var spin := Time.get_ticks_msec() * 0.006
-	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
+## 꼬리는 한 메시로 모아 끝을 가늘고 옅게 한다. 유도탄만 지연 방향을 따라 짧게 휜다.
+func _draw_tails(ci: CanvasItem) -> void:
+	var points := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	indices.resize(pos.size() * 9)
+	var index_at := 0
 	for i in pos.size():
 		var k := kind[i]
-		var half: Vector2 = Vector2.ONE * float(RADII[k]) * 1.14
-		var mod := Color.WHITE
+		var d := vel[i].normalized()
+		if d == Vector2.ZERO: continue
+		var r: float = RADII[k]
+		var p0 := pos[i] - d * r * 0.65
+		var n := Vector2(-d.y, d.x) * r * (0.18 if k == Kind.SMALL else 0.28)
+		var color := C_MINE if mine[i] == 1 else (C_SMALL if k == Kind.SMALL else (C_HOMING if k == Kind.HOMING else C_BOLT))
+		color.a = 0.18 if k == Kind.SMALL else (0.32 if k == Kind.HOMING else 0.24)
+		var base := points.size()
+		points.append(p0 + n)
+		points.append(p0 - n)
+		colors.append(color)
+		colors.append(color)
+		if k == Kind.HOMING:
+			var lag := wake_dir[i] if wake_dir[i] != Vector2.ZERO else d
+			var p2 := p0 - lag * r * 3.0
+			var control := p0 - d * r * 1.8
+			var mid := p0 * 0.25 + control * 0.5 + p2 * 0.25
+			var mn := Vector2(-(p2 - p0).y, (p2 - p0).x).normalized() * n.length() * 0.45
+			points.append(mid + mn)
+			points.append(mid - mn)
+			points.append(p2)
+			colors.append(Color(color, color.a * 0.4))
+			colors.append(Color(color, color.a * 0.4))
+			colors.append(Color(color, 0.0))
+			indices[index_at] = base
+			indices[index_at + 1] = base + 1
+			indices[index_at + 2] = base + 2
+			indices[index_at + 3] = base + 1
+			indices[index_at + 4] = base + 3
+			indices[index_at + 5] = base + 2
+			indices[index_at + 6] = base + 2
+			indices[index_at + 7] = base + 3
+			indices[index_at + 8] = base + 4
+			index_at += 9
+		else:
+			points.append(p0 - d * r * (1.0 if k == Kind.SMALL else 2.0))
+			colors.append(Color(color, 0.0))
+			indices[index_at] = base
+			indices[index_at + 1] = base + 1
+			indices[index_at + 2] = base + 2
+			index_at += 3
+	if not points.is_empty():
+		indices.resize(index_at)
+		RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), indices, points, colors)
+
+
+## 잔탄 < 주탄 < 유도탄 < 패리 가능한 대구경탄. 배경 기믹 미사일은 보스 전용으로 별도 제작한다.
+func draw(ci: CanvasItem) -> void:
+	if pos.is_empty(): return
+	if _textures.is_empty():
+		for friendly in 2:
+			for k in 5: _textures.append(CombatArt.projectile(k, friendly == 1))
+	_draw_tails(ci)
+	var blink := 0.82 + 0.18 * float(int(Time.get_ticks_msec() / 70) % 2)
+	for i in pos.size():
+		var k := kind[i]
+		if k != Kind.SMALL and mine[i] == 0 and life[i] < END_BLINK and fmod(life[i] * END_BLINK_HZ, 1.0) < 0.45:
+			continue
 		var tex: Texture2D = _textures[k + (5 if mine[i] == 1 else 0)]
-		if k == Kind.SMALL:
-			half = Vector2.ONE * RADII[k] * 2.1
-			if mine[i] == 0:
-				mod = Color(1, 1, 1, blink)
-			ci.draw_texture_rect(tex, Rect2(pos[i] - half, half * 2.0), false, mod)
-			continue
-		if mine[i] == 0 and life[i] < END_BLINK and fmod(life[i] * END_BLINK_HZ, 1.0) < 0.45:   # 곧 사라진다: 직전에 빠르게 점멸
-			continue
-		var hot: bool = k == Kind.HOMING and mine[i] == 0
-		var fade := 1.0
-		if k == Kind.HOMING: half = Vector2.ONE * RADII[k] * 1.6
-		if k == Kind.SHELL and mine[i] == 1:        # 되돌린 대구경 포탄: 플레이어 색(푸른빛)으로 크고 무겁게
-			ci.draw_circle(pos[i], RADII[k] * 3.0 + 10.0 * pulse, Color(C_RETURN, 0.12))
-			ci.draw_circle(pos[i], RADII[k] * 2.0 + 6.0 * pulse, Color(C_RETURN, 0.22))
-			ci.draw_arc(pos[i], RADII[k] + 12.0 + 5.0 * pulse, 0.0, TAU, 28, Color(0.85, 0.97, 1.0, 0.9), 4.0)
-			for j in 6:
-				var a0 := spin * 0.9 + j * TAU / 6.0
-				ci.draw_arc(pos[i], RADII[k] + 26.0, a0, a0 + 0.5, 6, Color(C_RETURN, 0.8), 5.0)
-			ci.draw_texture_rect(tex, Rect2(pos[i] - half, half * 2.0), false)
-			continue
-		if k == Kind.SHELL and mine[i] == 0:        # 대구경 포탄: 크고 무겁게 — 번지는 열기, 맥동하는 금빛 고리 둘, 도는 날
-			ci.draw_circle(pos[i], RADII[k] * 3.0 + 10.0 * pulse, Color(1.0, 0.6, 0.2, 0.08))
-			ci.draw_circle(pos[i], RADII[k] * 2.0 + 6.0 * pulse, Color(C_BOLT, 0.16))
-			ci.draw_arc(pos[i], RADII[k] + 12.0 + 5.0 * pulse, 0.0, TAU, 28, Color(1.0, 0.95, 0.7, 0.85), 4.0)
-			for j in 6:
-				var a0 := -spin * 0.6 + j * TAU / 6.0
-				ci.draw_arc(pos[i], RADII[k] + 26.0, a0, a0 + 0.5, 6, Color(1.0, 0.8, 0.4, 0.7), 5.0)
-		ci.draw_texture_rect(tex, Rect2(pos[i] - half, half * 2.0), false, mod)
-		if k == Kind.HOMING:                      # 유도탄: 바깥에서 도는 끊긴 고리 (쫓아온다는 모양 단서). 적 것은 붉게 맥동한다
-			var rr: float = RADII[k] + 9.0
-			if hot:
-				ci.draw_arc(pos[i], rr + 7.0 + 4.0 * pulse, 0.0, TAU, 20, Color(C_HOMING, 0.4 * fade), 2.0)
-			var segs := 4 if hot else 3
-			for j in segs:
-				var a0 := spin * (1.6 if hot else 1.0) + j * TAU / float(segs)
-				ci.draw_arc(pos[i], rr, a0, a0 + (1.0 if hot else 1.3), 8, Color(C_MINE, 0.9) if mine[i] == 1 else Color(1.0, 0.45, 0.2, 0.95 * fade), 4.0 if hot else 3.0)
+		var mod := Color(1, 1, 1, blink) if k == Kind.SMALL and mine[i] == 0 else Color.WHITE
+		var sz: Vector2 = DRAW_SIZES[k]
+		if k == Kind.HOMING:
+			CombatArt.stamp_texture(ci, tex, pos[i], sz, mod, vel[i].angle())
+		else:
+			ci.draw_texture_rect(tex, Rect2(pos[i] - sz * 0.5, sz), false, mod)

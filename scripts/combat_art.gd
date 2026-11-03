@@ -2,6 +2,7 @@ extends RefCounted
 ## 공용 전투 도트. 경로·판정은 호출자가 소유하고 이 클래스는 그림만 만든다.
 const BASE := "res://art/original/combat/"
 const NAMES := ["bolt", "lava", "small", "homing", "shell", "return_bolt", "return_lava", "return_small", "return_homing", "return_shell", "beam", "beam_end", "beam_cross", "warning", "corner", "impact", "deflect", "debris", "smoke", "energy"]
+const PROJECTILE_NAMES := ["bolt", "bolt", "small", "homing_a", "bolt"]
 static var cache := {}
 static var quad_uvs := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
 
@@ -11,9 +12,14 @@ static func tex(name: String) -> Texture2D:
 
 static func warm() -> void:
 	for name in NAMES: tex(name)
+	tex("homing_a")
+	tex("return_homing_a")
 	for name in ["warning_purple", "energy_neutral", "crack_low", "crack_high", "muzzle"]: tex(name)
 	for kind in range(1, 4):
 		for frame in (11 if kind == 1 else 9): explosion(kind, frame)
+
+static func projectile(kind: int, friendly: bool) -> Texture2D:
+	return tex(("return_" if friendly else "") + PROJECTILE_NAMES[kind])
 
 static func explosion(kind: int, frame: int) -> Texture2D:
 	return tex("explosion_%d_%02d" % [kind, clampi(frame, 0, 10 if kind == 1 else 8)])
@@ -32,6 +38,13 @@ static func beam(ci: CanvasItem, a: Vector2, b: Vector2, width: float, opacity :
 
 static func charge(ci: CanvasItem, at: Vector2, strength: float, tint: Color) -> void:
 	stamp(ci, "muzzle", at, Vector2.ONE * (30.0 + 55.0 * strength), Color(tint, strength * 0.85))
+
+## 튜토리얼의 단독 탄도 같은 가늘어지는 꼬리로 표시한다.
+static func tail(ci: CanvasItem, at: Vector2, direction: Vector2, length: float, width: float, color: Color) -> void:
+	var d := direction.normalized()
+	if d == Vector2.ZERO: return
+	var n := Vector2(-d.y, d.x) * width * 0.5
+	ci.draw_polygon(PackedVector2Array([at + n, at - n, at - d * length]), PackedColorArray([color, color, Color(color, 0.0)]))
 
 ## 고리는 기존 분할 수를 보존한 하나의 텍스처 메시로 그린다.
 static func arc(ci: CanvasItem, at: Vector2, radius: float, a0: float, a1: float, count: int, width: float, opacity := 1.0) -> void:

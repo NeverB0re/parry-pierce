@@ -20,3 +20,8 @@ recovery and explosion PNGs. Generated with the built-in image tool, then croppe
 registered, palette-limited and exported with `tools/art/export_combat.gd`.
 Source sheets and exact prompts: `art/source/combat/`. Coverage and verification:
 `docs/ART_combat_v0134.md`. These assets do not derive from Space Rage.
+
+v0.135 adds the approved directional homing A body and its cyan return variant,
+bringing the combat folder to 56 PNGs. Source: `art/source/combat/homing-a-source.png`;
+registration: `tools/art/export_homing_a.gd`; full prompt and checks:
+`docs/PROJECTILES_v0135.md`.

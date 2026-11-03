@@ -1,5 +1,7 @@
 # 전투 이펙트 생성 기록
 
+후속 v0.135: `homing-a-source.png`의 실제 제작 프롬프트와 셀·색 정리 기록은 `docs/PROJECTILES_v0135.md`에 있다. 내장 도구로 v4 A 시안을 참고해 만들었고, 꼬리는 그리지 않은 본체 원본이다.
+
 2026-11-03, 내장 `image_gen` 도구, 모두 `transparent_background=true`.
 참조 이미지 입력 없이 기존 승인 방향을 텍스트로 설명했다. 아래는 실제 생성 프롬프트다.
 최종 런타임 셀은 `../../original/combat/`, 정리는 `../../../tools/art/export_combat.gd`로 재현한다.

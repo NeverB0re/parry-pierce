@@ -3,12 +3,13 @@ extends SceneTree
 const Art := preload("res://scripts/combat_art.gd")
 const Fx := preload("res://scripts/fx.gd")
 const Sprites := preload("res://scripts/sprites.gd")
+const Shots := preload("res://scripts/projectiles.gd")
 var fails := 0
 var checks := 0
 
 func _initialize() -> void:
 	Art.warm()
-	check(Art.cache.size() == 54, "54 runtime textures cached")
+	check(Art.cache.size() == 56, "56 runtime textures cached")
 	for name in Art.cache:
 		var img: Image = Art.tex(name).get_image()
 		check(img.get_used_rect().has_area(), name + " nonempty")
@@ -19,12 +20,12 @@ func _initialize() -> void:
 				if a != 0.0 and a != 1.0: binary = false
 		check(binary, name + " crisp alpha")
 	for i in 5:
-		var enemy := Art.tex(Art.NAMES[i]).get_image()
-		var friendly := Art.tex(Art.NAMES[i + 5]).get_image()
-		var e := enemy.get_pixel(16, 16)
-		var f := friendly.get_pixel(16, 16)
-		check(e.r > 0.9 and e.g > 0.9 and e.b > 0.8, "enemy white core")
-		check(f.r > 0.8 and f.g > 0.9 and f.b > 0.9, "friendly white core")
+		var enemy := Art.projectile(i, false).get_image()
+		var friendly := Art.projectile(i, true).get_image()
+		var e := enemy.get_pixel(22 if i == Shots.Kind.HOMING else 16, 16)
+		var f := friendly.get_pixel(22 if i == Shots.Kind.HOMING else 16, 16)
+		check(e.r > 0.9 and e.g > 0.6 and (i == Shots.Kind.HOMING or e.b > 0.8), "enemy bright core")
+		check(f.r > (0.4 if i == Shots.Kind.HOMING else 0.8) and f.g > 0.9 and f.b > 0.9, "friendly bright core")
 		var gold := 0
 		var cyan := 0
 		for y in 32:
@@ -36,6 +37,33 @@ func _initialize() -> void:
 		check(gold > 10 and cyan > 10, "hostility palette " + str(i))
 	var small := Art.tex("small").get_image()
 	check(small.get_pixel(8, 8).a == 0 and small.get_pixel(23, 23).a == 0, "four-point star diagonal gaps")
+	var widths: Array[float] = []
+	for k in [Shots.Kind.SMALL, Shots.Kind.BOLT, Shots.Kind.HOMING, Shots.Kind.SHELL]:
+		var img := Art.projectile(k, false).get_image()
+		widths.append(img.get_used_rect().size.x / 32.0 * Shots.DRAW_SIZES[k].x)
+	check(widths[1] > widths[0] * 1.8 and widths[2] > widths[1] and widths[3] > widths[2], "visible size hierarchy")
+	check(Art.projectile(Shots.Kind.BOLT, false) == Art.projectile(Shots.Kind.LAVA, false), "one main projectile family")
+	var a := Art.tex("homing_a").get_image()
+	var b := Art.tex("return_homing_a").get_image()
+	check(a.get_used_rect().size == Vector2i(28, 20), "directional homing proportions")
+	var same_alpha := true
+	for y in 32:
+		for x in 32:
+			if a.get_pixel(x, y).a != b.get_pixel(x, y).a: same_alpha = false
+	check(same_alpha, "return homing silhouette")
+	var shots := Shots.new()
+	shots.spawn(Vector2(0, -500), Vector2.RIGHT * 200, 4, 0.5, 0, Shots.Kind.HOMING)
+	shots.spawn(Vector2(100, -500), Vector2.RIGHT * 200, 0.01)
+	shots.step(0.02, Vector2(0, -1000), Vector2(0, -900))
+	check(shots.size() == 1 and shots.wake_dir.size() == 1, "wake compaction")
+	check(absf(shots.wake_dir[0].angle()) < absf(shots.vel[0].angle()), "visual wake lags actual turn")
+	shots.reflect_one(0, Vector2(-100, -500))
+	check(shots.wake_dir[0].is_equal_approx(shots.vel[0].normalized()), "reflection wake reset")
+	shots.remove(0)
+	check(shots.wake_dir.is_empty(), "wake removal")
+	shots.spawn(Vector2.ZERO, Vector2.RIGHT, 4)
+	shots.clear()
+	check(shots.wake_dir.is_empty(), "wake clear")
 	for kind in range(1, 4):
 		var count := 11 if kind == 1 else 9
 		check(Sprites.explosion_frames(kind) == count, "animation frame count")

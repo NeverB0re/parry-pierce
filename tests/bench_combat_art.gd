@@ -6,11 +6,13 @@ var sample: Node2D
 var fx: Node2D
 var scripts: Array[GDScript] = []
 var use_baseline := false
+var baseline_version := "v0133"
 
 func _initialize() -> void:
 	Engine.max_fps = 0
-	use_baseline = OS.get_cmdline_user_args().has("--baseline")
-	var path := "res://logs/projectiles_v0133.gd" if use_baseline else "res://scripts/projectiles.gd"
+	use_baseline = OS.get_cmdline_user_args().has("--baseline") or OS.get_cmdline_user_args().has("--baseline-v0134")
+	if OS.get_cmdline_user_args().has("--baseline-v0134"): baseline_version = "v0134"
+	var path := "res://logs/projectiles_" + baseline_version + ".gd" if use_baseline else "res://scripts/projectiles.gd"
 	var shots = load(path).new()
 	for i in 2500:
 		shots.spawn(Vector2((i % 50) * 44, (i / 50) * 44), Vector2.DOWN * 300, 8, 0.3, 0.0, 2 if i % 40 != 0 else 0)
@@ -21,7 +23,7 @@ func _initialize() -> void:
 	sample = script.new()
 	sample.shots = shots
 	root.add_child(sample)
-	path = "res://logs/fx_v0133.gd" if use_baseline else "res://scripts/fx.gd"
+	path = "res://logs/fx_" + baseline_version + ".gd" if use_baseline else "res://scripts/fx.gd"
 	script = GDScript.new()
 	script.source_code = 'extends "%s"\nvar samples: Array[int] = []\nfunc _draw() -> void:\n\tvar start := Time.get_ticks_usec()\n\tsuper._draw()\n\tsamples.append(Time.get_ticks_usec() - start)\n' % path
 	assert(script.reload() == OK)
@@ -41,6 +43,6 @@ func _process(_dt: float) -> bool:
 		fx.samples.clear()
 	if ticks == 90:
 		for item in [sample, fx]: item.samples.sort()
-		print("COMBAT CPU ", "v0133" if use_baseline else "v0134", " shots2500 median_us=", sample.samples[40], " p95_us=", sample.samples[76], " parts900_sprites12 median_us=", fx.samples[40], " p95_us=", fx.samples[76])
+		print("COMBAT CPU ", baseline_version if use_baseline else "v0135", " shots2500 median_us=", sample.samples[40], " p95_us=", sample.samples[76], " parts900_sprites12 median_us=", fx.samples[40], " p95_us=", fx.samples[76])
 		quit()
 	return false
