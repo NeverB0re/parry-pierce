@@ -1,0 +1,571 @@
+{
+	"alpha": "binary",
+	"core_world_extent": 400,
+	"parts": {
+		"barrel": {
+			"cell": [
+				144,
+				64
+			],
+			"pivot": [
+				72.0,
+				32.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				130,
+				50
+			]
+		},
+		"bridge": {
+			"cell": [
+				256,
+				112
+			],
+			"pivot": [
+				128.0,
+				56.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				242,
+				98
+			]
+		},
+		"conduit": {
+			"cell": [
+				32,
+				192
+			],
+			"pivot": [
+				16.0,
+				96.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				18,
+				178
+			]
+		},
+		"core_armor_0": {
+			"cell": [
+				192,
+				192
+			],
+			"pivot": [
+				96.0,
+				96.0
+			],
+			"registration_reference": "core_plate",
+			"used": [
+				119,
+				74,
+				40,
+				44
+			]
+		},
+		"core_armor_1": {
+			"cell": [
+				192,
+				192
+			],
+			"pivot": [
+				96.0,
+				96.0
+			],
+			"registration_reference": "core_plate",
+			"used": [
+				107,
+				107,
+				49,
+				49
+			]
+		},
+		"core_armor_2": {
+			"cell": [
+				192,
+				192
+			],
+			"pivot": [
+				96.0,
+				96.0
+			],
+			"registration_reference": "core_plate",
+			"used": [
+				74,
+				119,
+				44,
+				40
+			]
+		},
+		"core_armor_3": {
+			"cell": [
+				192,
+				192
+			],
+			"pivot": [
+				96.0,
+				96.0
+			],
+			"registration_reference": "core_plate",
+			"used": [
+				36,
+				107,
+				49,
+				49
+			]
+		},
+		"core_armor_4": {
+			"cell": [
+				192,
+				192
+			],
+			"pivot": [
+				96.0,
+				96.0
+			],
+			"registration_reference": "core_plate",
+			"used": [
+				33,
+				74,
+				40,
+				44
+			]
+		},
+		"core_armor_5": {
+			"cell": [
+				192,
+				192
+			],
+			"pivot": [
+				96.0,
+				96.0
+			],
+			"registration_reference": "core_plate",
+			"used": [
+				36,
+				36,
+				49,
+				49
+			]
+		},
+		"core_armor_6": {
+			"cell": [
+				192,
+				192
+			],
+			"pivot": [
+				96.0,
+				96.0
+			],
+			"registration_reference": "core_plate",
+			"used": [
+				74,
+				33,
+				44,
+				40
+			]
+		},
+		"core_armor_7": {
+			"cell": [
+				192,
+				192
+			],
+			"pivot": [
+				96.0,
+				96.0
+			],
+			"registration_reference": "core_plate",
+			"used": [
+				107,
+				36,
+				49,
+				49
+			]
+		},
+		"core_housing": {
+			"cell": [
+				192,
+				192
+			],
+			"pivot": [
+				96.0,
+				96.0
+			],
+			"registration_reference": "core_plate",
+			"used": [
+				7,
+				7,
+				178,
+				178
+			]
+		},
+		"core_plate": {
+			"cell": [
+				192,
+				192
+			],
+			"pivot": [
+				96.0,
+				96.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				178,
+				178
+			]
+		},
+		"crystal": {
+			"cell": [
+				96,
+				96
+			],
+			"pivot": [
+				48.0,
+				48.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				82,
+				82
+			]
+		},
+		"frame": {
+			"cell": [
+				176,
+				144
+			],
+			"pivot": [
+				88.0,
+				72.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				162,
+				130
+			]
+		},
+		"grille": {
+			"cell": [
+				128,
+				144
+			],
+			"pivot": [
+				64.0,
+				72.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				114,
+				130
+			]
+		},
+		"hatch": {
+			"cell": [
+				80,
+				32
+			],
+			"pivot": [
+				40.0,
+				16.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				66,
+				18
+			]
+		},
+		"piston": {
+			"cell": [
+				128,
+				48
+			],
+			"pivot": [
+				64.0,
+				24.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				114,
+				34
+			]
+		},
+		"pod": {
+			"cell": [
+				96,
+				112
+			],
+			"pivot": [
+				48.0,
+				56.0
+			],
+			"registration_reference": "",
+			"used": [
+				11,
+				11,
+				74,
+				90
+			]
+		},
+		"pod_broken": {
+			"cell": [
+				96,
+				112
+			],
+			"pivot": [
+				48.0,
+				56.0
+			],
+			"registration_reference": "pod",
+			"used": [
+				11,
+				15,
+				74,
+				86
+			]
+		},
+		"pod_damaged": {
+			"cell": [
+				96,
+				112
+			],
+			"pivot": [
+				48.0,
+				56.0
+			],
+			"registration_reference": "pod",
+			"used": [
+				11,
+				11,
+				74,
+				90
+			]
+		},
+		"rear_tower": {
+			"cell": [
+				96,
+				256
+			],
+			"pivot": [
+				48.0,
+				128.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				82,
+				242
+			]
+		},
+		"shutter": {
+			"cell": [
+				80,
+				128
+			],
+			"pivot": [
+				40.0,
+				64.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				66,
+				114
+			]
+		},
+		"shutter_broken": {
+			"cell": [
+				80,
+				128
+			],
+			"pivot": [
+				40.0,
+				64.0
+			],
+			"registration_reference": "shutter",
+			"used": [
+				7,
+				7,
+				66,
+				114
+			]
+		},
+		"stack": {
+			"cell": [
+				48,
+				192
+			],
+			"pivot": [
+				24.0,
+				96.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				34,
+				178
+			]
+		},
+		"tier_lower": {
+			"cell": [
+				512,
+				192
+			],
+			"pivot": [
+				256.0,
+				96.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				498,
+				178
+			]
+		},
+		"tier_middle": {
+			"cell": [
+				448,
+				208
+			],
+			"pivot": [
+				224.0,
+				104.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				434,
+				194
+			]
+		},
+		"tier_upper": {
+			"cell": [
+				384,
+				208
+			],
+			"pivot": [
+				192.0,
+				104.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				370,
+				194
+			]
+		},
+		"track_frame": {
+			"cell": [
+				320,
+				128
+			],
+			"pivot": [
+				160.0,
+				64.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				306,
+				114
+			]
+		},
+		"turret": {
+			"cell": [
+				96,
+				96
+			],
+			"pivot": [
+				48.0,
+				48.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				82,
+				82
+			]
+		},
+		"turret_broken": {
+			"cell": [
+				96,
+				96
+			],
+			"pivot": [
+				48.0,
+				48.0
+			],
+			"registration_reference": "turret",
+			"used": [
+				15,
+				39,
+				66,
+				42
+			]
+		},
+		"turret_damaged": {
+			"cell": [
+				96,
+				96
+			],
+			"pivot": [
+				48.0,
+				48.0
+			],
+			"registration_reference": "turret",
+			"used": [
+				7,
+				7,
+				82,
+				82
+			]
+		},
+		"wheel": {
+			"cell": [
+				80,
+				80
+			],
+			"pivot": [
+				40.0,
+				40.0
+			],
+			"registration_reference": "",
+			"used": [
+				7,
+				7,
+				66,
+				66
+			]
+		}
+	},
+	"source_grid": [
+		2,
+		4
+	]
+}

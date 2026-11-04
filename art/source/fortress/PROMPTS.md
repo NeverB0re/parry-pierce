@@ -37,3 +37,16 @@ Edit ONLY the vertical placement of the four small rectangular homing hatch pods
 ```text
 Edit this existing pixel-art fortress CLOSED/OPEN comparison sheet with ONE targeted change only. Preserve the exact composition, same two fortress silhouettes, dimensions, stepped body, palette, pixel density, tracked bases, roof, upper turrets, central shutters/energy core, labels and plain navy background. On EACH fortress there are two SMALL cream-rimmed ROUND attachments at the far outer left and right of the MIDDLE storey, horizontally level with the main central shutter. These LOWER two attachments are supposed to be homing projectile pods, not round gun turrets. Replace only those lower attachments, four replacements total across both views, with compact VERTICAL RECTANGULAR armored hatch pods: muted teal sides, slightly brighter aged cream top/side edge, one clear horizontal split hatch seam and a small dark recessed launch opening. The pod should be about the same small footprint as the original lower round attachment, a little taller than wide, mounted flush to the outside middle-storey wall. Closed tidy hatch, no missiles protruding, no firing effects, no new glow. Keep the TWO UPPER small tracking turrets round and completely unchanged. This shape difference must make upper tracking guns versus lower homing pods immediately distinguishable without adding detail. Change nothing else. Keep crisp warm simple pixel clusters and deep navy outlines.
 ```
+
+## 부품 원본 — 2026-11-04
+
+내장 `image_gen` 사용, `transparent_background=true`. 본체/가동부/주포 각각 `concept-v3.png`를 참조했다. 정확한3개 요청 인수는 `PART_PROMPTS.json`; 주포 시트 수정 요청은 `WEAPON_DAMAGE_PROMPT.txt`다. 프롬프트 파일과 이미지가 제작 이력을 구성한다.
+
+| 원본 | 생성 결과 ID | 역할 |
+|---|---|---|
+| body-source.png | exec-a855c07c-9f62-47c4-afb5-09668ba84ac5 | 층별 본체·함교·궤도/바퀴·굴뚝/뒤탑 |
+| mechanisms-source.png | exec-d6676223-6c2d-43ec-8a0e-55dfd13e1ccd | 포탑/포신·포드/해치 정상/손상/파괴 |
+| weapon-source-v1.png | exec-12931abe-2a23-409f-a743-d28d8d58582e | 첫 주포 시트, 손상 셔터 구분 약함. 보존용 |
+| weapon-source.png | exec-847a8d07-5ce9-4926-bcd4-43f1a0395fdd | 수정된 손상 셔터, 현재 내보내기 입력 |
+
+모두2열×4행 투명 원본이다. 크기/알파/해시는 `design/asset_files.csv`. `tools/art/export_fortress.gd`에서 셀·최근접 배율·팔레트·알파·외곽을 정합하고 결정의 분리 잡점을 제거한다. 원본 좌표를 게임 판정으로 사용하지 않는다. 정상/손상 실루엣과 파괴 부착점은 등록 시 정합하며,8장 장갑은 실제 보스 다각형으로 오프라인 분할한다. 게임 연결 전이며 상세한 부품/검수 결과는 `design/FORTRESS_ART.md`를 따른다.
