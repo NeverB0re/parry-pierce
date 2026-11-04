@@ -236,6 +236,44 @@ func _heart(shape: Image) -> void:
 	for k in 12: _save(facets[k],"heart_facet_%02d" % k)
 
 func _save(image: Image, name: String) -> void:
+	# 손과 같은 짙은 남청 윤곽을 모든 외장에 맞춘다. 안쪽만 칠해 알파·피벗·크기는 보존한다.
+	var widths := {"head":4,"torso":4,"pauldron":5,"pedestal":2,"cannon":2,"cannon_damaged":2,"cannon_housing":2,"cannon_housing_damaged":2,"barrel":2,"cannon_broken":2,"bezel":4,"upper_arm":4,"forearm":4,"thigh":5,"shin":4,"boot":4,"shield":3,"sword":4,"cloak":4,"joint":4,"halo_segment":4,"lens":3,"hand_open":4,"hand_closed":4,"hand_grip":5,"hand_control":4}
+	if widths.has(name): image = _inner_outline(image,widths[name])
 	assert(image.save_png(OUT+name+".png") == OK)
 	var rect := image.get_used_rect()
 	meta[name] = {"cell":[image.get_width(),image.get_height()],"used":[rect.position.x,rect.position.y,rect.size.x,rect.size.y]}
+
+func _inner_outline(image: Image, thickness: int) -> Image:
+	var width := image.get_width()
+	var height := image.get_height()
+	var distance := PackedByteArray()
+	distance.resize(width*height)
+	var queue := PackedInt32Array()
+	for y in height:
+		for x in width:
+			if image.get_pixel(x,y).a == 0: continue
+			var edge := x == 0 or y == 0 or x == width-1 or y == height-1
+			if not edge:
+				for offset in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+					if image.get_pixelv(Vector2i(x,y)+offset).a == 0: edge = true
+			if edge:
+				var index := y*width+x
+				distance[index] = 1
+				queue.append(index)
+	var result: Image = image.duplicate()
+	var head := 0
+	while head < queue.size():
+		var index := queue[head]
+		head += 1
+		var x := index%width
+		var y := index/width
+		result.set_pixel(x,y,Color("101e2c"))
+		if distance[index] >= thickness: continue
+		for offset in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var p: Vector2i = Vector2i(x,y)+offset
+			if p.x < 0 or p.y < 0 or p.x >= width or p.y >= height: continue
+			var next := p.y*width+p.x
+			if distance[next] or image.get_pixelv(p).a == 0: continue
+			distance[next] = distance[index]+1
+			queue.append(next)
+	return result

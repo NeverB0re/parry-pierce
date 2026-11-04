@@ -11,6 +11,9 @@ const AFTER := 0.6                   # 쏜 뒤 다음 공격까지
 
 var origins: Array = []              # [[번호, 위치], ...] (쏘는 순간 다시 확인: 부서진 사일로는 빠진다)
 var fired := false
+var bursts := 1                     # 관측자만 같은 묶음을 짧은 간격으로 두 번 쏜다.
+var burst_index := 0
+const REPEAT_GAP := 0.35
 var speed := SPEED
 var steer := 0.0                     # >0: 플레이어 쪽으로 쏘고, 날아오는 동안 앞쪽 목표를 이 선회력으로 쫓는다 (관측자)
 
@@ -27,6 +30,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 			boss.set_glow(int(o[0]), t / WIND)
 		if t < WIND:
 			return
+	if burst_index < bursts and t >= WIND+burst_index*REPEAT_GAP:
 		fired = true
 		for o in boss.homing_origins():
 			var p: Vector2 = o[1]
@@ -35,8 +39,9 @@ func step(_dt: float, ppos: Vector2) -> void:
 			boss.shots.spawn(p, dir * speed, LIFE, 0.0, 0.0, Projectiles.Kind.HOMING, 0, 0.0, 0.0, steer)
 			boss.set_glow(int(o[0]), 1.0)
 		boss.emit(Ev.BOLT, origins[0][1])
+		burst_index += 1
 		return
-	if t >= WIND + AFTER:
+	if burst_index >= bursts and t >= WIND+(bursts-1)*REPEAT_GAP+AFTER:
 		boss.finish_attack()
 
 

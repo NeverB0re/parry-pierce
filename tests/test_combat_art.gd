@@ -9,7 +9,7 @@ var checks := 0
 
 func _initialize() -> void:
 	Art.warm()
-	check(Art.cache.size() == 56, "56 runtime textures cached")
+	check(Art.cache.size() == 62, "62 runtime textures cached")
 	for name in Art.cache:
 		var img: Image = Art.tex(name).get_image()
 		check(img.get_used_rect().has_area(), name + " nonempty")
@@ -37,6 +37,15 @@ func _initialize() -> void:
 		check(gold > 10 and cyan > 10, "hostility palette " + str(i))
 	var small := Art.tex("small").get_image()
 	check(small.get_pixel(8, 8).a == 0 and small.get_pixel(23, 23).a == 0, "four-point star diagonal gaps")
+	for name in ["bolt","small","homing_round"]:
+		for prefix in ["","return_"]:
+			var original := Art.tex(prefix+name).get_image()
+			var outlined := Art.tex(prefix+name+"_contrast").get_image()
+			var intact := true
+			for y in 32:
+				for x in 32:
+					if original.get_pixel(x,y).a > 0 and original.get_pixel(x,y) != outlined.get_pixel(x,y): intact = false
+			check(intact and outlined.get_used_rect().size.x > original.get_used_rect().size.x,"contrast edge preserves original projectile colors "+prefix+name)
 	var widths: Array[float] = []
 	for k in [Shots.Kind.SMALL, Shots.Kind.BOLT, Shots.Kind.HOMING, Shots.Kind.SHELL]:
 		var img := Art.projectile(k, false).get_image()

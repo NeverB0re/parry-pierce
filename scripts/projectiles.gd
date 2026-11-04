@@ -51,7 +51,8 @@ const WAKE_SPACING := 6.0
 const WAKE_LENGTH := 72.0  # 빠른 반환탄도 꼬리를 길게 늘이지 않는다
 static var _next_grp := 1
 static var _textures: Array[Texture2D] = []
-const DRAW_SIZES := [Vector2(44, 44), Vector2(44, 44), Vector2(32, 32), Vector2(64, 64), Vector2(96, 96)]
+const DRAW_SCALE := 1.25               # 그림만 공통 확대한다. 판정·속도·꼬리 기록에는 쓰지 않는다.
+const DRAW_SIZES := [Vector2(55, 55), Vector2(55, 55), Vector2(40, 40), Vector2(80, 80), Vector2(120, 120)]
 
 func size() -> int:
 	return pos.size()
@@ -306,7 +307,7 @@ func _draw_tails(ci: CanvasItem) -> void:
 		var k := kind[i]
 		var d := vel[i].normalized()
 		if d == Vector2.ZERO: continue
-		var r: float = RADII[k]
+		var r: float = RADII[k]*DRAW_SCALE
 		var p0 := pos[i] - d * r * 0.65
 		var half_width := r * (0.25 if k == Kind.SMALL else 0.32)
 		var color := C_MINE if mine[i] == 1 else (C_SMALL if k == Kind.SMALL else (C_HOMING if k == Kind.HOMING else C_BOLT))
@@ -364,7 +365,7 @@ func draw(ci: CanvasItem) -> void:
 		for friendly in 2:
 			for k in 5: _textures.append(CombatArt.projectile(k, friendly == 1))
 	_draw_tails(ci)
-	var blink := 0.82 + 0.18 * float(int(Time.get_ticks_msec() / 70) % 2)
+	var blink := 0.94 + 0.06 * float(int(Time.get_ticks_msec() / 70) % 2)
 	for i in pos.size():
 		var k := kind[i]
 		if k != Kind.SMALL and mine[i] == 0 and life[i] < END_BLINK and fmod(life[i] * END_BLINK_HZ, 1.0) < 0.45:

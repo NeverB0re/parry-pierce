@@ -1,7 +1,7 @@
 extends SceneTree
 ## 실제 관측자 부품의 휴면·각성·손상·공격을 배치해 캡처한다. 저장·텔레메트리는 끈다.
 const Loc := preload("res://scripts/loc.gd")
-const STATES := ["sleep","awake","combat","damaged","broken","sword","swing","fling","stuck","stuck-close","rings","halo","focus","death","platform"]
+const STATES := ["sleep","awake","combat","homing-pair","halo-pair","rings-pair","damaged","broken","sword","swing","fling","stuck","stuck-close","rings","halo","focus","death","platform"]
 var main
 var tick := 0
 var state := -1
@@ -57,7 +57,13 @@ func _setup(which: String) -> void:
 		main.cam.zoom = Vector2.ONE*0.54
 		main.cam.position = Vector2(0,-2190)
 		for k in 12:
-			b.shots.spawn(Vector2(-750+k*140,-2100+(k%3)*180),Vector2.DOWN*120,4,0.4,0,b.shots.Kind.SMALL if k%4 else b.shots.Kind.BOLT)
+			b.shots.spawn(Vector2(-750+k*140,-2100+(k%3)*180),Vector2.DOWN*120,4,0.4,0,[b.shots.Kind.SMALL,b.shots.Kind.BOLT,b.shots.Kind.HOMING][k%3])
+	elif which in ["homing-pair","halo-pair","rings-pair"]:
+		var kind := which.trim_suffix("-pair")
+		b.intro.assign([kind])
+		b._choose(main.player.position)
+		var frames := 86 if kind == "homing" else (228 if kind == "halo" else 105)
+		for k in frames: b.step(1.0/60.0,main.player.position)
 	elif which == "damaged":
 		b.part_hp[0] = 12
 		b.core.armor_hp = 120
@@ -103,5 +109,5 @@ func _setup(which: String) -> void:
 
 func _capture(which: String) -> void:
 	await RenderingServer.frame_post_draw
-	var err := root.get_texture().get_image().save_png("res://docs/art/observer-v0140-%s.png"%which)
+	var err := root.get_texture().get_image().save_png("res://docs/art/observer-v0141-%s.png"%which)
 	print("OBSERVER CAPTURE ",which," ",err)

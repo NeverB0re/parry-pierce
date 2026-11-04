@@ -39,3 +39,9 @@ and resamples major body parts from clearer source art at twice the cell resolut
 New sources: `hands-source.png`, `body-sharp-source.png` in `art/source/observer/`.
 Both use the built-in image tool; exact prompts are in that folder's `PROMPTS.md`.
 Verification and rendering evidence: `docs/ART_observer_v0139.md`.
+
+
+v0.141 adds six projectile contrast variants derived from the existing approved
+bolt, small and round-homing sprites, preserving their original opaque colors.
+Offline tool: `tools/art/export_projectile_contrast.gd`. No new image generation.
+Observer inner outlines are also baked during offline export. See `docs/ART_observer_v0141.md`.

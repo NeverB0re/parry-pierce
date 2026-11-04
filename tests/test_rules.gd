@@ -21,6 +21,7 @@ func _process(_d: float) -> bool:
 		return false
 	started = true
 	_run()
+	_observer_pair_test()
 	_hold_test()
 	_sync_test()
 	_meta_test()
@@ -3305,3 +3306,38 @@ func _reactor_test() -> void:
 	_check("clamp: a jammed plate stays a while, then backs off (right %.0f)" % b.squeeze_d[1], b.squeeze_d[1] <= 0.5)
 	main.debug.god = false
 	main.start_stage(0)
+
+
+## 한 번의 밀도를 늘리지 않고 기존 패턴을 짧은 간격으로 두 번 실행하는지 확인한다.
+func _observer_pair_test() -> void:
+	var target := Vector2(200,-1500)
+	for kind in ["homing","halo","rings"]:
+		var boss = load("res://scripts/colossi/observer.gd").new()
+		root.add_child(boss)
+		boss.wake()
+		boss.intro.assign([kind])
+		boss._choose(target)
+		var attack = boss.atk
+		var batches: Array[int] = []
+		var times: Array[float] = []
+		var count := 0
+		for frame in 270:
+			attack.t = (frame+1)*DT
+			var before: int = boss.shots.size() if kind != "rings" else attack.started
+			attack.step(DT,target)
+			var after: int = boss.shots.size() if kind != "rings" else attack.started
+			if after > before:
+				batches.append(after-before)
+				times.append(attack.t)
+				count += after-before
+			if kind == "rings" and attack.started == 2: break
+			if kind != "rings" and boss.atk == null: break
+		if kind == "homing":
+			_check("observer homing: two separated original two-shot volleys", batches == [2,2] and times[1]-times[0] > 0.3 and times[1]-times[0] < 0.4)
+		elif kind == "halo":
+			_check("observer halo: same four lenses fire twice, one projectile per shot", count == 8 and batches.size() == 8 and batches.max() == 1 and times[4]-times[3] > 0.25 and times[4]-times[3] < 0.35)
+		else:
+			_check("observer rings: two separate waves before yielding", batches == [1,1] and times[1]-times[0] > 0.4 and times[1]-times[0] < 0.5 and boss.atk == null and boss.lingering.has(attack))
+		boss.free()
+	# 공용 공격 모듈을 쓰는 다른 보스는 기존 1회가 기본이다.
+	_check("shared attacks retain single-volley defaults", load("res://scripts/attacks/homing.gd").new().bursts == 1 and load("res://scripts/attacks/halo_shot.gd").new().bursts == 1 and load("res://scripts/attacks/rings.gd").new(Vector2.ZERO).count == 1)

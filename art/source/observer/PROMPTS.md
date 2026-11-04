@@ -100,3 +100,8 @@ Edit this existing production robot knight parts atlas. KEEP the exact FOUR colu
 ## v0.140 — 기존 원본의 등록·재질 폴리싱
 
 새 이미지 생성은 하지 않았다. `tools/art/export_observer.gd`에서 원본 셀의 가장 큰 연결 도형을 남겨 분리된 생성 찌꺼기를 정리하고, 흉갑의 주황 생성 잔여물과 투명 픽셀의 색 보정을 바로잡았다. 코드의 푸른 테두리 빛·관절 톤도 조정했다. 기존 생성 원본·프롬프트·주요 셀 해상도는 보존한다. 검수 자료는 `docs/ART_observer_v0140.md`다.
+
+
+## v0.141 — 외장 윤곽선 통일
+
+새 이미지 생성 없이 기존 원본의 오프라인 내보내기에 짙은 남청 안쪽 윤곽을 추가했다. 알파·셀·등록 피벗은 유지한다. 관절을 갑옷보다 먼저 그리는 레이어 수정도 포함한다. `docs/ART_observer_v0141.md` 참조.

@@ -407,16 +407,21 @@ func _choose(ppos: Vector2) -> void:
 	match kind:
 		"halo":
 			var hs := HaloShot.new()
+			hs.bursts = 2
 			start_attack(hs)
 			hs.pick(ppos)
 		"rings":
-			start_attack(Rings.new(shield_center()))
+			var rings := Rings.new(shield_center())
+			rings.count = 2
+			rings.gap = 0.45
+			start_attack(rings)
 		"sword":
 			var gs := Greatsword.new()
 			start_attack(gs)
 			gs.aim_at(ppos)
 		"homing":
 			var hm := Homing.new()
+			hm.bursts = 2
 			hm.speed = Homing.SPEED * 1.15                  # 플레이어 쪽으로 쏘고, 날아오는 동안 앞의 목표를 쫓는다
 			hm.steer = MISSILE_STEER
 			start_attack(hm)
@@ -511,9 +516,9 @@ func _draw_legs() -> void:
 		var hip: Vector2 = HIPS[i]
 		var knee := knee_of(i)
 		var ankle := leg_ankle(i)
+		ObserverArt.joint(self,knee,144.0)
 		ObserverArt.limb(self,"thigh",hip,knee,340.0)
 		ObserverArt.limb(self,"shin",knee,ankle,280.0)
-		ObserverArt.joint(self,knee,144.0)
 		var rect := foot_rect(i)
 		ObserverArt.fit(self,"boot",rect.get_center(),rect.size)
 
@@ -613,9 +618,9 @@ func _draw_arms() -> void:
 		var sh: Vector2 = SHOULDERS[a]
 		var el := elbow_of(a)
 		var wrist := hand_pos(a)
+		ObserverArt.joint(self,el,126.0)
 		ObserverArt.limb(self,"upper_arm",sh,el,264.0)
 		ObserverArt.limb(self,"forearm",el,wrist,232.0)
-		ObserverArt.joint(self,el,126.0)
 		ObserverArt.fit(self,"pauldron",sh+Vector2(0,50),Vector2(360,164))
 		_draw_cannon(a)
 	_draw_shield()

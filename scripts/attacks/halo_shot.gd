@@ -13,6 +13,8 @@ const LIFE := 9.0
 
 var lenses: Array[int] = []          # 쏠 렌즈 번호 (헤일로 양옆에서 고른다)
 var fired := 0
+var bursts := 1
+const REPEAT_GAP := 0.3              # 첫 사격 순서의 마지막 발과 다음 순서 첫 발 사이
 
 
 func _init() -> void:
@@ -36,9 +38,10 @@ func pick(ppos: Vector2) -> void:
 func step(_dt: float, ppos: Vector2) -> void:
 	if lenses.is_empty():
 		pick(ppos)
-	for i in lenses.size():
-		var t0 := i * INTERVAL
-		var k: int = lenses[i]
+	for i in lenses.size()*bursts:
+		var cycle := (lenses.size()-1)*INTERVAL+REPEAT_GAP
+		var t0 := (i/lenses.size())*cycle+(i%lenses.size())*INTERVAL
+		var k: int = lenses[i%lenses.size()]
 		if t >= t0 and i >= fired:
 			boss.halo_glow[k] = minf(1.0, (t - t0) / WIND)
 		if i == fired and t >= t0 + WIND:
@@ -47,5 +50,5 @@ func step(_dt: float, ppos: Vector2) -> void:
 			boss.emit(Ev.BOLT, o)
 			boss.halo_glow[k] = 0.0
 			fired += 1
-	if fired >= lenses.size():
+	if fired >= lenses.size()*bursts:
 		boss.finish_attack()

@@ -18,6 +18,7 @@ var origin := Vector2.ZERO
 var started := 0
 var count := COUNT
 var wind := WIND
+var gap := GAP                      # 관측자만 2연속의 짧은 간격을 지정한다.
 
 
 func _init(o: Vector2) -> void:
@@ -26,7 +27,7 @@ func _init(o: Vector2) -> void:
 
 
 func _radius(k: int) -> float:
-	return (t - wind - k * GAP) * SPEED
+	return (t - wind - k * gap) * SPEED
 
 
 func step(_dt: float, _ppos: Vector2) -> void:
