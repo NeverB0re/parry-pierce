@@ -268,8 +268,11 @@ func reset_run() -> void:
 func _apply_theme() -> void:
 	var orbit: bool = Stages.LIST[stage_idx].get("theme", "") == "orbit"
 	bg.set_orbit(orbit)
+	bg.set_observer(stage_idx == 0)
 	lava.set_orbit(orbit)
+	lava.set_observer(stage_idx == 0)
 	lava_front.set_orbit(orbit)
+	lava_front.set_observer(stage_idx == 0)
 
 
 ## 장착한 동력 코어를 플레이어 수치에 반영

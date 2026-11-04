@@ -1,0 +1,128 @@
+extends SceneTree
+## 부품 누락·상태별 외곽·장갑 분할·재질 대비를 실제 PNG로 확인한다.
+const Art := preload("res://scripts/observer_art.gd")
+const StageArt := preload("res://scripts/observer_stage_art.gd")
+var checks := 0
+var fails := 0
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	Art.warm()
+	check(Art.cache.size() == 37,"37 active textures cached")
+	for name in Art.cache:
+		var image: Image = Art.tex(name).get_image()
+		check(image.get_used_rect().has_area(),name+" nonempty")
+		var binary := true
+		for y in image.get_height():
+			for x in image.get_width():
+				var a := image.get_pixel(x,y).a
+				if a != 0 and a != 1: binary = false
+		check(binary,name+" binary alpha")
+	var normal := Art.tex("cannon_housing").get_image()
+	var damaged := Art.tex("cannon_housing_damaged").get_image()
+	var same_alpha := true
+	var difference := 0
+	for y in normal.get_height():
+		for x in normal.get_width():
+			if normal.get_pixel(x,y).a != damaged.get_pixel(x,y).a: same_alpha = false
+			if normal.get_pixel(x,y) != damaged.get_pixel(x,y): difference += 1
+	check(same_alpha and difference > 10,"damage changes material but preserves housing outline")
+	check(_brightest(normal) > _brightest(Art.tex("pauldron").get_image())+0.12,"destructible turret has brighter faces than pauldron")
+	check(_brightest(Art.tex("cannon_broken").get_image()) < _brightest(normal)-0.2,"destroyed turret is dim")
+	var whole := Art.tex("heart").get_image()
+	var inner := Art.tex("heart_inner").get_image()
+	var facets: Array[Image] = []
+	for k in 12: facets.append(Art.tex("heart_facet_%02d"%k).get_image())
+	var partitions := true
+	for y in 96:
+		for x in 96:
+			var count := 1 if inner.get_pixel(x,y).a > 0 else 0
+			for facet in facets:
+				if facet.get_pixel(x,y).a > 0: count += 1
+			if count != (1 if whole.get_pixel(x,y).a > 0 else 0): partitions = false
+	check(partitions,"inner plus 12 removable facets exactly partition heart")
+	var hem := Art.tex("cloak_edge").get_image()
+	var cloak := Art.tex("cloak").get_image()
+	var follows_cloth := true
+	for y in hem.get_height():
+		for x in hem.get_width():
+			if hem.get_pixel(x,y).a > 0 and cloak.get_pixel(x,y).a == 0: follows_cloth = false
+	check(follows_cloth,"animated hem stays on cloth silhouette")
+	StageArt.warm()
+	check(StageArt.cache.size() == 6,"six stage textures cached")
+	for name in StageArt.NAMES:
+		var image := StageArt.tex(name).get_image()
+		check(image.get_used_rect().has_area(),"stage "+name+" nonempty")
+		var binary := true
+		for y in image.get_height():
+			for x in image.get_width():
+				var a := image.get_pixel(x,y).a
+				if a != 0 and a != 1: binary = false
+		check(binary,"stage "+name+" binary alpha")
+		if name != "platform": check(_brightest(image) < 0.32,"background material stays restrained "+name)
+	check(_brightest(StageArt.tex("platform").get_image()) > _brightest(StageArt.tex("wall").get_image())+0.1,"starting platform edge separates from wall")
+	var bg = load("res://scripts/background.gd").new()
+	root.add_child(bg)
+	var spires: Array = bg.spires.duplicate()
+	var chains: Array = bg.chains.duplicate()
+	bg.set_observer(true)
+	check(bg.observer and not bg.orbit,"observer background enabled")
+	bg.set_orbit(true)
+	bg.set_observer(false)
+	check(not bg.observer and bg.orbit,"orbit theme retains its own background")
+	bg.set_orbit(false)
+	bg.set_observer(true)
+	check(bg.spires == spires and bg.chains == chains and bg.motes.size() == 36,"theme switching preserves parallax objects and dust")
+	bg.free()
+	var ground = load("res://scripts/ground.gd").new()
+	root.add_child(ground)
+	var platform: Vector2 = ground.plat_center
+	ground.set_observer(true)
+	ground.set_orbit(true)
+	ground.set_observer(false)
+	check(ground.orbit and not ground.observer and ground.plat_center == platform,"ground theme does not move platform")
+	ground.free()
+	var boss = load("res://scripts/colossi/observer.gd").new()
+	root.add_child(boss)
+	for side in 2:
+		var hip: Vector2 = boss.HIPS[side]
+		var ankle: Vector2 = boss.leg_ankle(side)
+		var knee: Vector2 = boss.knee_of(side)
+		check(knee.distance_to(Geometry2D.get_closest_point_to_segment(knee,hip,ankle)) < 1.0,"neutral knee stays on upright leg axis")
+		check(boss.foot_rect(side).position.y > 0,"visual lower legs extend beneath lava")
+	check(is_equal_approx(boss.sword_rest_ang(),PI*0.5),"dormant sword rests vertically")
+	var dormant_elbow: Vector2 = boss.elbow_of(0)
+	var dormant_emitter: Vector2 = boss.shield_center()
+	var dormant_hand: Vector2 = boss.hand_pos(1)
+	boss.awake = true
+	boss.wake_k = 1.0
+	for x in [-1100.0,1100.0]:
+		boss.look_at = Vector2(x,-1700)
+		check(absf(boss.sword_rest_ang()-PI*0.5) > 0.08 and absf(boss.sword_rest_ang()-PI*0.5) < 0.2,"awake sword uses restrained guard angle")
+	check(boss.knee_of(0).distance_to(Geometry2D.get_closest_point_to_segment(boss.knee_of(0),boss.HIPS[0],boss.leg_ankle(0))) < 25.0,"awake stance has shallow knee bend")
+	check(boss.elbow_of(0).distance_to(dormant_elbow) > 40,"awake guard differs from dormant attention pose")
+	check(boss.hand_pos(1).y < dormant_hand.y-700,"awake control hand rises beside floating sword")
+	check(boss.shield_center() == dormant_emitter,"visual guard pose preserves ring emitter")
+	boss.free()
+	if OS.get_cmdline_user_args().has("--packaged"):
+		check(not FileAccess.file_exists("res://art/source/observer/upper-source.png"),"source excluded")
+		check(not FileAccess.file_exists("res://tools/art/export_observer.gd"),"export tool excluded")
+		check(not FileAccess.file_exists("res://art/source/observer/environment-source.png"),"environment source excluded")
+	print("OBSERVER ART checked ",checks," FAILS ",fails)
+	quit(0 if fails == 0 else 1)
+
+func _brightest(image: Image) -> float:
+	var value := 0.0
+	for y in image.get_height():
+		for x in image.get_width():
+			var c := image.get_pixel(x,y)
+			if c.a > 0: value = maxf(value,c.get_luminance())
+	return value
+
+func check(ok: bool,label: String) -> void:
+	checks += 1
+	if not ok:
+		fails += 1
+		print("FAIL  ",label)

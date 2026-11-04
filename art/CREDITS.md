@@ -25,3 +25,10 @@ v0.135 adds the approved directional homing A body and its cyan return variant,
 bringing the combat folder to 56 PNGs. Source: `art/source/combat/homing-a-source.png`;
 registration: `tools/art/export_homing_a.gd`; full prompt and checks:
 `docs/PROJECTILES_v0135.md`.
+
+`art/original/observer/` and `art/original/observer_stage/` — project-specific Observer
+boss parts and first-stage industrial ruin materials, connected in v0.138. The user
+approved the silhouette and part studies, shoulder-top turrets, and destructible-part
+contrast. Source sheets were generated with the built-in image tool and registered,
+palette-limited and exported with offline Godot tools. Sources and complete prompts:
+`art/source/observer/`. State, coordinate and package checks: `docs/ART_observer_v0138.md`.

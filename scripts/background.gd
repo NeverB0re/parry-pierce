@@ -1,4 +1,5 @@
 extends Node2D
+const ObserverStageArt := preload("res://scripts/observer_stage_art.gd")
 ## 실크송풍 원경. 패럴랙스 층마다 한 번만 그려 두고, 매 프레임에는 위치만 옮긴다 (모바일 성능).
 ## 카메라 중심(cam)에 패럴랙스 계수를 곱해 이동. 떠다니는 먼지만 매 프레임 그린다.
 
@@ -9,6 +10,7 @@ var chains: Array[Vector2] = []     # x, 길이
 var arches: Array[Vector2] = []     # x, 폭
 var motes: Array[Vector3] = []      # x, y, 속도
 var orbit := false                  # 궤도 무대 (결계 위성): 폐허 대신 우주·별·행성
+var observer := false               # 1스테이지 전용 도트 폐허. 패럴랙스·오브젝트 수는 유지한다.
 var stars: Array[Vector3] = []      # x, y, 밝기 (궤도)
 
 var sky_low: Node2D
@@ -60,6 +62,14 @@ func set_orbit(v: bool) -> void:
 	for n in [sky_low, sky_high, far, mid, near]:
 		n.queue_redraw()
 
+func set_observer(v: bool) -> void:
+	if observer == v: return
+	observer = v
+	if v: ObserverStageArt.warm()
+	for n in [sky_low,sky_high,far,mid,near]:
+		n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		n.queue_redraw()
+
 
 func _layer_node() -> Node2D:
 	var n := Node2D.new()
@@ -91,6 +101,9 @@ func _draw_sky(n: Node2D, high: bool) -> void:
 		return
 	var top := Color(0.24, 0.29, 0.35) if high else Color(0.17, 0.21, 0.27)
 	var bot := Color(0.14, 0.17, 0.22) if high else Color(0.08, 0.10, 0.13)
+	if observer:
+		top = Color("1b303c") if high else Color("102330")
+		bot = Color("102330") if high else Color("0b1923")
 	n.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]),
 		PackedColorArray([top, top, bot, bot]))
 	if high:
@@ -108,6 +121,12 @@ func _draw_far(n: Node2D) -> void:
 		for st in stars:
 			n.draw_rect(Rect2(st.x, st.y, 3, 3), Color(0.85, 0.9, 1.0, 0.25 + 0.6 * st.z))
 		return
+	if observer:
+		for sp in spires:
+			var w := sp.y*0.5
+			var h := sp.z*0.6
+			ObserverStageArt.draw(n,"spire",Rect2(sp.x-w,350-h-110-w,w*2,h+510+w),Color(0.7,0.7,0.7))
+		return
 	var far_c := Color(0.2, 0.24, 0.3)
 	for sp in spires:
 		var base := Vector2(sp.x, 350)
@@ -124,6 +143,10 @@ func _draw_far(n: Node2D) -> void:
 
 func _draw_mid(n: Node2D) -> void:
 	if orbit:
+		return
+	if observer:
+		for ar in arches:
+			ObserverStageArt.draw(n,"arch",Rect2(ar.x-ar.y*0.75,-900-ar.y*0.45,ar.y*1.5,2000))
 		return
 	var mid_c := Color(0.13, 0.16, 0.2)
 	for ar in arches:
@@ -146,6 +169,9 @@ func _draw_near(n: Node2D) -> void:
 	for ch in chains:
 		var top_p := Vector2(ch.x, -1900)
 		var end_p := top_p + Vector2(0, ch.y)
+		if observer:
+			ObserverStageArt.draw(n,"chain",Rect2(ch.x-8,-1900,16,ch.y),Color(0.65,0.65,0.65))
+			continue
 		n.draw_line(top_p, end_p, Color(0.1, 0.12, 0.15), 3.0)
 		n.draw_circle(end_p, 10.0, Color(0.1, 0.12, 0.15))
 
@@ -174,4 +200,5 @@ func _draw_dust(n: Node2D) -> void:
 		var px := fposmod(m.x * (s.x + 100) - cam.x * 0.7 * m.z + sin(t * 0.5 + m.y * 9.0) * 20.0, s.x + 100) - 50
 		var py := fposmod(m.y * (s.y + 100) - cam.y * 0.7 * m.z - t * 14.0 * m.z, s.y + 100) - 50
 		var d := 2.0 + m.z * 2.6
-		n.draw_rect(Rect2(px - d * 0.5, py - d * 0.5, d, d), Color(0.85, 0.9, 0.95, 0.12 + 0.25 * m.z))
+		var color := Color(0.46,0.54,0.56,0.06+0.12*m.z) if observer and not orbit else Color(0.85,0.9,0.95,0.12+0.25*m.z)
+		n.draw_rect(Rect2(px - d * 0.5, py - d * 0.5, d, d), color)
