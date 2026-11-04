@@ -103,5 +103,5 @@ func _setup(which: String) -> void:
 
 func _capture(which: String) -> void:
 	await RenderingServer.frame_post_draw
-	var err := root.get_texture().get_image().save_png("res://docs/art/observer-v0139-%s.png"%which)
+	var err := root.get_texture().get_image().save_png("res://docs/art/observer-v0140-%s.png"%which)
 	print("OBSERVER CAPTURE ",which," ",err)

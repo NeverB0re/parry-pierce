@@ -60,7 +60,8 @@ func _source(sheet: Image, columns: int, index: int, name: String) -> Image:
 	for y in cell.get_height():
 		for x in cell.get_width():
 			var c := cell.get_pixel(x,y)
-			if c.a < 0.98:
+			# 흉갑의 주황 생성 잔여물이 외곽 경계에 포함되어 몸체가 사각형으로 늘어나는 것을 막는다.
+			if c.a < 0.98 or (name == "torso" and c.r > c.g*1.2):
 				cell.set_pixel(x,y,Color.TRANSPARENT)
 				continue
 			var best := Color(PALETTE[0])
@@ -83,8 +84,42 @@ func _source(sheet: Image, columns: int, index: int, name: String) -> Image:
 			elif name in ["pauldron","shield","head","boot","upper_arm","forearm","thigh","shin"] and best.get_luminance() > Color("c4b99f").get_luminance():
 				best = Color("c4b99f")
 			cell.set_pixel(x,y,best)
+	cell = _main_component(cell)
 	assert(cell.get_used_rect().has_area(), name + " has no opaque pixels")
 	return cell.get_region(cell.get_used_rect())
+
+## 본체와 떨어진 생성 찌꺼기가 사용 영역·피벗을 바꾸지 않게 한다. 오프라인에서만 수행한다.
+func _main_component(image: Image) -> Image:
+	var width := image.get_width()
+	var height := image.get_height()
+	var visited := PackedByteArray()
+	visited.resize(width*height)
+	var largest := PackedInt32Array()
+	for y in height:
+		for x in width:
+			var index := y*width+x
+			if visited[index] or image.get_pixel(x,y).a == 0: continue
+			var queue := PackedInt32Array([index])
+			visited[index] = 1
+			var head := 0
+			while head < queue.size():
+				var point := queue[head]
+				head += 1
+				var px := point%width
+				var py := point/width
+				for oy in range(-1,2):
+					for ox in range(-1,2):
+						var nx := px+ox
+						var ny := py+oy
+						if nx < 0 or nx >= width or ny < 0 or ny >= height: continue
+						var next := ny*width+nx
+						if visited[next] or image.get_pixel(nx,ny).a == 0: continue
+						visited[next] = 1
+						queue.append(next)
+			if queue.size() > largest.size(): largest = queue
+	var clean := Image.create(width,height,false,Image.FORMAT_RGBA8)
+	for index in largest: clean.set_pixel(index%width,index/width,image.get_pixel(index%width,index/width))
+	return clean
 
 func _part(sheet: Image, columns: int, index: int, name: String, cell: Vector2i, extent: Vector2i, at: Vector2i) -> Image:
 	# 큰 몸체는 축마다 두 배 셀에 원본을 다시 샘플링한다. 기존 저해상도 PNG의 확대가 아니다.
@@ -107,7 +142,7 @@ func _part(sheet: Image, columns: int, index: int, name: String, cell: Vector2i,
 			for x in cell.x:
 				var world := Vector2(-640,-2462)+Vector2(x+0.5,y+0.5)*2.0
 				if not Geometry2D.is_point_in_polygon(world,outline) and not Rect2(-380,-1300,760,280).has_point(world): image.set_pixel(x,y,Color.TRANSPARENT)
-				elif absf(world.x) > 200 and image.get_pixel(x,y).get_luminance() > 0.45: image.set_pixel(x,y,Color("385965"))
+				elif image.get_pixel(x,y).a > 0 and absf(world.x) > 200 and image.get_pixel(x,y).get_luminance() > 0.45: image.set_pixel(x,y,Color("385965"))
 	_save(image,name)
 	return image
 

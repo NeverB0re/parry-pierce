@@ -73,9 +73,9 @@ const WAKE_FALLBACK := 40.0          # 아무것도 안 해도 이만큼 지나�
 const WAKE_TIME := 1.4               # 깨어나는 연출 (눈·헤일로가 켜지고 대검이 떠오른다)
 
 # ── 색 ─────────────────────────────────────────────────
-const C_BODY := Color(0.075, 0.08, 0.10)
-const C_BODY_DARK := Color(0.045, 0.05, 0.065)
-const C_RIM := Color(0.48, 0.52, 0.6)
+const C_BODY := Color("233b49")
+const C_BODY_DARK := Color("172b3a")
+const C_RIM := Color("63858a")
 const C_CLOAK := Color(0.05, 0.045, 0.07)
 const C_BONE := Color(0.78, 0.75, 0.68)
 const C_EYE := Color(1.0, 0.78, 0.42)
@@ -513,7 +513,7 @@ func _draw_legs() -> void:
 		var ankle := leg_ankle(i)
 		ObserverArt.limb(self,"thigh",hip,knee,340.0)
 		ObserverArt.limb(self,"shin",knee,ankle,280.0)
-		ObserverArt.fit(self,"joint",knee,Vector2.ONE*160.0)
+		ObserverArt.joint(self,knee,144.0)
 		var rect := foot_rect(i)
 		ObserverArt.fit(self,"boot",rect.get_center(),rect.size)
 
@@ -615,7 +615,7 @@ func _draw_arms() -> void:
 		var wrist := hand_pos(a)
 		ObserverArt.limb(self,"upper_arm",sh,el,264.0)
 		ObserverArt.limb(self,"forearm",el,wrist,232.0)
-		ObserverArt.fit(self,"joint",el,Vector2.ONE*140.0)
+		ObserverArt.joint(self,el,126.0)
 		ObserverArt.fit(self,"pauldron",sh+Vector2(0,50),Vector2(360,164))
 		_draw_cannon(a)
 	_draw_shield()
@@ -777,7 +777,7 @@ func _draw_halo() -> void:
 	draw_line(c, c + Vector2.from_angle(sweep) * r, Color(C_EYE, 0.06 * dim), 10.0)
 
 
-## 몸통의 빛나는 이음매와 테두리 빛 (그림만): 가슴 둘레 갈비뼈 판 + 맥동하는 호박빛 선 + 왼쪽 위에서 오는 푸른 테두리 빛
+## 몸통의 작은 호박빛 맥동과 같은 금속 재질의 반사광. 푸른 외곽 발광과 구분한다.
 func _draw_seams() -> void:
 	var pulse := 0.5 + 0.5 * sin(t * 1.8)
 	var lit := 1.0 if not dead else 0.2
@@ -787,15 +787,15 @@ func _draw_seams() -> void:
 			var a := Vector2(s * 190.0, y)
 			var b := Vector2(s * (430.0 - k * 22.0), y + 70.0)
 			# 정적인 패널 선은 새 흉갑에 포함되어 있다. 기존 맥동광만 겹친다.
-			draw_line(a + Vector2(0, 9), b + Vector2(0, 9), Color(C_EYE, (0.25 + 0.3 * pulse) * lit), 2.5)
+			draw_line(a + Vector2(0, 9), b + Vector2(0, 9), Color(C_EYE, (0.07 + 0.09 * pulse) * lit), 2.0)
 	for s in [-1.0, 1.0]:                                               # 옆구리 호박빛 이음매
 		draw_polyline(PackedVector2Array([Vector2(s * 470, -2330), Vector2(s * 455, -2000), Vector2(s * 390, -1700), Vector2(s * 300, -1320)]),
-			Color(C_EYE, (0.18 + 0.25 * pulse) * lit), 4.0)
-	draw_polyline(PackedVector2Array([Vector2(-500, -2250), Vector2(-400, -1700), Vector2(-310, -1300)]), Color(0.6, 0.75, 1.0, 0.35), 5.0)   # 테두리 빛 (왼쪽)
+			Color(C_EYE, (0.04 + 0.06 * pulse) * lit), 3.0)
+	draw_polyline(PackedVector2Array([Vector2(-500, -2250), Vector2(-400, -1700), Vector2(-310, -1300)]), Color(0.39,0.46,0.45,0.09), 3.0)
 	for i in 2:
 		var hip: Vector2 = HIPS[i]
 		var knee := knee_of(i)
-		draw_line(hip + Vector2(-80, 0), knee + Vector2(-70, 0), Color(0.6, 0.75, 1.0, 0.25), 4.0)
+		draw_line(hip + Vector2(-80, 0), knee + Vector2(-70, 0), Color(0.39,0.46,0.45,0.07), 2.5)
 
 
 ## 어깨 배기구에서 주기적으로 증기가 뿜어져 오른다 (대기 모션)

@@ -37,6 +37,10 @@ static func fit(ci: CanvasItem, name: String, at: Vector2, extent: Vector2, angl
 static func limb(ci: CanvasItem, name: String, a: Vector2, b: Vector2, width: float) -> void:
 	fit(ci,name,(a+b)*0.5,Vector2(width,a.distance_to(b)+width*0.35),(b-a).angle()-PI*0.5)
 
+## 관절은 장갑 안에 들어간 무광 연결부다. 밝은 고리로 표적처럼 강조하지 않는다.
+static func joint(ci: CanvasItem, at: Vector2, diameter: float) -> void:
+	fit(ci,"joint",at,Vector2.ONE*diameter,0.0,Color(0.76,0.79,0.77))
+
 ## 생성 원본의 손목 중심을 팔 끝에 등록한다. 이미지 중심과 손목은 다르다.
 static func hand_size(grip: bool) -> Vector2:
 	return Vector2(400,360) if grip else Vector2(460,300)

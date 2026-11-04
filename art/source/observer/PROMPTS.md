@@ -95,3 +95,8 @@ Production game sprite atlas, TWO isolated armored robot hands, exactly TWO equa
 ```text
 Edit this existing production robot knight parts atlas. KEEP the exact FOUR columns TWO rows layout, exact part positions, shapes, poses and front orthographic view, transparent background. Improve the clarity to CLEAN CRISP pixel art with slightly finer contour pixels and broad FLAT SOLID COLOR surfaces. Remove ALL mottled texture, rough weathering, speckles, dithering, blurry gradients, material grain and stray colored fringe. Especially the shield teal field must be one perfectly flat muted teal panel plus one broad geometric darker shadow, clean thick solid cream border, empty dark diamond socket. Arms and legs use 3-4 broad sharply divided flat teal polygons, no internal noise. Keep simple readable dark seams. All cream areas flat pale warm beige. Keep the exact existing individual parts in their cells: row1 upper arm, forearm, thigh, shin; row2 open hand, boot, tall empty-socket shield, downward sword. Keep clear dark silhouette outlines, warm small-scale pixel game aesthetic, no added microdetail. Use strictly flat colors: #172b3a outline, #233b49 shadow, #385965 midtone, #63858a light face, #a89c83 beige shadow, #c4b99f beige, #f1deb6 light; tiny sword guard orange. NO gradients, NO noise, NO dither, NO glow, NO text or borders. Actual alpha transparent background.
 ```
+
+
+## v0.140 — 기존 원본의 등록·재질 폴리싱
+
+새 이미지 생성은 하지 않았다. `tools/art/export_observer.gd`에서 원본 셀의 가장 큰 연결 도형을 남겨 분리된 생성 찌꺼기를 정리하고, 흉갑의 주황 생성 잔여물과 투명 픽셀의 색 보정을 바로잡았다. 코드의 푸른 테두리 빛·관절 톤도 조정했다. 기존 생성 원본·프롬프트·주요 셀 해상도는 보존한다. 검수 자료는 `docs/ART_observer_v0140.md`다.
