@@ -14,14 +14,16 @@ func _initialize() -> void:
 	var mech := Image.load_from_file(BASE+"mechanisms-source.png")
 	var weapon := Image.load_from_file(BASE+"weapon-source.png")
 	var rear := Image.load_from_file(BASE+"rear-gun-source-v2.png")
+	var articulated := Image.load_from_file(BASE+"rear-articulation-source.png")
 	for source in [body,mech,weapon,rear]: assert(source!=null and source.detect_alpha()!=Image.ALPHA_NONE)
 	var names := ["tier_lower","tier_middle","tier_upper","bridge","track_frame","wheel","stack"]
 	var cells := [Vector2i(512,192),Vector2i(448,208),Vector2i(384,208),Vector2i(256,112),Vector2i(320,128),Vector2i(80,80),Vector2i(48,192)]
 	for i in 7: _part(body,i,names[i],cells[i],cells[i]-Vector2i(16,16))
 	# 긴 기둥을 늘여도 포신이 가늘어지지 않도록 별도 셀과 비율을 등록한다.
 	_part(rear,0,"rear_tower",Vector2i(96,256),Vector2i(80,240),Vector2i(-1,-1),false,"",Vector2i(2,1),true)
-	_part(rear,1,"rear_gun",Vector2i(160,128),Vector2i(144,112),Vector2i(-1,-1),false,"",Vector2i(2,1),true)
-	parts["rear_gun"]["muzzle_uv"] = [0.88,0.15]
+	_part(articulated,0,"rear_gun",Vector2i(160,128),Vector2i(144,112),Vector2i(-1,-1),false,"",Vector2i(2,1),true)
+	_part(articulated,1,"rear_barrel",Vector2i(144,80),Vector2i(128,64),Vector2i(-1,-1),false,"",Vector2i(2,1),true)
+	parts["rear_gun"]["joint_uv"] = [0.74,0.49]
 	_part(mech,0,"turret",Vector2i(96,96),Vector2i(80,80))
 	_part(mech,1,"barrel",Vector2i(144,64),Vector2i(128,48))
 	_part(mech,2,"turret_damaged",Vector2i(96,96),Vector2i(80,80))

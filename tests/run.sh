@@ -37,6 +37,7 @@ run test_combat_art.gd
 run test_observer_art.gd
 run test_fortress_parts.gd
 run test_fortress_art.gd
+run test_fortress_motion.gd
 run test_ui.gd
 run test_ui_input.gd
 run test_touch_ui.gd

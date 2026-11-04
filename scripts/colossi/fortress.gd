@@ -88,6 +88,9 @@ var gun_exposed := false             # 포가 드러나 있다 = 제대로 피�
 var gun_shake := 0.0                 # 맞고 휘청임
 var since_gun := 0
 var battery_aim: Array[float] = [0.0, 0.0]   # 보조 포탑 포신 방향 (플레이어를 천천히 따라간다)
+var rear_aim: Array[float] = [-PI*0.75,-PI*0.25]
+var spire_aim := PI*0.5
+var port_aim := PI*0.5
 var gun_hold := 0.0
 var debris: Array[Dictionary] = []
 var last := ""                       # 직전에 고른 주 공격 (같은 탄막 반복 방지)
@@ -108,6 +111,9 @@ func _ready() -> void:
 
 func reset() -> void:
 	super()
+	rear_aim.assign([-PI*0.75,-PI*0.25])
+	spire_aim=PI*0.5
+	port_aim=PI*0.5
 	debris.clear()
 	last = ""
 	since_special = 0
@@ -147,6 +153,36 @@ func part_pos(i: int) -> Vector2:
 	if i == BIG:
 		return gun_center()
 	return BATTERIES[i] if i < 2 else SILOS[i - 2]
+
+
+## 그림과 탄이 같은 회전축/각도/길이를 사용한다.
+func cannon_pivot(cannon: int) -> Vector2:
+	if cannon in [0,1]: return BATTERIES[cannon]
+	if cannon in [-5,-6]: return Layout.REAR_PIVOTS[-5-cannon]
+	return SPIRE_TOP if cannon==-1 else GUN_PORT
+func cannon_angle(cannon: int) -> float:
+	if cannon in [0,1]: return battery_aim[cannon]
+	if cannon in [-5,-6]: return rear_aim[-5-cannon]
+	return spire_aim if cannon==-1 else port_aim
+func cannon_length(cannon: int) -> float:
+	if cannon in [0,1]: return BARREL_LEN
+	if cannon in [-5,-6]: return Layout.REAR_BARREL_LEN
+	return Layout.SPIRE_BARREL_LEN if cannon==-1 else Layout.PORT_BARREL_LEN
+func cannon_origin(cannon: int) -> Vector2:
+	return cannon_pivot(cannon)+Vector2.from_angle(cannon_angle(cannon))*cannon_length(cannon)
+func aim_cannon(cannon: int, angle: float, weight := 1.0) -> Vector2:
+	if not cannon in [0,1,-1,-5,-6,-7]: return part_pos(cannon) if cannon in [2,3] else REACTOR_POS
+	var value := lerp_angle(cannon_angle(cannon),angle,clampf(weight,0,1))
+	if cannon in [0,1]: battery_aim[cannon]=value
+	elif cannon in [-5,-6]: rear_aim[-5-cannon]=value
+	elif cannon==-1: spire_aim=value
+	else: port_aim=value
+	return cannon_origin(cannon)
+func _aim_driven(cannon: int) -> bool:
+	for attack in active_attacks():
+		if attack.kind in ["fan","spiral"] and attack.cannon==cannon: return true
+		if attack.kind=="homing" and cannon in [-5,-6] and not part_alive(2) and not part_alive(3): return true
+	return false
 
 
 ## 대구경 포대 중심 (포방패 가운데)과 포구 끝
@@ -323,8 +359,9 @@ func _step_phase(dt: float) -> void:
 	for i in glow.size():
 		glow[i] = move_toward(glow[i], 0.0, dt * 2.0)
 	gun_recoil = move_toward(gun_recoil, 0.0, dt * 3.0)
-	for i in 2:                                         # 보조 포탑 포신이 플레이어를 따라 돈다
-		battery_aim[i] = lerp_angle(battery_aim[i], (look_at - BATTERIES[i]).angle(), 1.0 - exp(-3.0 * dt))
+	for cannon in [0,1,-1,-5,-6,-7]:
+		if not _aim_driven(cannon):
+			aim_cannon(cannon,(look_at-cannon_pivot(cannon)).angle(),1.0-exp(-3.0*dt))
 	gun_shake = move_toward(gun_shake, 0.0, dt * 1.2)
 	if not part_alive(BIG):
 		gun_open = 0.0
@@ -427,7 +464,7 @@ func _pick(kind: String, a) -> void:
 ## 후보 = 보조 포탑(살아 있으면) · 회전 포탑 · 배경 포탑 둘 · 닫힌 대구경 포대의 포문 (코어 페이즈는 회전 포탑·배경 포탑)
 ## 보조 포탑이 살아 있으면 절반은 그 포탑이 쏜다 (부술 이유가 보이게: 부수면 그쪽 탄이 멎는다)
 func _emitter(ppos: Vector2) -> Array:
-	var cands := [[-1, SPIRE_TOP], [-5, BG_GUNS[0]], [-6, BG_GUNS[1]]]
+	var cands := [[-1,cannon_origin(-1)],[-5,cannon_origin(-5)],[-6,cannon_origin(-6)]]
 	if phase == 1:
 		var bats := []
 		for i in 2:
@@ -441,7 +478,7 @@ func _emitter(ppos: Vector2) -> Array:
 			return fb
 		cands.append_array(bats)
 		if part_alive(BIG) and gun_open <= 0.0:
-			cands.append([-7, GUN_PORT])
+			cands.append([-7,cannon_origin(-7)])
 	var a: Array = cands[randi() % cands.size()]
 	var b: Array = cands[randi() % cands.size()]
 	return a if ppos.distance_to(a[1]) >= ppos.distance_to(b[1]) else b
@@ -458,8 +495,8 @@ func homing_origins() -> Array:
 		if part_alive(2 + k):
 			out.append([2 + k, SILOS[k] + Vector2(0, -60)])
 	if out.is_empty():                                  # 포드를 다 부숴도 차례는 쉬지 않는다: 배경 포탑이 잇는다
-		out.append([-5, BG_GUNS[0]])
-		out.append([-6, BG_GUNS[1]])
+		out.append([-5,cannon_origin(-5)])
+		out.append([-6,cannon_origin(-6)])
 	return out
 
 
@@ -580,8 +617,8 @@ func _draw_backdrop() -> void:
 			var w := 150.0 - k * 20.0
 			draw_colored_polygon(PackedVector2Array([Vector2(x - w, -1100), Vector2(x + w, -1100), Vector2(x + w * 0.8, top), Vector2(x - w * 0.8, top)]), C_BACK)
 			draw_line(Vector2(x - w * 0.8, top), Vector2(x + w * 0.8, top), Color(C_RIM, 0.15), 3.0)
-			var a: float = -PI * 0.5 + sd * (0.5 + 0.12 * sin(t * 0.4 + k * 2.0))   # 천천히 겨누는 배경 포신
 			var base := Vector2(x, top + 40.0)
+			var a: float = (look_at-base).angle()
 			_cap(base, base + Vector2.from_angle(a) * 260.0, 30.0, C_BACK)
 			draw_circle(base, 48.0, C_BACK)
 			for q in 4:                                               # 창 불빛
@@ -634,7 +671,7 @@ func _draw_sponsons() -> void:
 				var p := Vector2(x - sd * 30.0, y)
 				var base_a: float = -PI * 0.5 + sd * (0.75 + 0.2 * k)
 				var to_p := (look_at - p).angle()
-				var a: float = lerp_angle(base_a, to_p, 0.35)
+				var a: float = to_p
 				var ph: float = fmod(t * 0.45 + ti * 0.31 + k * 0.53 + (0.5 if sd > 0.0 else 0.0), 1.0)
 				var recoil := 26.0 * maxf(0.0, 1.0 - ph * 8.0)
 				var len := 240.0 - ti * 30.0
@@ -676,6 +713,10 @@ func _draw_casemate() -> void:
 			draw_line(Vector2(rc.position.x+20,y),Vector2(rc.end.x-20,y),Color("304954"),14)
 	if alive and op>0:
 		_draw_core_unit(center+Vector2(sin(t*53),cos(t*47))*12*gun_shake,op)
+	# 내부 헤더 레일의 고정 실린더가 문 상단 브래킷을 수평으로 당긴다.
+	draw_rect(Rect2(-760,rc.position.y-36,1520,48),Color("0b1824"))
+	draw_line(Vector2(-755,rc.position.y-30),Vector2(755,rc.position.y-30),Color("385965"),5)
+	for side in [-1,1]: FortressArt.hydraulic(self,side,op,not alive)
 	for side in [-1,1]:
 		var at := center+Vector2(side*(128+230*op),0)
 		var angle := 0.0
@@ -691,10 +732,6 @@ func _draw_casemate() -> void:
 		for k in 5:
 			var life := fmod(t*0.5+k*0.2,1.0)
 			CombatArt.stamp(self,"smoke",center+Vector2(sin(t+k*1.7)*60,-life*300),Vector2.ONE*(60+life*120),Color(1,1,1,0.4*(1.0-life)))
-	for side in [-1,1]:
-		var a := Vector2(center.x+side*280,rc.position.y+40)
-		var b := a+Vector2(side*(90+80*op),120)
-		FortressArt.fit(self,"piston",(a+b)*0.5,Vector2(a.distance_to(b),38),(b-a).angle())
 
 
 func _draw_core_unit(c: Vector2, op: float) -> void:
@@ -755,20 +792,20 @@ func _draw_core_unit(c: Vector2, op: float) -> void:
 ## 부서지지 않는 발사점: 지붕 회전 포탑 · 배경 포탑 포구 둘 · 닫힌 대구경 포대 아래 포문 (판정 없음, 쏘기 전에 달아오른다)
 func _draw_bg_guns() -> void:
 	var g := glow[4]
-	var spin := t * (0.6 + 2.5 * g)
-	for k in 4:
-		var angle := spin+k*TAU/4
-		FortressArt.fit(self,"barrel",SPIRE_TOP+Vector2.from_angle(angle)*70,Vector2(68,18),angle,false,Color(0.4,0.46,0.5))
+	var direction := Vector2.from_angle(spire_aim)
+	FortressArt.fit(self,"barrel",SPIRE_TOP+direction*Layout.SPIRE_BARREL_LEN*0.5,Vector2(Layout.SPIRE_BARREL_LEN,32),spire_aim,false,Color(0.45,0.52,0.57))
 	FortressArt.fit(self,"turret",SPIRE_TOP,Vector2.ONE*132,0,false,Color(0.45,0.52,0.57))
-	draw_circle(SPIRE_TOP, 20.0 + 16.0 * g, Color(C_GLOW, 0.3 + 0.55 * g))
+	if g>0: draw_circle(cannon_origin(-1),16+14*g,Color(C_GLOW,0.3+0.55*g))
 	for k in 2:
-		FortressArt.rear_head(self,-1 if k==0 else 1)
+		FortressArt.rear_head(self,-1 if k==0 else 1,rear_aim[k])
 		var heat := glow[7+k]
-		if heat>0: draw_circle(BG_GUNS[k],16+14*heat,Color(C_GLOW,0.25+0.6*heat))
-	if part_alive(BIG) and phase == 1:
-		var gp := glow[9]
-		draw_rect(Rect2(GUN_PORT.x - 60, GUN_PORT.y - 18, 120, 36), C_HULL_DARK)
-		draw_circle(GUN_PORT, 12.0 + 12.0 * gp, Color(C_GLOW, 0.3 + 0.6 * gp))
+		if heat>0: draw_circle(cannon_origin(-5-k),16+14*heat,Color(C_GLOW,0.25+0.6*heat))
+	if part_alive(BIG) and phase==1:
+		var tip := cannon_origin(-7)
+		FortressArt.fit(self,"barrel",GUN_PORT.lerp(tip,0.5),Vector2(Layout.PORT_BARREL_LEN,28),port_aim,false,Color(0.45,0.52,0.57))
+		draw_circle(GUN_PORT,25,Color("172b3a"))
+		var heat := glow[9]
+		if heat>0: draw_circle(tip,12+12*heat,Color(C_GLOW,0.3+0.6*heat))
 
 
 ## 근접 방공포 (잔탄의 출처): 층 난간마다 작은 포탑이 줄지어 플레이어를 따라 돌고, 가끔 짧게 번쩍인다

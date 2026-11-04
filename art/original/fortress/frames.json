@@ -359,6 +359,31 @@
 				90
 			]
 		},
+		"rear_barrel": {
+			"cell": [
+				144,
+				80
+			],
+			"content_size": [
+				128,
+				58
+			],
+			"pivot": [
+				72.0,
+				40.0
+			],
+			"registration_reference": "",
+			"source_used_size": [
+				513,
+				236
+			],
+			"used": [
+				7,
+				10,
+				130,
+				60
+			]
+		},
 		"rear_gun": {
 			"cell": [
 				160,
@@ -366,11 +391,11 @@
 			],
 			"content_size": [
 				144,
-				109
+				104
 			],
-			"muzzle_uv": [
-				0.88,
-				0.15
+			"joint_uv": [
+				0.74,
+				0.49
 			],
 			"pivot": [
 				80.0,
@@ -378,14 +403,14 @@
 			],
 			"registration_reference": "",
 			"source_used_size": [
-				590,
-				448
+				599,
+				436
 			],
 			"used": [
 				7,
-				8,
+				11,
 				146,
-				111
+				106
 			]
 		},
 		"rear_tower": {

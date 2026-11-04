@@ -2,12 +2,14 @@ extends RefCounted
 ## 요새 부품의 그림만 담당한다. 판정·상태·모션 시간은 보스 코드가 소유한다.
 const Layout := preload("res://scripts/fortress_layout.gd")
 const BASE := "res://art/original/fortress/"
-const NAMES := ["tier_lower","tier_middle","tier_upper","bridge","track_frame","wheel","stack","rear_tower","turret","barrel","turret_damaged","turret_broken","pod","pod_damaged","pod_broken","hatch","frame","shutter","shutter_broken","core_plate","crystal","grille","conduit","piston","core_housing","core_armor_0","core_armor_1","core_armor_2","core_armor_3","core_armor_4","core_armor_5","core_armor_6","core_armor_7","rear_gun"]
+const NAMES := ["tier_lower","tier_middle","tier_upper","bridge","track_frame","wheel","stack","rear_tower","turret","barrel","turret_damaged","turret_broken","pod","pod_damaged","pod_broken","hatch","frame","shutter","shutter_broken","core_plate","crystal","grille","conduit","piston","core_housing","core_armor_0","core_armor_1","core_armor_2","core_armor_3","core_armor_4","core_armor_5","core_armor_6","core_armor_7","rear_gun","rear_barrel"]
 const REFERENCES := {"turret_damaged":"turret","turret_broken":"turret","pod_damaged":"pod","pod_broken":"pod","shutter_broken":"shutter","core_housing":"core_plate"}
 static var cache := {}
 static var bounds := {}
-const REAR_MUZZLE_UV := Vector2(0.88,0.15)
-const REAR_WIDTH := 380.0
+const REAR_JOINT_UV := Vector2(0.74,0.49)
+const REAR_WIDTH := 340.0
+const HYDRAULIC_CYLINDER := 350.0
+const HYDRAULIC_FIXED_X := 740.0
 static func warm() -> void:
 	for name in NAMES: tex(name)
 static func tex(name: String) -> Texture2D:
@@ -51,15 +53,46 @@ static func rear_head_extent() -> Vector2:
 	var used: Rect2 = bounds["rear_gun"]
 	return used.size*(REAR_WIDTH/used.size.x)
 static func rear_head_center(side: int) -> Vector2:
-	var offset := (REAR_MUZZLE_UV-Vector2.ONE*0.5)*rear_head_extent()
+	var offset := (REAR_JOINT_UV-Vector2.ONE*0.5)*rear_head_extent()
 	offset.x*=side
-	return Layout.BG_GUNS[0 if side<0 else 1]-offset
-static func rear_head(ci: CanvasItem, side: int) -> void:
+	return Layout.REAR_PIVOTS[0 if side<0 else 1]-offset
+static func rear_head(ci: CanvasItem, side: int, angle := -PI*0.25) -> void:
+	var pivot: Vector2 = Layout.REAR_PIVOTS[0 if side<0 else 1]
+	tex("rear_barrel")
+	var used: Rect2 = bounds["rear_barrel"]
+	var extent := used.size*(Layout.REAR_BARREL_LEN/used.size.x)
 	fit(ci,"rear_gun",rear_head_center(side),rear_head_extent(),0,side<0,Color(0.68,0.73,0.77))
+	fit(ci,"rear_barrel",pivot+Vector2.from_angle(angle)*Layout.REAR_BARREL_LEN*0.5,extent,angle,false,Color(0.68,0.73,0.77))
 static func rear_mount(side: int) -> Vector2:
-	var offset := (Vector2(0.43,0.93)-Vector2.ONE*0.5)*rear_head_extent()
-	offset.x*=side
-	return rear_head_center(side)+offset
+	return rear_head_center(side)+Vector2(0,rear_head_extent().y*0.43)
+
+## 원본의 실린더/로드 영역을 나눠 그린다. 실린더와 연결부는 고정, 금속 로드만 늘어난다.
+static func piston_piece(ci: CanvasItem, uv: Rect2, rect: Rect2) -> void:
+	var texture := tex("piston")
+	var used: Rect2 = bounds["piston"]
+	ci.draw_texture_rect_region(texture,rect,Rect2(used.position+uv.position*used.size,uv.size*used.size))
+static func hydraulic_fixed(side: int) -> Vector2:
+	return Vector2(side*HYDRAULIC_FIXED_X,Layout.CASEMATE.position.y-12)
+static func hydraulic_door(side: int, opening: float) -> Vector2:
+	return Vector2(side*(128+230*opening),Layout.CASEMATE.position.y-12)
+static func hydraulic(ci: CanvasItem, side: int, opening: float, broken := false) -> void:
+	var fixed := hydraulic_fixed(side)
+	var door := hydraulic_door(side,opening)
+	if broken: door=fixed-Vector2(side*400,0)
+	ci.draw_set_transform(fixed,PI if side>0 else 0)
+	var length := absf(door.x-fixed.x)
+	# 스트로크230을 수납할 실린더350. 양 끝/연결부는 고정하고 중간 강철 면만 길이를 맞춘다.
+	piston_piece(ci,Rect2(0.60,0.25,0.24,0.5),Rect2(HYDRAULIC_CYLINDER-10,-7,length-HYDRAULIC_CYLINDER-2,14))
+	piston_piece(ci,Rect2(0,0,0.12,1),Rect2(0,-16,20,32))
+	piston_piece(ci,Rect2(0.12,0,0.35,1),Rect2(20,-16,HYDRAULIC_CYLINDER-44,32))
+	piston_piece(ci,Rect2(0.47,0,0.13,1),Rect2(HYDRAULIC_CYLINDER-24,-16,24,32))
+	piston_piece(ci,Rect2(0.84,0,0.16,1),Rect2(length-12,-12,16,24))
+	ci.draw_set_transform(Vector2.ZERO,0)
+	ci.draw_rect(Rect2(fixed-Vector2(7,20),Vector2(14,40)),Color("385965"))
+	if not broken:
+		ci.draw_rect(Rect2(door-Vector2(8,2),Vector2(16,44)),Color("304954"))
+		ci.draw_line(door+Vector2(8,0),door+Vector2(8,40),Color("63858a"),3)
+		ci.draw_circle(door,4,Color("8b9994"))
 
 ## 기존 코드 좌표를 사용하는 조립 검수용 상태. 적 판정·공격·시간은 소유하지 않는다.
 static func compose(ci: CanvasItem, state: Dictionary) -> void:
@@ -79,7 +112,7 @@ static func compose(ci: CanvasItem, state: Dictionary) -> void:
 	fit(ci,"bridge",Vector2(0,-2850),Vector2(860,300))
 	for k in 6: ci.draw_rect(Rect2(-310+k*105,-2942,64,22),Color("d6ad72"))
 	# 머리 전체를 외장보다 앞에 두어 포신·포미가 외장 경계에서 잘리지 않는다.
-	for side in [-1,1]: rear_head(ci,side)
+	for side in [-1,1]: rear_head(ci,side,-PI*0.25 if side>0 else -PI*0.75)
 	for side in [-1,1]: fit(ci,"conduit",Vector2(side*300,-2335),Vector2(44,1190))
 	fit(ci,"grille",Vector2(0,-2310),Vector2(512,552))
 	# 옥상 비파괴 회전 발사구는 파괴 가능한 포탑보다 어둡다.

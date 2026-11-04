@@ -49,19 +49,23 @@ func step(_dt: float, ppos: Vector2) -> void:
 	if t < WIND:
 		boss.set_glow(cannon, t / WIND)
 		if not fixed:
-			center = (ppos - origin).angle()        # 부채꼴이 플레이어를 따라가다가 쏘기 직전에 고정된다
+			center = source_angle(cannon,ppos,origin)  # 예고 중에는 회전축 기준으로 플레이어를 겨눈다.
+		origin=aim_source(cannon,center,origin,1.0-exp(-10.0*_dt))
 		return
 	var ft := t - WIND
+	origin=aim_source(cannon,center-spin*SWEEP*cos(TAU*ft/duration),origin)
 	var m: float = boss.bolt_mult()
 	while smalls * rate <= ft and smalls * rate < duration:
 		var ph := cos(TAU * smalls * rate / duration)       # 한쪽 끝에서 시작해 반대쪽 끝까지 갔다 돌아온다
 		for k in arms:
 			var sgn := 1.0 if k == 0 else -1.0
 			var a := center - spin * sgn * SWEEP * ph
+			origin=aim_source(cannon,a,origin)
 			boss.shots.spawn(origin, Vector2.from_angle(a) * SMALL_SPEED * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 		smalls += 1
 	while mains * main_every <= ft and mains * main_every < duration:
-		var md := Vector2.from_angle(center) if fixed else (ppos - origin).normalized()
+		var md := Vector2.from_angle(center if fixed else source_angle(cannon,ppos,origin))
+		origin=aim_source(cannon,md.angle(),origin)
 		boss.shots.spawn(origin, md * MAIN_SPEED * m, 9.0)
 		boss.emit(Ev.BOLT, origin)
 		mains += 1

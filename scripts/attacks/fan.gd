@@ -40,12 +40,14 @@ func step(_dt: float, ppos: Vector2) -> void:
 	if t < wind:
 		boss.set_glow(cannon, t / wind)
 		if not fixed:
-			aim = (ppos - origin).angle()
+			aim = source_angle(cannon,ppos,origin)
+		origin=aim_source(cannon,aim,origin,1.0-exp(-10.0*_dt))
 		return
 	if t >= wind + waves * interval:
 		if not fixed:
-			aim = (ppos - origin).angle()
+			aim = source_angle(cannon,ppos,origin)
 		var shift := (0.5 * SPREAD / (count - 1)) if fixed and waves % 2 == 1 else 0.0
+		origin=aim_source(cannon,aim+shift,origin)
 		var m: float = boss.bolt_mult()
 		var half := (count - 1) / 2
 		for k in count:

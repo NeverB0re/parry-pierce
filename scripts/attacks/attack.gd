@@ -7,6 +7,13 @@ const Ev := preload("res://scripts/ev.gd")
 const CombatArt := preload("res://scripts/combat_art.gd")
 
 var boss                     # 이 공격을 쓰는 콜로서스 (start_attack 이 채운다)
+
+## 가동 포대가 있는 보스만 조준과 발사점을 함께 갱신한다. 나머지는 기존 발사점을 쓴다.
+func aim_source(cannon: int, angle: float, fallback: Vector2, weight := 1.0) -> Vector2:
+	return boss.aim_cannon(cannon,angle,weight) if boss.has_method("aim_cannon") else fallback
+func source_angle(cannon: int, target: Vector2, fallback: Vector2) -> float:
+	var pivot: Vector2 = boss.cannon_pivot(cannon) if boss.has_method("cannon_pivot") else fallback
+	return (target-pivot).angle()
 var kind := ""               # 공격 이름 (튜토리얼·디버그·HUD 가 읽는다)
 var phase := ""              # 현재 단계 (모듈마다 다름. 단계가 하나뿐이면 "")
 var t := 0.0                 # 현재 단계에서 흐른 시간

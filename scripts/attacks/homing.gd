@@ -28,6 +28,9 @@ func step(_dt: float, ppos: Vector2) -> void:
 	if not fired:
 		for o in origins:
 			boss.set_glow(int(o[0]), t / WIND)
+			if boss.has_method("aim_cannon") and int(o[0]) in [-5,-6]:
+				var launch := Vector2(signf(o[1].x)*0.5,-1.0).angle()
+				aim_source(int(o[0]),launch,o[1],1.0-exp(-10.0*_dt))
 		if t < WIND:
 			return
 	if burst_index < bursts and t >= WIND+burst_index*REPEAT_GAP:
@@ -36,6 +39,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 			var p: Vector2 = o[1]
 			var side := signf(p.x) if absf(p.x) > 1.0 else 0.0
 			var dir := (ppos - p).normalized() if steer > 0.0 else Vector2(side * 0.5, -1.0).normalized()
+			if int(o[0]) in [-5,-6]: p=aim_source(int(o[0]),dir.angle(),p)
 			boss.shots.spawn(p, dir * speed, LIFE, 0.0, 0.0, Projectiles.Kind.HOMING, 0, 0.0, 0.0, steer)
 			boss.set_glow(int(o[0]), 1.0)
 		boss.emit(Ev.BOLT, origins[0][1])

@@ -8,7 +8,7 @@ func _initialize() -> void: call_deferred("_run")
 func _run() -> void:
 	var boss := Boss.new()
 	root.add_child(boss)
-	check(Art.cache.size()==34,"boss ready warms 34 registered textures")
+	check(Art.cache.size()==35,"boss ready warms 35 registered textures")
 	for name in Art.NAMES: check(ResourceLoader.exists(Art.BASE+name+".png"),"runtime texture "+name)
 	for angle in [-PI,-PI*0.5,0.0,PI*0.5,PI]:
 		boss.battery_aim[0]=angle
@@ -36,8 +36,8 @@ func _run() -> void:
 			check(before==after,"2000 fortress frames match previous simulation including RNG")
 			print("FORTRESS A/B ",before.sha256_text()," / ",after.sha256_text())
 	if OS.get_cmdline_user_args().has("--packaged"):
-		check(ProjectSettings.get_setting("application/config/version")=="0.151","package version")
-		for path in ["art/source/fortress/rear-gun-source-v2.png","art/source/fortress/body-source.png","tools/art/export_fortress.gd","design/FORTRESS_ART.md"]:
+		check(ProjectSettings.get_setting("application/config/version")=="0.152","package version")
+		for path in ["art/source/fortress/rear-gun-source-v2.png","art/source/fortress/body-source.png","art/source/fortress/rear-articulation-source.png","tools/art/export_fortress.gd","design/FORTRESS_ART.md"]:
 			check(not FileAccess.file_exists("res://"+path),"development source excluded "+path)
 	print("FORTRESS ART checked ",checks," FAILS ",fails)
 	quit(0 if fails==0 else 1)

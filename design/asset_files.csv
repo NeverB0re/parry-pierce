@@ -13,6 +13,7 @@ source,fortress,art/source/fortress/concept-v1.png,1536,1024,0,0,0,1536,1024,e96
 source,fortress,art/source/fortress/concept-v2.png,1536,1024,0,0,0,1536,1024,b808f0a4293fa84336a50e1675400160f31bd03788e4f1d2a11edea8735478c1
 source,fortress,art/source/fortress/concept-v3.png,1536,1024,0,0,0,1536,1024,45a67a0904d0b042b444f4062e7d98f078683ac1dc38a5243dd3904e586c36e3
 source,fortress,art/source/fortress/mechanisms-source.png,1254,1254,2,0,9,1226,1245,e169270f1dd745dc5b764c6705d78a919703d01e02b0804a913fad6caf3b74ed
+source,fortress,art/source/fortress/rear-articulation-source.png,2043,770,2,67,15,1889,731,38e5e1a445ea34c015f0f30c5852cab1fd2e3267d017a725f1d86196b7a62afc
 source,fortress,art/source/fortress/rear-gun-source-v2.png,1774,887,2,154,31,1550,826,b10b52877355409f8470b7bbb75927843347ce58b9d042eab83158ee44a7fb5e
 source,fortress,art/source/fortress/weapon-source-v1.png,1254,1254,2,0,21,1240,1233,128657a5d90bce8bcb1bcdc7e32afb84912c6d7576846c08a92fc1aba4c2a39e
 source,fortress,art/source/fortress/weapon-source.png,1254,1254,2,33,28,1203,1226,8a6ab2d57ff139c7eb84b30b8f8cc0666f4366fd49a609fa598e42bd66088ab6
@@ -164,7 +165,8 @@ original,fortress,art/original/fortress/piston.png,128,48,1,7,7,114,34,3a2a92fca
 original,fortress,art/original/fortress/pod.png,96,112,1,11,11,74,90,78109a4ed807fc8031ac2e268c06d87f40835ff5bde123dd71fe65d78edbb532
 original,fortress,art/original/fortress/pod_broken.png,96,112,1,11,15,74,86,32f71450558c04ef763bc467ae7512de7aa3c9c414f1c37753aa41bc3658df42
 original,fortress,art/original/fortress/pod_damaged.png,96,112,1,11,11,74,90,753a303659993e6832dcdebfc81ea6995c2adc449d082643de0a6d795183f245
-original,fortress,art/original/fortress/rear_gun.png,160,128,1,7,8,146,111,311d0d6bc1f5a4995f1d440f6805ad5ac04eae6d1db6371d36acb6b6c093070a
+original,fortress,art/original/fortress/rear_barrel.png,144,80,1,7,10,130,60,3ecdd58adf43e8358ec2bd4d4e441109134dd153426bddb365ef92ea14900222
+original,fortress,art/original/fortress/rear_gun.png,160,128,1,7,11,146,106,62d07d3fc657633f1e9a6162890c3d632c557c3bc9da31b05ec4bf68d6d479ee
 original,fortress,art/original/fortress/rear_tower.png,96,256,1,7,25,82,205,5354d60ede4d5939039f685be9d4b02846a8f6a130f458c7f2bcc90f15acf952
 original,fortress,art/original/fortress/shutter.png,80,128,1,7,7,66,114,3df48a104658e833544a3864b01919f1823a8c8041faef5ce527c01bd1e4d68e
 original,fortress,art/original/fortress/shutter_broken.png,80,128,1,7,7,66,114,9e0d88ccf626a531712b40a155cc68a8cd700b3c4dd3873d72edabd56c29e75a

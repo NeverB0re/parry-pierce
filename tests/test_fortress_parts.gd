@@ -7,7 +7,7 @@ var fails := 0
 func _initialize() -> void:
 	Art.warm()
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/original/fortress/frames.json"))["parts"]
-	check(meta.size()==34 and Art.cache.size()==34,"all 34 registered parts load")
+	check(meta.size()==35 and Art.cache.size()==35,"all 35 registered parts load")
 	for name in Art.NAMES:
 		var image := Art.tex(name).get_image()
 		check(image.get_size()==Vector2i(meta[name].cell[0],meta[name].cell[1]),"cell "+name)
@@ -28,12 +28,12 @@ func _initialize() -> void:
 	var head_used: Vector2 = Art.bounds["rear_gun"].size
 	check(is_equal_approx(extent.x/head_used.x,extent.y/head_used.y),"rear head uses uniform world scale")
 	var anchored := true
-	var muzzle := Vector2(meta.rear_gun.muzzle_uv[0],meta.rear_gun.muzzle_uv[1])
+	var muzzle := Vector2(meta.rear_gun.joint_uv[0],meta.rear_gun.joint_uv[1])
 	for side in [-1,1]:
 		var offset := (muzzle-Vector2.ONE*0.5)*extent
 		offset.x*=side
-		if (Art.rear_head_center(side)+offset).distance_to(Art.Layout.BG_GUNS[0 if side<0 else 1])>0.001: anchored=false
-	check(anchored,"mirrored rear heads retain both real muzzle anchors")
+		if (Art.rear_head_center(side)+offset).distance_to(Art.Layout.REAR_PIVOTS[0 if side<0 else 1])>0.001: anchored=false
+	check(anchored,"mirrored rear housings retain both rotation pivots")
 	for name in ["turret","pod"]:
 		var normal := Art.tex(name).get_image()
 		var damaged := Art.tex(name+"_damaged").get_image()
