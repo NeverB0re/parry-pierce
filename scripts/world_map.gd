@@ -62,10 +62,10 @@ func _ready() -> void:
 
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", int(12 * ui_scale))
-	var footer := PanelContainer.new()
-	footer.add_theme_stylebox_override("panel",UiStyle.panel(int(12*ui_scale)))
-	root.add_child(footer)
-	footer.add_child(bottom)
+	var divider := HSeparator.new()
+	divider.modulate = Color(UiStyle.C_EDGE,0.4)
+	root.add_child(divider)
+	root.add_child(bottom)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -77,9 +77,14 @@ func _ready() -> void:
 	hint_l = _label("", 12, UiStyle.C_DIM)
 	hint_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(hint_l)
-	back_button = _button(bottom, back)
-	cores_button = _button(bottom, open_cores)
-	jump_button = _button(bottom, jump)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_END
+	actions.add_theme_constant_override("separation",int(18*ui_scale))
+	root.add_child(actions)
+	back_button = _button(actions, back)
+	cores_button = _button(actions, open_cores)
+	jump_button = _button(actions, jump)
+	UiStyle.button(jump_button,font,int(24*ui_scale))
 
 	_build_cores()
 
@@ -99,9 +104,9 @@ func _screen(parent: Node) -> VBoxContainer:
 
 ## 버튼: 글자 길이에 맞춰 늘어난다 (영어로 바꿔도 화면 밖으로 나가지 않게 최소 폭만 준다)
 func _button(parent: Control, cb: Callable) -> Button:
-	var b := Button.new()
+	var b := UiStyle.TextMenuButton.new()
 	b.custom_minimum_size = Vector2(132, 56) * ui_scale
-	UiStyle.button(b, font, int(24 * ui_scale))
+	UiStyle.menu_button(b, font, int(24 * ui_scale))
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
@@ -142,7 +147,7 @@ func _build_cores() -> void:
 		tile.id = id
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.custom_minimum_size = Vector2(0, 132) * ui_scale
-		UiStyle.button(tile, font, int(12 * ui_scale))
+		UiStyle.menu_button(tile, font, int(12 * ui_scale))
 		tile.toggle_mode = true
 		tile.pressed.connect(func() -> void: equip(id))
 		tile.mouse_entered.connect(func() -> void:
@@ -152,15 +157,18 @@ func _build_cores() -> void:
 			if focus_core == id:
 				focus_core = ""
 			_show_core())
+		tile.focus_entered.connect(func() -> void:
+			focus_core = id
+			_show_core())
 		grid.add_child(tile)
 		core_tiles[id] = tile
-	var desc := PanelContainer.new()
-	desc.add_theme_stylebox_override("panel", UiStyle.panel(int(16 * ui_scale)))
-	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side.add_child(desc)
+	var divider := HSeparator.new()
+	divider.modulate = Color(UiStyle.C_EDGE,0.4)
+	side.add_child(divider)
 	var dbox := VBoxContainer.new()
 	dbox.add_theme_constant_override("separation", int(8 * ui_scale))
-	desc.add_child(dbox)
+	dbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(dbox)
 	core_name_l = _label("", 24, C_TAKEN)
 	core_name_l.add_theme_font_override("font", UiFont.bold())
 	dbox.add_child(core_name_l)
@@ -189,8 +197,9 @@ func _process(_dt: float) -> void:
 	var view := get_viewport().get_visible_rect().size
 	if view==_last_ui_view: return
 	_last_ui_view = view
+	map.custom_minimum_size.y = clampf(view.y-320,220,300)*ui_scale
 	for tile in core_tiles.values():
-		tile.custom_minimum_size.y = clampf((view.y-330)/3.0,88,132)*ui_scale
+		tile.custom_minimum_size.y = clampf((view.y-350)/3.0,76,104)*ui_scale
 
 
 func open() -> void:
@@ -413,7 +422,7 @@ class MapView extends Control:
 		var pr = world.profile
 		var font: Font = world.font
 		var n := Stages.MAP_STAGES
-		UiStyle.plate(self,Rect2(Vector2.ONE,size-Vector2.ONE*2))
+		# 항로는 배경 위의 노드와 선으로 읽는다. 외곽 장갑판을 두르지 않는다.
 		for pf in puffs:                         # 성운: 옅은 조각을 겹쳐 둔다
 			var c: Vector2 = Vector2(pf[0].x * size.x, pf[0].y * size.y)
 			var r: float = pf[1] * size.y
@@ -537,7 +546,7 @@ class BlueprintView extends Control:
 	func _draw() -> void:
 		var pr = world.profile
 		var font: Font = world.font
-		UiStyle.plate(self,Rect2(Vector2.ONE,size-Vector2.ONE*2))
+		# 설계도 영역은 희미한 모눈, 실제 장착 홈만 분명한 경계를 갖는다.
 		var g := 24.0                                # 모눈
 		var x := 0.0
 		while x <= size.x:
@@ -547,14 +556,11 @@ class BlueprintView extends Control:
 		while y <= size.y:
 			draw_line(Vector2(0, y), Vector2(size.x, y), Color(C_LINE, 0.12 if int(y / g) % 4 == 0 else 0.05), 1.0)
 			y += g
-		draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color(C_LINE, 0.5), false, 2.0)
 		var c := size * 0.5 + Vector2(0, 10)
 		var s := _ship_size()
 		var tex: Texture2D = Sprites.ship("b", 0.0)
 		var r := Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s))
-		for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:   # 설계도 윤곽: 푸른 선 + 옅은 몸
-			draw_texture_rect(tex, Rect2(r.position + o, r.size), false, Color(C_LINE, 0.45))
-		draw_texture_rect(tex, r, false, Color(0.68,0.85,0.82,0.92))
+		draw_texture_rect(tex, r, false)
 		var top := r.position.y + s * 0.08                          # 치수선
 		draw_line(Vector2(r.position.x, r.end.y + 8), Vector2(r.end.x, r.end.y + 8), Color(C_LINE, 0.5), 1.0)
 		for ex in [r.position.x, r.end.x]:
@@ -616,7 +622,12 @@ class CoreTile extends Button:
 		var c: Dictionary = Upgrades.CORES[id]
 		var owned: bool = pr.cores.has(id)
 		var col: Color = c["color"]
-		var mid := Vector2(size.x * 0.5, size.y * 0.42)
+		var mid := Vector2(38, size.y * 0.5)
+		var selected: bool = pr.equipped.has(id)
+		if selected or has_focus() or is_hovered():
+			draw_rect(Rect2(0,0,size.x,size.y),Color(UiStyle.C_EDGE,0.08))
+			draw_line(Vector2(0,size.y-1),Vector2(size.x,size.y-1),C_TAKEN if selected else UiStyle.C_EDGE,2)
+		if has_focus(): draw_rect(Rect2(0,12,3,size.y-24),UiStyle.C_TEXT)
 		if pr.equipped.has(id):
 			draw_circle(mid, 34.0, Color(col, 0.15))
 		CoreIcon.draw(self, mid, 22.0, col, owned)
@@ -624,7 +635,7 @@ class CoreTile extends Button:
 		var f: Font = world.font
 		var w := f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		var tc := (C_TAKEN if pr.equipped.has(id) else Color(0.88, 0.91, 0.96)) if owned else C_LOCKED
-		draw_string(f, Vector2(floor((size.x - w) * 0.5), size.y - 16.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, tc)
+		draw_string(f, Vector2(74, size.y*0.5+5), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, tc)
 		if pr.equipped.has(id):
 			var tag := Loc.t("[장착]")
 			var tw := f.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x

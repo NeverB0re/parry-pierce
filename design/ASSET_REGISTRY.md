@@ -23,12 +23,12 @@
 | BS-05 모함 | colossi/carrier.gd | 편대 생존 상태·주포·전용 거대탄 | HP링 없음. 짧은 추진 미사일은 이 보스 전용 검토 | 후속 P2 |
 | BS-06 반응로 | colossi/reactor.gd | 방열판 과열·방벽·대폭발 | HP링 없음, 실제 벽·기존 사이클/충전 횟수 유지 | 후속 P2 |
 | EN-02 후속 환경 | background.gd·ground.gd·stages.gd | 산업/궤도/정박지/발전 구역 | 코드 배경, 전투 신호보다 낮은 대비 | 후속 P2 |
-| LG-01 독립 로고 | source/ui→original/ui·title_menu.gd | 정적 워드마크, 정확히 PARRY PIERCE | 약540×120 표시·RGBA·중앙, 판정 없음 | 이번 제작 |
+| LG-01 독립 로고 | source/ui→original/ui·title_menu.gd | 정적 워드마크, 정확히 PARRY PIERCE | v0.148 셀760×138 표시·RGBA·중앙, 판정 없음 | 연결·확대 |
 | UI-01 메인·일시정지 | title_menu.gd·pause_menu.gd·ui_style.gd | normal/hover/pressed/focus/disabled | 실제 Button, 입력 영역44px 이상. 텍스트 좌표 고정 | 이번 재설계 |
 | UI-02 설정 | audio_settings.gd | Master/Music/SFX, 실제 저장 | Label/Slider/수치 열. 그래픽을 굽지 않음 | 이번 분리 |
 | UI-03 전투 HUD | hud.gd | 실제 셀/손실/과열·스테이지/시간 | 내용 기반 두 줄, 국소 윤곽. 판정/정보 보존 | 이번 재설계 |
 | UI-04 적 진척 | boss_gauge.gd·각 보스 | 최근 피해·남은 HP·페이드 | 실제 화면2.2~3.4px링, 예외 유지 | v0.146 연결 유지 |
-| UI-05 항로·장착 | world_map.gd·core_icon.gd | 선택/미해금/장착/설명 | 실제 노드/슬롯 클릭영역·프로필 | 후속 P1 |
+| UI-05 항로·장착 | world_map.gd·core_icon.gd | 선택/미해금/장착/설명 | 실제 노드/슬롯 클릭영역·프로필 | v0.148 역할별 재구성·검증, 사용자 평가 전 |
 | UI-06 학습·결과·전환 | tutorial.gd·hud.gd·ftl.gd | 8학습 페이지·승리/패배·FTL | 실제 이벤트/예제/재시작 유지 | 후속 P1 |
 | UI-07 터치·부가 | touch_controls.gd·title_menu.gd | 원형 입력/언어 국기/버전/출처 | 실제 터치영역 유지, footer 별도 | 기존 입력 유지 |
 

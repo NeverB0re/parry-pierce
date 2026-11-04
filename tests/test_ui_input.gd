@@ -65,8 +65,34 @@ func _process(_dt: float) -> bool:
 			_key(KEY_ENTER)
 		52:
 			check(not paused and not main.menu.visible,"Enter resumes actual game")
-			main.queue_free()
+			# 새 게임 클릭으로 시작한 FTL은 별도 하네스에서 검수한다. 여기서는 도착 후 메뉴 상태를 고정한다.
+			main.ftl.t = -1
+			main.ftl.visible = false
+			main.ftl.set_process(false)
+			for i in 3: main.profile.record_clear(i,80.0)
+			main.open_world(true)
 		56:
+			check(main.world.visible,"route map opens")
+			_click(main.world.cores_button)
+		60:
+			check(main.world.cores_view.visible,"mouse opens core equipment")
+			_click(main.world.core_tiles["reflect"])
+		64:
+			check(main.profile.equipped.has("reflect"),"mouse equips actual owned core")
+			_click_at(main.world.blueprint.get_global_transform()*main.world.blueprint.slot_pos(0))
+		68:
+			check(not main.profile.equipped.has("reflect"),"blueprint socket click removes equipped core")
+			_click(main.world.core_tiles["radiator"])
+		72:
+			check(not main.profile.equipped.has("radiator"),"locked core cannot be equipped")
+			_click(main.world.cores_back)
+		76:
+			check(not main.world.cores_view.visible,"equipment Back returns to route map")
+			_click(main.world.back_button)
+		80:
+			check(main.title.visible and not main.world.visible,"map Back returns to title")
+			main.queue_free()
+		84:
 			print("UI INPUT checked ",checks," FAILS ",fails)
 			quit(0 if fails==0 else 1)
 	return false
@@ -87,12 +113,15 @@ func _key(code: Key) -> void:
 
 func _click(button: Button) -> void:
 	assert(button!=null)
+	_click_at(button.get_global_rect().get_center())
+
+func _click_at(at: Vector2) -> void:
 	var motion := InputEventMouseMotion.new()
-	motion.position = button.get_global_rect().get_center()
+	motion.position = at
 	root.push_input(motion,true)
 	for pressed in [true,false]:
 		var event := InputEventMouseButton.new()
-		event.position = button.get_global_rect().get_center()
+		event.position = at
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = pressed
 		root.push_input(event,true)

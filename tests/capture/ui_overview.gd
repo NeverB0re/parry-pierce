@@ -12,7 +12,7 @@ var bounds_checks := 0
 var bounds_fails := 0
 var geometry_checks := 0
 var geometry_fails := 0
-var tag := "ui-v0147-final"
+var tag := "ui-v0148"
 
 func _initialize() -> void:
 	language = "en" if OS.get_cmdline_user_args().has("--en") else "ko"
