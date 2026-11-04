@@ -1,8 +1,16 @@
 # 인수인계서 — Parry Pierce
 
-> 기준: v0.142, 갱신 2026-11-04. 반응로 기존 기록은 v0.130 기준을 보존한다.
+> 기준: v0.143, 갱신 2026-11-04. 반응로 기존 기록은 v0.130 기준을 보존한다.
 > 이전 대화나 에이전트 메모리를 볼 수 없는 AI 에이전트도 이 문서만으로 이어서 작업할 수 있게 썼다.
 > 게임 규칙의 기준은 [docs/RULES.md](docs/RULES.md)다. 이 문서와 어긋나면 RULES.md와 코드를 믿고, 이 문서를 고친다.
+
+## v0.143 — 공용 이펙트 제작·연결
+
+사용자가 보스·무대 방향을 살려 전체 이펙트 제작을 요청했다. 공용 타격·패리·요격·돌진/튕김, 주황/청록 폭발·충격파, 충전·회수·연기를 64×64 고정 도트 **52셀**로 제작·연결했다. 생성 원본 3장과 정확한 프롬프트는 `art/source/effects/`, 오프라인 내보내기는 `tools/art/export_effects.gd`, 런타임은 `art/original/effects/`와 `scripts/effect_art.gd`다. [제작·시인성·검증](docs/ART_effects_v0143.md).
+
+기존 폭발 11/9/9 슬롯·지연·역재생·수명·입자 수·히트스톱·판정·피해는 유지한다. 타격/패리/요격을 다른 모양으로 구분했고, 빛줄기와 흡수 꼬리는 가늘어지는 메시다. 동조 폭발은 주황 틴트 대신 별도 청록 팔레트다. 플레이어 자체 무적/잔탄 실드·선택된 탄·보스 자세·동적 경고·고유 손상은 유지한다. 구형 자료를 삭제하지 않았고 캐시는 공용 33+새 FX 52=85장이다.
+
+전체 회귀 통과·트레이스 같음(기준 수정 없음), 최종 공용 전투 소스 411 확인 FAILS 0. 0.143 내장 패키지 아군·설정 21,376 / 공용 전투 415 / 관측자 631 확인 및 1스테이지 600프레임 스모크 통과. 카탈로그·명암/줌 비교·8상태 렌더 검토. 최신 번호 exe는 0.142와 0.143이다. 원격 푸시·공개 배포 없음. 실제 타격감은 사용자 플레이 평가 전이다.
 
 ## v0.142 — 견갑·포대 위치, 시선·패턴별 안광
 
@@ -126,7 +134,7 @@ v0.141의 큰 손·어두운 윤곽·뒤쪽 관절·25% 큰 탄환·기존 패�
 | 저장소 | https://github.com/NeverB0re/parry-pierce (공개), 브랜치는 `main`만 사용 |
 | Godot 콘솔 실행 파일 | `C:/Users/JMS/Documents/Godot/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe` (앞의 `.exe`까지 폴더 이름이다) |
 | butler (itch 업로드) | `C:/butler-windows-amd64/butler.exe` |
-| 현재 버전 | `project.godot`의 `config/version="0.142"`, 다음은 0.143 |
+| 현재 버전 | `project.godot`의 `config/version="0.143"`, 다음은 0.144 |
 | 배포 상태 | GitHub 릴리즈와 itch.io 모두 v0.127이 최신 |
 | 저장 위치 | `%APPDATA%\Godot\app_userdata\Parry Pierce (prototype)\` (`profile.cfg`, `settings.cfg`, `tutorial.cfg`, `telemetry/`) |
 

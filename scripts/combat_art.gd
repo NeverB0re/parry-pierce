@@ -1,6 +1,7 @@
 extends RefCounted
 ## 공용 전투 도트. 경로·판정은 호출자가 소유하고 이 클래스는 그림만 만든다.
 const BASE := "res://art/original/combat/"
+const EffectArt := preload("res://scripts/effect_art.gd")
 const NAMES := ["bolt", "lava", "small", "homing", "shell", "return_bolt", "return_lava", "return_small", "return_homing", "return_shell", "beam", "beam_end", "beam_cross", "warning", "corner", "impact", "deflect", "debris", "smoke", "energy"]
 const PROJECTILE_NAMES := ["bolt_contrast", "bolt_contrast", "small_contrast", "homing_round_contrast", "bolt_contrast"]
 static var cache := {}
@@ -18,14 +19,13 @@ static func warm() -> void:
 		tex(name)
 		tex("return_"+name)
 	for name in ["warning_purple", "energy_neutral", "crack_low", "crack_high", "muzzle"]: tex(name)
-	for kind in range(1, 4):
-		for frame in (11 if kind == 1 else 9): explosion(kind, frame)
+	EffectArt.warm()
 
 static func projectile(kind: int, friendly: bool) -> Texture2D:
 	return tex(("return_" if friendly else "") + PROJECTILE_NAMES[kind])
 
 static func explosion(kind: int, frame: int) -> Texture2D:
-	return tex("explosion_%d_%02d" % [kind, clampi(frame, 0, 10 if kind == 1 else 8)])
+	return EffectArt.explosion(kind, frame)
 
 static func stamp(ci: CanvasItem, name: String, at: Vector2, size: Vector2, tint := Color.WHITE, angle := 0.0) -> void:
 	stamp_texture(ci, tex(name), at, size, tint, angle)
@@ -40,14 +40,15 @@ static func beam(ci: CanvasItem, a: Vector2, b: Vector2, width: float, opacity :
 	stamp(ci, "beam", (a + b) * 0.5, Vector2(a.distance_to(b), width), Color(1, 1, 1, opacity), (b - a).angle())
 
 static func charge(ci: CanvasItem, at: Vector2, strength: float, tint: Color) -> void:
-	stamp(ci, "muzzle", at, Vector2.ONE * (30.0 + 55.0 * strength), Color(tint, strength * 0.85))
+	var frame := mini(3,int(clampf(strength,0.0,1.0)*4))
+	stamp_texture(ci, EffectArt.texture("charge",frame), at, Vector2.ONE * (30.0 + 55.0 * strength), Color(tint, strength * 0.85), 0.0)
 
 ## 튜토리얼의 단독 탄도 같은 가늘어지는 꼬리로 표시한다.
 static func tail(ci: CanvasItem, at: Vector2, direction: Vector2, length: float, width: float, color: Color) -> void:
 	var d := direction.normalized()
 	if d == Vector2.ZERO: return
 	var n := Vector2(-d.y, d.x) * width * 0.5
-	ci.draw_polygon(PackedVector2Array([at + n * 1.5, at - n * 1.5, at - d * length]), PackedColorArray([Color("172b3a"), Color("172b3a"), Color(0.09, 0.17, 0.23, 0.0)]))
+	ci.draw_polygon(PackedVector2Array([at + n * 1.5, at - n * 1.5, at - d * length]), PackedColorArray([Color(Color("172b3a"),color.a), Color(Color("172b3a"),color.a), Color(0.09, 0.17, 0.23, 0.0)]))
 	ci.draw_polygon(PackedVector2Array([at + n, at - n, at - d * length]), PackedColorArray([color, color, Color(color, 0.0)]))
 
 ## 고리는 기존 분할 수를 보존한 하나의 텍스처 메시로 그린다.

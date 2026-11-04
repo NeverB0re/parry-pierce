@@ -4,12 +4,13 @@ const Art := preload("res://scripts/combat_art.gd")
 const Fx := preload("res://scripts/fx.gd")
 const Sprites := preload("res://scripts/sprites.gd")
 const Shots := preload("res://scripts/projectiles.gd")
+const Effects := preload("res://scripts/effect_art.gd")
 var fails := 0
 var checks := 0
 
 func _initialize() -> void:
 	Art.warm()
-	check(Art.cache.size() == 62, "62 runtime textures cached")
+	check(Art.cache.size() == 33 and Effects.cache.size() == 52, "85 shared textures cached without legacy explosions")
 	for name in Art.cache:
 		var img: Image = Art.tex(name).get_image()
 		check(img.get_used_rect().has_area(), name + " nonempty")
@@ -19,6 +20,44 @@ func _initialize() -> void:
 				var a := img.get_pixel(x, y).a
 				if a != 0.0 and a != 1.0: binary = false
 		check(binary, name + " crisp alpha")
+	for family in Effects.FAMILIES:
+		var last: Image
+		for frame in Effects.FAMILIES[family]:
+			var img := Effects.texture(family,frame).get_image()
+			check(img.get_size() == Vector2i(64,64),family+" fixed registered cell")
+			var used := img.get_used_rect()
+			check(used.has_area() and used.size.x < 63 and used.size.y < 63,family+" empty gutters")
+			var binary := true
+			var area := 0
+			for y in 64:
+				for x in 64:
+					var a := img.get_pixel(x,y).a
+					if a != 0.0 and a != 1.0: binary = false
+					if a > 0: area += 1
+			check(binary and area < 2400,family+" sharp alpha, no glow-filled cell")
+			if last: check(img.get_data() != last.get_data(),family+" successive frames differ")
+			last = img
+		check(Effects.texture(family,-1)==Effects.texture(family,0),family+" first clamp")
+		check(Effects.texture(family,99)==Effects.texture(family,Effects.FAMILIES[family]-1),family+" last clamp")
+	for family in ["charge","shock","sync"]:
+		for frame in Effects.FAMILIES[family]:
+			check(Effects.texture(family,frame).get_image().get_pixel(32,32).a==0,family+" center stays clear")
+	check(Effects.frame_at(0.0,4)==0 and Effects.frame_at(0.2,4)==1 and Effects.frame_at(0.6,4)==2 and Effects.frame_at(1.0,4)==3,"contact to breakup timing")
+	var cyan_fire := Effects.texture("fire_cyan",2).get_image()
+	var cyan_pixels := 0
+	for y in 64:
+		for x in 64:
+			var c := cyan_fire.get_pixel(x,y)
+			if c.a > 0 and c.b > c.r+0.15: cyan_pixels += 1
+	check(cyan_pixels > 100,"sync fire uses real cyan palette instead of green tint")
+	for frame in 11:
+		var warm_fire := Effects.explosion(1,frame).get_image()
+		var cool_fire := Effects.explosion(1,frame,true).get_image()
+		var same := true
+		for y in 64:
+			for x in 64:
+				if warm_fire.get_pixel(x,y).a != cool_fire.get_pixel(x,y).a: same = false
+		check(same,"cyan fire keeps silhouette and animation phase "+str(frame))
 	for i in 5:
 		var enemy := Art.projectile(i, false).get_image()
 		var friendly := Art.projectile(i, true).get_image()
@@ -104,8 +143,8 @@ func _initialize() -> void:
 		check(Sprites.explosion_frames(kind) == count, "animation frame count")
 		for frame in count:
 			var img := Sprites.explosion(kind, frame).get_image()
-			check(img.get_size() == Vector2i(48, 48), "fixed frame cell")
-			if kind > 1: check(img.get_pixel(24, 24).a == 0.0, "ring center clear")
+			check(img.get_size() == Vector2i(64, 64), "fixed frame cell")
+			if kind > 1: check(img.get_pixel(32, 32).a == 0.0, "ring center clear")
 		check(Sprites.explosion(kind, -4) == Sprites.explosion(kind, 0), "first frame clamp")
 		check(Sprites.explosion(kind, 99) == Sprites.explosion(kind, count - 1), "last frame clamp")
 	var fx := Fx.new()
@@ -121,6 +160,7 @@ func _initialize() -> void:
 		check(not ResourceLoader.exists("res://art/SpaceRage/SpaceRage/Explosions/explosion_1_01.png"), "legacy pack excluded")
 		check(not FileAccess.file_exists("res://art/source/combat/combat-source.png"), "source excluded")
 		check(not FileAccess.file_exists("res://art/source/combat/homing-round-source.png"), "round source excluded")
+		check(not FileAccess.file_exists("res://art/source/effects/impact-source.png"), "effect source excluded")
 	print("COMBAT ART checked ", checks, " FAILS ", fails)
 	quit(0 if fails == 0 else 1)
 

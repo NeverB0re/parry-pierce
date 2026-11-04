@@ -775,7 +775,7 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	hb["dmg"] = dmg                              # 관측자 대검: 쳐낸 검이 코어에 꽂혀 이만큼 피해 (도착할 때 REFLECT_HIT)
 	boss.on_parried(hb)                          # 팔: 휩쓸던 반대쪽으로 밀려나 잠시 멈춘다 (관절 노출) / 프레스: 걸려서 도로 올라간다
 	var at := p.lerp(contact, 0.4)
-	fx.mark("impact", at, 120.0, 0.2, Color(1.0, 0.9, 0.65), dir.angle())
+	fx.mark("intercept", at, 120.0, 0.2, Color.WHITE, dir.angle())
 	last_strike_t = run_time
 	if hb.has("part"):                           # 부위에 달린 공격(팔·촉수)이면 그 부위에 피해. 프레스는 끊기만 한다
 		tele.hit("intercept_power" if kind == "power" else "intercept", dmg)
@@ -938,7 +938,7 @@ func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 		wingman_t = WINGMAN_TIME
 	var hp_pos: Vector2 = hb["pos"]
 	var contact := p.lerp(hp_pos, 0.25) if not hb.has("rect") else p
-	fx.mark("impact", contact, 120.0 if perfect else 72.0, 0.18, Color(0.7, 1.0, 1.0))
+	fx.mark("parry", contact, 120.0 if perfect else 72.0, 0.18)
 	_buzz(70 if perfect else 40)
 	if perfect:
 		hitstop = 0.2

@@ -45,3 +45,10 @@ v0.141 adds six projectile contrast variants derived from the existing approved
 bolt, small and round-homing sprites, preserving their original opaque colors.
 Offline tool: `tools/art/export_projectile_contrast.gd`. No new image generation.
 Observer inner outlines are also baked during offline export. See `docs/ART_observer_v0141.md`.
+
+`art/original/effects/` — v0.143 shared VFX, 52 registered 64px PNGs for impact,
+parry, intercept, dash/deflection, fire/shockwaves, charge, recovery and smoke.
+Three source atlases generated with the built-in image tool; a cyan fire variant
+is palette-derived offline. Exact prompts: `art/source/effects/PROMPTS.md`.
+Export: `tools/art/export_effects.gd`; verification: `docs/ART_effects_v0143.md`.
+The previous v0.134 combat sources and assets are retained.

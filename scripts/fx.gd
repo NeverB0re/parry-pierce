@@ -3,6 +3,7 @@ extends Node2D
 
 const Sprites := preload("res://scripts/sprites.gd")
 const CombatArt := preload("res://scripts/combat_art.gd")
+const EffectArt := preload("res://scripts/effect_art.gd")
 
 var parts: Array[Dictionary] = []
 var rings: Array[Dictionary] = []
@@ -152,7 +153,11 @@ func _draw() -> void:
 		var k := float(m["life"]) / float(m["max"])
 		var c: Color = m["color"]
 		c.a *= minf(1.0, k * 2.0)
-		CombatArt.stamp(self, m["name"], m["pos"], Vector2.ONE * float(m["size"]) * (0.7 + 0.3 * k), c, m["angle"])
+		var name: String = m["name"]
+		var animated := EffectArt.MARKS.has(name)
+		var texture: Texture2D = EffectArt.mark_texture(name,1.0-k) if animated else CombatArt.tex(name)
+		# 확장·파열은 등록된 프레임이 담당한다. 늦은 파편을 다시 키우지 않는다.
+		CombatArt.stamp_texture(self, texture, m["pos"], Vector2.ONE * float(m["size"]) * (1.0 if animated else 0.7+0.3*k), c, m["angle"])
 	for s in streaks:
 		var k := float(s["life"]) / float(s["max"])     # 1 → 0
 		var a: Vector2 = s["a"]
@@ -182,6 +187,8 @@ func _draw() -> void:
 		var tex: Texture2D = Sprites.explosion(kind, int(k * Sprites.explosion_frames(kind)))
 		var sz: float = sp["size"]
 		var tint: Color = sp["tint"]
+		if kind == 1 and tint.g > tint.r+0.1 and tint.b > tint.r+0.1:
+			tex = EffectArt.explosion(kind,int(k*Sprites.explosion_frames(kind)),true)
 		tint.a *= minf(1.0, float(sp["life"]) / float(sp["max"]) * 5.0) if not sp["reverse"] else minf(1.0, k * 5.0)
 		draw_texture_rect(tex, Rect2((sp["pos"] as Vector2) - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, tint)
 	for p in parts:
@@ -201,7 +208,10 @@ func _draw() -> void:
 		var l := float(r["len"])
 		var rc: Color = r["color"]
 		rc.a *= 1.0 - k
-		draw_line(p0 + d * l * (0.1 + 0.5 * k), p0 + d * l * (0.3 + 0.7 * k), rc, float(r["width"]) * (1.0 - k) + 1.0)
+		var start := p0+d*l*(0.1+0.5*k)
+		var end := p0+d*l*(0.3+0.7*k)
+		# 광선 불꽃은 진행 방향 앞이 굵고 뒤가 가늘다. 추가 노드·난수 없음.
+		CombatArt.tail(self,end,d,start.distance_to(end),float(r["width"])*(1.0-k)+1.0,rc)
 	for r in rings:
 		var k := 1.0 - float(r["life"]) / float(r["max"])
 		var c: Color = r["color"]
@@ -227,13 +237,13 @@ func _draw_absorbs() -> void:
 	for ab in absorbs:
 		var from: Vector2 = ab["from"]
 		if float(ab["delay"]) > 0.0:
-			draw_circle(from, 22.0, Color(C_ABSORB_FROM, 0.22))
-			draw_texture_rect(CombatArt.tex("energy_neutral"), Rect2(from - Vector2.ONE * 12.0, Vector2.ONE * 24.0), false, Color(C_ABSORB_FROM, 0.9))
+			CombatArt.stamp(self,"energy_neutral",from,Vector2.ONE*24.0,Color(C_ABSORB_FROM,0.9))
 			continue
 		var u := 1.0 - float(ab["life"]) / float(ab["max"])
 		var e := u * u * (3.0 - 2.0 * u)
 		var p := from.lerp(tgt, e)
 		var c := C_ABSORB_FROM.lerp(C_ABSORB_TO, u)
-		draw_line(p, from.lerp(tgt, maxf(0.0, e - 0.25)), Color(c, 0.5), 5.0)      # 짧은 꼬리 (빨려 드는 방향이 보이게)
+		CombatArt.tail(self,p,tgt-from,p.distance_to(from.lerp(tgt,maxf(0.0,e-0.25))),5.0,Color(c,0.7))
 		var size := Vector2.ONE * lerpf(22.0, 8.0, u)
+		# 중성 원본으로 보라→청록 의미를 보존한다(청록 셀을 보라로 곱하지 않는다).
 		draw_texture_rect(CombatArt.tex("energy_neutral"), Rect2(p - size * 0.5, size), false, Color(c.lightened(0.3), 0.95))
