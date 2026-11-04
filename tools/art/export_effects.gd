@@ -9,8 +9,37 @@ func _initialize() -> void:
 	_sheet("impact",4,["hit","parry","intercept","deflect"])
 	_sheet("blast",6,["fire","shock","sync"])
 	_sheet("utility",4,["charge","pickup","smoke"])
+	_round_rings()
 	print("EFFECTS EXPORTED 52 PNG")
 	quit()
+
+## 원형 도트의 오프라인 기하 정합. 생성 시트의 비대칭·중심 흔들림을 런타임에 넘기지 않는다.
+## 프레임마다 완성 원주를 먼저 고정하고 같은 원주에서 조각을 걷는다.
+func _round_rings() -> void:
+	var radii := [6.5,12.5,21.5,26.5,26.5,26.5]
+	var widths := [2.5,4.5,6.5,5.0,3.0,2.0]
+	for family in ["shock","sync"]:
+		var main := Color("ffad24") if family == "shock" else Color("24bed4")
+		var hot := Color("fff8d8") if family == "shock" else Color("d6ffff")
+		for frame in 6:
+			var image := Image.create(64,64,false,Image.FORMAT_RGBA8)
+			var radius: float = radii[frame]
+			var inner: float = radius-widths[frame]
+			for y in 64:
+				for x in 64:
+					var delta := Vector2(x-31.5,y-31.5)
+					var r := delta.length()
+					if r > radius or r < inner: continue
+					var angle := delta.angle()
+					if frame in [3,4]:
+						var cardinal := absf(wrapf(angle+PI/4.0,-PI/4.0,PI/4.0))
+						if cardinal < (0.12 if frame==3 else 0.3): continue
+					if frame==5 and absf(wrapf(angle,-PI/2.0,PI/2.0)) > 0.28: continue
+					var color := main
+					if r > radius-0.85: color = Color("101e2c")
+					elif r < inner+0.85 and frame < 4: color = hot
+					image.set_pixel(x,y,color)
+			assert(image.save_png(OUT+"%s_%d.png"%[family,frame])==OK)
 
 func _sheet(source: String, columns: int, names: Array) -> void:
 	var src := Image.load_from_file(SOURCE+source+"-source.png")

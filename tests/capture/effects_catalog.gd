@@ -7,7 +7,7 @@ var tick := 0
 class Board extends Node2D:
 	func _draw() -> void:
 		draw_rect(Rect2(0,0,1280,1005),Color("101e2c"))
-		draw_string(ThemeDB.fallback_font,Vector2(24,30),"PARRY PIERCE / COMBAT FX 0.143 / registered frames",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("fff8d8"))
+		draw_string(ThemeDB.fallback_font,Vector2(24,30),"PARRY PIERCE / COMBAT FX 0.144 / registered frames",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("fff8d8"))
 		var row := 0
 		for family in Art.FAMILIES:
 			var y := 50+row*85
@@ -36,6 +36,6 @@ func _process(_dt: float) -> bool:
 
 func _capture() -> void:
 	await RenderingServer.frame_post_draw
-	var err := root.get_texture().get_image().save_png("res://docs/art/effects-v0143-catalog.png")
+	var err := root.get_texture().get_image().save_png("res://docs/art/effects-v0144-catalog.png")
 	print("EFFECT CATALOG ",err)
 	quit(err)

@@ -1,5 +1,13 @@
 # 공용 이펙트 생성 기록 — v0.143
 
+## v0.144 원형 충격파 보정
+
+사용자가 링의 찌그러짐을 피드백했다. 내장 image_gen 편집으로 rings-round-source.png를 제작했다(exec-366e6226-3f19-4907-83ee-d7529caf60a5.png). 참조: blast-source.png의 충격파 행. 생성 결과에도 정확하지 않은 도트 곡률이 남아 런타임 원형 외곽은 export_effects.gd의 오프라인 원형 템플릿으로 정합한다. 원본은 색·분열 단계 참고 기록으로 보존한다. 64셀 중심 (31.5,31.5), 공통 반지름·두께·조각 마스크로 두 색의 실루엣을 일치시킨다. 새로운 색/프레임/효과를 늘리지 않는다.
+
+```text
+Use case: precise-object-edit. Image 1 is a style and color reference for the orange and cyan pixel-art shockwaves ONLY. Create a replacement transparent sprite sheet containing ONLY those two shockwave animations, no fireball row. EXACT SIX columns TWO rows, twelve square cells with perfectly even spacing and common centers. Critical correction: these are PERFECT CIRCLES viewed straight-on. Not elliptical, not lumpy, not tilted, not an irregular octagon, not teardrop shaped. Use mirrored pixel-circle geometry so top/bottom/left/right radii match and round outlines are symmetric about vertical and horizontal axes. Row1 orange shockwave, Row2 cyan shockwave with IDENTICAL GEOMETRY. Six animation frames left to right: tiny hollow circle diameter20% of cell; hollow circle diameter40%; hollow circle diameter65%; hollow circle diameter80% just opening small equal gaps at four diagonals; four circular arcs staying on the SAME 80% diameter circle; two sparse circular arc fragments staying on the same circle. Each full ring uniform thickness relative to radius, 3 logical pixels at 64x64 cell except first two scaled thinner. Wide transparent center. No solid discs. Round silhouette smooth at pixel-art scale but crisp square pixel steps, no blur, no glow, no antialiasing. Simple 3 flat concentric color bands: thin navy outside edge, orange or cyan main rim, very thin ivory/pale cyan hot edge. No uneven top-only highlights, no jagged spikes, no decorative specks or inner circle noise. Exactly registered mathematical round shape and equal scale between orange/cyan rows are more important than painterly stylization. Transparent background. No text, no grid, no labels. Keep all sprites fully inside cells with empty gutters. Match the warm arcade pixel palette of reference, improve circle geometry.
+```
+
 2026-11-04. imagegen 스킬의 내장 image_gen 도구를 사용했다. API/CLI 대체 경로는 사용하지 않았다. 모두 transparent_background=true. 원본을 프로젝트로 복사했고 기존 v0.134 원본은 보존한다.
 
 - impact-source.png: exec-e4994cca-7bde-4242-9c6f-be96b74aa00b.png. 참조는 docs/art/observer-v0142-combat.png이며 스타일만 참고했다.

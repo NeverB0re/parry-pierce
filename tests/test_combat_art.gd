@@ -43,6 +43,25 @@ func _initialize() -> void:
 		for frame in Effects.FAMILIES[family]:
 			check(Effects.texture(family,frame).get_image().get_pixel(32,32).a==0,family+" center stays clear")
 	check(Effects.frame_at(0.0,4)==0 and Effects.frame_at(0.2,4)==1 and Effects.frame_at(0.6,4)==2 and Effects.frame_at(1.0,4)==3,"contact to breakup timing")
+	var radii := [6.5,12.5,21.5,26.5,26.5,26.5]
+	var ring_widths := [2.5,4.5,6.5,5.0,3.0,2.0]
+	for frame in 6:
+		var orange := Effects.texture("shock",frame).get_image()
+		var cyan := Effects.texture("sync",frame).get_image()
+		var radial := true
+		var symmetric := true
+		var colors_match := true
+		for y in 64:
+			for x in 64:
+				var alpha := orange.get_pixel(x,y).a
+				if alpha != cyan.get_pixel(x,y).a: colors_match = false
+				if alpha > 0:
+					var radius := Vector2(x-31.5,y-31.5).length()
+					if radius > radii[frame] or radius < radii[frame]-ring_widths[frame]: radial = false
+				if frame < 3 and (alpha != orange.get_pixel(63-x,y).a or alpha != orange.get_pixel(x,63-y).a or alpha != orange.get_pixel(y,x).a): symmetric = false
+		check(radial,"ring pixels stay on common circular band "+str(frame))
+		check(symmetric,"whole ring has equal horizontal/vertical curvature "+str(frame))
+		check(colors_match,"orange/cyan rings share geometry "+str(frame))
 	var cyan_fire := Effects.texture("fire_cyan",2).get_image()
 	var cyan_pixels := 0
 	for y in 64:

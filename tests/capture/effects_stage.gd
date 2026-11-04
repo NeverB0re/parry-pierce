@@ -76,5 +76,5 @@ func _effect_setup(which: String) -> void:
 
 func _capture(which: String) -> void:
 	await RenderingServer.frame_post_draw
-	var err := root.get_texture().get_image().save_png("res://docs/art/effects-v0143-%s.png"%which)
+	var err := root.get_texture().get_image().save_png("res://docs/art/effects-v0144-%s.png"%which)
 	print("EFFECT STAGE ",which," ",err)
