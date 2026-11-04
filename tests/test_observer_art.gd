@@ -10,7 +10,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	Art.warm()
-	check(Art.cache.size() == 37,"37 active textures cached")
+	check(Art.cache.size() == 39,"39 active textures cached")
 	for name in Art.cache:
 		var image: Image = Art.tex(name).get_image()
 		check(image.get_used_rect().has_area(),name+" nonempty")
@@ -102,14 +102,42 @@ func _run() -> void:
 		boss.look_at = Vector2(x,-1700)
 		check(absf(boss.sword_rest_ang()-PI*0.5) > 0.08 and absf(boss.sword_rest_ang()-PI*0.5) < 0.2,"awake sword uses restrained guard angle")
 	check(boss.knee_of(0).distance_to(Geometry2D.get_closest_point_to_segment(boss.knee_of(0),boss.HIPS[0],boss.leg_ankle(0))) < 25.0,"awake stance has shallow knee bend")
-	check(boss.elbow_of(0).distance_to(dormant_elbow) > 40,"awake guard differs from dormant attention pose")
-	check(boss.hand_pos(1).y < dormant_hand.y-700,"awake control hand rises beside floating sword")
+	check(boss.elbow_of(0).distance_to(dormant_elbow) < 10,"shield arm stays planted")
+	boss.fists[1] = boss.HAND_GUARD
+	check(boss.hand_pos(1).y < dormant_hand.y-100 and boss.hand_pos(1).y > dormant_hand.y-220,"awake control hand lifts modestly")
+	check(is_zero_approx(boss.shield_center().y+boss.SHIELD_HALF.y),"enlarged shield reaches ground")
+	check(boss.hand_pos(0).y < boss.shield_center().y-boss.SHIELD_HALF.y+70,"grip wrist sits at shield top")
+	for grip in [false,true]:
+		var hand := Art.tex("hand_grip" if grip else "hand_control").get_image()
+		var pivot := Vector2i(Art.hand_pivot(grip)*Vector2(hand.get_size()))
+		check(hand.get_pixelv(pivot).a == 1,"registered wrist lies inside cuff")
+		check(Art.hand_size(grip).x >= 400,"hand silhouette remains readable")
+	var sword = boss.Greatsword.new()
+	boss.start_attack(sword)
+	for phase in ["rise","set","warn","swing","hold","fling","stuck","return"]:
+		sword.phase = phase
+		for k in 30:
+			var before: Vector2 = boss.hand_pos(1)
+			boss._step_phase(1.0/60.0)
+			check(boss.hand_pos(1).y > boss.SHOULDERS[1].y+350,"control wrist stays below pauldron")
+			check(boss.hand_pos(1).distance_to(before) < 35,"no sudden hand jump across sword phases")
+	boss.sword_ang = PI*0.5
+	boss.sword_piv = boss.HEART_POS-Vector2.DOWN*(boss.HILT_GAP+boss.BLADE_L*0.85)
+	sword.phase = "stuck"
+	check(boss.sword_embedded(),"stuck blade is occluded by heart")
+	sword.phase = "swing"
+	check(not boss.sword_embedded(),"live swing is never occluded")
+	sword.phase = "return"
+	boss.sword_piv.x += 400
+	check(not boss.sword_embedded(),"withdrawn blade leaves heart occlusion")
 	check(boss.shield_center() == dormant_emitter,"visual guard pose preserves ring emitter")
 	boss.free()
 	if OS.get_cmdline_user_args().has("--packaged"):
 		check(not FileAccess.file_exists("res://art/source/observer/upper-source.png"),"source excluded")
 		check(not FileAccess.file_exists("res://tools/art/export_observer.gd"),"export tool excluded")
 		check(not FileAccess.file_exists("res://art/source/observer/environment-source.png"),"environment source excluded")
+		check(not FileAccess.file_exists("res://art/source/observer/hands-source.png"),"new hand source excluded")
+		check(not FileAccess.file_exists("res://art/source/observer/body-sharp-source.png"),"new body source excluded")
 	print("OBSERVER ART checked ",checks," FAILS ",fails)
 	quit(0 if fails == 0 else 1)
 

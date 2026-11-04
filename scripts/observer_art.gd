@@ -2,7 +2,7 @@ extends RefCounted
 ## 관측자 부품의 그림만 담당한다. 관절·표적·발사점·공격 상태는 보스 코드가 소유한다.
 const BASE := "res://art/original/observer/"
 const CombatArt := preload("res://scripts/combat_art.gd")
-const NAMES := ["head","torso","pauldron","pedestal","cannon_housing","cannon_housing_damaged","barrel","cannon_broken","bezel","upper_arm","forearm","thigh","shin","hand_open","boot","shield","sword","cloak","cloak_edge","joint","halo_segment","hand_closed","lens","heart","heart_inner"]
+const NAMES := ["head","torso","pauldron","pedestal","cannon_housing","cannon_housing_damaged","barrel","cannon_broken","bezel","upper_arm","forearm","thigh","shin","hand_open","boot","shield","sword","cloak","cloak_edge","joint","halo_segment","hand_closed","lens","heart","heart_inner","hand_grip","hand_control"]
 static var cache := {}
 static var bounds := {}
 
@@ -37,6 +37,18 @@ static func fit(ci: CanvasItem, name: String, at: Vector2, extent: Vector2, angl
 static func limb(ci: CanvasItem, name: String, a: Vector2, b: Vector2, width: float) -> void:
 	fit(ci,name,(a+b)*0.5,Vector2(width,a.distance_to(b)+width*0.35),(b-a).angle()-PI*0.5)
 
+## 생성 원본의 손목 중심을 팔 끝에 등록한다. 이미지 중심과 손목은 다르다.
+static func hand_size(grip: bool) -> Vector2:
+	return Vector2(400,360) if grip else Vector2(460,300)
+
+static func hand_pivot(grip: bool) -> Vector2:
+	return Vector2(0.80,0.18) if grip else Vector2(0.08,0.55)
+
+static func hand(ci: CanvasItem, wrist: Vector2, grip: bool, angle: float) -> void:
+	var extent := hand_size(grip)
+	var center := wrist+((Vector2.ONE*0.5-hand_pivot(grip))*extent).rotated(angle)
+	fit(ci,"hand_grip" if grip else "hand_control",center,extent,angle)
+
 static func cannon(ci: CanvasItem, name: String, base: Vector2, muzzle: Vector2) -> void:
 	var direction := (muzzle-base).normalized()
 	if name == "cannon_broken":
@@ -47,8 +59,14 @@ static func cannon(ci: CanvasItem, name: String, base: Vector2, muzzle: Vector2)
 	fit(ci,"barrel",(start+end)*0.5,Vector2(start.distance_to(end),48),direction.angle())
 	fit(ci,"cannon_housing_damaged" if name == "cannon_damaged" else "cannon_housing",base+Vector2(0,-4),Vector2(128,96))
 
-static func sword(ci: CanvasItem, guard: Vector2, direction: Vector2, tint: Color) -> void:
-	CombatArt.stamp_texture(ci,tex("sword"),guard+direction*352.0,Vector2(384,1088),tint,direction.angle()-PI*0.5)
+static func sword(ci: CanvasItem, guard: Vector2, direction: Vector2, tint: Color, visible_length := 1088.0) -> void:
+	# 칼끝이 코어 안으로 들어갈 때 텍스처와 UV를 같은 비율로 자른다. 날 전체를 찌그러뜨리지 않는다.
+	var length := clampf(visible_length,0,1088)
+	var top := guard-direction*192.0
+	var side := direction.orthogonal()*192.0
+	var bottom := top+direction*length
+	var uv := PackedVector2Array([Vector2(0,0),Vector2(1,0),Vector2(1,length/1088.0),Vector2(0,length/1088.0)])
+	ci.draw_primitive(PackedVector2Array([top-side,top+side,bottom+side,bottom-side]),PackedColorArray([tint]),uv,tex("sword"))
 
 static func cloak(ci: CanvasItem, sway: float, edge_tint: Color) -> void:
 	var points := PackedVector2Array([Vector2(-768,-2452),Vector2(768,-2452),Vector2(768+sway,-788),Vector2(-768-sway,-788)])

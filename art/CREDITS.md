@@ -32,3 +32,10 @@ approved the silhouette and part studies, shoulder-top turrets, and destructible
 contrast. Source sheets were generated with the built-in image tool and registered,
 palette-limited and exported with offline Godot tools. Sources and complete prompts:
 `art/source/observer/`. State, coordinate and package checks: `docs/ART_observer_v0138.md`.
+
+
+v0.139 replaces the Observer hand rig with registered shield-grip and palm-up hands,
+and resamples major body parts from clearer source art at twice the cell resolution.
+New sources: `hands-source.png`, `body-sharp-source.png` in `art/source/observer/`.
+Both use the built-in image tool; exact prompts are in that folder's `PROMPTS.md`.
+Verification and rendering evidence: `docs/ART_observer_v0139.md`.

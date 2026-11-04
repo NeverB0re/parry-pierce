@@ -36,22 +36,20 @@ const HIPS := [Vector2(-210, -1020), Vector2(210, -1020)]
 const FOOT_REST := [Vector2(-230, 0), Vector2(230, 0)]
 const LEG_SUBMERGE := 600.0          # 다리 그림을 용암 아래까지 잇는다. 표적·공격 좌표에는 쓰지 않는다.
 const SHOULDERS := [Vector2(-470, -2260), Vector2(470, -2260)]
-const FIST_IDLE := [Vector2(-600, -1100), Vector2(600, -1100)]
-const HAND_GUARD := Vector2(680, -2130)
-const ELBOW_GUARD := Vector2(780, -1650)
-const ARM_SEG := 620.0
-const FIST_R := 95.0                 # 손 (그림)
+const FIST_IDLE := [Vector2(-700, -2020), Vector2(720, -1630)]
+const HAND_GUARD := Vector2(760, -1780)
+const ELBOW_GUARD := Vector2(650, -1900)
 # 떠다니는 대검: 회전축(sword_piv)에서 HILT_GAP 떨어진 날밑부터 칼끝까지가 날 (판정 반폭 BLADE_W)
-const SWORD_REST := Vector2(840, -2050)
+const SWORD_REST := Vector2(1180, -2050)
 const HILT_GAP := 150.0
-const HAND_UP := Vector2(760, -2850)         # 대검을 겨눌 때 오른손을 높이 든다
-const HAND_DOWN := Vector2(800, -1350)       # 그을 때 내리친다
+const HAND_UP := Vector2(800, -1830)         # 손목만 조금 들어 원격 조종한다
+const HAND_DOWN := Vector2(770, -1740)       # 긋는 순간에도 어깨 아래의 작은 동작
 const BLADE_AT := 70.0               # 그림: 손잡이 끝 ~ 날밑
 const BLADE_L := 820.0               # 몸 높이에 맞먹는 대검
 const BLADE_W := 58.0
 # 방패 (왼손, 휘두르지 않는다): 가운데 수정에서 동심원
-const SHIELD_OFF := 60.0             # 손에서 방패 가운데까지 (팔 방향)
-const SHIELD_HALF := Vector2(280.0, 600.0)  # 방패 반폭 · 반길이: 몸 옆을 다 가리는 거대한 탑 방패
+const SHIELD_OFF := Vector2(-120, 1020)     # 상단을 짚는 손목에서 수정 중심까지
+const SHIELD_HALF := Vector2(390.0, 1000.0)  # 방패 반폭 · 반길이: 몸 옆을 다 가리는 거대한 탑 방패
 const MUZZLES := [Vector2(-640, -2470), Vector2(640, -2470)]   # 양어깨 포대의 포구
 const EYES := [Vector2(-62, -2605), Vector2(62, -2605)]
 
@@ -279,12 +277,8 @@ func sword_tip() -> Vector2:
 	return sword_piv + Vector2.from_angle(sword_ang) * (HILT_GAP + BLADE_L)
 
 
-func shield_dir() -> Vector2:
-	return (fists[0] - SHOULDERS[0]).normalized()
-
-
 func shield_center() -> Vector2:
-	return fists[0] + shield_dir() * SHIELD_OFF
+	return fists[0] + SHIELD_OFF
 
 
 func _sword_busy() -> bool:
@@ -310,28 +304,19 @@ func leg_ankle(i: int) -> Vector2:
 func elbow_of(a: int) -> Vector2:
 	return _arm_bent(a)
 
-## 오른손은 휴면에 내리고 활성화되면 검 옆으로 올린다. 공격 중 손의 기존 목표점으로 이어진다.
+## 화면 오른쪽의 조종 손은 어깨 아래에 둔다. 미세 움직임도 팔·손에 같은 점을 쓴다.
 func hand_pos(a: int) -> Vector2:
-	return fists[a] + (HAND_GUARD-FIST_IDLE[a])*_guard_weight() if a == 1 else fists[a]
+	if a == 0: return fists[0]
+	var bob := Vector2(sin(t*1.3)*8.0,cos(t*1.1)*10.0)*wake_k if not dead else Vector2.ZERO
+	return fists[1]+bob
 
-func _guard_weight() -> float:
-	# 공격의 위/아래 손 목표점에서는 보정이 0이다. 기록되는 기존 손 궤적은 바꾸지 않는다.
-	return wake_k*(1.0-smoothstep(0.0,HAND_UP.x-FIST_IDLE[1].x,absf(fists[1].x-FIST_IDLE[1].x)))
+func hand_angle(a: int) -> float:
+	if a == 0: return 0.0
+	return clampf((hand_pos(1)-elbow_of(1)).angle(),-0.12,0.35)
 
-
-## 팔꿈치: 항상 팔 진행 방향의 같은 쪽(바깥)으로 굽힌다 → 팔이 돌아도 관절이 반대편으로 튀지 않는다
 func _arm_bent(a: int) -> Vector2:
-	var sh: Vector2 = SHOULDERS[a]
-	var d := hand_pos(a) - sh
-	var half := d.length() * 0.5
-	var h := sqrt(maxf(0.0, ARM_SEG * ARM_SEG - half * half))
-	var perp := d.orthogonal().normalized() * (1.0 if a == 1 else -1.0)
-	# 대기 팔의 과한 벌어짐을 줄인다. 손이 공격 자세로 이동하면 기존 굽힘으로 부드럽게 돌아간다.
-	var active := clampf(fists[a].distance_to(FIST_IDLE[a])/240.0,0.0,1.0) if a == 1 else 0.0
-	if a == 1: active *= 1.0-_guard_weight()
-	var rest := sh + d * 0.5 + perp * h * lerpf(0.25, 0.58, wake_k)
-	if a == 1: rest = rest.lerp(ELBOW_GUARD, wake_k)
-	return rest.lerp(sh + d * 0.5 + perp * h, active)
+	if a == 0: return Vector2(-570,-2070)+Vector2(0,sin(t*0.8)*5.0*wake_k)
+	return Vector2(610,-1840).lerp(ELBOW_GUARD,wake_k)+(hand_pos(1)-HAND_GUARD)*0.20
 
 
 # ── 진행 ───────────────────────────────────────────────
@@ -363,7 +348,7 @@ func _step_phase(dt: float) -> void:
 	if not _sword_busy():                                # 쉬는 대검: 제자리에서 천천히 오르내린다 (잠든 동안은 낮게 가라앉아 있다)
 		sword_piv = SWORD_REST + Vector2(sin(t * 0.7) * 14.0, sin(t * 1.1) * 26.0 * wake_k + 420.0 * (1.0 - wake_k))
 		sword_ang = lerp_angle(sword_ang, sword_rest_ang(), 1.0 - exp(-2.0 * dt))
-	var reach: Vector2 = FIST_IDLE[1]                    # 오른손: 대검은 원격 조종 — 손은 높이 들었다가(자세) 긋는 순간 내리친다 (그림만)
+	var reach: Vector2 = FIST_IDLE[1].lerp(HAND_GUARD,wake_k) # 원격 조종: 손을 조금만 든다
 	var rate := 4.0
 	if _sword_busy():
 		match atk.phase:
@@ -501,10 +486,11 @@ func _draw() -> void:
 	_draw_legs()
 	_draw_torso()
 	_draw_seams()
-	_draw_core()
+	if not sword_embedded(): _draw_core()
 	_draw_arms()
 	_draw_head()
 	_draw_floating_sword()
+	if sword_embedded(): _draw_core()
 	_draw_part_marks()
 	_draw_gauge()
 	_draw_debris()
@@ -626,16 +612,20 @@ func _draw_arms() -> void:
 	for a in 2:
 		var sh: Vector2 = SHOULDERS[a]
 		var el := elbow_of(a)
-		var f := hand_pos(a)
-		if not dead and not (a == 1 and _sword_busy()):
-			f += Vector2(sin(t*1.3+a*2.1)*16.0,cos(t*1.1+a*1.3)*22.0)
+		var wrist := hand_pos(a)
 		ObserverArt.limb(self,"upper_arm",sh,el,264.0)
-		ObserverArt.limb(self,"forearm",el,f,232.0)
+		ObserverArt.limb(self,"forearm",el,wrist,232.0)
 		ObserverArt.fit(self,"joint",el,Vector2.ONE*140.0)
-		_draw_hand(f,a == 1 and awake)
-		if a == 0: _draw_shield(f,(f-sh).normalized())
 		ObserverArt.fit(self,"pauldron",sh+Vector2(0,50),Vector2(360,164))
 		_draw_cannon(a)
+	_draw_shield()
+	# 방패와 어깨 뒤에 손가락이 숨지 않게 손은 마지막에 그린다.
+	for a in 2: ObserverArt.hand(self,hand_pos(a),a == 0,hand_angle(a))
+	if awake and not dead:
+		var palm := hand_pos(1)+Vector2(230,-35).rotated(hand_angle(1))
+		var glow := 0.65+0.15*sin(t*5.0)
+		draw_circle(palm,45.0,Color(C_EYE,0.15*glow))
+		draw_arc(palm,24.0,0.0,TAU,16,Color(C_EYE,0.75*glow),4.0)
 
 
 ## 떠다니는 대검: 오른손에서 손잡이로 옅은 빛 줄기(조종). 긋기를 예고·긋는 동안 날이 진홍으로 달아오른다
@@ -653,14 +643,9 @@ func _draw_floating_sword() -> void:
 	if not dead:
 		var grip := sword_piv + d * (HILT_GAP - BLADE_AT - 60.0)
 		var flick := 0.6 + 0.4 * sin(t * 7.0)
-		draw_line(hand_pos(1), grip, Color(C_EYE, 0.07 * flick * wake_k), 26.0)
-		draw_line(hand_pos(1), grip, Color(C_EYE, 0.25 * flick * wake_k), 3.0)
+		draw_line(hand_pos(1)+Vector2(230,-35).rotated(hand_angle(1)), grip, Color(C_EYE, 0.07 * flick * wake_k), 26.0)
+		draw_line(hand_pos(1)+Vector2(230,-35).rotated(hand_angle(1)), grip, Color(C_EYE, 0.25 * flick * wake_k), 3.0)
 	_draw_sword(sword_piv + d * (HILT_GAP - BLADE_AT), d, hot)
-
-
-## 장갑 손: 팔각 손등 판 + 손가락 마디 줄
-func _draw_hand(f: Vector2, open := false) -> void:
-	ObserverArt.fit(self,"hand_open" if open else "hand_closed",f,Vector2.ONE*220.0)
 
 
 static func _closed(pts: PackedVector2Array) -> PackedVector2Array:
@@ -676,16 +661,24 @@ func _draw_sword(f: Vector2, d: Vector2, hot: float) -> void:
 	var tip := g+d*BLADE_L
 	var blade := PackedVector2Array([g+n*BLADE_W,tip-d*120.0+n*BLADE_W*0.85,tip,tip-d*120.0-n*BLADE_W*0.85,g-n*BLADE_W])
 	if hot > 0.0: draw_polyline(_closed(blade),Color(MeleeWarn.C,0.25*hot),22.0)
-	ObserverArt.sword(self,g,d,Color.WHITE.lerp(MeleeWarn.C,0.25*hot))
+	var visible_length := 1088.0
+	if sword_embedded(): visible_length = (HEART_POS.y-95.0-(g.y-d.y*192.0))/d.y
+	ObserverArt.sword(self,g,d,Color.WHITE.lerp(MeleeWarn.C,0.25*hot),visible_length)
 	if hot > 0.0: draw_polyline(_closed(blade),Color(MeleeWarn.C,0.5+0.5*hot),5.0)
+
+## 낙하 후 박힌 칼끝과 빠져나오는 첫 구간만 코어 뒤에 가린다.
+func sword_embedded() -> bool:
+	if atk == null or atk.kind != "sword" or atk.phase not in ["fling","stuck","return"]: return false
+	var d := Vector2.from_angle(sword_ang)
+	return d.y > 0.95 and absf(sword_tip().x-HEART_POS.x) < 95.0 and sword_tip().y > HEART_POS.y-95.0
 
 
 ## 탑 방패 (왼손): 모서리를 깎은 직사각 판 + 안쪽 판 + 가로 띠 + 가운데 수정(동심원 발사점).
 ## 동심원을 모을 때(shield_glow) 수정과 테두리가 보라로 차오른다
-func _draw_shield(f: Vector2, d: Vector2) -> void:
-	var ax := Vector2.DOWN.rotated((-0.09+sin(t*0.8)*0.01)*wake_k)  # 동심원 발사 중심은 기존 손 위치를 따른다
+func _draw_shield() -> void:
+	var ax := Vector2.DOWN  # 바닥을 짚는 방패는 기울이거나 흔들지 않는다
 	var nx := ax.orthogonal()
-	var c := f + d * SHIELD_OFF
+	var c := shield_center()
 	var hl := SHIELD_HALF.y
 	var hw := SHIELD_HALF.x
 	var ch := 110.0

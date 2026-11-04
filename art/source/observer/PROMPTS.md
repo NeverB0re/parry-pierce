@@ -78,3 +78,20 @@ BOTTOM ROW:
 3. One small STARTING PLATFORM SLAB, simple low trapezoidal warm gray metal slab with slightly clearer muted silver upper edge and dark underside. No support column, no flame or background. Platform is physically interactable and should be modestly more readable than background modules, but no gold/yellow or special effects.
 Background objects 1-5 palette must be dark and desaturated: #0d1c27, #152b37, #1e3744, #294652, sparse #35515c only. Platform 6 can use restrained neutral #344b55 #52666b #7d8983 on its top edge. Large flat pixel clusters, no gradients/texture grain or bloom. Do not include lava; game draws its animated hazard surface separately. No new props, enemies or mechanics.
 ```
+
+
+## v0.139 — 손목 등록·선명도 수정 (2026-11-04)
+
+내장 `image_gen`, 투명 배경. 기존 원본은 보존한다. `hands-source.png`는 사용자가 첨부한 첫 시안과 `body-source.png`를 참조했다. `body-sharp-source.png`는 기존 `body-source.png`를 편집했다. 새 원본을 `tools/art/export_observer.gd`에서 다시 샘플링하며 몸체 셀의 각 축을 두 배로 한다. 손목 피벗은 `scripts/observer_art.gd`의 정규화 좌표다.
+
+### hands-source.png — 실제 프롬프트
+
+```text
+Production game sprite atlas, TWO isolated armored robot hands, exactly TWO equal columns ONE row, transparent background, no text. Reference1 approved knight defines HAND POSES. Reference2 defines muted blue teal metal armor and beige cuffs. Crisp moderately fine pixel art, clean geometric clusters and strong clear contours, NO noisy surface texture, NO blur, NO gradients, no huge coarse pixels. LEFT CELL: the knight's anatomical RIGHT hand resting and gripping OVER the TOP of its shield, front view. Three or four clearly separated armored fingers hanging DOWN over an invisible horizontal shield rim, knuckles above them, wrist emerging toward UPPER RIGHT, beige cuff at upper right. Draw ONLY the hand with cuff, NO shield or forearm. RIGHT CELL: anatomical LEFT hand palm up, relaxed reaching outward toward SCREEN RIGHT, slight three quarter view exactly like reference1. Wrist enters from LEFT at mid-height, beige cuff at leftmost end; gently cupped palm extends right and four short relaxed fingers curve upward/outward right, thumb upper left of palm. Palm-up side/three-quarter orientation, NOT palm facing viewer with fingers upright. ONLY hand and cuff. Both sprites centered in their own cell with generous transparent padding. Use 6 solid tones: outline #172b3a, shadow #233b49, body #385965, face #4b6b75, highlight #63858a, cuff #c4b99f. Crisp intentional dark gaps between fingers, simple readable silhouette, warm friendly ancient robot knight. No glow, weapon, shield, arm, background, shadows or text.
+```
+
+### body-sharp-source.png — 실제 프롬프트
+
+```text
+Edit this existing production robot knight parts atlas. KEEP the exact FOUR columns TWO rows layout, exact part positions, shapes, poses and front orthographic view, transparent background. Improve the clarity to CLEAN CRISP pixel art with slightly finer contour pixels and broad FLAT SOLID COLOR surfaces. Remove ALL mottled texture, rough weathering, speckles, dithering, blurry gradients, material grain and stray colored fringe. Especially the shield teal field must be one perfectly flat muted teal panel plus one broad geometric darker shadow, clean thick solid cream border, empty dark diamond socket. Arms and legs use 3-4 broad sharply divided flat teal polygons, no internal noise. Keep simple readable dark seams. All cream areas flat pale warm beige. Keep the exact existing individual parts in their cells: row1 upper arm, forearm, thigh, shin; row2 open hand, boot, tall empty-socket shield, downward sword. Keep clear dark silhouette outlines, warm small-scale pixel game aesthetic, no added microdetail. Use strictly flat colors: #172b3a outline, #233b49 shadow, #385965 midtone, #63858a light face, #a89c83 beige shadow, #c4b99f beige, #f1deb6 light; tiny sword guard orange. NO gradients, NO noise, NO dither, NO glow, NO text or borders. Actual alpha transparent background.
+```

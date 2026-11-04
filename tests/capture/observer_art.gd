@@ -1,7 +1,7 @@
 extends SceneTree
 ## 실제 관측자 부품의 휴면·각성·손상·공격을 배치해 캡처한다. 저장·텔레메트리는 끈다.
 const Loc := preload("res://scripts/loc.gd")
-const STATES := ["sleep","awake","combat","damaged","broken","sword","swing","fling","stuck","rings","halo","focus","death","platform"]
+const STATES := ["sleep","awake","combat","damaged","broken","sword","swing","fling","stuck","stuck-close","rings","halo","focus","death","platform"]
 var main
 var tick := 0
 var state := -1
@@ -45,6 +45,7 @@ func _setup(which: String) -> void:
 	b.t = 1.3
 	b.awake = which != "sleep"
 	b.wake_k = 0.0 if which == "sleep" else 1.0
+	b.fists[1] = b.FIST_IDLE[1].lerp(b.HAND_GUARD,b.wake_k)
 	b.sword_ang = b.sword_rest_ang()
 	main.player.reset(Vector2(350,-1700),false)
 	main.player.invuln = 1.0
@@ -65,14 +66,17 @@ func _setup(which: String) -> void:
 		b.part_hp[1] = 0
 		b.core.armor_hp = 0
 		b.core.broken = true
-	elif which in ["sword","swing","fling","stuck"]:
+	elif which in ["sword","swing","fling","stuck","stuck-close"]:
 		var attack = b.Greatsword.new()
 		b.start_attack(attack)
 		attack.aim_at(main.player.position)
 		for k in (120 if which == "swing" else 90): b.step(1.0/60.0,main.player.position)
-		if which in ["fling","stuck"]:
+		if which in ["fling","stuck","stuck-close"]:
 			attack.on_parried({"id":"arm","dmg":8})
-			for k in (80 if which == "stuck" else 22): b.step(1.0/60.0,main.player.position)
+			for k in (80 if which in ["stuck","stuck-close"] else 22): b.step(1.0/60.0,main.player.position)
+		if which == "stuck-close":
+			main.cam.zoom = Vector2.ONE*0.54
+			main.cam.position = Vector2(0,-2100)
 	elif which == "rings":
 		b.start_attack(b.Rings.new(b.shield_center()))
 		for k in 50: b.step(1.0/60.0,main.player.position)
@@ -99,5 +103,5 @@ func _setup(which: String) -> void:
 
 func _capture(which: String) -> void:
 	await RenderingServer.frame_post_draw
-	var err := root.get_texture().get_image().save_png("res://docs/art/observer-v0138-%s.png"%which)
+	var err := root.get_texture().get_image().save_png("res://docs/art/observer-v0139-%s.png"%which)
 	print("OBSERVER CAPTURE ",which," ",err)
