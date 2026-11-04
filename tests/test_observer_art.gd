@@ -131,6 +131,46 @@ func _run() -> void:
 	boss.sword_piv.x += 400
 	check(not boss.sword_embedded(),"withdrawn blade leaves heart occlusion")
 	check(boss.shield_center() == dormant_emitter,"visual guard pose preserves ring emitter")
+	boss.atk = null
+	check(boss.eye_color() == Color.WHITE,"quiet eyes are white")
+	for side in 2:
+		var shoulder: Vector2 = boss.SHOULDERS[side]
+		var cap: Vector2 = boss.pauldron_center(side)
+		check(cap.y < shoulder.y and cap.y+boss.PAULDRON_SIZE.y*0.5 > shoulder.y,"pauldron encloses shoulder from above")
+		check(absf(boss.cannon_base(side).y+60-(cap.y-boss.PAULDRON_SIZE.y*0.5)) < 15,"turret pedestal rests on pauldron crown")
+		check(boss.part_pos(side).distance_to(boss.cannon_base(side)) < 100,"target stays on raised turret")
+	boss.look_at = Vector2(-1200,-2900)
+	var left_up: Vector2 = boss.eyes_offset()
+	boss.look_at = Vector2(1200,-1700)
+	var right_down: Vector2 = boss.eyes_offset()
+	check(left_up.x < -20 and right_down.x > 20,"both eyes clearly follow left and right")
+	check(left_up.y < 0 and right_down.y > 0,"eyes follow above and below in tilted head coordinates")
+	check(absf(left_up.x) <= 26 and absf(right_down.y) <= 15,"gaze remains bounded inside visor")
+	for kind in ["homing","halo","rings","sword"]:
+		var attack
+		if kind == "homing": attack = boss.Homing.new()
+		elif kind == "halo": attack = boss.HaloShot.new()
+		elif kind == "rings": attack = boss.Rings.new(boss.shield_center())
+		else: attack = boss.Greatsword.new()
+		boss.start_attack(attack)
+		var expected: Color = boss.EYE_GOLD if kind in ["homing","halo"] else (boss.EYE_PURPLE if kind == "rings" else boss.MeleeWarn.C)
+		check(boss.eye_color() == expected,"eye color identifies "+kind)
+		if kind == "sword":
+			attack.phase = "stuck"
+			check(boss.eye_color() == Color.WHITE,"intercepted sword stops advertising a melee threat")
+	boss.atk = null
+	var ring = boss.Rings.new(boss.shield_center())
+	ring.boss = boss
+	ring.t = ring.wind+0.1
+	boss.lingering.assign([ring])
+	check(boss.eye_color() == boss.EYE_PURPLE,"lingering ring keeps purple eyes")
+	ring.dodged_rings.append(0)
+	check(boss.eye_color() == Color.WHITE,"absorbed ring releases eye warning")
+	boss.lingering.clear()
+	boss.shots.spawn(Vector2(0,-1500),Vector2.DOWN,5)
+	check(boss.eye_color() == boss.EYE_GOLD,"remaining enemy projectile keeps gold eyes")
+	boss.shots.mine[0] = 1
+	check(boss.eye_color() == Color.WHITE,"returned projectile is not an enemy warning")
 	boss.free()
 	if OS.get_cmdline_user_args().has("--packaged"):
 		check(not FileAccess.file_exists("res://art/source/observer/upper-source.png"),"source excluded")

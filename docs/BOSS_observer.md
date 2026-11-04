@@ -5,6 +5,7 @@
 > ~~관측 봉인(3봉인)~~ · ~~손에 쥔 검·방패 휘두르기~~ · ~~검·방패 부위~~ 는 폐기.
 > 관련: 설계 원칙 [DESIGN_boss_principles.md](DESIGN_boss_principles.md) · 탄막 요새 [BOSS_fortress.md](BOSS_fortress.md).
 > 리워크 전 모습: [img/observer_v078_current.png](img/observer_v078_current.png)
+> v0.142: [올라간 견갑·포대, 시선 추적과 패턴별 안광](ART_observer_v0142.md). 안광은 평상시 흰색, 탄막 금색, 패불 보라색, 근접 빨간색이다.
 > v0.141 최신 조정: [윤곽선·관절·탄환 시인성과 2연속 탄막](ART_observer_v0141.md). 한 번의 발사량을 늘리지 않고 기존 유도탄/헤일로/동심원을 짧은 간격으로 2회 반복한다.
 > v0.138 아트: [관측자·1스테이지 도트 연결](ART_observer_v0138.md). 현재 코어는 하트 보석의 바깥 12면이 탈락하는 구조다. 어깨 위 독립 포대, 용암에 잠긴 하체, 휴면 직립/활성 준비 자세를 사용한다.
 

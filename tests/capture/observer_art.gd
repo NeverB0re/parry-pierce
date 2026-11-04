@@ -1,7 +1,7 @@
 extends SceneTree
 ## 실제 관측자 부품의 휴면·각성·손상·공격을 배치해 캡처한다. 저장·텔레메트리는 끈다.
 const Loc := preload("res://scripts/loc.gd")
-const STATES := ["sleep","awake","combat","homing-pair","halo-pair","rings-pair","damaged","broken","sword","swing","fling","stuck","stuck-close","rings","halo","focus","death","platform"]
+const STATES := ["sleep","awake","look-left","look-right","combat","homing-pair","halo-pair","rings-pair","damaged","broken","sword","swing","fling","stuck","stuck-close","rings","halo","focus","death","platform"]
 var main
 var tick := 0
 var state := -1
@@ -53,7 +53,11 @@ func _setup(which: String) -> void:
 	b.look_at = main.player.position
 	main.cam.position = Vector2(0,-1580)
 	main.cam.zoom = Vector2.ONE*0.18
-	if which == "combat":
+	if which in ["look-left","look-right"]:
+		b.look_at = Vector2(-1100 if which == "look-left" else 1100,-2200)
+		main.cam.zoom = Vector2.ONE*0.75
+		main.cam.position = Vector2(0,-2530)
+	elif which == "combat":
 		main.cam.zoom = Vector2.ONE*0.54
 		main.cam.position = Vector2(0,-2190)
 		for k in 12:
@@ -109,5 +113,5 @@ func _setup(which: String) -> void:
 
 func _capture(which: String) -> void:
 	await RenderingServer.frame_post_draw
-	var err := root.get_texture().get_image().save_png("res://docs/art/observer-v0141-%s.png"%which)
+	var err := root.get_texture().get_image().save_png("res://docs/art/observer-v0142-%s.png"%which)
 	print("OBSERVER CAPTURE ",which," ",err)

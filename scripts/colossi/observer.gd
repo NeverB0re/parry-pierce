@@ -36,6 +36,7 @@ const HIPS := [Vector2(-210, -1020), Vector2(210, -1020)]
 const FOOT_REST := [Vector2(-230, 0), Vector2(230, 0)]
 const LEG_SUBMERGE := 600.0          # 다리 그림을 용암 아래까지 잇는다. 표적·공격 좌표에는 쓰지 않는다.
 const SHOULDERS := [Vector2(-470, -2260), Vector2(470, -2260)]
+const PAULDRON_SIZE := Vector2(440,220)
 const FIST_IDLE := [Vector2(-700, -2020), Vector2(720, -1630)]
 const HAND_GUARD := Vector2(760, -1780)
 const ELBOW_GUARD := Vector2(650, -1900)
@@ -50,7 +51,7 @@ const BLADE_W := 58.0
 # 방패 (왼손, 휘두르지 않는다): 가운데 수정에서 동심원
 const SHIELD_OFF := Vector2(-120, 1020)     # 상단을 짚는 손목에서 수정 중심까지
 const SHIELD_HALF := Vector2(390.0, 1000.0)  # 방패 반폭 · 반길이: 몸 옆을 다 가리는 거대한 탑 방패
-const MUZZLES := [Vector2(-640, -2470), Vector2(640, -2470)]   # 양어깨 포대의 포구
+const MUZZLES := [Vector2(-640, -2600), Vector2(640, -2600)]   # 견갑 위 포대와 함께 올라간 실제 포구
 const EYES := [Vector2(-62, -2605), Vector2(62, -2605)]
 
 # ── 외부 시스템 ────────────────────────────────────────
@@ -81,6 +82,8 @@ const C_BONE := Color(0.78, 0.75, 0.68)
 const C_EYE := Color(1.0, 0.78, 0.42)
 const C_UNPARRY := Color(0.6, 0.08, 0.36)       # 패리 불가 = 검붉은 보라 (회피 돌진으로만 피한다)
 const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
+const EYE_GOLD := Color("ffe05a")
+const EYE_PURPLE := Color("cf94ff")
 
 var feet: Array[Vector2] = []
 var fists: Array[Vector2] = []
@@ -156,7 +159,10 @@ func part_radius(i: int) -> float:
 
 func cannon_base(c: int) -> Vector2:
 	var s := 1.0 if c == 1 else -1.0
-	return SHOULDERS[c] + Vector2(s * 60.0, -110.0)
+	return SHOULDERS[c] + Vector2(s * 55.0, -250.0)
+
+func pauldron_center(c: int) -> Vector2:
+	return SHOULDERS[c]+Vector2(-40.0 if c == 0 else 40.0,-75.0)
 
 
 func part_pos(i: int) -> Vector2:
@@ -621,7 +627,7 @@ func _draw_arms() -> void:
 		ObserverArt.joint(self,el,126.0)
 		ObserverArt.limb(self,"upper_arm",sh,el,264.0)
 		ObserverArt.limb(self,"forearm",el,wrist,232.0)
-		ObserverArt.fit(self,"pauldron",sh+Vector2(0,50),Vector2(360,164))
+		ObserverArt.fit(self,"pauldron",pauldron_center(a),PAULDRON_SIZE)
 		_draw_cannon(a)
 	_draw_shield()
 	# 방패와 어깨 뒤에 손가락이 숨지 않게 손은 마지막에 그린다.
@@ -815,18 +821,45 @@ func _draw_vents() -> void:
 			CombatArt.stamp(self, "smoke", p, Vector2.ONE * (36.0 + life * 92.0), Color(1, 1, 1, 0.22 * (1.0 - life)))
 
 
-## 머리: 플레이어 쪽으로 천천히 고개를 돌리고(살짝 기울임) 숨 쉬듯 까딱인다 (그림만)
-func _draw_head() -> void:
+## 머리·시선은 같은 변환을 쓴다. 고개가 기울어도 두 눈이 같은 플레이어를 바라본다.
+func head_pose() -> Transform2D:
 	var tilt := 0.0
 	if not dead:
 		tilt = clampf((look_at.x - 0.0) / 1200.0, -1.0, 1.0) * 0.07 + sin(t * 0.6) * 0.02
 	var neck := Vector2(0, -2380)
-	draw_set_transform_matrix(Transform2D(tilt, neck + Vector2(0, sin(t * 1.2) * 4.0)) * Transform2D(0.0, -neck))
+	return Transform2D(tilt,neck+Vector2(0,sin(t*1.2)*4.0))*Transform2D(0.0,-neck)
+
+func eyes_offset() -> Vector2:
+	var local_target := head_pose().affine_inverse()*look_at
+	var direction := local_target-EYES[0].lerp(EYES[1],0.5)
+	return Vector2(clampf(direction.x/900.0,-1,1)*26.0,clampf(direction.y/850.0,-1,1)*15.0)
+
+## 현재 패턴이 우선이며, 끝난 뒤에도 남은 적 탄·흡수하지 않은 고리는 같은 색을 유지한다.
+func eye_color() -> Color:
+	if atk != null:
+		if atk.kind == "sword" and atk.phase in ["rise","set","warn","swing","hold"]: return MeleeWarn.C
+		if atk.kind == "rings": return EYE_PURPLE
+		if atk.kind in ["homing","halo"]: return EYE_GOLD
+	for attack in lingering:
+		if attack.kind == "rings":
+			for k in attack.count:
+				if not attack.dodged_rings.has(k) and attack._radius(k) <= attack.MAX_R: return EYE_PURPLE
+	for i in shots.size():
+		if shots.mine[i] == 0: return EYE_GOLD
+	return Color.WHITE
+
+func _draw_head() -> void:
+	draw_set_transform_matrix(head_pose())
 	ObserverArt.fixed(self,"head",Rect2(-640,-3160,1280,896))
-	var glow := (0.55 + 0.45 * eye_glow) * (0.08 + 0.92 * wake_k)   # 잠든 동안은 눈이 꺼져 있다
+	var glow := (0.92+0.08*eye_glow)*lerpf(0.025,1.0,wake_k)
 	if dead:
-		glow = maxf(0.0, 0.55 - death_t * 0.4)
+		glow = maxf(0.0,0.9-death_t*0.6)
+	var tint := eye_color()
+	var offset := eyes_offset()
 	for e in EYES:
-		draw_circle(e, 32.0 + eye_glow * 32.0, Color(C_EYE, 0.16 * glow))
-		draw_circle(e + (look_at - e).limit_length(1.0) * 7.0, 10.0 + eye_glow * 6.0, Color(C_EYE, glow))   # 눈동자가 플레이어를 좇는다
+		var center: Vector2 = e+offset
+		draw_circle(center,42.0+eye_glow*12.0,Color(tint,0.035*glow))
+		draw_circle(center,30.0+eye_glow*6.0,Color(tint,0.065*glow))
+		draw_circle(center,16.0+eye_glow*3.0,Color(tint,glow))
+		draw_circle(center+Vector2(-3,-3),5.0,Color(tint.lightened(0.65),glow))
 	draw_set_transform(Vector2.ZERO)
