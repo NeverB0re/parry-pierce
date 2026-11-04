@@ -500,7 +500,7 @@ class MapView extends Control:
 			_text(world.font, Loc.t("최단 %s") % world.fmt_time(bt), p + Vector2(0, 70), Color(1.0, 0.85, 0.45, 0.9))
 
 	func _text(font: Font, s: String, p: Vector2, c: Color) -> void:
-		var fs := 12
+		var fs := int(12*world.ui_scale)
 		var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var o := (p - Vector2(w * 0.5, 0)).floor()
 		draw_string(font, o + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.85))
@@ -605,7 +605,7 @@ class BlueprintView extends Control:
 			draw_line(p + Vector2(9, -9), p + Vector2(-9, 9), col, 2.0)
 
 	func _text(font: Font, s: String, p: Vector2, c: Color) -> void:
-		var fs := 12
+		var fs := int(12*world.ui_scale)
 		var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var o := (p - Vector2(w * 0.5, 0)).floor()
 		draw_string(font, o + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.85))
@@ -618,16 +618,18 @@ class CoreTile extends Button:
 	var id := ""
 
 	func _draw() -> void:
+		var extent: Vector2 = size / world.ui_scale
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*world.ui_scale)
 		var pr = world.profile
 		var c: Dictionary = Upgrades.CORES[id]
 		var owned: bool = pr.cores.has(id)
 		var col: Color = c["color"]
-		var mid := Vector2(38, size.y * 0.5)
+		var mid := Vector2(38, extent.y * 0.5)
 		var selected: bool = pr.equipped.has(id)
 		if selected or has_focus() or is_hovered():
-			draw_rect(Rect2(0,0,size.x,size.y),Color(UiStyle.C_EDGE,0.08))
-			draw_line(Vector2(0,size.y-1),Vector2(size.x,size.y-1),C_TAKEN if selected else UiStyle.C_EDGE,2)
-		if has_focus(): draw_rect(Rect2(0,12,3,size.y-24),UiStyle.C_TEXT)
+			draw_rect(Rect2(0,0,extent.x,extent.y),Color(UiStyle.C_EDGE,0.08))
+			draw_line(Vector2(0,extent.y-1),Vector2(extent.x,extent.y-1),C_TAKEN if selected else UiStyle.C_EDGE,2)
+		if has_focus(): draw_rect(Rect2(0,12,3,extent.y-24),UiStyle.C_TEXT)
 		if pr.equipped.has(id):
 			draw_circle(mid, 34.0, Color(col, 0.15))
 		CoreIcon.draw(self, mid, 22.0, col, owned)
@@ -635,8 +637,8 @@ class CoreTile extends Button:
 		var f: Font = world.font
 		var w := f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		var tc := (C_TAKEN if pr.equipped.has(id) else Color(0.88, 0.91, 0.96)) if owned else C_LOCKED
-		draw_string(f, Vector2(74, size.y*0.5+5), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, tc)
+		draw_string(f, Vector2(74, extent.y*0.5+5), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, tc)
 		if pr.equipped.has(id):
 			var tag := Loc.t("[장착]")
 			var tw := f.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-			draw_string(f, Vector2(size.x - tw - 10.0, 22.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, C_TAKEN)
+			draw_string(f, Vector2(extent.x - tw - 10.0, 22.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, C_TAKEN)

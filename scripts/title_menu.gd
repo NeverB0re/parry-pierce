@@ -82,6 +82,7 @@ func _build() -> void:
 
 	var center := UiStyle.FitCenter.new()
 	center.name = "MenuCenter"
+	center.vertical_clearance = 168
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var box := VBoxContainer.new()
@@ -182,21 +183,24 @@ func _build() -> void:
 
 	# 좌하단: 전체 화면 안내
 	var hint := _label("F11: " + Loc.t("전체 화면"), 15, Color(0.7, 0.75, 0.85, 0.7))
+	var footer_scale := 1.0 if compact else minf(ui_scale,1.2)
+	hint.add_theme_font_size_override("font_size",int(15*footer_scale))
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	hint.position = Vector2(24, -44 * ui_scale)
+	hint.position = Vector2(24, -44 * footer_scale)
 	root.add_child(hint)
 
 	# 아래 가운데: 자체 도트·글꼴 출처
 	var ver := str(ProjectSettings.get_setting("application/config/version", ""))
 	var credit := _label("v"+ver+" · Art: Parry Pierce original · Font: Galmuri (OFL 1.1)", 12, Color(0.7, 0.75, 0.85, 0.55))
+	credit.add_theme_font_size_override("font_size",int(12*footer_scale))
 	credit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	credit.offset_top = -34.0 * ui_scale
-	credit.offset_bottom = -10.0 * ui_scale
+	credit.offset_top = -34.0 * footer_scale
+	credit.offset_bottom = -10.0 * footer_scale
 	root.add_child(credit)
 
 	# 우하단: 국기 버튼 (미국 = 영어, 한국 = 한국어)
 	var flags := HBoxContainer.new()
-	flags.add_theme_constant_override("separation", int(14 * ui_scale))
+	flags.add_theme_constant_override("separation", int(14 * footer_scale))
 	flags.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	flags.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	flags.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -206,7 +210,7 @@ func _build() -> void:
 		var f := FlagButton.new()
 		f.lang = l
 		f.selected = Loc.lang == l
-		f.ui_scale = ui_scale
+		f.ui_scale = footer_scale
 		f.tooltip_text = "English" if l == "en" else "한국어"
 		f.chosen.connect(_on_flag)
 		flags.add_child(f)

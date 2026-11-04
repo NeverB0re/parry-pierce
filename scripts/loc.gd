@@ -82,6 +82,8 @@ const EN := {
 	"좌클릭: 회피·돌진 / 꾹: 차지 강습   우클릭 꾹: 패리   Esc: 메뉴 (조작법 보기)": "Left-click: dodge / dash, hold: Charge Strike   Right-click (hold): parry   Esc: menu (How to Play)",
 	"%s — 콜로서스 「%s」": "%s — Colossus \"%s\"",
 	"코어 에너지 확보": "Core Energy Secured",
+	"탭: 항로도 → FTL 도약": "Tap: route map → FTL jump",
+	"잠시 후 재시작": "Restarting shortly",
 	"클릭: 월드 맵 → FTL 도약 · R: 다시": "Click: route map → FTL jump · R: retry",
 	"%.1f초 · 남은 실드 셀 %d%s": "%.1f s · Shield cells left %d%s",
 	"%.1f초 · 남은 실드 셀 %d%s · 클릭: 월드 맵 → FTL 도약 · R: 다시": "%.1f s · Shield cells left %d%s · Click: route map → FTL jump · R: retry",

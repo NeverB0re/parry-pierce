@@ -30,6 +30,6 @@
 | UI-04 적 진척 | boss_gauge.gd·각 보스 | 최근 피해·남은 HP·페이드 | 실제 화면2.2~3.4px링, 예외 유지 | v0.146 연결 유지 |
 | UI-05 항로·장착 | world_map.gd·core_icon.gd | 선택/미해금/장착/설명 | 실제 노드/슬롯 클릭영역·프로필 | v0.148 역할별 재구성·검증, 사용자 평가 전 |
 | UI-06 학습·결과·전환 | tutorial.gd·hud.gd·ftl.gd | 8학습 페이지·승리/패배·FTL | 실제 이벤트/예제/재시작 유지 | v0.149 역할별 구성·검증, 사용자 평가 전 |
-| UI-07 터치·부가 | touch_controls.gd·title_menu.gd | 원형 입력/언어 국기/버전/출처 | 실제 터치영역 유지, footer 별도 | 기존 입력 유지 |
+| UI-07 터치·부가 | touch_controls.gd·title_menu.gd | 원형 입력/언어 국기/버전/출처 | 실제 터치영역 유지, footer 별도 | v0.150 실제 배율/입력/승리 탭 연결 검수 |
 
 원본·정확한 프롬프트는 각 `art/source/<종류>/PROMPTS.md`, 오프라인 변환은 `tools/art/`, 기존 검증은 `docs/ART_*`, `docs/PROJECTILES_*`. LG-01은 이번 `source/ui/PROMPTS.md`와 exporter를 추가한다. 런타임 코드가 실제 제공하지 않는 레이어·회전 프레임을 생성만 하고 구현됐다고 기록하지 않는다.

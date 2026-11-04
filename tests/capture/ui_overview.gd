@@ -12,11 +12,14 @@ var bounds_checks := 0
 var bounds_fails := 0
 var geometry_checks := 0
 var geometry_fails := 0
-var tag := "ui-v0149"
+var tag := "ui-v0150"
+var mobile := false
+var touch_control
 
 func _initialize() -> void:
 	language = "en" if OS.get_cmdline_user_args().has("--en") else "ko"
 	compact = OS.get_cmdline_user_args().has("--compact")
+	mobile = OS.get_cmdline_user_args().has("--touch")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--states="): states = Array(arg.trim_prefix("--states=").split(","))
 		if arg.begins_with("--tag="): tag = arg.trim_prefix("--tag=")
@@ -37,6 +40,7 @@ func _process(_dt: float) -> bool:
 		main.tele.enabled = false
 		main.tutorial.enabled = false
 		main.AudioSettings.persist = false
+		touch_control = main.touch_ui
 		var profile = main.Profile.new()
 		profile.persist = false
 		for i in 3: profile.record_clear(i,72.0+i*8)
@@ -72,7 +76,13 @@ func _setup(which: String) -> void:
 	main.world.close()
 	main.hud.clear_banner()
 	main.hud.flash_a = 0
-	main.touch_ui = null
+	main.touch_ui = touch_control if mobile else null
+	if touch_control!=null:
+		touch_control.visible = mobile
+		touch_control.dash_down = false
+		touch_control.parry_down = false
+		touch_control.fingers.clear()
+		touch_control.stick = Vector2.ZERO
 	main.player.reset(Vector2(350,-1780),false)
 	main.player.invuln = 1.0
 	main.player.aim = Vector2.UP
@@ -123,13 +133,26 @@ func _setup(which: String) -> void:
 			main.ftl.title = Loc.t("관측자")
 			if which=="ftl-long": main.ftl.title = Loc.t("%s — 콜로서스 「%s」")%[Loc.t("퇴각 항로 5구간 — 정박지"),Loc.t("모함")]
 			main.ftl.canvas.queue_redraw()
-		"touch":
-			var touch = main.TouchControls.new()
-			touch.main = main
-			main.touch_ui = touch
-			main.hud.get_parent().add_child(touch)
+		"touch","touch-charge","touch-cooldown","touch-aim":
+			if touch_control==null:
+				touch_control = main.TouchControls.new()
+				touch_control.main = main
+				main.hud.get_parent().add_child(touch_control)
+			touch_control.visible = true
+			main.touch_ui = touch_control
+			if which=="touch-charge":
+				main.player.charging = true
+				main.player.charge_t = main.player.charge_need()*0.7
+				touch_control.dash_down = true
+			if which=="touch-cooldown":
+				main.player.dash_cd = 0.5
+				main.player.parry_cd = 0.3
+			if which=="touch-aim":
+				main.player.aim_phase = true
+				main.player.aim_left = 0.9
 	if which=="banner":
-		main.hud.banner(Loc.t("코어 에너지 확보"),Loc.t("클릭: 월드 맵 → FTL 도약 · R: 다시"),"win",Loc.t("%.1f초 · 남은 실드 셀 %d%s")%[72.0,3,Loc.t(" · 획득: %s (항로도 → 동력 코어 장착)")%Loc.t("반격 코어")])
+		main.state = main.State.WON
+		main.hud.banner(Loc.t("코어 에너지 확보"),Loc.t("탭: 항로도 → FTL 도약") if mobile else Loc.t("클릭: 월드 맵 → FTL 도약 · R: 다시"),"win",Loc.t("%.1f초 · 남은 실드 셀 %d%s")%[72.0,3,Loc.t(" · 획득: %s (항로도 → 동력 코어 장착)")%Loc.t("반격 코어")])
 	main.boss.queue_redraw()
 	main.player.queue_redraw()
 	main.hud.queue_redraw()

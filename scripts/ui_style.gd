@@ -47,6 +47,7 @@ static func menu_button(b: Button, font: Font, size: int) -> void:
 ## 작은 창이나 터치 메뉴의 큰 글자가 화면을 벗어나지 않게 전체 판만 맞춘다.
 class FitCenter extends CenterContainer:
 	var bottom_inset := 0.0
+	var vertical_clearance := 32.0
 	var _last_view := Vector2.ZERO
 	var _last_min := Vector2.ZERO
 	func _ready() -> void:
@@ -58,7 +59,7 @@ class FitCenter extends CenterContainer:
 		if vp==_last_view and minimum==_last_min: return
 		_last_view = vp
 		_last_min = minimum
-		var factor := minf(1.0,minf((vp.x-32)/maxf(1,minimum.x),(vp.y-32-bottom_inset)/maxf(1,minimum.y)))
+		var factor := minf(1.0,minf((vp.x-32)/maxf(1,minimum.x),(vp.y-vertical_clearance-bottom_inset)/maxf(1,minimum.y)))
 		scale = Vector2.ONE*factor
 		size = Vector2(vp.x,vp.y-bottom_inset)/factor
 

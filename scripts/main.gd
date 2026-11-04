@@ -1435,11 +1435,12 @@ func _core_destroyed(pos: Vector2) -> void:
 		reward = Loc.t(" · 획득: %s (항로도 → 동력 코어 장착)") % Loc.t(Upgrades.CORES[got["core"]]["name"])
 	if got["record"] and not got["first"]:
 		reward += Loc.t(" · 최단 기록 갱신")
-	hud.banner(Loc.t("코어 에너지 확보"),Loc.t("클릭: 월드 맵 → FTL 도약 · R: 다시"),"win",Loc.t("%.1f초 · 남은 실드 셀 %d%s")%[run_time,lives,reward])
+	var next_input := Loc.t("탭: 항로도 → FTL 도약") if touch_ui!=null else Loc.t("클릭: 월드 맵 → FTL 도약 · R: 다시")
+	hud.banner(Loc.t("코어 에너지 확보"),next_input,"win",Loc.t("%.1f초 · 남은 실드 셀 %d%s")%[run_time,lives,reward])
 
 
 func _die() -> void:
 	tele.finish("dead", run_time, lives, _tele_extra())
 	state = State.DEAD
 	dead_t = 2.5
-	hud.banner(Loc.t("기체 손실"), Loc.t("잠시 후 재시작 (R: 즉시)"),"loss")
+	hud.banner(Loc.t("기체 손실"),Loc.t("잠시 후 재시작") if touch_ui!=null else Loc.t("잠시 후 재시작 (R: 즉시)"),"loss")
