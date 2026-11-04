@@ -1,6 +1,6 @@
 extends "res://tests/capture/observer_art.gd"
 ## 실제 게임 이벤트 경로로 배치한 검수 장면. 자연 플레이 기록은 아니다.
-const FX_STATES := ["parry","intercept","strike","break","dash","absorb","dense","late"]
+const FX_STATES := ["parry","intercept","strike","break","dash","absorb","dense","late","cruise","drive","perfect-drive","light-hit","charge-hit"]
 
 func _process(_dt: float) -> bool:
 	tick += 1
@@ -56,6 +56,17 @@ func _effect_setup(which: String) -> void:
 		for i in 13: points.append(at+Vector2(-700+i*90,-280))
 		main.fx.absorb(points,at)
 		main.fx.mark("energy",at,68,0.2)
+	elif which in ["cruise","drive","perfect-drive"]:
+		main.player.facing = 0.0
+		main.player.aim = Vector2.RIGHT
+		main.player.vel = Vector2.RIGHT*500
+		if which != "cruise":
+			main.player.dash_kind = "power"
+			main.player.dash_t = 0.15
+			main.player.perfect_dash = which=="perfect-drive"
+		for i in 16: main.player.trail.append(at-Vector2(i*32,sin(i*0.16)*55))
+	elif which in ["light-hit","charge-hit"]:
+		main.on_strike({"kind":"core"},1,Vector2(0,-1790),Vector2.UP,"dash" if which=="light-hit" else "charge")
 	if which == "dense":
 		for i in 90:
 			main.boss.shots.spawn(Vector2(-950+(i%18)*110,-2350+(i/18)*170),Vector2.DOWN*120,4,0.4,0,main.boss.shots.Kind.BOLT if i%11==0 else main.boss.shots.Kind.SMALL)
@@ -66,7 +77,7 @@ func _effect_setup(which: String) -> void:
 	if which == "late": elapsed = 0.36
 	if which == "dash": elapsed = 0.035
 	if which == "absorb": elapsed = 0.1
-	if which in ["break","strike","dense"]: elapsed = 0.2
+	if which in ["break","strike","dense","light-hit","charge-hit"]: elapsed = 0.2
 	for i in roundi(elapsed*600):
 		main.fx.step(1.0/600)
 		main.hud.step(1.0/600)
@@ -76,5 +87,5 @@ func _effect_setup(which: String) -> void:
 
 func _capture(which: String) -> void:
 	await RenderingServer.frame_post_draw
-	var err := root.get_texture().get_image().save_png("res://docs/art/effects-v0144-%s.png"%which)
+	var err := root.get_texture().get_image().save_png("res://docs/art/effects-v0145-%s.png"%which)
 	print("EFFECT STAGE ",which," ",err)

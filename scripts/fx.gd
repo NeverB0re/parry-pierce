@@ -68,6 +68,17 @@ func rays_burst(pos: Vector2, n: int, color: Color, length: float, life := 0.4, 
 		rays.append({"pos": pos, "dir": Vector2.from_angle(a), "len": length * randf_range(0.7, 1.2), "life": life, "max": life, "color": color, "width": width})
 
 
+## 적중·파괴 전용: 빛줄기 대신 중력으로 떨어지는 금속 조각.
+## 기존 rays_burst와 난수 소비 순서를 같게 유지해 보스 패턴 난수에 영향을 주지 않는다.
+func shards_burst(pos: Vector2, n: int, color: Color, length: float, life := 0.4, width := 6.0) -> void:
+	var off := randf()*TAU
+	var steel := color.lerp(Color("adc6c0"),0.65)
+	for i in n:
+		var a := off+TAU*i/n+randf_range(-0.12,0.12)
+		var speed := length*randf_range(0.7,1.2)*2.0
+		parts.append({"pos":pos,"vel":Vector2.from_angle(a)*speed,"life":life,"max":life,"color":steel,"size":width*0.8,"grav":900.0,"debris":true})
+
+
 func burst(pos: Vector2, n: int, color: Color, speed: float, life := 0.45, size := 3.0, grav := 0.0, dir := Vector2.ZERO, spread := PI) -> void:
 	for i in n:
 		var a := randf_range(-spread, spread) + (dir.angle() if dir != Vector2.ZERO else 0.0)
@@ -164,10 +175,7 @@ func _draw() -> void:
 		var b: Vector2 = s["b"]
 		var c: Color = s["color"]
 		var tail := a.lerp(b, 1.0 - k)                  # 출발점 쪽부터 걷힌다
-		draw_set_transform((tail + b) * 0.5, (b - tail).angle() - PI * 0.5)
-		var sz := Vector2(34.0 * k + 4.0, tail.distance_to(b))
-		draw_texture_rect(Sprites.player_tex("tail"), Rect2(-sz * 0.5, sz), false, Color(c, 0.65 * k))
-		draw_set_transform(Vector2.ZERO)
+		CombatArt.ribbon(self,PackedVector2Array([b,tail]),48.0*k+4.0,Color(c,0.9*k))
 		var n := int(a.distance_to(b) / 90.0)
 		for q in n:
 			var p := a.lerp(b, (q + 0.5) / maxf(1.0, n))
@@ -198,7 +206,7 @@ func _draw() -> void:
 		var pos: Vector2 = p["pos"]
 		var v: Vector2 = p["vel"]
 		var gray := absf(c.r - c.g) < 0.15 and absf(c.g - c.b) < 0.15
-		var texture := _debris if gray and float(p["grav"]) > 0.0 else _impact
+		var texture := _debris if p.get("debris",false) or (gray and float(p["grav"]) > 0.0) else _impact
 		var size := float(p["size"]) * (0.5 + 0.5 * k)
 		CombatArt.stamp_texture(self, texture, pos - v * 0.0175, Vector2(maxf(size * 2.0, v.length() * 0.035), size * 2.0), c, v.angle())
 	for r in rays:

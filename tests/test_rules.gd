@@ -44,6 +44,7 @@ func _process(_d: float) -> bool:
 	_carrier_combo_test()
 	_v0125_test()
 	_reactor_test()
+	_feedback_art_test()
 	print("FAILS ", fails)
 	quit(fails)
 	return false
@@ -52,6 +53,36 @@ func _process(_d: float) -> bool:
 func _step(n: int) -> void:
 	for i in n:
 		main._physics_process(DT)
+
+
+func _feedback_art_test() -> void:
+	main.start_stage(0)
+	var p = main.player
+	var at := Vector2(0,-1800)
+	_air(at)
+	main.fx.clear()
+	main._parry_feedback(at,false,{"pos":at})
+	_check("normal parry retains radial rays",main.fx.rays.size()==12)
+	main.fx.clear()
+	main._parry_feedback(at,true,{"pos":at})
+	_check("perfect parry retains stronger radial rays",main.fx.rays.size()==27)
+	var max_sizes: Array[float] = []
+	for kind in ["dash","charge","power"]:
+		_air(at)
+		main.fx.clear()
+		p.perfect_dash = kind=="power"
+		main.on_strike({"kind":"part","idx":0,"n":Vector2.UP},1,at,Vector2.RIGHT,kind)
+		_check(kind+" enemy hit does not use parry rays",main.fx.rays.is_empty())
+		var max_size := 0.0
+		for sp in main.fx.sprites:
+			if sp["kind"]==1: max_size = maxf(max_size,sp["size"])
+		max_sizes.append(max_size)
+		_check(kind+" hit includes explosion",max_size>0)
+	_check("stronger hits have larger explosions",max_sizes[0]<max_sizes[1] and max_sizes[1]<max_sizes[2])
+	main.fx.clear()
+	main.boss.damage_part(1,999)
+	main._drain_boss_events()
+	_check("part destruction does not use parry rays",main.fx.rays.is_empty() and not main.fx.sprites.is_empty())
 
 
 func _air(pos: Vector2) -> void:

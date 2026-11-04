@@ -1126,13 +1126,29 @@ func _draw_gold_tail(k: float, sync := false) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	var flick := 0.9 + 0.1 * sin(t * 52.0) + 0.05 * sin(t * 29.0)
 	var base := back * NOZZLE_BACK
-	var length := 105.0 * k * flick
-	_effect("tail", base + back * length * 0.5, Vector2(34.0 * k, length),
-		Color(0.45, 1.0, 0.9, 0.9) if sync else Color(1.0, 0.85, 0.4, 0.9), facing + PI * 0.5)
+	var length := 145.0 * k * flick
+	var color := Color(0.45,1.0,0.9) if sync else Color(1.0,0.85,0.4)
+	Sprites.CombatArt.ribbon(self,PackedVector2Array([base,base+back*length]),24.0+12.0*k,color)
 	for j in 5:                                     # 뒤로 흩날리는 불똥
 		var ph := fmod(t * (1.6 + j * 0.37) + j * 0.31, 1.0)
 		var sp := base + back * (30.0 + 120.0 * k * ph) + side * sin(j * 2.1 + t * 9.0) * 12.0 * k * (0.4 + ph)
 		_effect("spark", sp, Vector2.ONE * (9.0 - 6.0 * ph), Color(0.7, 1.0, 1.0, 0.9 * (1.0 - ph)) if sync else Color(1.0, 0.9, 0.5, 0.9 * (1.0 - ph)))
+
+
+func _draw_move_trail(color: Color, evade: bool, attack: bool) -> void:
+	if trail.size()<2: return
+	var path := PackedVector2Array([trail[0]-position])
+	var left := 480.0 if attack and perfect_dash else (340.0 if attack else (280.0 if evade else 180.0))
+	for i in range(1,trail.size()):
+		var next := trail[i]-position
+		var distance := path[-1].distance_to(next)
+		if distance<0.1: continue
+		if distance>=left:
+			path.append(path[-1].lerp(next,left/distance))
+			break
+		path.append(next)
+		left -= distance
+	Sprites.CombatArt.ribbon(self,path,26.0 if attack else (18.0 if evade else 12.0),Color(color,0.95 if attack else (0.9 if evade else 0.8)))
 
 
 ## 잔탄 누적 표시: 기존 3칸 정보·회복·피격 점멸을 기체 아래 막대로 유지한다.
@@ -1173,12 +1189,7 @@ func _draw() -> void:
 
 	# 꼬리: 일반 돌진은 청백(무적·잔상), 차지·패리 돌진은 주황
 	var tc := (Color(0.5, 1.0, 0.88) if power_boost else C_ATTACK) if attack else C_EVADE   # 돌진패리 리버스 드라이브는 청록 꼬리
-	for i in range(trail.size() - 1):
-		var a := 1.0 - float(i) / trail.size()
-		var from := trail[i] - position
-		var to := trail[i + 1] - position
-		_effect("tail", (from + to) * 0.5, Vector2(6.0 * a + 1.0, from.distance_to(to)),
-			Color(tc, a * (0.3 if evade else 0.6)), (to - from).angle() - PI * 0.5)
+	_draw_move_trail(tc,evade,attack)
 	# 일반 돌진: 잔상
 	if evade:
 		for k in [3, 6, 9, 12]:

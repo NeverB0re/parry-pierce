@@ -51,6 +51,33 @@ static func tail(ci: CanvasItem, at: Vector2, direction: Vector2, length: float,
 	ci.draw_polygon(PackedVector2Array([at + n * 1.5, at - n * 1.5, at - d * length]), PackedColorArray([Color(Color("172b3a"),color.a), Color(Color("172b3a"),color.a), Color(0.09, 0.17, 0.23, 0.0)]))
 	ci.draw_polygon(PackedVector2Array([at + n, at - n, at - d * length]), PackedColorArray([color, color, Color(color, 0.0)]))
 
+## 실제 이동 궤적을 잇는 연속 띠. 분절 텍스처의 빈 여백을 반복하지 않는다.
+static func ribbon(ci: CanvasItem, path: PackedVector2Array, width: float, color: Color) -> void:
+	if path.size()<2: return
+	var distances := PackedFloat32Array([0.0])
+	for i in range(1,path.size()): distances.append(distances[-1]+path[i-1].distance_to(path[i]))
+	var total := maxf(1.0,distances[-1])
+	var indices := PackedInt32Array()
+	for i in range(1,path.size()):
+		var k := i*2
+		indices.append_array(PackedInt32Array([k-2,k-1,k,k-1,k+1,k]))
+	for layer in 3:
+		var points := PackedVector2Array()
+		var colors := PackedColorArray()
+		var scale: float = [1.35,1.0,0.34][layer]
+		var tint := Color(Color("101e2c"),color.a) if layer==0 else (color if layer==1 else color.lightened(0.7))
+		for i in path.size():
+			var d := path[maxi(0,i-1)]-path[mini(path.size()-1,i+1)]
+			var normal := d.normalized().orthogonal()
+			var remaining := 1.0-distances[i]/total
+			var half_width := width*0.5*scale*remaining
+			points.append(path[i]+normal*half_width)
+			points.append(path[i]-normal*half_width)
+			var c := Color(tint,tint.a*sqrt(remaining))
+			colors.append(c)
+			colors.append(c)
+		RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(),indices,points,colors)
+
 ## 고리는 기존 분할 수를 보존한 하나의 텍스처 메시로 그린다.
 static func arc(ci: CanvasItem, at: Vector2, radius: float, a0: float, a1: float, count: int, width: float, opacity := 1.0) -> void:
 	var points := PackedVector2Array()

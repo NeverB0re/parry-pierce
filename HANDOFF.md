@@ -1,8 +1,14 @@
 # 인수인계서 — Parry Pierce
 
-> 기준: v0.144, 갱신 2026-11-04. 반응로 기존 기록은 v0.130 기준을 보존한다.
+> 기준: v0.145, 갱신 2026-11-04. 반응로 기존 기록은 v0.130 기준을 보존한다.
 > 이전 대화나 에이전트 메모리를 볼 수 없는 AI 에이전트도 이 문서만으로 이어서 작업할 수 있게 썼다.
 > 게임 규칙의 기준은 [docs/RULES.md](docs/RULES.md)다. 이 문서와 어긋나면 RULES.md와 코드를 믿고, 이 문서를 고친다.
+
+## v0.145 — 패리·적중 분리와 선명한 이동 꼬리
+
+사용자 지시로 방사형 빛줄기는 패리 성공에만 남겼다. 적중·요격·파괴·반사탄 명중은 중력 금속 파편과 폭발로 구분하고 강타는 더 큰 중심 폭발+짧은 후속 파열을 추가했다. 같은 난수 소비를 유지해 보스 패턴에 영향을 주지 않는다. 실제 이동 이력을 잇는 연속 3층 띠로 일반 이동·패리 돌진·종료 잔상을 선명하게 보강했다. [크기·색·비교·검증](docs/ART_effects_v0145.md).
+
+PNG·캐시·16개 위치 이력·물리·피해·무적·입력·히트스톱은 유지한다. 공용 소스 431 확인, 내장 패키지 아군·설정 21,376 / 공용 전투 435 / 관측자 631 확인 및 1스테이지 600프레임 스모크 통과. 13상태 렌더 검토. 전체 규칙·6스테이지·터치 회귀 통과·트레이스 같음(기준 수정 없음). 최신 번호 exe는 0.144와 0.145다. 원격 푸시·공개 배포 없음.
 
 ## v0.144 — 찌그러진 링 보정
 
@@ -140,7 +146,7 @@ v0.141의 큰 손·어두운 윤곽·뒤쪽 관절·25% 큰 탄환·기존 패�
 | 저장소 | https://github.com/NeverB0re/parry-pierce (공개), 브랜치는 `main`만 사용 |
 | Godot 콘솔 실행 파일 | `C:/Users/JMS/Documents/Godot/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe` (앞의 `.exe`까지 폴더 이름이다) |
 | butler (itch 업로드) | `C:/butler-windows-amd64/butler.exe` |
-| 현재 버전 | `project.godot`의 `config/version="0.144"`, 다음은 0.145 |
+| 현재 버전 | `project.godot`의 `config/version="0.145"`, 다음은 0.146 |
 | 배포 상태 | GitHub 릴리즈와 itch.io 모두 v0.127이 최신 |
 | 저장 위치 | `%APPDATA%\Godot\app_userdata\Parry Pierce (prototype)\` (`profile.cfg`, `settings.cfg`, `tutorial.cfg`, `telemetry/`) |
 
