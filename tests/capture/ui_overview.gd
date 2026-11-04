@@ -1,0 +1,129 @@
+extends SceneTree
+## 실제 UI를 언어·상태별로 렌더한다. 저장·텔레메트리·자연 플레이는 실행하지 않는다.
+const Loc := preload("res://scripts/loc.gd")
+const STATES := ["title","progress","confirm","help","options","pause","map","cores","tutorial","hp-full","hp-half","hp-low","hp-empty","banner","ftl","touch"]
+var main
+var tick := 0
+var index := -1
+var language := "ko"
+var compact := false
+var bounds_checks := 0
+var bounds_fails := 0
+
+func _initialize() -> void:
+	language = "en" if OS.get_cmdline_user_args().has("--en") else "ko"
+	compact = OS.get_cmdline_user_args().has("--compact")
+	Loc.persist = false
+	root.title = "UI overview / auto-close"
+	main = load("res://main.tscn").instantiate()
+	main.set_physics_process(false)
+	root.add_child(main)
+
+func _process(_dt: float) -> bool:
+	tick += 1
+	if tick==2:
+		main.set_physics_process(false)
+		main.tele.enabled = false
+		main.tutorial.enabled = false
+		main.AudioSettings.persist = false
+		var profile = main.Profile.new()
+		profile.persist = false
+		for i in 3: profile.record_clear(i,72.0+i*8)
+		main.profile = profile
+		main.world.profile = profile
+		main.title.profile = profile
+		Loc.persist = false
+		Loc.set_lang(language)
+		if compact:
+			root.size = Vector2i(960,540)
+			root.content_scale_size = Vector2i(960,540)
+	if tick>=4 and (tick-4)%16==0:
+		index += 1
+		if index>=STATES.size():
+			print("UI BOUNDS ",bounds_checks," FAILS ",bounds_fails)
+			quit(0 if bounds_fails==0 else 1)
+			return false
+		_setup(STATES[index])
+	if index>=0 and (tick-4)%16==10: _capture(STATES[index])
+	return false
+
+func _setup(which: String) -> void:
+	main.title.close()
+	main.world.close()
+	main.menu.visible = false
+	if main.tutorial.visible: main.tutorial._close()
+	main.ftl.visible = false
+	main.ftl.t = -1
+	main.ftl.set_process(false)
+	paused = false
+	main.start_stage(0)
+	main.world.close()
+	main.hud.clear_banner()
+	main.hud.flash_a = 0
+	main.touch_ui = null
+	main.player.reset(Vector2(350,-1780),false)
+	main.player.invuln = 1.0
+	main.player.aim = Vector2.UP
+	main.boss.awake = true
+	main.boss.wake_k = 1
+	main.boss.next_t = 999
+	main.boss.t = 1.3
+	main.cam.position = Vector2(0,-2000)
+	main.cam.zoom = Vector2.ONE*0.54
+	main.title.can_resume = false
+	match which:
+		"title","progress","confirm","help","options":
+			var saved: Array = main.profile.cleared.duplicate()
+			if which=="title": main.profile.cleared.clear()
+			main.title.open()
+			main.title._confirm_new = which=="confirm"
+			main.title._help = which=="help"
+			main.title._sound = which=="options"
+			main.title._build()
+			main.profile.cleared.assign(saved)
+		"pause": main.menu.open()
+		"map": main.open_world(true)
+		"cores":
+			main.open_world(true)
+			main.world.open_cores()
+		"tutorial":
+			main.tutorial.replay("parry")
+			main.tutorial.stage.set("t",2.65)
+		"hp-full","hp-half","hp-low","hp-empty":
+			var b = main.boss
+			b.core.armor_hp = int(b.ARMOR_HP*({"hp-full":0.95,"hp-half":0.5,"hp-low":0.12,"hp-empty":0.0}[which]))
+			b.gauge_vis = 2.0
+			b.gauge_lag = minf(b.ARMOR_HP,b.core.armor_hp+b.ARMOR_HP*0.12)
+			b.gauge_hit = 0.15
+		"banner": pass
+		"ftl":
+			main.ftl.visible = true
+			main.ftl.t = 0.75
+			main.ftl.title = Loc.t("관측자")
+			main.ftl.canvas.queue_redraw()
+		"touch":
+			var touch = main.TouchControls.new()
+			touch.main = main
+			main.touch_ui = touch
+			main.hud.get_parent().add_child(touch)
+	if which=="banner":
+		main.hud.banner(Loc.t("코어 에너지 확보"),Loc.t("%.1f초 · 남은 실드 셀 %d%s · 클릭: 월드 맵 → FTL 도약 · R: 다시")%[72.0,3,""])
+	main.boss.queue_redraw()
+	main.player.queue_redraw()
+	main.hud.queue_redraw()
+
+func _capture(which: String) -> void:
+	await RenderingServer.frame_post_draw
+	_check_buttons(main)
+	var suffix := "-compact" if compact else ""
+	var err := root.get_texture().get_image().save_png("res://docs/art/ui-v0146-%s-%s%s.png"%[which,language,suffix])
+	print("UI CAPTURE ",which," ",language," ",err)
+
+func _check_buttons(node: Node) -> void:
+	if node is Button and node.is_visible_in_tree():
+		bounds_checks += 1
+		var viewport := Rect2(Vector2.ZERO,root.size).grow(2)
+		if not viewport.encloses(node.get_global_rect()):
+			bounds_fails += 1
+			print("FAIL UI BOUNDS ",node.text," ",node.get_global_rect())
+	for child in node.get_children(): _check_buttons(child)

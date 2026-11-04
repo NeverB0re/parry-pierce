@@ -54,6 +54,7 @@ static func on_change(cb: Callable) -> void:
 
 # ── 영어 표 (소스의 한글 문자열을 모아 만든 표. 새 문자열을 추가하면 여기에도 영어를 넣는다) ──
 const EN := {
+	"실드 셀": "SHIELD CELLS",
 	"화면의 큰 버튼 탭": "Tap the big button",
 	"좌클릭": "Left-click",
 	"큰 버튼 꾹": "Hold the big button",

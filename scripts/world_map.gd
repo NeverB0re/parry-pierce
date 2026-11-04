@@ -13,9 +13,9 @@ signal back_requested               # 타이틀에서 열었을 때만 (allow_ba
 const Upgrades := preload("res://scripts/upgrades.gd")
 const Stages := preload("res://scripts/stages.gd")
 const Sprites := preload("res://scripts/sprites.gd")
-const C_TAKEN := Color(1.0, 0.85, 0.45)
-const C_LOCKED := Color(0.5, 0.52, 0.58)
-const C_INFO := Color(0.88, 0.91, 0.96)
+const C_TAKEN := UiStyle.C_GOLD
+const C_LOCKED := UiStyle.C_DIM
+const C_INFO := UiStyle.C_TEXT
 
 var profile                          # main.gd 가 연결 (profile.gd)
 var ui_scale := 1.0
@@ -45,7 +45,7 @@ func _ready() -> void:
 	font = UiFont.make()
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.025, 0.045, 1.0)
+	dim.color = UiStyle.C_INK
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var root := _screen(self)
@@ -62,14 +62,17 @@ func _ready() -> void:
 
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", int(12 * ui_scale))
-	root.add_child(bottom)
+	var footer := PanelContainer.new()
+	footer.add_theme_stylebox_override("panel",UiStyle.panel(int(12*ui_scale)))
+	root.add_child(footer)
+	footer.add_child(bottom)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	info.add_theme_constant_override("separation", int(4 * ui_scale))
 	bottom.add_child(info)
-	info_l = _label("", 24, C_INFO)
-	info_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	info_l = _label("", 18, C_INFO)
+	info_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(info_l)
 	hint_l = _label("", 12, UiStyle.C_DIM)
 	hint_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -83,7 +86,7 @@ func _ready() -> void:
 
 ## 화면 여백 + 세로 상자
 func _screen(parent: Node) -> VBoxContainer:
-	var margin := MarginContainer.new()
+	var margin := UiStyle.ResponsiveScreen.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, int(28 * ui_scale))
@@ -107,7 +110,7 @@ func _button(parent: Control, cb: Callable) -> Button:
 ## 동력 코어 장착 화면: 왼쪽 기체 설계도(장착 칸), 오른쪽 코어 아이콘들과 설명, 아래 [뒤로]
 func _build_cores() -> void:
 	cores_view = ColorRect.new()
-	(cores_view as ColorRect).color = Color(0.02, 0.025, 0.045, 1.0)
+	(cores_view as ColorRect).color = UiStyle.C_INK
 	cores_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cores_view.visible = false
 	add_child(cores_view)
@@ -161,7 +164,7 @@ func _build_cores() -> void:
 	core_name_l = _label("", 24, C_TAKEN)
 	core_name_l.add_theme_font_override("font", UiFont.bold())
 	dbox.add_child(core_name_l)
-	core_desc_l = _label("", 12, C_INFO)
+	core_desc_l = _label("", 16, C_INFO)
 	core_desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	core_desc_l.add_theme_constant_override("line_spacing", int(4 * ui_scale))
 	dbox.add_child(core_desc_l)
@@ -178,6 +181,16 @@ func _label(text: String, size: int, col: Color) -> Label:
 	l.add_theme_font_size_override("font_size", int(size * ui_scale))
 	l.add_theme_color_override("font_color", col)
 	return l
+
+
+var _last_ui_view := Vector2.ZERO
+func _process(_dt: float) -> void:
+	if not visible: return
+	var view := get_viewport().get_visible_rect().size
+	if view==_last_ui_view: return
+	_last_ui_view = view
+	for tile in core_tiles.values():
+		tile.custom_minimum_size.y = clampf((view.y-330)/3.0,88,132)*ui_scale
 
 
 func open() -> void:
@@ -400,6 +413,7 @@ class MapView extends Control:
 		var pr = world.profile
 		var font: Font = world.font
 		var n := Stages.MAP_STAGES
+		UiStyle.plate(self,Rect2(Vector2.ONE,size-Vector2.ONE*2))
 		for pf in puffs:                         # 성운: 옅은 조각을 겹쳐 둔다
 			var c: Vector2 = Vector2(pf[0].x * size.x, pf[0].y * size.y)
 			var r: float = pf[1] * size.y
@@ -490,7 +504,7 @@ class MapView extends Control:
 class BlueprintView extends Control:
 	var world
 	var t := 0.0
-	const C_LINE := Color(0.45, 0.75, 1.0)
+	const C_LINE := Color("83a6a2")
 	const SLOTS_MAX := 2
 
 	func _ready() -> void:
@@ -523,7 +537,7 @@ class BlueprintView extends Control:
 	func _draw() -> void:
 		var pr = world.profile
 		var font: Font = world.font
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.06, 0.12))
+		UiStyle.plate(self,Rect2(Vector2.ONE,size-Vector2.ONE*2))
 		var g := 24.0                                # 모눈
 		var x := 0.0
 		while x <= size.x:
@@ -540,7 +554,7 @@ class BlueprintView extends Control:
 		var r := Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s))
 		for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:   # 설계도 윤곽: 푸른 선 + 옅은 몸
 			draw_texture_rect(tex, Rect2(r.position + o, r.size), false, Color(C_LINE, 0.45))
-		draw_texture_rect(tex, r, false, Color(0.06, 0.12, 0.22, 0.92))
+		draw_texture_rect(tex, r, false, Color(0.68,0.85,0.82,0.92))
 		var top := r.position.y + s * 0.08                          # 치수선
 		draw_line(Vector2(r.position.x, r.end.y + 8), Vector2(r.end.x, r.end.y + 8), Color(C_LINE, 0.5), 1.0)
 		for ex in [r.position.x, r.end.x]:

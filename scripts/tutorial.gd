@@ -271,7 +271,7 @@ func _build_ui() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
 
-	var center := CenterContainer.new()
+	var center := UiStyle.FitCenter.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
@@ -302,6 +302,7 @@ func _build_ui() -> void:
 	desc_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	desc_l.add_theme_font_override("normal_font", font)
 	desc_l.add_theme_font_size_override("normal_font_size", 17)
+	desc_l.add_theme_color_override("default_color",UiStyle.C_TEXT)
 	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_l.custom_minimum_size = Vector2(700, 130)
 	box.add_child(desc_l)
@@ -311,7 +312,7 @@ func _build_ui() -> void:
 	page_l = Label.new()
 	page_l.add_theme_font_override("font", font)
 	page_l.add_theme_font_size_override("font_size", 14)
-	page_l.add_theme_color_override("font_color", Color(0.65, 0.68, 0.75))
+	page_l.add_theme_color_override("font_color", UiStyle.C_DIM)
 	page_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(page_l)
 	btn = Button.new()
@@ -413,8 +414,7 @@ class Stage extends Control:
 	# ── 장면 ──
 	func _draw() -> void:
 		var s := size
-		draw_rect(Rect2(Vector2.ZERO, s), Color(0.06, 0.07, 0.1))
-		draw_rect(Rect2(Vector2.ZERO, s), Color(0.3, 0.35, 0.45), false, 2.0)
+		UiStyle.plate(self,Rect2(Vector2.ONE,s-Vector2.ONE*2))
 		draw_rect(Rect2(0, s.y - 22, s.x, 22), Color(0.45, 0.14, 0.05))      # 용암
 		draw_rect(Rect2(0, s.y - 22, s.x, 3), Color(1.0, 0.5, 0.15))
 		match kind:

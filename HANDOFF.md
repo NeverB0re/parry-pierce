@@ -1,8 +1,16 @@
 # 인수인계서 — Parry Pierce
 
-> 기준: v0.145, 갱신 2026-11-04. 반응로 기존 기록은 v0.130 기준을 보존한다.
+> 기준: v0.146, 갱신 2026-11-04. 반응로 기존 기록은 v0.130 기준을 보존한다.
 > 이전 대화나 에이전트 메모리를 볼 수 없는 AI 에이전트도 이 문서만으로 이어서 작업할 수 있게 썼다.
 > 게임 규칙의 기준은 [docs/RULES.md](docs/RULES.md)다. 이 문서와 어긋나면 RULES.md와 코드를 믿고, 이 문서를 고친다.
+
+## v0.146 — 전체 UI·적 HP 표시
+
+사용자가 전체 UI 정리와, 특히 잘 읽히되 적을 가리지 않는 HP 표시를 요청했다. 타이틀·정지·옵션·항로도·코어 장착·튜토리얼·HUD·결과·FTL·터치를 남청 금속판/크림/청록 마감으로 통일했다. `ui_style.gd`의 코드형 StyleBox와 기본 Control 입력을 유지한다. 한영 작은 창에서 메뉴/장착이 잘리던 부분은 적응 배치·카드 높이·줄바꿈으로 보정했다. [전체 화면·검증](docs/ART_ui_v0146.md).
+
+`boss_gauge.gd` 공통 HP 링은 화면 선폭 2.2~3.4px, 차분한 적동/청록 잔량과 옅은 크림 최근 손실이다. 피격 때 과하게 두꺼워지는 표현은 줄였다. HP 값·표시 반지름·2.2초 노출·페이드·단계/마지막 일격·모함/반응로 무게이지 예외는 유지한다. HUD는 실드/과열 정보에 작은 남청 받침을 둔다.
+
+전체 회귀 통과·트레이스 같음(기준 수정 없음). 한영/작은 창 48상태 렌더, 버튼 영역 138항목 FAILS 0. 신규 UI 검사 14항목을 run.sh에 등록했다. 내장 패키지 아군·설정 21,376 / 공용 전투 435 / 관측자 631 / UI 14 확인과 1스테이지 600프레임 스모크 통과. 최신 번호 exe는 0.145와 0.146. 원격 푸시·공개 배포 없음.
 
 ## v0.145 — 패리·적중 분리와 선명한 이동 꼬리
 
@@ -146,7 +154,7 @@ v0.141의 큰 손·어두운 윤곽·뒤쪽 관절·25% 큰 탄환·기존 패�
 | 저장소 | https://github.com/NeverB0re/parry-pierce (공개), 브랜치는 `main`만 사용 |
 | Godot 콘솔 실행 파일 | `C:/Users/JMS/Documents/Godot/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe` (앞의 `.exe`까지 폴더 이름이다) |
 | butler (itch 업로드) | `C:/butler-windows-amd64/butler.exe` |
-| 현재 버전 | `project.godot`의 `config/version="0.145"`, 다음은 0.146 |
+| 현재 버전 | `project.godot`의 `config/version="0.146"`, 다음은 0.147 |
 | 배포 상태 | GitHub 릴리즈와 itch.io 모두 v0.127이 최신 |
 | 저장 위치 | `%APPDATA%\Godot\app_userdata\Parry Pierce (prototype)\` (`profile.cfg`, `settings.cfg`, `tutorial.cfg`, `telemetry/`) |
 

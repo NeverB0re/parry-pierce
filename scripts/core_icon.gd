@@ -10,8 +10,8 @@ static func draw(ci: CanvasItem, c: Vector2, s: float, col: Color, lit := true, 
 	if not lit:
 		col = Color(0.32, 0.34, 0.4)
 	var bezel := _shape(c, s * 1.2)
-	ci.draw_colored_polygon(bezel, Color(0.1, 0.11, 0.14))
-	ci.draw_polyline(_closed(bezel), Color(0.55, 0.6, 0.7) if lit else Color(0.3, 0.32, 0.38), maxf(1.0, s * 0.08))
+	ci.draw_colored_polygon(bezel, Color("101e2c"))
+	ci.draw_polyline(_closed(bezel), Color("adc6c0") if lit else Color("425962"), maxf(1.0, s * 0.08))
 	var o := _shape(c, s)
 	var inner := _shape(c, s * Observer.HEART_IN)
 	var n := o.size()

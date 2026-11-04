@@ -88,6 +88,7 @@ static func build_rows(parent: Control, font: Font, ui_scale: float) -> void:
 		pct.add_theme_font_size_override("font_size", int(20 * ui_scale))
 		pct.add_theme_color_override("font_color", UiStyle.C_GOLD)
 		var s := HSlider.new()
+		UiStyle.slider(s)
 		s.min_value = 0.0
 		s.max_value = 1.0
 		s.step = 0.05

@@ -251,23 +251,10 @@ func gauge_radius() -> float:
 
 
 func _draw_gauge() -> void:
-	if dead or gauge_vis <= 0.0:
-		return
-	var vis := minf(1.0, gauge_vis / GAUGE_FADE)
-	var hc := gun_center()
-	var top := -PI * 0.5
-	var w := GAUGE_W * 0.7 * (1.0 + 0.5 * gauge_hit)
-	var hp := gauge_values().x
-	draw_arc(hc, GAUGE_R, 0.0, TAU, 96, Color(0.03, 0.04, 0.05, 0.75 * vis), w + 6.0)
-	if gauge_lag > hp:
-		draw_arc(hc, GAUGE_R, top + TAU * hp / BIG_HP, top + TAU * gauge_lag / BIG_HP, 48, Color(1, 1, 1, 0.85 * vis), w)
-	if hp > 0.0:
-		var red := Color(C_HEART, 0.95).lerp(Color.WHITE, gauge_hit * 0.6)
-		red.a *= vis
-		draw_arc(hc, GAUGE_R, top, top + TAU * hp / BIG_HP, 64, red, w)
+	if dead or gauge_vis <= 0.0: return
+	BossGauge.draw(self,gun_center(),GAUGE_R,gauge_values(),gauge_lag,gauge_hit,minf(1.0,gauge_vis/GAUGE_FADE))
 
 
-## 겨냥 표적 (반사탄·반격 코어): 닫힌 코어 포대는 피해가 거의 안 들어가므로, 드러났을 때만 노린다
 func target_pos(from: Vector2) -> Vector2:
 	if phase >= 2 or gun_exposed:
 		return core.center if phase >= 2 else gun_center()

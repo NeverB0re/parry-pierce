@@ -30,7 +30,7 @@ func _ready() -> void:
 	dim.color = Color(0, 0, 0, 0.65)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	center = CenterContainer.new()
+	center = UiStyle.FitCenter.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	_build()

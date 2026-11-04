@@ -5,6 +5,7 @@ const UiFont := preload("res://scripts/ui_font.gd")
 const Loc := preload("res://scripts/loc.gd")
 const Player := preload("res://scripts/player.gd")
 const Sprites := preload("res://scripts/sprites.gd")
+const UiStyle := preload("res://scripts/ui_style.gd")
 
 var main: Node
 var font: Font
@@ -95,8 +96,12 @@ func _draw() -> void:
 		draw_polygon(PackedVector2Array([Vector2(0, s.y * 0.45), Vector2(s.x, s.y * 0.45), s, Vector2(0, s.y)]), PackedColorArray([hz, hz, hc, hc]))
 
 	# 목숨: 플레이어와 같은 로켓. 잃은 목숨은 박살난 회색 잔해
+	UiStyle.plate(self,Rect2(18,18,maxf(216,pl.stats.shield_cells*42+28),112))
+	_text(Vector2(30,39),Loc.t("실드 셀"),12,UiStyle.C_DIM)
 	for i in pl.stats.shield_cells:
-		_draw_life(Vector2(46 + i * 46, 50), i < main.lives, main.heat_level() if i == main.lives - 1 else 0.0)   # 다음에 깨질 셀이 달아오른다
+		var cell := Vector2(46+i*42,72)
+		draw_rect(Rect2(cell-Vector2(18,20),Vector2(36,40)),Color("101e2c"))
+		_draw_life(cell, i < main.lives, main.heat_level() if i == main.lives - 1 else 0.0)   # 다음에 깨질 셀이 달아오른다
 	if not boss.dead and boss.melee_warning():         # 근접공격 예고: 화면 위 ⚠ (글자 없이 위험구간·표지와 같은 진홍. 화면 밖 공격도 알린다)
 		var mb := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.024)
 		var wc := Vector2(s.x * 0.5, 42.0)
@@ -112,27 +117,29 @@ func _draw() -> void:
 			_unparry_edge(s, (main.get_viewport().get_canvas_transform() * q) / ui_k)
 
 	# 상태 정보
-	_text(Vector2(28, 100), "%s   %.1fs" % [Loc.t(main.Stages.LIST[main.stage_idx]["name"]), main.run_time], 15, Color(0.75, 0.77, 0.82, 0.7))
+	_text(Vector2(30,115), "%s   %.1fs" % [Loc.t(main.Stages.LIST[main.stage_idx]["name"]), main.run_time], 12, UiStyle.C_TEXT)
 
 	# 배너
 	if banner_title != "":
-		draw_rect(Rect2(0, s.y * 0.5 - 70, s.x, 140), Color(0, 0, 0, 0.45))
-		_text(Vector2(0, s.y * 0.5 + 6), banner_title, 56, Color(1, 0.95, 0.9), HORIZONTAL_ALIGNMENT_CENTER, s.x)
-		_text(Vector2(0, s.y * 0.5 + 46), banner_sub, 20, Color(0.8, 0.82, 0.86), HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_draw_banner(s)
 
 	# 패리 성공 후 방향 지정(슬로우)
 	if pl.aim_phase:
 		var total: float = pl.stats.aim_time_perfect if pl.aim_perfect else pl.stats.aim_time
 		var frac := clampf(pl.aim_left / total, 0.0, 1.0)
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.3, 0.5, 0.95, 0.14))
-		var bw := 320.0
+		var bw := minf(320.0,s.x-64.0)
 		var bx := (s.x - bw) * 0.5
-		draw_rect(Rect2(bx, s.y * 0.7, bw, 8), Color(1, 1, 1, 0.2))
-		draw_rect(Rect2(bx, s.y * 0.7, bw * frac, 8), Color(0.8, 0.92, 1.0, 0.95))
+		UiStyle.plate(self,Rect2(bx-6,s.y*0.7-5,bw+12,18))
+		draw_rect(Rect2(bx, s.y * 0.7, bw, 8), UiStyle.C_INK)
+		draw_rect(Rect2(bx, s.y * 0.7, bw * frac, 8), Color("a6ece7"))
 
 	# 조작
 	if main.touch_ui == null:
-		_text(Vector2(28, s.y - 24), Loc.t("좌클릭: 회피·돌진 / 꾹: 차지 강습   우클릭 꾹: 패리   Esc: 메뉴 (조작법 보기)"), 12, Color(0.75, 0.77, 0.82, 0.6))
+		var hint := Loc.t("좌클릭: 회피·돌진 / 꾹: 차지 강습   우클릭 꾹: 패리   Esc: 메뉴 (조작법 보기)")
+		var hint_width := minf(s.x-36,_line(hint,12).get_size().x+24)
+		UiStyle.plate(self,Rect2(18,s.y-48,hint_width,30))
+		_text(Vector2(30,s.y-28),hint,12,UiStyle.C_DIM)
 
 	if warp_t > 0.0:                          # 퍼펙트 회피: 청록 틴트 + 가장자리에서 모여드는 선
 		var wk := clampf(warp_t / warp_max, 0.0, 1.0)
@@ -198,3 +205,23 @@ func _draw_vignette(s: Vector2) -> void:
 	for k in 4:
 		var n := (k + 1) % 4
 		draw_polygon(PackedVector2Array([o[k], o[n], i[n], i[k]]), PackedColorArray([dark, dark, clear, clear]))
+
+
+var _banner_key := ""
+var _banner_paragraph: TextParagraph
+func _draw_banner(s: Vector2) -> void:
+	var width := minf(1000,s.x-48)
+	var key := banner_sub+str(width)
+	if key!=_banner_key:
+		_banner_key = key
+		_banner_paragraph = TextParagraph.new()
+		_banner_paragraph.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_banner_paragraph.width = width-40
+		_banner_paragraph.add_string(banner_sub,font,16)
+	var height := maxf(128,76+_banner_paragraph.get_size().y)
+	var top := Vector2((s.x-width)*0.5,(s.y-height)*0.5)
+	UiStyle.plate(self,Rect2(top,Vector2(width,height)),UiStyle.C_GOLD)
+	var title_size := 36
+	while title_size>18 and _line(banner_title,title_size).get_size().x>width-40: title_size-=2
+	_text(Vector2(top.x,top.y+46),banner_title,title_size,UiStyle.C_TITLE,HORIZONTAL_ALIGNMENT_CENTER,width)
+	_banner_paragraph.draw(get_canvas_item(),top+Vector2(20,66),UiStyle.C_TEXT)

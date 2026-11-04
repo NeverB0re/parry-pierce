@@ -9,6 +9,7 @@ const STICK_R := 120.0               # 스틱 최대 반경
 const STICK_ZONE := 0.5              # 화면 왼쪽 이 비율 안에서 시작한 터치만 스틱
 const MARGIN := 60.0                 # 노치/가장자리 여유
 const LIFT := 96.0                   # 바닥에서 띄우는 높이 (손바닥에 가려지지 않도록)
+const UiStyle := preload("res://scripts/ui_style.gd")
 
 var main: Node
 var stick := Vector2.ZERO            # -1..1 (방향 입력)
@@ -122,8 +123,11 @@ func _draw() -> void:
 	# 패리/차지(큰 버튼): 금색. 차지 쿨다운 중엔 바깥 링이 차오르고, 모으는 동안은 안쪽 호가 찬다
 	var pc := parry_center()
 	var pa := 0.5 if dash_down else 0.28
-	draw_circle(pc, BTN_PARRY_R, Color(0.5, 0.85, 1.0, pa * 0.5))
+	draw_circle(pc, BTN_PARRY_R+3, Color(UiStyle.C_INK,0.75))
+	draw_circle(pc, BTN_PARRY_R, Color(UiStyle.C_BG,0.65 if dash_down else 0.42))
 	draw_arc(pc, BTN_PARRY_R, 0.0, TAU, 48, Color(0.7, 0.92, 1.0, pa + 0.25), 4.0)
+	for offset in [-18.0,18.0]:
+		draw_polyline(PackedVector2Array([pc+Vector2(-14,offset+10),pc+Vector2(0,offset-8),pc+Vector2(14,offset+10)]),Color("adc6c0"),4.0)
 	if pl.charging:
 		var fr := clampf(pl.charge_t / pl.charge_need(), 0.0, 1.0)
 		draw_arc(pc, BTN_PARRY_R * 0.78, -PI * 0.5, -PI * 0.5 + TAU * fr, 40, Color(1.0, 0.6, 0.2, 0.95), 6.0)
@@ -132,11 +136,12 @@ func _draw() -> void:
 	# 회피(작은 버튼): 청백 화살표
 	var dc := dash_center()
 	var da := 0.5 if parry_down else 0.28
-	draw_circle(dc, BTN_DASH_R, Color(1.0, 0.85, 0.35, da * 0.5))
+	draw_circle(dc, BTN_DASH_R+3, Color(UiStyle.C_INK,0.75))
+	draw_circle(dc, BTN_DASH_R, Color(UiStyle.C_BG,0.65 if parry_down else 0.42))
 	draw_arc(dc, BTN_DASH_R, 0.0, TAU, 40, Color(1.0, 0.88, 0.4, da + 0.25), 4.0)
 	draw_arc(dc, BTN_DASH_R * 0.5, PI * 1.15, PI * 1.85, 16, Color(1.0, 0.92, 0.55, da + 0.4), 6.0)
 	# 일시정지
 	var qc := pause_center()
-	draw_circle(qc, 26.0, Color(1, 1, 1, 0.1))
+	UiStyle.plate(self,Rect2(qc-Vector2.ONE*26,Vector2.ONE*52))
 	draw_rect(Rect2(qc + Vector2(-9, -11), Vector2(6, 22)), Color(1, 1, 1, 0.55))
 	draw_rect(Rect2(qc + Vector2(3, -11), Vector2(6, 22)), Color(1, 1, 1, 0.55))

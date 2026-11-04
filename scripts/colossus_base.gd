@@ -51,6 +51,7 @@ var drive_aim := false              # 플레이어가 패리 후 리버스 드�
 var view_c := Vector2(0, -1500)        # 화면 가운데 (main 이 매 프레임): 멀리 있는 배경 몸체(모함)를 원근으로 그릴 때 쓴다
 # 체력 게이지: 코어를 두른 링 (모든 보스 공통, _draw 에서 _draw_gauge 를 부른다)
 const GAUGE_W := 10.0
+const BossGauge := preload("res://scripts/boss_gauge.gd")
 const GAUGE_HOLD := 0.45                     # 깎인 몫(흰 꼬리)이 머무는 시간
 const GAUGE_SHOW := 2.2                      # 맞은 뒤 게이지가 보이는 시간 (평소에는 숨는다)
 const GAUGE_FADE := 0.6                      # 그중 마지막 이만큼 서서히 사라진다
@@ -316,34 +317,8 @@ func _step_gauge(dt: float) -> void:
 ## 보호 단계(페이즈 1)에는 보호 몫(외부 시스템·방어막)이 청록으로 먼저 깎이고, 코어가 열리는 지점에 흰 눈금, 그 아래가 붉은 코어 몫.
 ## 깎이면 번쩍이고 깎인 자리에 흰 꼬리가 잠깐 남는다
 func _draw_gauge() -> void:
-	if dead or core == null or gauge_vis <= 0.0:
-		return
-	var vis := minf(1.0, gauge_vis / GAUGE_FADE)                                # 맞을 때만 보이고 서서히 사라진다
-	var g := gauge_values()
-	var hp := g.x
-	var full := maxf(1.0, g.y)
-	var floor_f := g.z / full
-	var hc: Vector2 = core.center
-	var R := gauge_radius()
-	var top := -PI * 0.5
-	var w := GAUGE_W * (1.0 + 0.5 * gauge_hit)
-	draw_arc(hc, R, 0.0, TAU, 96, Color(0.03, 0.04, 0.05, 0.75 * vis), w + 6.0)   # 바탕
-	if gauge_lag > hp:                                                         # 방금 깎인 몫 (흰 꼬리)
-		draw_arc(hc, R, top + TAU * hp / full, top + TAU * gauge_lag / full, 48, Color(1, 1, 1, 0.85 * vis), w)
-	var red := Color(C_HEART, 0.95).lerp(Color.WHITE, gauge_hit * 0.6)
-	var cyan := Color(0.45, 0.95, 1.0, 0.95).lerp(Color.WHITE, gauge_hit * 0.6)
-	red.a *= vis
-	cyan.a *= vis
-	if phase == 1:
-		draw_arc(hc, R, top, top + TAU * minf(hp / full, floor_f), 64, red, w)
-		if hp / full > floor_f:
-			draw_arc(hc, R, top + TAU * floor_f, top + TAU * hp / full, 64, cyan, w)
-		var tick := Vector2.from_angle(top + TAU * floor_f)                   # 코어가 열리는 눈금
-		draw_line(hc + tick * (R - w), hc + tick * (R + w), Color(1, 1, 1, 0.9 * vis), 3.0)
-	elif hp > 0.0:
-		draw_arc(hc, R, top, top + TAU * hp / full, 64, red, w)
-	else:                                                                      # 다 깎임: 한 발 더 (깜빡임)
-		draw_arc(hc, R, 0.0, TAU, 64, Color(1.0, 0.95, 0.7, (0.3 + 0.4 * float(int(t * 8.0) % 2)) * vis), 3.0)
+	if dead or core == null or gauge_vis <= 0.0: return
+	BossGauge.draw(self,core.center,gauge_radius(),gauge_values(),gauge_lag,gauge_hit,minf(1.0,gauge_vis/GAUGE_FADE),phase==1,true)
 
 
 func _step_shards(dt: float) -> void:

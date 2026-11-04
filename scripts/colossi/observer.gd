@@ -236,23 +236,8 @@ func gauge_values() -> Vector3:
 
 
 func _draw_gauge() -> void:
-	if dead or gauge_vis <= 0.0:
-		return
-	var vis := minf(1.0, gauge_vis / GAUGE_FADE)
-	var hc := HEART_POS
-	var R := gauge_radius()
-	var top := -PI * 0.5
-	var w := GAUGE_W * 0.7 * (1.0 + 0.5 * gauge_hit)
-	var hp := float(core.armor_hp)
-	draw_arc(hc, R, 0.0, TAU, 96, Color(0.03, 0.04, 0.05, 0.75 * vis), w + 6.0)
-	if gauge_lag > hp:
-		draw_arc(hc, R, top + TAU * hp / ARMOR_HP, top + TAU * gauge_lag / ARMOR_HP, 48, Color(1, 1, 1, 0.85 * vis), w)
-	if hp > 0.0:
-		var red := Color(C_HEART, 0.95).lerp(Color.WHITE, gauge_hit * 0.6)
-		red.a *= vis
-		draw_arc(hc, R, top, top + TAU * hp / ARMOR_HP, 64, red, w)
-	else:
-		draw_arc(hc, R, 0.0, TAU, 64, Color(1.0, 0.95, 0.7, (0.3 + 0.4 * float(int(t * 8.0) % 2)) * vis), 3.0)
+	if dead or gauge_vis <= 0.0: return
+	BossGauge.draw(self,HEART_POS,gauge_radius(),gauge_values(),gauge_lag,gauge_hit,minf(1.0,gauge_vis/GAUGE_FADE),false,true)
 
 
 func gauge_radius() -> float:

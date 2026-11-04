@@ -73,12 +73,16 @@ func _build() -> void:
 		bd.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(bd)
 
-	var center := CenterContainer.new()
+	var center := UiStyle.FitCenter.new()
+	center.bottom_inset = 76*minf(ui_scale,1.3)
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", int(14 * ui_scale))
-	center.add_child(box)
+	var shell := PanelContainer.new()
+	shell.add_theme_stylebox_override("panel",UiStyle.panel(int(24*ui_scale)))
+	center.add_child(shell)
+	shell.add_child(box)
 
 	if _sound:                                        # 옵션: 소리(음량 슬라이더 셋)
 		var stl := _label(Loc.t("옵션"), 36, UiStyle.C_TITLE)
@@ -104,15 +108,15 @@ func _build() -> void:
 			_build())
 		back.custom_minimum_size = Vector2(560, 46) * ui_scale
 	else:
-		var t1 := _label("PARRY PIERCE", 96, Color(1.0, 0.93, 0.8))
+		var t1 := _label("PARRY PIERCE", 72, UiStyle.C_TITLE)
 		t1.add_theme_font_override("font", UiFont.bold())
-		t1.add_theme_color_override("font_outline_color", Color(0.85, 0.45, 0.12, 0.9))
-		t1.add_theme_constant_override("outline_size", 14)
+		t1.add_theme_color_override("font_outline_color", UiStyle.C_INK)
+		t1.add_theme_constant_override("outline_size", 4)
 		box.add_child(t1)
 		var ver := str(ProjectSettings.get_setting("application/config/version", ""))
 		box.add_child(_label("v" + ver, 12, Color(0.7, 0.75, 0.85, 0.8)))
 		var gap := Control.new()
-		gap.custom_minimum_size = Vector2(0, 26 * ui_scale)
+		gap.custom_minimum_size = Vector2(0, 8 * ui_scale)
 		box.add_child(gap)
 		var new_text := Loc.t("시작")
 		if _has_progress():
