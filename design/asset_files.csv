@@ -8,6 +8,9 @@ source,effects,art/source/effects/blast-source.png,1774,887,2,0,9,1768,878,c9363
 source,effects,art/source/effects/impact-source.png,1254,1254,2,0,0,1254,1254,a1d40e9bd96c8fe01f04e0d31b352ffd277ab738686e9ae3794f873a4356f623
 source,effects,art/source/effects/rings-round-source.png,1774,887,2,0,0,1760,887,333ad1bcf66557f64ebff14e3264950fc8c72a92fbb82919e1766367e95b6b7b
 source,effects,art/source/effects/utility-source.png,1448,1086,2,0,0,1448,1086,87cc71b7d40894a03aca0d9572d48d90d455fcafe0b5097111ae6999282fb839
+source,fortress,art/source/fortress/concept-v1.png,1536,1024,0,0,0,1536,1024,e96802399e35bedc0514cb8883e7329bfb3fd6b3372ece7a348ce39c9fd5db32
+source,fortress,art/source/fortress/concept-v2.png,1536,1024,0,0,0,1536,1024,b808f0a4293fa84336a50e1675400160f31bd03788e4f1d2a11edea8735478c1
+source,fortress,art/source/fortress/concept-v3.png,1536,1024,0,0,0,1536,1024,45a67a0904d0b042b444f4062e7d98f078683ac1dc38a5243dd3904e586c36e3
 source,observer,art/source/observer/body-sharp-source.png,1774,887,2,0,0,1773,887,6ff9726960cc5cbb2d93dc4abcdc8a55c265c07b865e571a1e2217151ac3b1d5
 source,observer,art/source/observer/body-source.png,1774,887,2,0,0,1773,887,2021fd4d0a539540fbe398cf1f59c309270b3771c5ee9e83e2a1a9dc83e404a1
 source,observer,art/source/observer/detail-source.png,1536,1024,2,0,0,1530,1024,caca999ec443fde811002ff4618e6283de478568f1ab1d805885f03ff638a844
