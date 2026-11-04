@@ -30,7 +30,7 @@ class Mounts extends Control:
 			Art.turret(self,at,angle,["normal","damaged","broken"][i])
 			if i<2:
 				draw_circle(at,3,Color("fff0cd"))
-				draw_circle(at+Vector2.from_angle(angle)*Art.Boss.BARREL_LEN,4,Color("d95d2c"))
+				draw_circle(at+Vector2.from_angle(angle)*Art.Layout.BARREL_LEN,4,Color("d95d2c"))
 			Art.pod(self,Vector2(at.x,470),["normal","damaged","broken"][i],1 if i==1 else 0)
 			draw_string(font,Vector2(at.x-65,570),["정상 / 닫힘","손상 / 열림","파괴 / 기능 상실"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("f1deba"))
 		draw_string(font,Vector2(32,650),"크림 점: 회전축  ·  적동 점: 기존 포구 끝 좌표  ·  게임 연결 전 부착점 검수",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("f1deba"))

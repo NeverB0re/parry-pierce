@@ -1,6 +1,7 @@
 extends SceneTree
 ## 셀·알파·상태 정합과 실제 장갑 다각형의 8분할을 검사한다. 게임 진행은 실행하지 않는다.
 const Art := preload("res://scripts/fortress_art.gd")
+const Boss := preload("res://scripts/colossi/fortress.gd")
 var checks := 0
 var fails := 0
 func _initialize() -> void:
@@ -31,7 +32,7 @@ func _initialize() -> void:
 	for side in [-1,1]:
 		var offset := (muzzle-Vector2.ONE*0.5)*extent
 		offset.x*=side
-		if (Art.rear_head_center(side)+offset).distance_to(Art.Boss.BG_GUNS[0 if side<0 else 1])>0.001: anchored=false
+		if (Art.rear_head_center(side)+offset).distance_to(Art.Layout.BG_GUNS[0 if side<0 else 1])>0.001: anchored=false
 	check(anchored,"mirrored rear heads retain both real muzzle anchors")
 	for name in ["turret","pod"]:
 		var normal := Art.tex(name).get_image()
@@ -44,7 +45,7 @@ func _initialize() -> void:
 				if normal.get_pixel(x,y)!=damaged.get_pixel(x,y): changed+=1
 		check(aligned and changed>30,"damage visible without silhouette shift "+name)
 		check(brightest(Art.tex(name+"_broken").get_image())<brightest(normal)-0.2,"destroyed part is visually quiet "+name)
-	var boss := Art.Boss.new()
+	var boss := Boss.new()
 	var scale: float = 400.0/Art.bounds["core_plate"].size.x
 	var geometry_ok := true
 	var no_overlap := true

@@ -1,6 +1,6 @@
 extends "res://scripts/colossus_base.gd"
 ## 콜로서스 ② 탄막 요새 (패리 중심형). 포신으로 뒤덮인 계단식 포격 성채 — 무한궤도 위에 층층이 쌓인 포대가 화면 위 끝 너머까지 솟는다.
-## 외형 리워크 (v0.69, docs/BOSS_fortress.md 3장): 그림만 바꿨고 판정·발사점은 아직 예전 자리 (다음 단계에서 대구경 포대·보조 시스템으로 옮긴다).
+## v0.151: 등록 부품을 기존 상태·판정·발사점에 연결한다. 옛 기획의 긴 포신이나 새 공격은 추가하지 않는다.
 ## 핵심: 잔탄(작은 탄)은 피하거나 패리로 흡수, 주탄(큰 탄·유도탄)을 패리해 리버스 드라이브로 꽂는다.
 ## 페이즈: 1) 포격전 — 주 목표는 몸통 가운데(2층)의 코어 포대. 포방패가 닫혀 있으면 피해가 크게 준다. 쏠 차례에 포방패가 열리면
 ##            장갑에 싸인 에너지 코어가 드러나 힘을 모았다가 대구경 포탄을 만들어 쏜다 — 받아친 탄으로 때리면 코어 장갑이 떨어져 나간다 (체력제 BIG_HP).
@@ -15,6 +15,8 @@ extends "res://scripts/colossus_base.gd"
 ## 회전형(spiral)은 반대로 다른 패턴이 쉴 때만 혼자 쓰고, 부채꼴 안에서만 뿌려 반대쪽이 비어 있다.
 ## 바닥 y=0, 위쪽이 음수. 몸 중심 x=0.
 
+const Layout := preload("res://scripts/fortress_layout.gd")
+const FortressArt := preload("res://scripts/fortress_art.gd")
 const ArmoredCore := preload("res://scripts/armored_core.gd")
 const Spiral := preload("res://scripts/attacks/spiral.gd")
 const Fan := preload("res://scripts/attacks/fan.gd")
@@ -25,20 +27,20 @@ const Overload := preload("res://scripts/attacks/overload.gd")
 const BigGun := preload("res://scripts/attacks/big_gun.gd")
 
 # ── 구조 ───────────────────────────────────────────────
-const REACTOR_POS := Vector2(0, -1550)      # 동력 코어 = 코어 포대 (포방패 안, 2층 가운데)
+const REACTOR_POS := Layout.REACTOR_POS
 const ARMOR_HP := 250                       # = BIG_HP: 코어 포대의 체력이 곧 코어 장갑 (깎일수록 장갑판이 떨어져 나간다)
-const CORE_R := 58.0
+const CORE_R := Layout.CORE_R
 # 반응로 외곽선 (REACTOR_POS 기준): 모서리를 깎은 팔각형 + 위아래 냉각 돌기
 const REACTOR_OUTLINE := [
 	Vector2(-60, -160), Vector2(60, -160), Vector2(150, -100), Vector2(175, 0), Vector2(150, 100),
 	Vector2(60, 160), Vector2(-60, 160), Vector2(-150, 100), Vector2(-175, 0), Vector2(-150, -100),
 ]
-const BATTERIES := [Vector2(-690, -2230), Vector2(690, -2230)]      # 보조 포탑 (외부 시스템 0, 1): 3층 양옆 가장자리, 작게
-const BARREL_TIPS := [Vector2(-790, -2350), Vector2(790, -2350)]   # 쉴 때의 포구 (포신은 플레이어를 따라 돈다: battery_tip)
-const BARREL_LEN := 156.0
-const SILOS := [Vector2(-880, -1380), Vector2(880, -1380)]           # 유도탄 포드 (외부 시스템 2, 3): 2층 바깥 가장자리, 작게
-const SPIRE_TOP := Vector2(0, -2800)                                # 지붕 회전 포탑 (부서지지 않는 발사점)
-const BG_GUNS := [Vector2(-930, -2610), Vector2(930, -2610)]        # 배경 포탑 포구 (부서지지 않는 발사점)
+const BATTERIES := Layout.BATTERIES
+const BARREL_TIPS := Layout.BARREL_TIPS
+const BARREL_LEN := Layout.BARREL_LEN
+const SILOS := Layout.SILOS
+const SPIRE_TOP := Layout.SPIRE_TOP
+const BG_GUNS := Layout.BG_GUNS
 const GUN_PORT := Vector2(0, -1310)                                 # 닫힌 코어 포대 아래 작은 포문 (닫혀 있어도 간단한 탄막)
 const VENTS := [Vector2(-340, -1550), Vector2(340, -1550)]          # 코어 페이즈 유도탄 배기구 (코어 양옆)
 
@@ -54,7 +56,7 @@ const BIG_EVERY := 5                 # 공격 이만큼마다 대구경 포 (단
 const GUN_HOLD := 1.5                # 대구경 포 차례에 필드가 비길 기다리는 최대 시간 (남은 탄·자리를 내준 공격)
 const SHELL_OUT := 200.0             # 포탄이 만들어지는 자리 (코어 앞, 플레이어 쪽으로)
 const SEGS := 8                      # 코어 장갑 조각 수 (조리개처럼 둘러싼 사다리꼴, 체력이 깎일수록 하나씩 떨어진다)
-const SEG_ORDER := [0, 4, 2, 6, 1, 5, 3, 7]   # 떨어지는 순서 (남은 수가 n 이면 앞에서 n 개를 뺀 나머지가 남는다)
+const SEG_ORDER := Layout.SEG_ORDER
 const SEG_IN := 56.0
 const SEG_OUT := 150.0
 const SEG_GAP := 0.05
@@ -99,6 +101,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	FortressArt.warm()
 	core = ArmoredCore.new(self, REACTOR_POS, REACTOR_OUTLINE, ARMOR_HP, Rect2(), 0, 23)   # 불규칙 장갑판 없음 (장갑 = 코어 포대의 조각 SEGS)
 	reset()
 
@@ -211,7 +214,7 @@ func _hit_core_armor(d: int) -> bool:
 		var pts := PackedVector2Array()
 		for q in poly:
 			pts.append(q - cen)
-		shards.append({"pos": gun_center() + cen, "vel": Vector2.from_angle(a) * randf_range(420.0, 650.0) + Vector2(0, -320), "rot": 0.0, "rotv": randf_range(-5.0, 5.0), "pts": pts})
+		shards.append({"pos": gun_center() + cen, "vel": Vector2.from_angle(a) * randf_range(420.0, 650.0) + Vector2(0, -320), "rot": 0.0, "rotv": randf_range(-5.0, 5.0), "pts": pts, "art": k, "center": cen})
 		emit(Ev.CORE_STAGE, gun_center() + cen, {"stage": SEGS - n, "fell": 1})
 	return broke
 
@@ -545,9 +548,9 @@ func _draw_heat_aura() -> void:
 
 ## ── 포격 성채 (그림만) ─────────────────────────────────
 # 층: [아래 반폭, 위 반폭, 아래 y, 위 y]. 위층일수록 좁아져 층마다 턱(난간)이 생긴다
-const TIERS := [[1150.0, 1100.0, -420.0, -1150.0], [960.0, 900.0, -1150.0, -1950.0], [790.0, 710.0, -1950.0, -2700.0]]
+const TIERS := Layout.TIERS
 const ROOF := [430.0, 360.0, -2700.0, -3000.0]
-const CASEMATE := Rect2(-250, -1750, 500, 400)       # 코어 포대의 포방패 (2층 가운데)
+const CASEMATE := Layout.CASEMATE
 const C_BACK := Color(0.055, 0.06, 0.075)            # 배경 포탑 (멀리, 푸른 기)
 const DEPTH := Vector2(110.0, -70.0)                  # 비스듬히 본 깊이 (오른쪽 옆면·층 윗면이 보인다)
 const C_FACE := Color(0.13, 0.125, 0.13)              # 정면 장갑
@@ -566,8 +569,12 @@ func _tier_poly(tr: Array) -> PackedVector2Array:
 
 ## 성채 뒤편의 배경 포탑들 (멀리, 어둡게): 양옆으로 높이 솟은 탑과 포신 — 화면을 끝까지 채운다. 판정 없음
 func _draw_backdrop() -> void:
+	for side in [-1,1]:
+		var mount := FortressArt.rear_mount(side)
+		var height := -1100.0-mount.y
+		FortressArt.fit(self,"rear_tower",mount+Vector2(0,height*0.5),Vector2(240,height),0,side<0,Color(0.5,0.58,0.64))
 	for sd in [-1.0, 1.0]:
-		for k in 2:
+		for k in range(1,2):
 			var x: float = sd * (930.0 - k * 330.0)
 			var top := -2650.0 - k * 520.0
 			var w := 150.0 - k * 20.0
@@ -585,95 +592,35 @@ func _draw_backdrop() -> void:
 ## 층층이 쌓인 성채 몸통: 층마다 장갑판·리벳·녹 줄무늬, 층 사이 턱에서 용광로 빛이 새어 나오고, 왼쪽 위에서 테두리 빛
 func _draw_tiers() -> void:
 	var lit := 1.0 if not dead else 0.25
-	for ti in range(TIERS.size() - 1, -1, -1):                       # 위층부터 (아래층의 윗면이 위층 밑동을 가린다)
+	for ti in range(TIERS.size()-1,-1,-1):
 		var tr: Array = TIERS[ti]
-		var poly := _tier_poly(tr)
-		var bw0: float = tr[0]
-		var tw0: float = tr[1]
-		var by0: float = tr[2]
-		var ty0: float = tr[3]
-		draw_colored_polygon(PackedVector2Array([Vector2(bw0, by0), Vector2(bw0, by0) + DEPTH, Vector2(tw0, ty0 + 40.0) + DEPTH, Vector2(tw0, ty0 + 40.0)]), C_SIDE)   # 오른쪽 옆면
-		draw_colored_polygon(PackedVector2Array([Vector2(-tw0 + 40.0, ty0), Vector2(tw0 - 40.0, ty0), Vector2(tw0 - 40.0, ty0) + DEPTH, Vector2(-tw0 + 40.0, ty0) + DEPTH]), C_TOP)     # 층 윗면
-		draw_line(Vector2(-tw0 + 40.0, ty0) + DEPTH, Vector2(tw0 - 40.0, ty0) + DEPTH, Color(C_RIM, 0.6), 3.0)
-		draw_colored_polygon(poly, C_FACE)
-		var ol := poly.duplicate()
-		ol.append(poly[0])
-		draw_polyline(ol, Color(C_RIM, 0.5), 4.0)
-		var by: float = tr[2]
-		var ty: float = tr[3]
-		var tw: float = tr[1]
-		draw_rect(Rect2(-tw + 10.0, ty + 10.0, tw * 2.0 - 20.0, 70.0), Color(0.0, 0.0, 0.0, 0.35))   # 난간 아래 그늘 (층이 앞으로 튀어나온 느낌)
-		for sd in [-1.0, 1.0]:                                         # 모서리 버팀벽 (아래로 넓어지는 경사 장갑)
-			var bw2: float = tr[0]
-			draw_colored_polygon(PackedVector2Array([Vector2(sd * bw2, by), Vector2(sd * (bw2 - 150.0), by), Vector2(sd * (tw - 40.0), ty + 120.0), Vector2(sd * tw, ty + 60.0)]), C_HULL_DARK)
-			draw_line(Vector2(sd * bw2, by), Vector2(sd * tw, ty + 60.0), Color(C_RIM, 0.35), 3.0)
-		draw_line(Vector2(-tw, ty + 6.0), Vector2(tw, ty + 6.0), Color(C_RIM, 0.75), 6.0)          # 난간 윗면
-		var fl := 0.6 + 0.4 * sin(t * 2.3 + ti)
-		draw_line(Vector2(-tw + 20.0, ty + 22.0), Vector2(tw - 20.0, ty + 22.0), Color(0.75, 0.18, 0.05, 0.3 * fl * lit), 8.0)   # 층 사이 열기 (붉고 어둡게)
-		var h := by - ty
-		for q in 3:                                                    # 가로 장갑 띠
-			var y := ty + h * (0.3 + q * 0.25)
-			var w: float = lerpf(tr[1], tr[0], (y - ty) / h)
-			draw_line(Vector2(-w + 30.0, y), Vector2(w - 30.0, y), C_HULL_DARK, 10.0)
-			draw_line(Vector2(-w + 30.0, y - 8.0), Vector2(w - 30.0, y - 8.0), Color(C_RIM, 0.18), 2.0)
-		for q in 7:                                                    # 세로 이음매 + 리벳
-			var u := -0.75 + q * 0.25
-			draw_line(Vector2(u * tr[1], ty + 30.0), Vector2(u * tr[0], by - 10.0), Color(C_HULL_DARK, 0.9), 5.0)
-			draw_circle(Vector2(u * lerpf(tr[1], tr[0], 0.5), (ty + by) * 0.5), 6.0, Color(C_RIM, 0.45))
-		draw_polyline(PackedVector2Array([Vector2(-tr[0] + 10.0, by - 20.0), Vector2(-tr[1] + 10.0, ty + 50.0)]), Color(0.6, 0.75, 1.0, 0.28), 6.0)   # 테두리 빛 (왼쪽)
-		draw_polyline(PackedVector2Array([Vector2(tr[0] - 10.0, by - 20.0), Vector2(tr[1] - 10.0, ty + 50.0)]), Color(1.0, 0.5, 0.2, 0.25 * lit), 5.0)  # 열기 반사 (오른쪽)
-	for row in 2:                                                      # 1층 용광로 화구 (일렁임)
-		var y := -820.0 - row * 150.0
-		for k in 11:
-			var x := -800.0 + k * 160.0
-			var f2 := 0.55 + 0.45 * sin(t * (3.0 + k * 0.3) + row * 1.7 + k)
-			draw_rect(Rect2(x - 40, y - 11, 80, 22), Color(0.05, 0.02, 0.01))
-			draw_rect(Rect2(x - 33, y - 6, 66, 12), Color(0.8, 0.2 + 0.1 * f2, 0.05, (0.35 + 0.3 * f2) * lit))   # 장식 빛은 붉고 어둡게 (표적의 금빛 테두리와 구분)
-	for k in 8:                                                        # 경고 줄무늬 (1층 아래)
-		var x := -560.0 + k * 160.0
-		draw_line(Vector2(x, -520), Vector2(x + 60, -450), Color(C_RUST, 0.9), 16.0)
+		FortressArt.fit(self,["tier_lower","tier_middle","tier_upper"][ti],Vector2(0,(tr[2]+tr[3])*0.5),Vector2(tr[0]*2,tr[2]-tr[3]),0,false,Color.WHITE.darkened(1.0-lit))
+		var fl := 0.6+0.4*sin(t*2.3+ti)
+		draw_line(Vector2(-tr[1]+20,tr[3]+22),Vector2(tr[1]-20,tr[3]+22),Color(0.75,0.18,0.05,0.15*fl*lit),6)
+	# 새 화구의 창 위치에만 낮은 명도의 일렁임을 얹는다.
+	for row in 2:
+		for k in 7:
+			var pulse := 0.55+0.45*sin(t*(3.0+k*0.3)+row*1.7+k)
+			draw_rect(Rect2(-820+k*270,-818-row*190,110,10),Color(0.8,0.25,0.05,0.10*pulse*lit))
 
 
-## 가운데 동력 척추 (v0.75): 코어 포대에서 지붕 회전 포탑까지 곧게 뻗은 도관 둘 + 그 사이 3층 가운데의 큰 방열판.
-## 코어가 힘을 모으면(gun_heat) 빛 덩어리가 도관을 타고 빠르게 오르고 방열판 틈이 달아오른다. 코어 페이즈엔 불안정하게 깜빡인다 (그림만)
 func _draw_spine() -> void:
 	var lit := 0.25 if dead else 1.0
 	var heat: float = gun_heat
-	if phase >= 2 and not dead:
-		heat = 0.45 + 0.35 * float(int(t * 9.0) % 3 != 0)
-	var gr := Rect2(-230, -2560, 460, 500)                           # 방열판
-	draw_rect(gr.grow(26.0), C_HULL_DARK)
-	draw_rect(gr.grow(26.0), Color(C_RIM, 0.5), false, 4.0)
-	draw_rect(gr, Color(0.03, 0.025, 0.025))
-	for q in 10:                                                       # 루버: 틈 사이로 열기가 아래에서 위로 번진다
-		var y := gr.position.y + 25.0 + q * 50.0
-		var f := 0.5 + 0.5 * sin(t * 2.2 + q * 0.6)
-		draw_rect(Rect2(gr.position.x + 18.0, y - 5.0, gr.size.x - 36.0, 10.0), Color(0.8, 0.2, 0.05, (0.1 + 0.15 * f + 0.55 * heat) * lit))
-		draw_line(Vector2(gr.position.x + 8.0, y - 16.0), Vector2(gr.end.x - 8.0, y - 16.0), C_FACE, 14.0)
-		draw_line(Vector2(gr.position.x + 8.0, y - 22.0), Vector2(gr.end.x - 8.0, y - 22.0), Color(C_RIM, 0.3), 2.0)
-	draw_rect(Rect2(-16, gr.position.y, 32, gr.size.y), C_HULL)            # 가운데 기둥
-	for sd in [-1.0, 1.0]:                                             # 위쪽 경고 V자 (코어 쪽을 가리킨다)
-		draw_line(Vector2(0, gr.position.y - 70.0), Vector2(sd * 120.0, gr.position.y - 130.0), Color(C_RUST, 0.9), 14.0)
-	for sd in [-1.0, 1.0]:                                             # 도관 둘 (코어 포대 → 지붕)
-		var x: float = sd * 310.0
-		var y0 := CASEMATE.position.y - 30.0
-		var y1: float = ROOF[2]
-		draw_line(Vector2(x, y0), Vector2(x, y1), C_SIDE, 48.0)
-		draw_line(Vector2(x, y0), Vector2(x, y1), C_FACE, 30.0)
-		draw_line(Vector2(x - 8.0, y0), Vector2(x - 8.0, y1), Color(C_RIM, 0.4), 2.0)
-		var y := y0 - 60.0
-		while y > y1 + 30.0:                                           # 고정 띠
-			draw_rect(Rect2(x - 34.0, y - 10.0, 68.0, 20.0), C_HULL_DARK)
-			y -= 150.0
-		draw_line(Vector2(x, gr.position.y + 60.0), Vector2(sd * (gr.size.x * 0.5 + 26.0), gr.position.y + 60.0), C_SIDE, 22.0)   # 방열판으로 가는 지관
-		draw_line(Vector2(x, gr.end.y - 60.0), Vector2(sd * (gr.size.x * 0.5 + 26.0), gr.end.y - 60.0), C_SIDE, 22.0)
-		for k in 3:                                                    # 위로 흐르는 에너지
-			var u := fmod(t * (0.25 + 1.4 * heat) + k / 3.0 + (0.5 if sd > 0.0 else 0.0), 1.0)
-			var py := lerpf(y0, y1, u)
-			draw_rect(Rect2(x - 7.0, py - 34.0, 14.0, 68.0), Color(1.0, 0.55, 0.2, (0.2 + 0.7 * heat) * (1.0 - u * 0.5) * lit))
+	if phase>=2 and not dead: heat=0.45+0.35*float(int(t*9.0)%3!=0)
+	for side in [-1,1]: FortressArt.fit(self,"conduit",Vector2(side*310,-2335),Vector2(44,1190),0,false,Color.WHITE.darkened(1.0-lit))
+	FortressArt.fit(self,"grille",Vector2(0,-2310),Vector2(512,552),0,false,Color.WHITE.darkened(1.0-lit))
+	for q in 10:
+		var y := -2535.0+q*50.0
+		var f := 0.5+0.5*sin(t*2.2+q*0.6)
+		draw_rect(Rect2(-194,y-5,388,10),Color(0.8,0.2,0.05,(0.04+0.08*f+0.35*heat)*lit))
+	for side in [-1,1]:
+		for k in 3:
+			var u := fmod(t*(0.25+1.4*heat)+k/3.0+(0.5 if side>0 else 0.0),1.0)
+			var py := lerpf(CASEMATE.position.y-30,ROOF[2],u)
+			draw_rect(Rect2(side*310-7,py-34,14,68),Color(1.0,0.55,0.2,(0.2+0.7*heat)*(1.0-u*0.5)*lit))
 
 
-## 현측 포대: 층마다 양옆 벽에 반원 포좌가 붙고, 긴 포신이 바깥 위로 뻗어 플레이어 쪽으로 천천히 돈다. 가끔 반동하며 포구가 번쩍 (그림만)
 func _draw_sponsons() -> void:
 	for ti in TIERS.size():
 		var tr: Array = TIERS[ti]
@@ -692,98 +639,64 @@ func _draw_sponsons() -> void:
 				var recoil := 26.0 * maxf(0.0, 1.0 - ph * 8.0)
 				var len := 240.0 - ti * 30.0
 				var b0 := p - Vector2.from_angle(a) * recoil
-				_cap(b0, b0 + Vector2.from_angle(a) * len, 40.0 - ti * 4.0, C_SIDE)
-				_cap(b0, b0 + Vector2.from_angle(a) * len, 26.0 - ti * 3.0, C_FACE)
-				draw_line(b0, b0 + Vector2.from_angle(a) * len, Color(C_RIM, 0.45), 3.0)
-				draw_circle(b0 + Vector2.from_angle(a) * len, 12.0, Color(0.03, 0.03, 0.03))
-				draw_circle(p, 62.0 - ti * 6.0, C_TOP)
-				draw_arc(p, 62.0 - ti * 6.0, 0.0, TAU, 20, Color(C_RIM, 0.55), 4.0)
-				draw_circle(p, 18.0, C_HULL_DARK)
+				var tint := Color(0.38,0.43,0.47)
+				FortressArt.fit(self,"barrel",b0+Vector2.from_angle(a)*len*0.5,Vector2(len,42-ti*3),(a),false,tint)
+				FortressArt.fit(self,"turret",p,Vector2.ONE*(112-ti*8),0,false,tint)
 				if not dead and ph < 0.06:
 					draw_circle(b0 + Vector2.from_angle(a) * (len + 20.0), 34.0, Color(1.0, 0.82, 0.45, 0.8))
 
 
 ## 지붕: 함교(불 켜진 창) + 회전 포탑(나선 포화 = SPIRE_TOP) + 레이더 + 안테나 돛대 (천장 너머로)
 func _draw_roof() -> void:
-	var poly := _tier_poly(ROOF)
-	draw_colored_polygon(PackedVector2Array([Vector2(ROOF[0], ROOF[2]), Vector2(ROOF[0], ROOF[2]) + DEPTH, Vector2(ROOF[1], ROOF[3] + 40.0) + DEPTH, Vector2(ROOF[1], ROOF[3] + 40.0)]), C_SIDE)
-	for sd in [-1.0, 1.0]:                                             # 안테나 돛대 (뒤)
-		draw_line(Vector2(sd * 180.0, -3000), Vector2(sd * 210.0, -3400), C_HULL_DARK, 12.0)
-		draw_circle(Vector2(sd * 210.0, -3090), 8.0, Color(1.0, 0.3, 0.2, 0.5 + 0.5 * float(int(t * 2.0 + sd) % 2)))
-	draw_colored_polygon(poly, C_FACE)
-	var ol := poly.duplicate()
-	ol.append(poly[0])
-	draw_polyline(ol, Color(C_RIM, 0.55), 4.0)
-	var wy := -2960.0
-	draw_rect(Rect2(-330, wy - 20, 660, 40), C_HULL_DARK)
-	for k in 9:
-		var x := -290.0 + k * 72.5
-		var on := 0.0 if dead else (0.35 if int(t * 0.7 + k * 3.1) % 7 == 0 else 1.0)
-		draw_rect(Rect2(x - 22, wy - 12, 44, 24), Color(1.0, 0.82, 0.5, 0.75 * on))
-	var o := Vector2(-260, -3020)                                       # 레이더
-	var w := 90.0 * cos(t * 1.4)
-	draw_line(o + Vector2(0, 40), o, C_HULL_DARK, 14.0)
-	draw_colored_polygon(PackedVector2Array([o + Vector2(-w, -10), o + Vector2(w, -10), o + Vector2(w * 0.7, 26), o + Vector2(-w * 0.7, 26)]), C_HULL)
-	draw_line(o + Vector2(-w, -10), o + Vector2(w, -10), Color(C_RIM, 0.6), 3.0)
+	for side in [-1,1]:
+		draw_line(Vector2(side*180,-3000),Vector2(side*210,-3400),Color("0b1824"),12)
+		draw_circle(Vector2(side*210,-3090),8,Color(1.0,0.3,0.2,0 if dead else 0.5+0.5*float(int(t*2.0+side)%2)))
+	FortressArt.fit(self,"bridge",Vector2(0,-2850),Vector2(860,300),0,false,Color.WHITE.darkened(0.75 if dead else 0.0))
+	for k in 6:
+		var on := 0.0 if dead else (0.35 if int(t*0.7+k*3.1)%7==0 else 1.0)
+		draw_rect(Rect2(-310+k*105,-2942,64,22),Color(0.84,0.68,0.45,0.75*on))
+	var o := Vector2(-260,-3020)
+	var width := 90.0*cos(t*1.4)
+	draw_line(o+Vector2(0,40),o,Color("0b1824"),14)
+	draw_colored_polygon(PackedVector2Array([o+Vector2(-width,-10),o+Vector2(width,-10),o+Vector2(width*0.7,26),o+Vector2(-width*0.7,26)]),Color("233b49"))
+	draw_line(o+Vector2(-width,-10),o+Vector2(width,-10),Color("63858a"),3)
 
 
-
-## 코어 포대: 두꺼운 포방패(셔터 두 짝)가 닫혀 있다가, 쏠 차례에 양옆으로 열리면 안쪽의 에너지 코어가 드러난다.
-## 코어 = 가둠 고리 둘이 도는 빛나는 구체 + 네 귀퉁이에서 붙든 집게 팔 + 그 위를 덮은 장갑판(깎일수록 떨어져 나간다).
-## 쏘기 전에 둘레에서 에너지가 빨려 들어 코어가 달아오르고(gun_heat), 쏘면 앞쪽에서 대구경 포탄이 만들어져 나간다.
-## 맞으면 흔들린다(gun_shake). 장갑이 다 떨어지면 셔터가 찢어진 채 맨 코어가 남는다 (_draw_reactor)
 func _draw_casemate() -> void:
 	var rc := CASEMATE
-	var c := rc.get_center()
+	var center := rc.get_center()
 	var alive := part_alive(BIG)
-	draw_rect(rc.grow(30.0), C_HULL_DARK)
-	draw_rect(rc.grow(30.0), Color(C_RIM, 0.55), false, 5.0)
 	var op := gun_open if alive else 0.85
-	if op > 0.0:                                                       # 열린 포좌 안: 어둡고, 코어 빛이 번진다
-		draw_rect(rc, Color(0.04, 0.025, 0.02))
-		for q in 3:                                                    # 안쪽 벽의 전력 배관
-			var y := rc.position.y + 70.0 + q * 130.0
-			draw_line(Vector2(rc.position.x + 20.0, y), Vector2(rc.end.x - 20.0, y), Color(0.12, 0.09, 0.07), 14.0)
-			draw_line(Vector2(rc.position.x + 20.0, y), Vector2(rc.end.x - 20.0, y), Color(1.0, 0.5, 0.2, 0.15 * op), 3.0)
-	if alive and op > 0.0:
-		_draw_core_unit(c + Vector2(sin(t * 53.0), cos(t * 47.0)) * 12.0 * gun_shake, op)
-	var half_w := rc.size.x * 0.5
-	for sd in [-1.0, 1.0]:                                             # 셔터: 양옆으로 밀려 열린다 (부서지면 한 짝은 찢어져 기운다)
-		var slide: float = sd * half_w * 0.92 * op
-		var x0: float = (rc.position.x if sd < 0.0 else c.x + 6.0) + slide
-		var hr := Rect2(x0, rc.position.y, half_w - 6.0, rc.size.y)
-		var torn: bool = not alive and sd > 0.0
-		if torn:
-			draw_set_transform(Vector2(hr.position.x, hr.end.y), 0.35)
-			hr.position = Vector2(0, -hr.size.y)
-		draw_rect(hr, C_HULL)
-		for q in 4:
-			var y := hr.position.y + 50.0 + q * 95.0
-			draw_line(Vector2(hr.position.x + 14.0, y), Vector2(hr.end.x - 14.0, y), C_HULL_DARK, 8.0)
-			draw_circle(Vector2(hr.position.x + 30.0, y + 20.0), 6.0, Color(C_RIM, 0.5))
-			draw_circle(Vector2(hr.end.x - 30.0, y + 20.0), 6.0, Color(C_RIM, 0.5))
+	draw_rect(rc.grow(30),Color("0b1824"))
+	FortressArt.fit(self,"frame",center,Vector2(560,460))
+	if op>0:
+		draw_rect(rc,Color("172b3a"))
 		for q in 3:
-			var x := hr.position.x + 40.0 + q * 80.0
-			draw_line(Vector2(x, hr.end.y - 60.0), Vector2(x + 40.0, hr.end.y - 20.0), Color(C_RUST, 0.8), 12.0)
-		if torn:
-			draw_set_transform(Vector2.ZERO, 0.0)
-	if alive and op <= 0.01:                                           # 닫혀 있을 때: 틈으로 새는 코어 빛
-		var heat := 0.5 + 0.5 * sin(t * 1.7)
-		draw_line(Vector2(c.x, rc.position.y + 10.0), Vector2(c.x, rc.end.y - 10.0), Color(1.0, 0.55, 0.2, 0.3 + 0.3 * heat), 6.0)
-	if not alive and not dead:                                         # 부서진 포좌: 연기
+			var y := rc.position.y+70+q*130
+			draw_line(Vector2(rc.position.x+20,y),Vector2(rc.end.x-20,y),Color("304954"),14)
+	if alive and op>0:
+		_draw_core_unit(center+Vector2(sin(t*53),cos(t*47))*12*gun_shake,op)
+	for side in [-1,1]:
+		var at := center+Vector2(side*(128+230*op),0)
+		var angle := 0.0
+		if not alive and side>0:
+			var pivot := Vector2(at.x-122,rc.end.y)
+			angle=0.35
+			at=pivot+Vector2(122,-200).rotated(angle)
+		FortressArt.fit(self,"shutter" if alive else "shutter_broken",at,Vector2(244,400),angle,side>0,Color.WHITE.lerp(Color(1.3,1.2,1.1),part_flash[BIG]*0.3))
+	if alive and op<=0.01:
+		var heat := 0.5+0.5*sin(t*1.7)
+		draw_line(Vector2(0,rc.position.y+10),Vector2(0,rc.end.y-10),Color(1.0,0.55,0.2,0.3+0.3*heat),6)
+	if not alive and not dead:
 		for k in 5:
-			var life := fmod(t * 0.5 + k * 0.2, 1.0)
-			CombatArt.stamp(self, "smoke", c + Vector2(sin(t + k * 1.7) * 60.0, -life * 300.0), Vector2.ONE * (60.0 + life * 120.0), Color(1, 1, 1, 0.4 * (1.0 - life)))
-	for sd in [-1.0, 1.0]:                                             # 포방패를 여닫는 유압 실린더 (열리면 늘어난다)
-		var a2: Vector2 = Vector2(c.x + sd * (half_w + 30.0), rc.position.y + 40.0)
-		var b2 := a2 + Vector2(sd * (90.0 + 80.0 * op), 120.0)
-		draw_line(a2, b2, C_HULL_DARK, 22.0)
-		draw_line(a2, a2.lerp(b2, 0.55 + 0.3 * op), Color(0.62, 0.66, 0.68, 0.6), 7.0)
+			var life := fmod(t*0.5+k*0.2,1.0)
+			CombatArt.stamp(self,"smoke",center+Vector2(sin(t+k*1.7)*60,-life*300),Vector2.ONE*(60+life*120),Color(1,1,1,0.4*(1.0-life)))
+	for side in [-1,1]:
+		var a := Vector2(center.x+side*280,rc.position.y+40)
+		var b := a+Vector2(side*(90+80*op),120)
+		FortressArt.fit(self,"piston",(a+b)*0.5,Vector2(a.distance_to(b),38),(b-a).angle())
 
 
-## 에너지 코어 (포방패 안): 직선으로만 — 팔각 하우징 + 붉게 타는 팔각 에너지실 + 가운데 마름모 결정(하얗게 달아오름) +
-## 조리개처럼 둘러싼 사다리꼴 장갑 조각 8장(체력이 깎일수록 하나씩 떨어져 그 자리로 에너지실이 드러난다) + 네 귀퉁이 고정 버팀대.
-## 힘을 모을 때(gun_heat) 여덟 방향의 직선 빛줄기가 결정으로 빨려 들고 결정이 커진다. 쏘면 앞쪽으로 빛이 터진다(gun_recoil)
 func _draw_core_unit(c: Vector2, op: float) -> void:
 	var heat := gun_heat
 	var beat := 0.5 + 0.5 * sin(t * (5.0 + heat * 10.0))
@@ -801,7 +714,8 @@ func _draw_core_unit(c: Vector2, op: float) -> void:
 			pts.append(c + Vector2.from_angle(rot + q * TAU / 8.0) * rr)
 		return pts
 	var housing: PackedVector2Array = oct.call(200.0)
-	draw_colored_polygon(housing, C_SIDE)
+	draw_colored_polygon(housing, Color("233b49"))
+	FortressArt.fit(self,"core_housing",c,Vector2.ONE*400)
 	var hl := housing.duplicate()
 	hl.append(housing[0])
 	draw_polyline(hl, Color(C_RIM, 0.8), 4.0)
@@ -820,22 +734,14 @@ func _draw_core_unit(c: Vector2, op: float) -> void:
 		var wp := PackedVector2Array()
 		for q in poly:
 			wp.append(c + q)
-		draw_colored_polygon(wp, Color(0.15, 0.15, 0.17).lerp(Color.WHITE, core.flash * 0.25))
-		draw_line(wp[1], wp[2], Color(0.75, 0.78, 0.82, 0.8), 3.0)
+		FortressArt.fit(self,"core_armor_%d"%k,c,Vector2.ONE*400,0,false,Color.WHITE.lerp(Color(1.4,1.3,1.2),core.flash*0.25))
+		draw_line(wp[1], wp[2], Color(0.77,0.66,0.48,0.7), 3.0)
 		draw_line(wp[0], wp[3], Color(red, 0.6 + 0.4 * heat), 3.0)
 		var mid := c + Vector2.from_angle(a) * (SEG_IN + SEG_OUT) * 0.5
 		draw_line(mid - Vector2.from_angle(a + PI * 0.5) * 18.0, mid + Vector2.from_angle(a + PI * 0.5) * 18.0, C_HULL_DARK, 6.0)   # 조각 위 홈
 	var cs := (40.0 + 16.0 * heat + 3.0 * beat) * op                  # 가운데 마름모 결정 (천천히 돈다)
 	var ca := t * 0.4
-	var dia := PackedVector2Array([c + Vector2.from_angle(ca) * cs, c + Vector2.from_angle(ca + PI * 0.5) * cs * 0.7, c + Vector2.from_angle(ca + PI) * cs, c + Vector2.from_angle(ca + PI * 1.5) * cs * 0.7])
-	draw_colored_polygon(dia, red.lerp(Color(1.0, 0.95, 0.85), 0.35 + 0.5 * heat))
-	var inner := PackedVector2Array()
-	for q in dia:
-		inner.append(c + (q - c) * 0.5)
-	draw_colored_polygon(inner, Color(1.0, 1.0, 0.95))
-	var dl := dia.duplicate()
-	dl.append(dia[0])
-	draw_polyline(dl, Color(1.0, 0.85, 0.7), 2.0)
+	FortressArt.fit(self,"crystal",c,Vector2(cs*2,cs*1.4),ca,false,Color.WHITE.lerp(Color(1.4,1.3,1.1),heat*0.5))
 	if heat > 0.0:                                                     # 빨려 드는 직선 빛줄기 (여덟 방향)
 		for k in SEGS:
 			var a := k * TAU / SEGS + PI / SEGS
@@ -850,18 +756,15 @@ func _draw_core_unit(c: Vector2, op: float) -> void:
 func _draw_bg_guns() -> void:
 	var g := glow[4]
 	var spin := t * (0.6 + 2.5 * g)
-	draw_circle(SPIRE_TOP, 66.0, C_HULL_DARK)
-	draw_arc(SPIRE_TOP, 66.0, 0.0, TAU, 24, Color(C_RIM, 0.6), 4.0)
 	for k in 4:
-		var a := spin + k * TAU / 4.0
-		_cap(SPIRE_TOP + Vector2.from_angle(a) * 36.0, SPIRE_TOP + Vector2.from_angle(a) * 104.0, 18.0, C_HULL)
+		var angle := spin+k*TAU/4
+		FortressArt.fit(self,"barrel",SPIRE_TOP+Vector2.from_angle(angle)*70,Vector2(68,18),angle,false,Color(0.4,0.46,0.5))
+	FortressArt.fit(self,"turret",SPIRE_TOP,Vector2.ONE*132,0,false,Color(0.45,0.52,0.57))
 	draw_circle(SPIRE_TOP, 20.0 + 16.0 * g, Color(C_GLOW, 0.3 + 0.55 * g))
 	for k in 2:
-		var p: Vector2 = BG_GUNS[k]
-		var gk := glow[7 + k]
-		draw_circle(p, 46.0, C_BACK.lightened(0.15))
-		draw_arc(p, 46.0, 0.0, TAU, 18, Color(C_RIM, 0.35), 3.0)
-		draw_circle(p, 16.0 + 14.0 * gk, Color(C_GLOW, 0.25 + 0.6 * gk))
+		FortressArt.rear_head(self,-1 if k==0 else 1)
+		var heat := glow[7+k]
+		if heat>0: draw_circle(BG_GUNS[k],16+14*heat,Color(C_GLOW,0.25+0.6*heat))
 	if part_alive(BIG) and phase == 1:
 		var gp := glow[9]
 		draw_rect(Rect2(GUN_PORT.x - 60, GUN_PORT.y - 18, 120, 36), C_HULL_DARK)
@@ -893,13 +796,8 @@ func _draw_ciws() -> void:
 ## 굴뚝 둘: 3층 지붕 양옆으로 높이 솟고, 끝에서 불꽃이 일렁인다 (연기는 _draw_smoke)
 func _draw_stacks() -> void:
 	for s2 in [-1.0, 1.0]:
-		var b := Vector2(s2 * 560.0, -2700.0)
-		var top := Vector2(s2 * 590.0, -3150.0)
-		draw_colored_polygon(PackedVector2Array([b + Vector2(-56, 0), b + Vector2(56, 0), top + Vector2(46, 0), top + Vector2(-46, 0)]), C_HULL_DARK)
-		draw_line(b + Vector2(-s2 * 56, 0), top + Vector2(-s2 * 46, 0), Color(C_RIM, 0.4), 3.0)
-		for k in 3:
-			var y := lerpf(b.y, top.y, 0.25 + k * 0.25)
-			draw_line(Vector2(top.x - 52, y), Vector2(top.x + 52, y), C_HULL, 10.0)
+		var top := Vector2(s2*590,-3150)
+		FortressArt.fit(self,"stack",Vector2(s2*590,-2925),Vector2(112,450),0,false,Color.WHITE.darkened(0.75 if dead else 0.0))
 		if dead:
 			continue
 		for k in 4:
@@ -913,21 +811,15 @@ func _draw_treads() -> void:
 		var x0: float = sd * 80.0
 		var x1: float = sd * 1150.0
 		var rc := Rect2(minf(x0, x1), -420.0, absf(x1 - x0), 400.0)
-		draw_rect(rc, C_TREAD)
-		draw_rect(rc, Color(C_RIM, 0.45), false, 4.0)
+		for k in 6:
+			var at := Vector2(rc.position.x+90+k*(rc.size.x-180)/5.0,-220)
+			FortressArt.fit(self,"wheel",at,Vector2.ONE*156,t*1.5*sd)
+		FortressArt.fit(self,"track_frame",rc.get_center(),rc.size)
 		var roll := fmod(t * 60.0, 70.0)
 		for k in 16:                                                   # 궤도판 (흐른다)
 			var x := rc.position.x + fmod(k * 70.0 + roll * sd + 1120.0, rc.size.x)
 			draw_line(Vector2(x, -420.0), Vector2(x, -396.0), Color(C_RIM, 0.45), 6.0)
 			draw_line(Vector2(x, -44.0), Vector2(x, -20.0), Color(C_RIM, 0.45), 6.0)
-		for k in 6:                                                    # 바퀴 (돈다)
-			var c := Vector2(rc.position.x + 90.0 + k * (rc.size.x - 180.0) / 5.0, -220.0)
-			draw_circle(c, 78.0, C_HULL)
-			draw_arc(c, 78.0, 0.0, TAU, 24, Color(C_RIM, 0.55), 4.0)
-			for q in 4:
-				var a: float = t * 1.5 * sd + q * TAU / 4.0
-				draw_line(c + Vector2.from_angle(a) * 18.0, c + Vector2.from_angle(a) * 66.0, C_HULL_DARK, 10.0)
-			draw_circle(c, 20.0, C_RUST)
 		if not dead:                                                   # 용암을 긁는 불똥
 			for k in 3:
 				var ph := fmod(t * 1.8 + k * 0.33 + (0.5 if sd > 0.0 else 0.0), 1.0)
@@ -958,57 +850,43 @@ func _draw_smoke() -> void:
 ## 보조 포탑 (외부 시스템 0·1): 3층 양옆 가장자리의 작은 쌍열 포탑. 부서지면 포신이 떨어지고 그루터기에서 불씨
 func _draw_batteries() -> void:
 	for i in 2:
-		var b: Vector2 = BATTERIES[i]
-		var tip: Vector2 = battery_tip(i)
-		var d := (tip - b).normalized()
-		var n := d.orthogonal()
+		var base: Vector2 = BATTERIES[i]
+		var tip := battery_tip(i)
+		var direction := (tip-base).normalized()
+		var normal := direction.orthogonal()
 		var rim := rim_color(i)
+		if part_alive(i) and rim.a>0:
+			for side in [-1,1]:
+				_cap(base+normal*14*side,tip+normal*14*side,30,Color(rim,rim.a*0.22))
+				_cap(base+normal*14*side,tip+normal*14*side,24,rim)
+		var status := "broken" if not part_alive(i) else ("damaged" if part_hp[i]*2<=PART_HP else "normal")
+		FortressArt.turret(self,base,battery_aim[i],status,Color.WHITE.lerp(Color(1.4,1.3,1.2),part_flash[i]*0.5))
 		if part_alive(i):
-			if rim.a > 0.0:                                            # 차지·조준 중: 포신 둘레가 붉게
-				for k in [-1.0, 1.0]:
-					_cap(b + n * 14.0 * k, tip + n * 14.0 * k, 30.0, Color(rim, rim.a * 0.22))
-					_cap(b + n * 14.0 * k, tip + n * 14.0 * k, 24.0, rim)
-			for k in [-1.0, 1.0]:
-				_cap(b + n * 14.0 * k, tip + n * 14.0 * k, 18.0, C_HULL_DARK)
-			var g := glow[i]
-			draw_circle(tip, 16.0 + 14.0 * g, Color(C_GLOW, 0.12 + 0.55 * g))
+			var heat := glow[i]
+			draw_circle(tip,16+14*heat,Color(C_GLOW,0.12+0.55*heat))
+			if rim.a>0:
+				draw_arc(base,64,PI,TAU,24,Color(rim,rim.a*0.22),16)
+				draw_arc(base,64,PI,TAU,24,rim,4.5)
 		else:
-			_cap(b, b + d * 40.0, 26.0, C_HULL_DARK)
-			draw_circle(b + d * 40.0, 10.0, Color(C_HEART, 0.25 + 0.15 * sin(t * 4.0)))
-		draw_circle(b, 48.0, C_TOP)
-		draw_arc(b, 48.0, PI, TAU, 20, C_RIM, 4.0)
-		if part_alive(i) and rim.a > 0.0:                              # 차지·조준 중: 포탑 둘레가 붉게
-			draw_arc(b, 50.0, PI, TAU, 24, Color(rim, rim.a * 0.22), 16.0)
-			draw_arc(b, 50.0, PI, TAU, 24, rim, 4.5)
-		draw_rect(Rect2(b.x - 56.0, b.y + 20.0, 112.0, 28.0), C_HULL_DARK)
+			draw_circle(base+direction*40,10,Color(C_HEART,0.25+0.15*sin(t*4)))
 
 
-## 유도탄 포드 (외부 시스템 2·3): 2층 바깥 가장자리의 작은 상자. 쏠 때 해치가 열린다. 부서지면 빈 구멍
 func _draw_silos() -> void:
 	for k in 2:
-		var p: Vector2 = SILOS[k]
-		var rc := Rect2(p.x - 52.0, p.y - 62.0, 104.0, 124.0)
-		draw_rect(rc, C_HULL_DARK)
-		draw_rect(rc, Color(C_RIM, 0.6), false, 3.0)
-		if part_alive(2 + k):                                         # 차지·조준 중: 상자 외곽이 붉게
-			rim_poly(PackedVector2Array([rc.position, Vector2(rc.end.x, rc.position.y), rc.end, Vector2(rc.position.x, rc.end.y)]), rim_color(2 + k), 4.5)
-		draw_line(Vector2(rc.position.x, p.y + 10.0), Vector2(rc.end.x, p.y + 10.0), Color(C_RIM, 0.25), 3.0)
-		var hatch := p + Vector2(0, -36)
-		if part_alive(2 + k):
-			var g := glow[2 + k]
-			var open := g * 26.0
-			draw_rect(Rect2(hatch.x - 44.0 - open, hatch.y - 12.0, 44.0, 24.0), C_TOP)
-			draw_rect(Rect2(hatch.x + open, hatch.y - 12.0, 44.0, 24.0), C_TOP)
-			if g > 0.0:
-				draw_rect(Rect2(hatch.x - open, hatch.y - 12.0, open * 2.0, 24.0), Color(C_GLOW, 0.3 + 0.6 * g))
+		var at: Vector2 = SILOS[k]
+		var alive := part_alive(2+k)
+		var heat := glow[2+k]
+		var status := "broken" if not alive else ("damaged" if part_hp[2+k]*2<=PART_HP else "normal")
+		FortressArt.pod(self,at,status,heat,Color.WHITE.lerp(Color(1.4,1.3,1.2),part_flash[2+k]*0.5))
+		var rc := Rect2(at-Vector2(52,62),Vector2(104,124))
+		if alive:
+			rim_poly(PackedVector2Array([rc.position,Vector2(rc.end.x,rc.position.y),rc.end,Vector2(rc.position.x,rc.end.y)]),rim_color(2+k),4.5)
+			if heat>0:
+				draw_rect(Rect2(at.x-heat*26,at.y-48,heat*52,24),Color(C_GLOW,0.3+0.6*heat))
 		else:
-			draw_circle(hatch, 22.0, C_CAVITY)
-			draw_circle(hatch, 10.0, Color(C_HEART, 0.3 + 0.15 * sin(t * 4.0 + k)))
+			draw_circle(at+Vector2(0,-36),10,Color(C_HEART,0.3+0.15*sin(t*4+k)))
 
 
-
-
-## 코어 페이즈: 부서진 코어 포대 자리에 장갑 없이 드러난 코어 (한 대면 터진다) + 양옆 유도탄 배기구
 func _draw_reactor() -> void:
 	var hc := REACTOR_POS
 	if dead:
@@ -1017,6 +895,7 @@ func _draw_reactor() -> void:
 		draw_arc(hc, CORE_R + k * 450.0, 0.0, TAU, 48, Color(1, 0.9, 0.7, 1.0 - k), 6.0)
 		return
 	_draw_exposed_core(hc, CORE_R, C_HEART)
+	FortressArt.fit(self,"crystal",hc,Vector2.ONE*CORE_R*2,t*0.4,false,Color.WHITE.lerp(Color(1.3,1.2,1.0),core.flash))
 	for v in VENTS:                                   # 코어 페이즈 유도탄 배기구
 		var g := glow[4]
 		draw_circle(v, 40.0, C_HULL_DARK)
@@ -1034,14 +913,27 @@ func _draw_reactor() -> void:
 
 func _draw_debris() -> void:
 	for d in debris:
-		var p: Vector2 = d["pos"]
-		var half: Vector2 = d["half"]
-		draw_set_transform(p, float(d["rot"]))
-		_cap(-half, half, float(d["w"]), C_HULL_DARK)
-		draw_circle(-half, float(d["w"]) * 0.35, Color(C_HEART, 0.2))
-	draw_set_transform(Vector2.ZERO, 0.0)
+		var half: Vector2 = d.half
+		var barrel: bool = float(d.w)>25
+		FortressArt.fit(self,"barrel" if barrel else "hatch",d.pos,Vector2(half.length()*2,float(d.w)*1.8),float(d.rot)+half.angle(),false,Color(0.6,0.66,0.7))
+		var ember: Vector2 = d.pos+(-half).rotated(float(d.rot))
+		draw_circle(ember,float(d.w)*0.35,Color(C_HEART,0.2))
+
+## 실제 조각 위치/속도/회전은 유지하고 떨어진 장갑에도 같은 재질을 쓴다.
+func _draw_shards() -> void:
+	for shard in shards:
+		draw_set_transform(shard.pos,float(shard.rot))
+		if shard.has("art"):
+			FortressArt.fit(self,"core_armor_%d"%shard.art,-shard.center,Vector2.ONE*400)
+		else:
+			var pts: PackedVector2Array = shard.pts
+			var col: Color = shard.get("col",core.C_STEEL)
+			draw_colored_polygon(pts,col)
+			var edge := pts.duplicate()
+			edge.append(pts[0])
+			draw_polyline(edge,col.darkened(0.4),3)
+	draw_set_transform(Vector2.ZERO,0)
 
 
-## 진행할수록 사나워진다: 부위 파괴·코어 피해만큼 패턴이 빨라진다 (움찔 감속은 그대로)
 func pattern_scale() -> float:
 	return super() * (1.0 + FURY_PART * (part_count() - parts_left()) + FURY_CORE * core.frac())

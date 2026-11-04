@@ -17,7 +17,7 @@
 | OB-02 포대·파괴 부위 | 같은 폴더·colossi/observer.gd | 정상/손상/파괴/눈 추적 | 어깨 위 발사점과 실제 표적 좌표, 비파괴 견갑과 대비 | 기존 승인 연결 |
 | OB-03 검·방패·코어·고리 | 같은 폴더 | 큰 방패/원격 검/하트12면/렌즈16 | 코드 모션, 심장 앞쪽 검끝 가림, 지면/용암 정합 | 기존 승인 연결 |
 | EN-01 1스테이지 | original/observer_stage·observer_stage_art.gd | 배경/경계6장, 기존 패럴랙스 | 반복 영역·UV, 시차/용암/발판은 코드 소유 | 기존 승인 연결 |
-| BS-02 탄막 요새 | source/fortress·original/fortress·fortress_art.gd | 본체/정상·손상·파괴/개방/장갑8장 | 34 PNG·고정 셀/기준 부품·실제 포구156/장갑 다각형. FT-01~09는 FORTRESS_ART.md | 뒤편 포대 머리/받침 분리·114 확인·5페이지 렌더, 게임 연결 전 |
+| BS-02 탄막 요새 | source/fortress·original/fortress·fortress_art.gd | 본체/정상·손상·파괴/개방/장갑8장 | 34 PNG·고정 셀/기준 부품·실제 포구156/장갑 다각형. FT-01~09는 FORTRESS_ART.md | v0.151 실제 상태 연결·부품114/요새45·15상태 렌더, 환경 후속 |
 | BS-03 크라켄 | colossi/kraken.gd | 촉수 각자 준비/예고/공격/요격 | 같은 촉수 판정·패턴 수 유지 | 후속 P2 |
 | BS-04 결계 위성 | colossi/satellite.gd | 결계·균열·개방·코어 | 두 결계/움찔 예외 보존 | 후속 P2 |
 | BS-05 모함 | colossi/carrier.gd | 편대 생존 상태·주포·전용 거대탄 | HP링 없음. 짧은 추진 미사일은 이 보스 전용 검토 | 후속 P2 |
