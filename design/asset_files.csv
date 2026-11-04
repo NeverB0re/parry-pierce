@@ -17,6 +17,7 @@ source,fortress,art/source/fortress/rear-articulation-source.png,2043,770,2,67,1
 source,fortress,art/source/fortress/rear-gun-source-v2.png,1774,887,2,154,31,1550,826,b10b52877355409f8470b7bbb75927843347ce58b9d042eab83158ee44a7fb5e
 source,fortress,art/source/fortress/weapon-source-v1.png,1254,1254,2,0,21,1240,1233,128657a5d90bce8bcb1bcdc7e32afb84912c6d7576846c08a92fc1aba4c2a39e
 source,fortress,art/source/fortress/weapon-source.png,1254,1254,2,33,28,1203,1226,8a6ab2d57ff139c7eb84b30b8f8cc0666f4366fd49a609fa598e42bd66088ab6
+source,fortress_stage,art/source/fortress_stage/environment-source.png,1254,1254,2,0,0,1254,1254,cd064ec5ee03d0efed6e6582ccedabd6ac00d9bce3b201486350213e6ada57f8
 source,observer,art/source/observer/body-sharp-source.png,1774,887,2,0,0,1773,887,6ff9726960cc5cbb2d93dc4abcdc8a55c265c07b865e571a1e2217151ac3b1d5
 source,observer,art/source/observer/body-source.png,1774,887,2,0,0,1773,887,2021fd4d0a539540fbe398cf1f59c309270b3771c5ee9e83e2a1a9dc83e404a1
 source,observer,art/source/observer/detail-source.png,1536,1024,2,0,0,1530,1024,caca999ec443fde811002ff4618e6283de478568f1ab1d805885f03ff638a844
@@ -179,6 +180,14 @@ original,fortress,art/original/fortress/turret.png,96,96,1,7,7,82,82,c52d249c877
 original,fortress,art/original/fortress/turret_broken.png,96,96,1,15,39,66,42,c924ee7d010d7d76660a0769833b030d746f18bb32ced5478c42254fee994ba8
 original,fortress,art/original/fortress/turret_damaged.png,96,96,1,7,7,82,82,fba5693edd136b3bfc3102a78f2b2c4ce53ce677de5f13dac58ee777a718a11f
 original,fortress,art/original/fortress/wheel.png,80,80,1,7,7,66,66,4ce9b7c26ee4b6721c46b221ca46e3d6f504af7719ae19f5a57baa89010667d7
+original,fortress_stage,art/original/fortress_stage/ceiling.png,384,96,1,4,7,376,81,934b7566062376cdd2f7b1a3e8e4677fc46c86128bd8cbfd58efd654e86e3244
+original,fortress_stage,art/original/fortress_stage/factory.png,384,192,1,4,12,376,167,728cbce3a9cf16f4bba211fc2db7f0deac4f7b48fdbc15c90f651acda69dc2ea
+original,fortress_stage,art/original/fortress_stage/gantry.png,384,256,1,4,25,376,206,3a7c22f1134fabf3667e1c10616aed2e79e69ffd7f49c29cdae41f864e4f1dfe
+original,fortress_stage,art/original/fortress_stage/pipe.png,80,320,1,4,26,72,267,35e59b92a5a9f70b6035e0beeff7afb271a24707ca46b82fd8a1972cdf8ba5b3
+original,fortress_stage,art/original/fortress_stage/platform.png,192,72,1,4,12,184,48,576d5c2b513d1a4401d327b0103069d7f766b7ee1978e9c5b6f0d3f620e0e7e9
+original,fortress_stage,art/original/fortress_stage/press_edge.png,320,96,1,4,10,312,75,34e7cedc32bdaf7164de3c78fb0f887233757964e0e36937e5d688081cf5f48d
+original,fortress_stage,art/original/fortress_stage/press_panel.png,192,160,1,4,22,184,115,0e2a375426f911f8a238130dad48793af8c9cc02848693e9c56611c62174dc1b
+original,fortress_stage,art/original/fortress_stage/wall.png,160,384,1,4,68,152,247,48b4816076e627d66c42b5b07e518c1f6ab91e7a22879ddab8de51fae3cda950
 original,observer,art/original/observer/barrel.png,32,24,1,4,4,24,16,8214fdd33c84d179fff66243127e8ea3d7134ba029c7a0ba32d59d2878df6e44
 original,observer,art/original/observer/bezel.png,256,256,1,12,12,232,232,edf64bd8c076cf0f62eb7a9a1587c30d8872f93dbb09f96a2a8e2fa32f3b9f4b
 original,observer,art/original/observer/boot.png,224,160,1,16,16,191,128,1fccf254678716543fcb98fbac46e8d473192b059289ab78bf56c8cd21c758de

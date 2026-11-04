@@ -3,7 +3,9 @@ extends Node2D
 ## 용암 표면 y=0. 빠지면 목숨 하나를 잃는다.
 
 const Quality := preload("res://scripts/quality.gd")
+const FortressStageArt := preload("res://scripts/fortress_stage_art.gd")
 const ObserverStageArt := preload("res://scripts/observer_stage_art.gd")
+var fortress := false
 var observer := false
 
 const C_LAVA_DEEP := Color(0.35, 0.05, 0.02)
@@ -58,6 +60,14 @@ func set_observer(v: bool) -> void:
 	queue_redraw()
 
 
+func set_fortress(v: bool) -> void:
+	if fortress==v: return
+	fortress=v
+	if v: FortressStageArt.warm()
+	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	queue_redraw()
+
+
 func _surface_y(x: float) -> float:
 	return sin(x * 0.012 + t * 1.6) * 6.0 + sin(x * 0.031 - t * 2.3) * 3.0
 
@@ -82,6 +92,8 @@ func _draw() -> void:
 		var edge: float = -1150.0 if side < 0 else 1150.0
 		var r := Rect2(edge - 500, -4000, 500, 4000) if side < 0 else Rect2(edge, -4000, 500, 4000)
 		draw_rect(r, Color(0.035, 0.04, 0.05))
+		if fortress:
+			for k in 4: FortressStageArt.draw(self,"wall",Rect2(r.position+Vector2(0,k*1000),Vector2(500,1000)))
 		if observer:
 			for k in 4: ObserverStageArt.draw(self,"wall",Rect2(r.position+Vector2(0,k*1000),Vector2(500,1000)))
 		draw_line(Vector2(edge, -4000), Vector2(edge, 0), Color(0.2, 0.22, 0.26), 3.0)
@@ -98,6 +110,8 @@ func _draw() -> void:
 func _draw_ceiling() -> void:
 	var y := -3080.0
 	draw_rect(Rect2(-1650, y - 600, 3300, 600), Color(0.035, 0.04, 0.05))
+	if fortress:
+		for k in 3: FortressStageArt.draw(self,"ceiling",Rect2(-1230+k*820,y-220,820,210))
 	if observer:
 		for k in 3: ObserverStageArt.draw(self,"ceiling",Rect2(-1230+k*820,y-220,820,210))
 	draw_line(Vector2(-1150, y), Vector2(1150, y), Color(0.32, 0.35, 0.42), 4.0)
@@ -121,6 +135,8 @@ func _draw_platform() -> void:
 	var col := Color(0.16, 0.15, 0.17).lerp(Color(0.5, 0.15, 0.05), plat_sink)
 	var slab := PackedVector2Array([rc.position, Vector2(rc.end.x, rc.position.y), Vector2(rc.end.x - 20, rc.end.y), Vector2(rc.position.x + 20, rc.end.y)])
 	draw_colored_polygon(slab, col)
+	if fortress and not orbit:
+		FortressStageArt.draw(self,"platform",rc,Color.WHITE.lerp(Color(0.8,0.5,0.3),plat_sink))
 	if observer and not orbit:
 		ObserverStageArt.draw(self,"platform",rc,Color.WHITE.lerp(Color(0.8,0.5,0.3),plat_sink))
 	draw_line(rc.position, Vector2(rc.end.x, rc.position.y), Color(0.45, 0.47, 0.52), 3.0)

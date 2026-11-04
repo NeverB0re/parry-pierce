@@ -64,3 +64,10 @@ native Godot components using Galmuri; they are not baked into the image.
 Source sheets were generated with the built-in image tool from concept-v3 and
 registered offline with `tools/art/export_fortress.gd`. Exact source prompts and
 revision provenance: `art/source/fortress/`. Assembly and checks: `design/FORTRESS_ART.md`.
+
+
+`art/original/fortress_stage/` — eight fortress environment/press sprites connected
+in v0.153. Source atlas generated with the built-in image tool; exact prompt and
+provenance: `art/source/fortress_stage/`. Subdued role-specific palettes and offline
+registration: `tools/art/export_fortress_stage.gd`. Rendering and checks:
+`design/FORTRESS_v0153.md`. Gameplay geometry and warnings remain code-owned.
