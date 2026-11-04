@@ -132,7 +132,7 @@ func _build() -> void:
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		logo.custom_minimum_size = Vector2(576,(64 if can_resume else 80) if compact else 104)*ui_scale
+		logo.custom_minimum_size = Vector2(760,(80 if can_resume else 104) if compact else 138)*ui_scale
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(logo)
 		var gap := Control.new()
@@ -140,7 +140,7 @@ func _build() -> void:
 		box.add_child(gap)
 		var items := VBoxContainer.new()
 		items.name = "MenuItems"
-		items.add_theme_constant_override("separation",int(4*ui_scale))
+		items.add_theme_constant_override("separation",int((0 if compact else 4)*ui_scale))
 		box.add_child(items)
 		var new_text := Loc.t("시작")
 		if _has_progress():
