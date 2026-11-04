@@ -50,3 +50,7 @@ Edit this existing pixel-art fortress CLOSED/OPEN comparison sheet with ONE targ
 | weapon-source.png | exec-847a8d07-5ce9-4926-bcd4-43f1a0395fdd | 수정된 손상 셔터, 현재 내보내기 입력 |
 
 모두2열×4행 투명 원본이다. 크기/알파/해시는 `design/asset_files.csv`. `tools/art/export_fortress.gd`에서 셀·최근접 배율·팔레트·알파·외곽을 정합하고 결정의 분리 잡점을 제거한다. 원본 좌표를 게임 판정으로 사용하지 않는다. 정상/손상 실루엣과 파괴 부착점은 등록 시 정합하며,8장 장갑은 실제 보스 다각형으로 오프라인 분할한다. 게임 연결 전이며 상세한 부품/검수 결과는 `design/FORTRESS_ART.md`를 따른다.
+
+## 뒤편 포대 보정 — 2026-11-04
+
+사용자 피드백으로 양 끝 뒤편 포대를 머리/받침으로 분리했다. 내장 image_gen, `transparent_background=true`, 참조 `body-source.png`와 `concept-v3.png`. 정확한 요청은 `REAR_GUN_PROMPT.txt`, 생성 원본은 `rear-gun-source-v2.png` (`exec-f1c04eaf-55ee-4b78-922e-529612a6fdd9`). 이 원본만2열×1행이며 기존 원본의2열×4행과 구분한다. 원본 비율을 유지해 내보낸 `rear_tower.png`와 `rear_gun.png`를 별도 조립하며, 세로 받침 길이가 머리/포신 비율을 바꾸지 않는다. 원래 일체형은 `body-source.png`에 보존한다. 수정 전 조립도도 `docs/art/fortress-parts-assembly-before-rearfix.png`에 보존한다.

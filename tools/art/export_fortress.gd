@@ -13,10 +13,15 @@ func _initialize() -> void:
 	var body := Image.load_from_file(BASE+"body-source.png")
 	var mech := Image.load_from_file(BASE+"mechanisms-source.png")
 	var weapon := Image.load_from_file(BASE+"weapon-source.png")
-	for source in [body,mech,weapon]: assert(source!=null and source.detect_alpha()!=Image.ALPHA_NONE)
-	var names := ["tier_lower","tier_middle","tier_upper","bridge","track_frame","wheel","stack","rear_tower"]
-	var cells := [Vector2i(512,192),Vector2i(448,208),Vector2i(384,208),Vector2i(256,112),Vector2i(320,128),Vector2i(80,80),Vector2i(48,192),Vector2i(96,256)]
-	for i in 8: _part(body,i,names[i],cells[i],cells[i]-Vector2i(16,16))
+	var rear := Image.load_from_file(BASE+"rear-gun-source-v2.png")
+	for source in [body,mech,weapon,rear]: assert(source!=null and source.detect_alpha()!=Image.ALPHA_NONE)
+	var names := ["tier_lower","tier_middle","tier_upper","bridge","track_frame","wheel","stack"]
+	var cells := [Vector2i(512,192),Vector2i(448,208),Vector2i(384,208),Vector2i(256,112),Vector2i(320,128),Vector2i(80,80),Vector2i(48,192)]
+	for i in 7: _part(body,i,names[i],cells[i],cells[i]-Vector2i(16,16))
+	# 긴 기둥을 늘여도 포신이 가늘어지지 않도록 별도 셀과 비율을 등록한다.
+	_part(rear,0,"rear_tower",Vector2i(96,256),Vector2i(80,240),Vector2i(-1,-1),false,"",Vector2i(2,1),true)
+	_part(rear,1,"rear_gun",Vector2i(160,128),Vector2i(144,112),Vector2i(-1,-1),false,"",Vector2i(2,1),true)
+	parts["rear_gun"]["muzzle_uv"] = [0.88,0.15]
 	_part(mech,0,"turret",Vector2i(96,96),Vector2i(80,80))
 	_part(mech,1,"barrel",Vector2i(144,64),Vector2i(128,48))
 	_part(mech,2,"turret_damaged",Vector2i(96,96),Vector2i(80,80))
@@ -41,9 +46,9 @@ func _initialize() -> void:
 	print("FORTRESS EXPORTED ",parts.size()," PNG / fixed cells / 8 registered armor masks")
 	quit()
 
-func _part(sheet: Image, index: int, name: String, cell: Vector2i, extent: Vector2i, at := Vector2i(-1,-1), dim := false, reference := "") -> void:
-	var size := Vector2i(sheet.get_width()/2,sheet.get_height()/4)
-	var crop := sheet.get_region(Rect2i(Vector2i(index%2,index/2)*size,size))
+func _part(sheet: Image, index: int, name: String, cell: Vector2i, extent: Vector2i, at := Vector2i(-1,-1), dim := false, reference := "", grid := Vector2i(2,4), preserve_aspect := false) -> void:
+	var size := Vector2i(sheet.get_width()/grid.x,sheet.get_height()/grid.y)
+	var crop := sheet.get_region(Rect2i(Vector2i(index%grid.x,index/grid.x)*size,size))
 	if name=="crystal": crop = _main_component(crop)
 	# 거의 투명한 생성 찌꺼기는 크롭 경계에 포함하지 않는다.
 	var low := size
@@ -55,6 +60,10 @@ func _part(sheet: Image, index: int, name: String, cell: Vector2i, extent: Vecto
 			high = high.max(Vector2i(x,y))
 	assert(high.x>=low.x,name+" empty source")
 	crop = crop.get_region(Rect2i(low,high-low+Vector2i.ONE))
+	var source_size := crop.get_size()
+	if preserve_aspect:
+		var ratio := minf(float(extent.x)/source_size.x,float(extent.y)/source_size.y)
+		extent = Vector2i(Vector2(source_size)*ratio)
 	crop.resize(extent.x,extent.y,Image.INTERPOLATE_NEAREST)
 	var image := Image.create(cell.x,cell.y,false,Image.FORMAT_RGBA8)
 	image.fill(Color.TRANSPARENT)
@@ -89,6 +98,9 @@ func _part(sheet: Image, index: int, name: String, cell: Vector2i, extent: Vecto
 					image.set_pixel(x,y,Color(PALETTE[0]))
 					break
 	_save(image,name,reference)
+	if preserve_aspect:
+		parts[name]["source_used_size"] = [source_size.x,source_size.y]
+		parts[name]["content_size"] = [extent.x,extent.y]
 
 ## 결정 아래에 생성된 분리 점은 실루엣에 속하지 않아 가장 큰 연결 영역만 쓴다.
 func _main_component(source: Image) -> Image:

@@ -2,10 +2,12 @@ extends RefCounted
 ## 등록된 요새 부품과 조립 검수. 현재 게임의 요새 그리기에는 아직 연결하지 않는다.
 const Boss := preload("res://scripts/colossi/fortress.gd")
 const BASE := "res://art/original/fortress/"
-const NAMES := ["tier_lower","tier_middle","tier_upper","bridge","track_frame","wheel","stack","rear_tower","turret","barrel","turret_damaged","turret_broken","pod","pod_damaged","pod_broken","hatch","frame","shutter","shutter_broken","core_plate","crystal","grille","conduit","piston","core_housing","core_armor_0","core_armor_1","core_armor_2","core_armor_3","core_armor_4","core_armor_5","core_armor_6","core_armor_7"]
+const NAMES := ["tier_lower","tier_middle","tier_upper","bridge","track_frame","wheel","stack","rear_tower","turret","barrel","turret_damaged","turret_broken","pod","pod_damaged","pod_broken","hatch","frame","shutter","shutter_broken","core_plate","crystal","grille","conduit","piston","core_housing","core_armor_0","core_armor_1","core_armor_2","core_armor_3","core_armor_4","core_armor_5","core_armor_6","core_armor_7","rear_gun"]
 const REFERENCES := {"turret_damaged":"turret","turret_broken":"turret","pod_damaged":"pod","pod_broken":"pod","shutter_broken":"shutter","core_housing":"core_plate"}
 static var cache := {}
 static var bounds := {}
+const REAR_MUZZLE_UV := Vector2(0.88,0.15)
+const REAR_WIDTH := 380.0
 static func warm() -> void:
 	for name in NAMES: tex(name)
 static func tex(name: String) -> Texture2D:
@@ -43,6 +45,22 @@ static func pod(ci: CanvasItem, at: Vector2, status := "normal", opening := 0.0)
 	if status=="broken": return
 	for side in [-1,1]: fit(ci,"hatch",at+Vector2(side*(22+26*opening),-36),Vector2(44,24),0,side>0)
 
+## 포대 머리는 원본 비율을 유지하며 포구 끝을 기존 BG_GUNS에 고정한다.
+static func rear_head_extent() -> Vector2:
+	tex("rear_gun")
+	var used: Rect2 = bounds["rear_gun"]
+	return used.size*(REAR_WIDTH/used.size.x)
+static func rear_head_center(side: int) -> Vector2:
+	var offset := (REAR_MUZZLE_UV-Vector2.ONE*0.5)*rear_head_extent()
+	offset.x*=side
+	return Boss.BG_GUNS[0 if side<0 else 1]-offset
+static func rear_head(ci: CanvasItem, side: int) -> void:
+	fit(ci,"rear_gun",rear_head_center(side),rear_head_extent(),0,side<0,Color(0.68,0.73,0.77))
+static func rear_mount(side: int) -> Vector2:
+	var offset := (Vector2(0.43,0.93)-Vector2.ONE*0.5)*rear_head_extent()
+	offset.x*=side
+	return rear_head_center(side)+offset
+
 ## 기존 코드 좌표를 사용하는 조립 검수용 상태. 적 판정·공격·시간은 소유하지 않는다.
 static func compose(ci: CanvasItem, state: Dictionary) -> void:
 	var time: float = state.get("t",1.3)
@@ -51,13 +69,17 @@ static func compose(ci: CanvasItem, state: Dictionary) -> void:
 	var damaged: Array = state.get("damaged",[])
 	var core: bool = state.get("core",false)
 	for side in [-1,1]:
-		fit(ci,"rear_tower",Vector2(side*930,-1875),Vector2(300,1550),0,side<0,Color(0.5,0.58,0.64))
+		var mount := rear_mount(side)
+		var height := -1100.0-mount.y
+		fit(ci,"rear_tower",mount+Vector2(0,height*0.5),Vector2(240,height),0,side<0,Color(0.5,0.58,0.64))
 		fit(ci,"stack",Vector2(side*575,-2925),Vector2(112,450))
 	for i in range(2,-1,-1):
 		var tier: Array = Boss.TIERS[i]
 		fit(ci,["tier_lower","tier_middle","tier_upper"][i],Vector2(0,(tier[2]+tier[3])*0.5),Vector2(tier[0]*2,tier[2]-tier[3]))
 	fit(ci,"bridge",Vector2(0,-2850),Vector2(860,300))
 	for k in 6: ci.draw_rect(Rect2(-310+k*105,-2942,64,22),Color("d6ad72"))
+	# 머리 전체를 외장보다 앞에 두어 포신·포미가 외장 경계에서 잘리지 않는다.
+	for side in [-1,1]: rear_head(ci,side)
 	for side in [-1,1]: fit(ci,"conduit",Vector2(side*300,-2335),Vector2(44,1190))
 	fit(ci,"grille",Vector2(0,-2310),Vector2(512,552))
 	# 옥상 비파괴 회전 발사구는 파괴 가능한 포탑보다 어둡다.

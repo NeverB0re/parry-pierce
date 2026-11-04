@@ -359,21 +359,58 @@
 				90
 			]
 		},
+		"rear_gun": {
+			"cell": [
+				160,
+				128
+			],
+			"content_size": [
+				144,
+				109
+			],
+			"muzzle_uv": [
+				0.88,
+				0.15
+			],
+			"pivot": [
+				80.0,
+				64.0
+			],
+			"registration_reference": "",
+			"source_used_size": [
+				590,
+				448
+			],
+			"used": [
+				7,
+				8,
+				146,
+				111
+			]
+		},
 		"rear_tower": {
 			"cell": [
 				96,
 				256
+			],
+			"content_size": [
+				80,
+				203
 			],
 			"pivot": [
 				48.0,
 				128.0
 			],
 			"registration_reference": "",
+			"source_used_size": [
+				265,
+				675
+			],
 			"used": [
 				7,
-				7,
+				25,
 				82,
-				242
+				205
 			]
 		},
 		"shutter": {

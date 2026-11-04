@@ -6,7 +6,7 @@ var pages: Array[Control] = []
 var tick := 0
 var index := 0
 var failed := false
-const FILES := ["assembly","damage","parts","mounts"]
+const FILES := ["assembly","damage","parts","mounts","rear-compare"]
 class Actor extends Node2D:
 	var state := {}
 	func _ready() -> void: texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -34,6 +34,15 @@ class Mounts extends Control:
 			Art.pod(self,Vector2(at.x,470),["normal","damaged","broken"][i],1 if i==1 else 0)
 			draw_string(font,Vector2(at.x-65,570),["정상 / 닫힘","손상 / 열림","파괴 / 기능 상실"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("f1deba"))
 		draw_string(font,Vector2(32,650),"크림 점: 회전축  ·  적동 점: 기존 포구 끝 좌표  ·  게임 연결 전 부착점 검수",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("f1deba"))
+class Before extends Control:
+	var picture: Texture2D
+	func _ready() -> void:
+		var raw := Image.new()
+		assert(raw.load(ProjectSettings.globalize_path("res://docs/art/fortress-parts-assembly-before-rearfix.png"))==OK)
+		picture = ImageTexture.create_from_image(raw)
+		queue_redraw()
+	func _draw() -> void:
+		if picture: draw_texture_rect_region(picture,Rect2(30,50,600,610),Rect2(30,50,600,610))
 func _initialize() -> void:
 	root.size = Vector2i(1280,720)
 	root.title = "Fortress parts / registered assembly / auto-close"
@@ -56,6 +65,11 @@ func _initialize() -> void:
 	var mounts := Mounts.new()
 	mounts.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	pages[3].add_child(mounts)
+	var before := Before.new()
+	before.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pages[4].add_child(before)
+	label(pages[4],"수정 전 — 포신까지 늘어난 일체형",Vector2(135,678),18)
+	_actor(pages[4],Vector2(950,650),{},"수정 후 — 머리/받침 분리")
 func _actor(page: Control, at: Vector2, state: Dictionary, title: String) -> void:
 	var actor := Actor.new()
 	actor.position = at

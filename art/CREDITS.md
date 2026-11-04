@@ -60,7 +60,7 @@ Untouched source and exact prompt: `art/source/ui/`. UI text and controls remain
 native Godot components using Galmuri; they are not baked into the image.
 
 `art/original/fortress/` — project-specific fortress body, mechanisms and main weapon,
-33 registered PNGs prepared in November 2026; not connected to the game boss yet.
+34 registered PNGs, including separate rear gun heads and supports, prepared in November 2026; not connected to the game boss yet.
 Source sheets were generated with the built-in image tool from concept-v3 and
 registered offline with `tools/art/export_fortress.gd`. Exact source prompts and
 revision provenance: `art/source/fortress/`. Assembly and checks: `design/FORTRESS_ART.md`.
