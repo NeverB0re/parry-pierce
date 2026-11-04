@@ -2,6 +2,7 @@ extends SceneTree
 ## HP 정보·노출 시간 보존과 줌별 표시 폭을 확인한다. 배치 검사는 렌더 캡처에서 한다.
 const Gauge := preload("res://scripts/boss_gauge.gd")
 const Style := preload("res://scripts/ui_style.gd")
+const Hud := preload("res://scripts/hud.gd")
 var main
 var started := false
 var checks := 0
@@ -34,6 +35,22 @@ func _process(_dt: float) -> bool:
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		check(button.has_theme_stylebox_override(state),"shared button state "+state)
 	button.free()
+	var menu_button := Style.TextMenuButton.new()
+	Style.menu_button(menu_button,font,24)
+	for state in ["normal","hover","pressed","focus","disabled"]:
+		check(menu_button.get_theme_stylebox(state) is StyleBoxEmpty,"text navigation has no panel "+state)
+	menu_button.free()
+	check(Hud.status_width(3,90)==120,"three-cell HUD uses actual icon row width")
+	check(Hud.status_width(5,90)==200,"more shield cells keep full information")
+	check(Hud.status_width(3,165)==165,"long translated caption expands content width")
+	var logo: Texture2D = load("res://art/original/ui/logo.png")
+	var image := logo.get_image()
+	check(image.get_size()==Vector2i(1152,208),"registered logo dimensions")
+	check(image.detect_alpha()!=Image.ALPHA_NONE and image.get_pixel(0,0).a==0,"logo has real transparent margins")
+	check(image.get_used_rect().size.x>1000,"logo fills its display cell")
+	if OS.get_cmdline_user_args().has("--packaged"):
+		check(not FileAccess.file_exists("res://design/BRIEF.md"),"design brief excluded from package")
+		check(not FileAccess.file_exists("res://art/source/ui/logo-source.png"),"logo source excluded from package")
 	print("UI checked ",checks," FAILS ",fails)
 	quit(0 if fails==0 else 1)
 	return false

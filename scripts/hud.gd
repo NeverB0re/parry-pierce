@@ -71,12 +71,17 @@ func _text(pos: Vector2, s: String, size: int, c: Color, align := HORIZONTAL_ALI
 	if align == HORIZONTAL_ALIGNMENT_CENTER and width > 0.0:
 		x += (width - tl.get_size().x) * 0.5
 	var top := Vector2(x, pos.y - tl.get_line_ascent())
-	tl.draw(get_canvas_item(), top + Vector2(2, 2), Color(0, 0, 0, c.a * 0.7))
+	tl.draw_outline(get_canvas_item(),top,2,Color("0c1822",c.a))
+	tl.draw(get_canvas_item(), top + Vector2(1, 2), Color(0, 0, 0, c.a * 0.7))
 	tl.draw(get_canvas_item(), top, c)
 
 
 const UI_SCALE_TOUCH := 1.7           # 작은 폰 화면에서 좌상단 UI가 PC와 비슷한 크기로 보이도록
 var ui_k := 1.0                       # 현재 UI 배율 (그리기 좌표는 논리 좌표)
+
+## 실제 내용의 폭으로 두 줄의 중심을 맞춘다. 큰 고정 배경판은 만들지 않는다.
+static func status_width(cells: int, caption_width: float) -> float:
+	return maxf(cells*40.0,caption_width)
 
 
 func _draw() -> void:
@@ -95,12 +100,13 @@ func _draw() -> void:
 		var hz := Color(1.0, 0.25, 0.05, 0.0)
 		draw_polygon(PackedVector2Array([Vector2(0, s.y * 0.45), Vector2(s.x, s.y * 0.45), s, Vector2(0, s.y)]), PackedColorArray([hz, hz, hc, hc]))
 
-	# 목숨: 플레이어와 같은 로켓. 잃은 목숨은 박살난 회색 잔해
-	UiStyle.plate(self,Rect2(18,18,maxf(216,pl.stats.shield_cells*42+28),112))
-	_text(Vector2(30,39),Loc.t("실드 셀"),12,UiStyle.C_DIM)
+	# 실드 셀과 보조 정보는 같은 중심축. 제목 설명은 기존 조작법에 남는다.
+	var elapsed := "%02d:%04.1f"%[int(main.run_time)/60,fmod(main.run_time,60.0)]
+	var caption := "%s · %s"%[Loc.t(main.Stages.LIST[main.stage_idx]["name"]),elapsed]
+	var width := status_width(pl.stats.shield_cells,_line(caption,12).get_size().x)
+	var center := 20.0+width*0.5
 	for i in pl.stats.shield_cells:
-		var cell := Vector2(46+i*42,72)
-		draw_rect(Rect2(cell-Vector2(18,20),Vector2(36,40)),Color("101e2c"))
+		var cell := Vector2(center+(i-(pl.stats.shield_cells-1)*0.5)*40,40)
 		_draw_life(cell, i < main.lives, main.heat_level() if i == main.lives - 1 else 0.0)   # 다음에 깨질 셀이 달아오른다
 	if not boss.dead and boss.melee_warning():         # 근접공격 예고: 화면 위 ⚠ (글자 없이 위험구간·표지와 같은 진홍. 화면 밖 공격도 알린다)
 		var mb := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.024)
@@ -117,7 +123,7 @@ func _draw() -> void:
 			_unparry_edge(s, (main.get_viewport().get_canvas_transform() * q) / ui_k)
 
 	# 상태 정보
-	_text(Vector2(30,115), "%s   %.1fs" % [Loc.t(main.Stages.LIST[main.stage_idx]["name"]), main.run_time], 12, UiStyle.C_TEXT)
+	_text(Vector2(20,77),caption,12,UiStyle.C_TEXT,HORIZONTAL_ALIGNMENT_CENTER,width)
 
 	# 배너
 	if banner_title != "":
@@ -130,16 +136,16 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.3, 0.5, 0.95, 0.14))
 		var bw := minf(320.0,s.x-64.0)
 		var bx := (s.x - bw) * 0.5
-		UiStyle.plate(self,Rect2(bx-6,s.y*0.7-5,bw+12,18))
-		draw_rect(Rect2(bx, s.y * 0.7, bw, 8), UiStyle.C_INK)
-		draw_rect(Rect2(bx, s.y * 0.7, bw * frac, 8), Color("a6ece7"))
+		draw_rect(Rect2(bx-2,s.y*0.7-2,bw+4,10),UiStyle.C_INK)
+		draw_rect(Rect2(bx,s.y*0.7,bw,6),Color("35505b"))
+		draw_rect(Rect2(bx,s.y*0.7,bw*frac,6),Color("a6ece7"))
 
 	# 조작
 	if main.touch_ui == null:
 		var hint := Loc.t("좌클릭: 회피·돌진 / 꾹: 차지 강습   우클릭 꾹: 패리   Esc: 메뉴 (조작법 보기)")
-		var hint_width := minf(s.x-36,_line(hint,12).get_size().x+24)
-		UiStyle.plate(self,Rect2(18,s.y-48,hint_width,30))
-		_text(Vector2(30,s.y-28),hint,12,UiStyle.C_DIM)
+		var hint_size := 12
+		while hint_size>9 and _line(hint,hint_size).get_size().x>s.x-40: hint_size-=1
+		_text(Vector2(20,s.y-22),hint,hint_size,UiStyle.C_DIM)
 
 	if warp_t > 0.0:                          # 퍼펙트 회피: 청록 틴트 + 가장자리에서 모여드는 선
 		var wk := clampf(warp_t / warp_max, 0.0, 1.0)
@@ -183,6 +189,7 @@ func _draw_life(o: Vector2, alive: bool, heat := 0.0) -> void:
 	var sz := Vector2(46, 46)
 	var r := Rect2(o - sz * 0.5, sz)
 	var tex := Sprites.ship("b", 0.0)
+	draw_texture_rect(Sprites.outline(0.0,true),r,false,UiStyle.C_INK)
 	if alive:
 		if heat <= 0.0:
 			draw_texture_rect(tex, r, false)

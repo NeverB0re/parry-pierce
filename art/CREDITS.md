@@ -52,3 +52,9 @@ Three source atlases generated with the built-in image tool; a cyan fire variant
 is palette-derived offline. Exact prompts: `art/source/effects/PROMPTS.md`.
 Export: `tools/art/export_effects.gd`; verification: `docs/ART_effects_v0143.md`.
 The previous v0.134 combat sources and assets are retained.
+
+`art/original/ui/logo.png` — v0.147 independent Parry Pierce pixel wordmark.
+Generated with the built-in image tool, inspected for exact lettering and alpha,
+cropped and fitted with nearest sampling by `tools/art/export_ui_logo.gd`.
+Untouched source and exact prompt: `art/source/ui/`. UI text and controls remain
+native Godot components using Galmuri; they are not baked into the image.

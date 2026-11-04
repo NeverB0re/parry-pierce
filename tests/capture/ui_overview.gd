@@ -1,7 +1,8 @@
 extends SceneTree
 ## 실제 UI를 언어·상태별로 렌더한다. 저장·텔레메트리·자연 플레이는 실행하지 않는다.
 const Loc := preload("res://scripts/loc.gd")
-const STATES := ["title","progress","confirm","help","options","pause","map","cores","tutorial","hp-full","hp-half","hp-low","hp-empty","banner","ftl","touch"]
+const STATES := ["title","progress","confirm","resume","help","options","pause","map","cores","tutorial","hp-full","hp-half","hp-low","hp-empty","hud-heat","hud-lost","aim","death","banner","ftl","touch"]
+var states: Array = STATES.duplicate()
 var main
 var tick := 0
 var index := -1
@@ -9,10 +10,16 @@ var language := "ko"
 var compact := false
 var bounds_checks := 0
 var bounds_fails := 0
+var geometry_checks := 0
+var geometry_fails := 0
+var tag := "ui-v0147-final"
 
 func _initialize() -> void:
 	language = "en" if OS.get_cmdline_user_args().has("--en") else "ko"
 	compact = OS.get_cmdline_user_args().has("--compact")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--states="): states = Array(arg.trim_prefix("--states=").split(","))
+		if arg.begins_with("--tag="): tag = arg.trim_prefix("--tag=")
 	Loc.persist = false
 	root.title = "UI overview / auto-close"
 	main = load("res://main.tscn").instantiate()
@@ -39,12 +46,13 @@ func _process(_dt: float) -> bool:
 			root.content_scale_size = Vector2i(960,540)
 	if tick>=4 and (tick-4)%16==0:
 		index += 1
-		if index>=STATES.size():
+		if index>=states.size():
 			print("UI BOUNDS ",bounds_checks," FAILS ",bounds_fails)
-			quit(0 if bounds_fails==0 else 1)
+			print("UI GEOMETRY ",geometry_checks," FAILS ",geometry_fails)
+			quit(0 if bounds_fails==0 and geometry_fails==0 else 1)
 			return false
-		_setup(STATES[index])
-	if index>=0 and (tick-4)%16==10: _capture(STATES[index])
+		_setup(states[index])
+	if index>=0 and (tick-4)%16==10: _capture(states[index])
 	return false
 
 func _setup(which: String) -> void:
@@ -72,9 +80,10 @@ func _setup(which: String) -> void:
 	main.cam.zoom = Vector2.ONE*0.54
 	main.title.can_resume = false
 	match which:
-		"title","progress","confirm","help","options":
+		"title","progress","confirm","resume","help","options":
 			var saved: Array = main.profile.cleared.duplicate()
 			if which=="title": main.profile.cleared.clear()
+			main.title.can_resume = which=="resume"
 			main.title.open()
 			main.title._confirm_new = which=="confirm"
 			main.title._help = which=="help"
@@ -96,6 +105,14 @@ func _setup(which: String) -> void:
 			b.gauge_lag = minf(b.ARMOR_HP,b.core.armor_hp+b.ARMOR_HP*0.12)
 			b.gauge_hit = 0.15
 		"banner": pass
+		"hud-heat": main.heat = 2
+		"hud-lost": main.lives = 1
+		"aim":
+			main.player.aim_phase = true
+			main.player.aim_left = 0.9
+		"death":
+			main.lives = 0
+			main._die()
 		"ftl":
 			main.ftl.visible = true
 			main.ftl.t = 0.75
@@ -115,9 +132,28 @@ func _setup(which: String) -> void:
 func _capture(which: String) -> void:
 	await RenderingServer.frame_post_draw
 	_check_buttons(main)
+	if which in ["title","progress","confirm","resume","help","options"]: _check_menu_geometry()
 	var suffix := "-compact" if compact else ""
-	var err := root.get_texture().get_image().save_png("res://docs/art/ui-v0146-%s-%s%s.png"%[which,language,suffix])
+	var err := root.get_texture().get_image().save_png("res://docs/art/%s-%s-%s%s.png"%[tag,which,language,suffix])
 	print("UI CAPTURE ",which," ",language," ",err)
+	if err!=OK: bounds_fails+=1
+
+func _geometry(ok: bool, label: String) -> void:
+	geometry_checks+=1
+	if not ok:
+		geometry_fails+=1
+		print("FAIL UI GEOMETRY ",label)
+
+func _check_menu_geometry() -> void:
+	var composition: Control = main.title.root.find_child("MenuComposition",true,false)
+	var logo: Control = main.title.root.find_child("Logo",true,false)
+	var middle := root.get_visible_rect().get_center()
+	_geometry(composition.get_global_rect().get_center().distance_to(middle)<2,"composition centered on whole viewport")
+	if logo!=null: _geometry(absf(logo.get_global_rect().get_center().x-middle.x)<2,"logo on viewport center axis")
+	for b in composition.find_children("*","Button",true,false):
+		if logo!=null: _geometry(absf(b.get_global_rect().get_center().x-middle.x)<2,"menu button on center axis "+b.text)
+		_geometry(b.get_global_rect().size.y>=40,"usable menu target "+b.text)
+	_geometry(composition.get_global_rect().end.y<root.size.y-82,"menu clears footer")
 
 func _check_buttons(node: Node) -> void:
 	if node is Button and node.is_visible_in_tree():

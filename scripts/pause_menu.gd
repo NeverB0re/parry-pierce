@@ -89,7 +89,7 @@ func _build() -> void:
 
 	var sbox := VBoxContainer.new()
 	sbox.add_theme_constant_override("separation", 14)
-	sound_box = _panel(sbox)
+	sound_box = _panel(sbox,true)
 	sound_box.visible = false
 	var st := Label.new()
 	st.text = Loc.t("옵션")
@@ -101,8 +101,11 @@ func _build() -> void:
 	_button(sbox, Loc.t("뒤로"), func() -> void: _show_sound(false))
 
 
-## 가운데 판 (UiStyle.panel) 안에 content 를 넣고 판을 돌려준다
-func _panel(content: Control) -> PanelContainer:
+## 메뉴는 텍스트 목록, 설정 양식만 한 개의 받침에 놓는다.
+func _panel(content: Control, framed := false) -> Control:
+	if not framed:
+		center.add_child(content)
+		return content
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", UiStyle.panel(int(24 * ui_scale)))
 	pc.add_child(content)
@@ -111,10 +114,10 @@ func _panel(content: Control) -> PanelContainer:
 
 
 func _button(parent: Control, text: String, cb: Callable) -> void:
-	var b := Button.new()
+	var b := UiStyle.TextMenuButton.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(432, 48) * ui_scale
-	UiStyle.button(b, font, int(24 * ui_scale))
+	UiStyle.menu_button(b, font, int(24 * ui_scale))
 	b.pressed.connect(cb)
 	parent.add_child(b)
 
@@ -134,12 +137,16 @@ func _show_help(on: bool) -> void:
 	main_box.visible = not on
 	help_box.visible = on
 	sound_box.visible = false
+	var active := help_box if on else main_box
+	active.find_children("*","Button",true,false)[0].grab_focus()
 
 
 func _show_sound(on: bool) -> void:
 	main_box.visible = not on
 	help_box.visible = false
 	sound_box.visible = on
+	if on: sound_box.find_children("*","HSlider",true,false)[0].grab_focus()
+	else: main_box.find_children("*","Button",true,false)[0].grab_focus()
 	if not on:
 		AudioSettings.save()
 
@@ -148,6 +155,7 @@ func open() -> void:
 	_build()                         # 조작법 목록은 튜토리얼 장 제목에서 읽는다 (언어가 바뀐 뒤에도 맞게)
 	_show_help(false)
 	visible = true
+	main_box.find_children("*","Button",true,false)[0].grab_focus()
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 

@@ -6,6 +6,7 @@ extends CanvasLayer
 const UiFont := preload("res://scripts/ui_font.gd")
 const UiStyle := preload("res://scripts/ui_style.gd")
 const AudioSettings := preload("res://scripts/audio_settings.gd")
+const LOGO := preload("res://art/original/ui/logo.png")
 
 const Loc := preload("res://scripts/loc.gd")
 
@@ -23,6 +24,7 @@ var _confirm_new := false
 var _help := false
 var _sound := false
 var can_resume := false              # ESC 메뉴에서 왔다 = 멈춰 둔 판이 있다 (main.gd 가 정한다)
+var _layout_view := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -48,6 +50,9 @@ func open() -> void:
 func close() -> void:
 	visible = false
 
+func _process(_dt: float) -> void:
+	if visible and root.get_viewport_rect().size!=_layout_view: _build()
+
 
 func _on_lang() -> void:
 	if visible:
@@ -59,6 +64,8 @@ func _has_progress() -> bool:
 
 
 func _build() -> void:
+	_layout_view = root.get_viewport_rect().size
+	var compact := _layout_view.y<=600
 	for c in root.get_children():                     # 누른 버튼 자신의 신호 처리 중일 수 있으니 바로 떼고 나중에 지운다
 		root.remove_child(c)
 		c.queue_free()
@@ -74,15 +81,19 @@ func _build() -> void:
 		root.add_child(bd)
 
 	var center := UiStyle.FitCenter.new()
-	center.bottom_inset = 76*minf(ui_scale,1.3)
+	center.name = "MenuCenter"
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", int(14 * ui_scale))
-	var shell := PanelContainer.new()
-	shell.add_theme_stylebox_override("panel",UiStyle.panel(int(24*ui_scale)))
-	center.add_child(shell)
-	shell.add_child(box)
+	box.name = "MenuComposition"
+	box.add_theme_constant_override("separation", int((6 if compact else 10) * ui_scale))
+	if _sound:
+		var shell := PanelContainer.new()
+		shell.add_theme_stylebox_override("panel",UiStyle.panel(int(24*ui_scale)))
+		center.add_child(shell)
+		shell.add_child(box)
+	else:
+		center.add_child(box)
 
 	if _sound:                                        # 옵션: 소리(음량 슬라이더 셋)
 		var stl := _label(Loc.t("옵션"), 36, UiStyle.C_TITLE)
@@ -94,64 +105,75 @@ func _build() -> void:
 			AudioSettings.save()
 			_sound = false
 			_build())
+		box.find_children("*","HSlider",true,false)[0].grab_focus()
 	elif _help and tutorial != null:                    # 조작법 목록: 제목 대신 목록만 (화면에 다 들어오게 촘촘히)
 		box.add_theme_constant_override("separation", int(8 * ui_scale))
 		var ht := _label(Loc.t("조작법"), 36, UiStyle.C_TITLE)
 		UiStyle.title(ht, int(36 * ui_scale))
 		box.add_child(ht)
+		var lessons := GridContainer.new()
+		lessons.columns = 2 if compact else 1
+		lessons.add_theme_constant_override("h_separation",int(8*ui_scale))
+		lessons.add_theme_constant_override("v_separation",int(8*ui_scale))
+		box.add_child(lessons)
 		for id in tutorial.ORDER:
 			var sid: String = id
-			var hb := _button(box, tutorial.page_title(sid), func() -> void: tutorial.replay(sid))
-			hb.custom_minimum_size = Vector2(560, 46) * ui_scale
+			var hb := _button(lessons, tutorial.page_title(sid), func() -> void: tutorial.replay(sid))
+			hb.custom_minimum_size = Vector2(280 if compact else 560, 46) * ui_scale
 		var back := _button(box, Loc.t("뒤로"), func() -> void:
 			_help = false
 			_build())
 		back.custom_minimum_size = Vector2(560, 46) * ui_scale
+		box.find_children("*","Button",true,false)[0].grab_focus()
 	else:
-		var t1 := _label("PARRY PIERCE", 72, UiStyle.C_TITLE)
-		t1.add_theme_font_override("font", UiFont.bold())
-		t1.add_theme_color_override("font_outline_color", UiStyle.C_INK)
-		t1.add_theme_constant_override("outline_size", 4)
-		box.add_child(t1)
-		var ver := str(ProjectSettings.get_setting("application/config/version", ""))
-		box.add_child(_label("v" + ver, 12, Color(0.7, 0.75, 0.85, 0.8)))
+		var logo := TextureRect.new()
+		logo.name = "Logo"
+		logo.texture = LOGO
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		logo.custom_minimum_size = Vector2(576,(64 if can_resume else 80) if compact else 104)*ui_scale
+		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(logo)
 		var gap := Control.new()
-		gap.custom_minimum_size = Vector2(0, 8 * ui_scale)
+		gap.custom_minimum_size = Vector2(0, (8 if compact else 18) * ui_scale)
 		box.add_child(gap)
+		var items := VBoxContainer.new()
+		items.name = "MenuItems"
+		items.add_theme_constant_override("separation",int(4*ui_scale))
+		box.add_child(items)
 		var new_text := Loc.t("시작")
 		if _has_progress():
 			new_text = Loc.t("처음부터 시작 (진행 초기화)")
-			if _confirm_new:
-				new_text = Loc.t("정말 초기화하고 시작합니다 — 한 번 더 누르세요")
-		var b_new := _button(box, new_text, _on_new)
+		var b_new := _button(items, new_text, _on_new)
 		if _confirm_new:
 			b_new.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
+			var note := _label(Loc.t("정말 초기화하고 시작합니다 — 한 번 더 누르세요"),14,Color("f5a88a"))
+			note.name = "ResetWarning"
+			items.add_child(note)
 		var b_res: Button = null
 		if can_resume:
-			b_res = _button(box, Loc.t("이어하기"), func() -> void:
+			b_res = _button(items, Loc.t("이어하기"), func() -> void:
 				close()
 				resume_requested.emit())
-		var b_cont := _button(box, Loc.t("스테이지 선택 (항로도)"), func() -> void:
+		var b_cont := _button(items, Loc.t("스테이지 선택 (항로도)"), func() -> void:
 			close()
 			continue_requested.emit())
 		b_cont.disabled = not _has_progress()
-		var pair := HBoxContainer.new()                        # 조작법 · 옵션 은 반씩 나란히 (이어하기까지 있어도 화면에 들어오게)
-		pair.add_theme_constant_override("separation", int(14 * ui_scale))
-		box.add_child(pair)
-		var b_help := _button(pair, Loc.t("조작법"), func() -> void:
+		b_cont.focus_mode = Control.FOCUS_NONE if b_cont.disabled else Control.FOCUS_ALL
+		_button(items, Loc.t("조작법"), func() -> void:
 			_confirm_new = false
 			_help = true
 			_build())
-		var b_sound := _button(pair, Loc.t("옵션"), func() -> void:
+		_button(items, Loc.t("옵션"), func() -> void:
 			_confirm_new = false
 			_sound = true
 			_build())
-		for hb in [b_help, b_sound]:
-			hb.custom_minimum_size = Vector2(160, 56) * ui_scale
-			hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if not OS.has_feature("web"):                          # 브라우저에서는 창을 닫을 수 없다
-			_button(box, Loc.t("종료"), func() -> void: quit_requested.emit())
-		if b_res != null:
+			_button(items, Loc.t("종료"), func() -> void: quit_requested.emit())
+		if _confirm_new:
+			b_new.grab_focus()
+		elif b_res != null:
 			b_res.grab_focus()
 		elif not _has_progress():
 			b_new.grab_focus()
@@ -165,7 +187,8 @@ func _build() -> void:
 	root.add_child(hint)
 
 	# 아래 가운데: 자체 도트·글꼴 출처
-	var credit := _label("Art: Parry Pierce original · Font: Galmuri (OFL 1.1)", 12, Color(0.7, 0.75, 0.85, 0.55))
+	var ver := str(ProjectSettings.get_setting("application/config/version", ""))
+	var credit := _label("v"+ver+" · Art: Parry Pierce original · Font: Galmuri (OFL 1.1)", 12, Color(0.7, 0.75, 0.85, 0.55))
 	credit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	credit.offset_top = -34.0 * ui_scale
 	credit.offset_bottom = -10.0 * ui_scale
@@ -220,10 +243,10 @@ func _label(text: String, size: int, col: Color) -> Label:
 
 
 func _button(parent: Control, text: String, cb: Callable) -> Button:
-	var b := Button.new()
+	var b := UiStyle.TextMenuButton.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(432, 56) * ui_scale
-	UiStyle.button(b, font, int(24 * ui_scale))
+	b.custom_minimum_size = Vector2(432, 44) * ui_scale
+	UiStyle.menu_button(b, font, int(24 * ui_scale))
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
@@ -308,18 +331,23 @@ class FlagButton extends Control:
 	func _ready() -> void:
 		custom_minimum_size = Vector2(84, 56) * ui_scale
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		focus_mode = Control.FOCUS_ALL
 
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			chosen.emit(lang)
+			accept_event()
+		elif e.is_action_pressed("ui_accept"):
 			chosen.emit(lang)
 			accept_event()
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var hover := get_global_rect().has_point(get_global_mouse_position())
-		var dim := 1.0 if (selected or hover) else 0.5
+		var dim := 1.0 if (selected or hover or has_focus()) else 0.5
 		draw_texture_rect(_texture(lang), r, false, Color(dim, dim, dim, 1.0))
 		draw_rect(r, Color(1.0, 0.9, 0.55, 1.0) if selected else Color(0.6, 0.65, 0.75, 0.7), false, 4.0 if selected else 2.0)
+		if has_focus(): draw_rect(r.grow(5),Color("f1cf8d"),false,2)
 
 	func _process(_dt: float) -> void:
 		queue_redraw()

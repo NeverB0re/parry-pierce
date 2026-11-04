@@ -3,6 +3,8 @@
 배경에 선 거대한 적의 공격을 **패리**해 날아오르고, 외부 시스템을 부수고, 마지막에 열린 가슴의 **동력 코어**에서 에너지를 확보하는 2D 액션 프로토타입.
 아이디어와 변경 기록은 [docs/DESIGN.md](docs/DESIGN.md). 재검토·개발 방향은 [docs/REVIEW_roadmap.md](docs/REVIEW_roadmap.md), 보스 기획은 [docs/PLAN_colossi.md](docs/PLAN_colossi.md). 배경 스토리·세계관은 [docs/STORY.md](docs/STORY.md).
 
+에셋·UI 리디자인은 [스타일 기준](design/STYLE_BIBLE.md)·[실행 계획](design/REDESIGN_PLAN.md)·[에셋 등록부](design/ASSET_REGISTRY.md)·[검증 보고](design/VALIDATION_REPORT.md)를 따른다. 현재 로컬 작업과 아래 공개 릴리스는 구분한다.
+
 > 최신 빌드: [Releases](https://github.com/NeverB0re/parry-pierce/releases) (v0.49).
 
 ## 실행

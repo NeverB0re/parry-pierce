@@ -1,4 +1,4 @@
-## 공통 UI: 남청 금속판, 크림 모서리, 청록 보조선. 문자와 입력은 Godot UI를 유지한다.
+## 역할별 UI: 글꼴·팔레트는 공유하고 메뉴·양식·계기는 서로 다른 형태로 만든다.
 const UiFont := preload("res://scripts/ui_font.gd")
 const C_BG := Color("172b3a")
 const C_BG_HOVER := Color("294553")
@@ -11,6 +11,38 @@ const C_TITLE := Color("fff0ce")
 const C_INK := Color("0c1822")
 static var _button_boxes := {}
 static var _knob: Texture2D
+
+## 선택 표시를 그려도 글자와 클릭 영역은 움직이지 않는 텍스트 메뉴.
+class TextMenuButton extends Button:
+	func _ready() -> void:
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+		focus_entered.connect(queue_redraw)
+		focus_exited.connect(queue_redraw)
+	func _draw() -> void:
+		if disabled or not (has_focus() or is_hovered()): return
+		var color := Color("f1cf8d") if not is_pressed() else Color("fff0ce")
+		var width := get_theme_font("font").get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,get_theme_font_size("font_size")).x
+		var x := size.x*0.5
+		var y := floorf(size.y*0.5)
+		var offset := minf(width*0.5+20,size.x*0.5-8)
+		for side in [-1,1]:
+			var at := Vector2(floorf(x+offset*side),y)
+			draw_colored_polygon(PackedVector2Array([at+Vector2(0,-4),at+Vector2(4,0),at+Vector2(0,4),at-Vector2(4,0)]),color)
+		draw_line(Vector2(floorf(x-minf(width*0.3,48)),size.y-4),Vector2(ceilf(x+minf(width*0.3,48)),size.y-4),Color(color,0.65),2)
+
+static func menu_button(b: Button, font: Font, size: int) -> void:
+	b.add_theme_font_override("font",font)
+	b.add_theme_font_size_override("font_size",size)
+	var empty := StyleBoxEmpty.new()
+	empty.content_margin_left = 32
+	empty.content_margin_right = 32
+	for state in ["normal","hover","pressed","focus","disabled"]: b.add_theme_stylebox_override(state,empty)
+	for state in ["font_color","font_hover_color","font_focus_color","font_pressed_color","font_hover_pressed_color"]:
+		b.add_theme_color_override(state,C_TITLE if state!="font_color" else C_TEXT)
+	b.add_theme_color_override("font_disabled_color",C_DIM.darkened(0.35))
+	b.add_theme_color_override("font_outline_color",C_INK)
+	b.add_theme_constant_override("outline_size",3)
 
 ## 작은 창이나 터치 메뉴의 큰 글자가 화면을 벗어나지 않게 전체 판만 맞춘다.
 class FitCenter extends CenterContainer:
