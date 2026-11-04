@@ -12,7 +12,7 @@ var bounds_checks := 0
 var bounds_fails := 0
 var geometry_checks := 0
 var geometry_fails := 0
-var tag := "ui-v0148"
+var tag := "ui-v0149"
 
 func _initialize() -> void:
 	language = "en" if OS.get_cmdline_user_args().has("--en") else "ko"
@@ -29,6 +29,10 @@ func _initialize() -> void:
 func _process(_dt: float) -> bool:
 	tick += 1
 	if tick==2:
+		if main.get("title")==null or main.get("world")==null:
+			push_error("UI fixture did not initialize")
+			quit(1)
+			return false
 		main.set_physics_process(false)
 		main.tele.enabled = false
 		main.tutorial.enabled = false
@@ -95,8 +99,8 @@ func _setup(which: String) -> void:
 		"cores":
 			main.open_world(true)
 			main.world.open_cores()
-		"tutorial":
-			main.tutorial.replay("parry")
+		"tutorial","tutorial-dodge","tutorial-charge","tutorial-unparry","tutorial-intercept","tutorial-barrage","tutorial-dashparry","tutorial-tentacle":
+			main.tutorial.replay("parry" if which=="tutorial" else which.trim_prefix("tutorial-"))
 			main.tutorial.stage.set("t",2.65)
 		"hp-full","hp-half","hp-low","hp-empty":
 			var b = main.boss
@@ -113,10 +117,11 @@ func _setup(which: String) -> void:
 		"death":
 			main.lives = 0
 			main._die()
-		"ftl":
+		"ftl","ftl-long":
 			main.ftl.visible = true
 			main.ftl.t = 0.75
 			main.ftl.title = Loc.t("관측자")
+			if which=="ftl-long": main.ftl.title = Loc.t("%s — 콜로서스 「%s」")%[Loc.t("퇴각 항로 5구간 — 정박지"),Loc.t("모함")]
 			main.ftl.canvas.queue_redraw()
 		"touch":
 			var touch = main.TouchControls.new()
@@ -124,7 +129,7 @@ func _setup(which: String) -> void:
 			main.touch_ui = touch
 			main.hud.get_parent().add_child(touch)
 	if which=="banner":
-		main.hud.banner(Loc.t("코어 에너지 확보"),Loc.t("%.1f초 · 남은 실드 셀 %d%s · 클릭: 월드 맵 → FTL 도약 · R: 다시")%[72.0,3,""])
+		main.hud.banner(Loc.t("코어 에너지 확보"),Loc.t("클릭: 월드 맵 → FTL 도약 · R: 다시"),"win",Loc.t("%.1f초 · 남은 실드 셀 %d%s")%[72.0,3,Loc.t(" · 획득: %s (항로도 → 동력 코어 장착)")%Loc.t("반격 코어")])
 	main.boss.queue_redraw()
 	main.player.queue_redraw()
 	main.hud.queue_redraw()

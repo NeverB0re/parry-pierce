@@ -7,6 +7,9 @@ var checks := 0
 var fails := 0
 var before_volume := 0.0
 var starts := 0
+var tutorial_pause := false
+var swaps := 0
+var arrivals := 0
 
 func _initialize() -> void:
 	Loc.persist = false
@@ -91,8 +94,24 @@ func _process(_dt: float) -> bool:
 			_click(main.world.back_button)
 		80:
 			check(main.title.visible and not main.world.visible,"map Back returns to title")
-			main.queue_free()
+			tutorial_pause = paused
+			main.tutorial.replay("parry")
 		84:
+			check(main.tutorial.visible and paused,"tutorial replay pauses and focuses learning")
+			_key(KEY_ENTER)
+		88:
+			check(not main.tutorial.visible and paused==tutorial_pause,"Enter closes tutorial and restores pause state")
+			main.ftl.arrived.connect(func(): arrivals+=1)
+			main.ftl.play("fixture",func(): swaps+=1)
+			main.ftl.set_process(false)
+			main.ftl._process(1.225)
+			check(swaps==1 and main.ftl.is_playing(),"FTL swaps once at original flash threshold")
+			main.ftl._process(0.01)
+			check(swaps==1,"FTL does not repeat swap")
+			main.ftl._process(0.9)
+			check(arrivals==1 and not main.ftl.visible and not paused,"FTL arrival restores game once")
+			main.queue_free()
+		92:
 			print("UI INPUT checked ",checks," FAILS ",fails)
 			quit(0 if fails==0 else 1)
 	return false

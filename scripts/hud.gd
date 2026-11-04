@@ -11,6 +11,8 @@ var main: Node
 var font: Font
 var banner_title := ""
 var banner_sub := ""
+var banner_kind := ""
+var banner_detail := ""
 var flash_a := 0.0
 var flash_c := Color.WHITE
 var warp_t := 0.0                    # 퍼펙트 회피 '시간 정지' 틴트 남은 시간
@@ -24,14 +26,18 @@ func _ready() -> void:
 	font = UiFont.make()
 
 
-func banner(title: String, sub := "") -> void:
+func banner(title: String, sub := "", kind := "", detail := "") -> void:
 	banner_title = title
 	banner_sub = sub
+	banner_kind = kind
+	banner_detail = detail
 
 
 func clear_banner() -> void:
 	banner_title = ""
 	banner_sub = ""
+	banner_detail = ""
+	banner_kind = ""
 
 
 func flash(a: float, c := Color.WHITE) -> void:
@@ -216,19 +222,37 @@ func _draw_vignette(s: Vector2) -> void:
 
 var _banner_key := ""
 var _banner_paragraph: TextParagraph
+var _banner_detail_paragraph: TextParagraph
 func _draw_banner(s: Vector2) -> void:
-	var width := minf(1000,s.x-48)
-	var key := banner_sub+str(width)
+	var width := minf(820,s.x-48)
+	var key := banner_sub+"|"+banner_detail+str(width)
 	if key!=_banner_key:
 		_banner_key = key
 		_banner_paragraph = TextParagraph.new()
 		_banner_paragraph.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_banner_paragraph.width = width-40
 		_banner_paragraph.add_string(banner_sub,font,16)
-	var height := maxf(128,76+_banner_paragraph.get_size().y)
+		_banner_detail_paragraph = TextParagraph.new()
+		_banner_detail_paragraph.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_banner_detail_paragraph.width = width-40
+		_banner_detail_paragraph.add_string(banner_detail,font,20)
+	var detail_height := _banner_detail_paragraph.get_size().y+16 if banner_detail!="" else 0.0
+	var height := maxf(148,108+_banner_paragraph.get_size().y+detail_height)
 	var top := Vector2((s.x-width)*0.5,(s.y-height)*0.5)
-	UiStyle.plate(self,Rect2(top,Vector2(width,height)),UiStyle.C_GOLD)
-	var title_size := 36
+	# 결과는 큰 상자 대신 장면을 어둡게 잇는 띠와 독립 표제로 구분한다.
+	var ink := Color(UiStyle.C_INK,0.85)
+	var clear := Color(UiStyle.C_INK,0)
+	var y := top.y-30
+	draw_polygon(PackedVector2Array([Vector2(0,y),Vector2(s.x,y),Vector2(s.x,y+50),Vector2(0,y+50)]),PackedColorArray([clear,clear,ink,ink]))
+	draw_rect(Rect2(0,y+50,s.x,height-40),ink)
+	draw_polygon(PackedVector2Array([Vector2(0,top.y+height-20),Vector2(s.x,top.y+height-20),Vector2(s.x,top.y+height+30),Vector2(0,top.y+height+30)]),PackedColorArray([ink,ink,clear,clear]))
+	var accent := Color("edaa8b") if banner_kind=="loss" else Color("a6ece7")
+	draw_line(Vector2(s.x*0.5-36,top.y+2),Vector2(s.x*0.5+36,top.y+2),accent,3)
+	var title_size := 42
 	while title_size>18 and _line(banner_title,title_size).get_size().x>width-40: title_size-=2
-	_text(Vector2(top.x,top.y+46),banner_title,title_size,UiStyle.C_TITLE,HORIZONTAL_ALIGNMENT_CENTER,width)
-	_banner_paragraph.draw(get_canvas_item(),top+Vector2(20,66),UiStyle.C_TEXT)
+	_text(Vector2(top.x,top.y+58),banner_title,title_size,accent,HORIZONTAL_ALIGNMENT_CENTER,width)
+	var body_y := top.y+82
+	if banner_detail!="":
+		_banner_detail_paragraph.draw(get_canvas_item(),Vector2(top.x+20,body_y),UiStyle.C_TEXT)
+		body_y+=detail_height
+	_banner_paragraph.draw(get_canvas_item(),Vector2(top.x+20,body_y),UiStyle.C_DIM)

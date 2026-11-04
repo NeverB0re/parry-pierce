@@ -19,6 +19,8 @@ var swapped := false
 var canvas: Control
 var font: Font
 var stars: Array[Vector3] = []       # (각도, 시작 거리 비율, 속도 배율)
+var _dest_key := ""
+var _dest_text: TextParagraph
 
 
 func _ready() -> void:
@@ -103,10 +105,26 @@ func _paint() -> void:
 			var a := clampf(r0 * 2.0, 0.0, 1.0)
 			canvas.draw_line(p0, p1, Color(0.75 + 0.25 * speed, 0.9, 1.0, a), 1.0 + 2.0 * speed * r0)
 		canvas.draw_circle(c, 6.0 + 60.0 * speed, Color(0.8, 0.95, 1.0, 0.25 + 0.5 * speed))
-		var width := minf(680,s.x-64)
-		UiStyle.plate(canvas,Rect2((s.x-width)*0.5,s.y*0.78-36,width,92))
-		canvas.draw_string(font, Vector2(0, s.y * 0.78), Loc.t("FTL 도약"), HORIZONTAL_ALIGNMENT_CENTER, s.x, 30, UiStyle.C_TITLE)
-		canvas.draw_string(font, Vector2(0, s.y * 0.78 + 34), title, HORIZONTAL_ALIGNMENT_CENTER, s.x, 18, UiStyle.C_DIM)
+		var width := minf(760,s.x-64)
+		var key := title+str(width)
+		if key!=_dest_key:
+			_dest_key = key
+			_dest_text = TextParagraph.new()
+			_dest_text.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_dest_text.width = width
+			_dest_text.add_string(title,font,24)
+		var label_y := s.y*0.75
+		# 가속 별빛과 목적지 글자가 겹쳐도 읽히도록 아래쪽 대비만 부드럽게 확보한다.
+		var shade_top := label_y-50
+		var dark := Color(0.01,0.02,0.03,0.8)
+		var clear := Color(0.01,0.02,0.03,0)
+		canvas.draw_polygon(PackedVector2Array([Vector2(0,shade_top),Vector2(s.x,shade_top),Vector2(s.x,label_y),Vector2(0,label_y)]),PackedColorArray([clear,clear,dark,dark]))
+		canvas.draw_rect(Rect2(0,label_y,s.x,s.y-label_y),dark)
+		canvas.draw_line(Vector2(c.x-24,label_y-26),Vector2(c.x+24,label_y-26),UiStyle.C_GOLD,2)
+		canvas.draw_string(font,Vector2(0,label_y),Loc.t("FTL 도약"),HORIZONTAL_ALIGNMENT_CENTER,s.x,14,UiStyle.C_DIM)
+		var at := Vector2((s.x-width)*0.5,label_y+16)
+		_dest_text.draw(canvas.get_canvas_item(),at+Vector2(2,2),UiStyle.C_INK)
+		_dest_text.draw(canvas.get_canvas_item(),at,UiStyle.C_TITLE)
 	var flash := 0.0
 	if t >= T_ACCEL and after < 0.0:
 		flash = clampf((t - T_ACCEL) / (T_FLASH * 0.5), 0.0, 1.0)

@@ -276,7 +276,7 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiStyle.panel(18))
+	panel.add_theme_stylebox_override("panel", UiStyle.panel(24))
 	center.add_child(panel)
 
 	var box := VBoxContainer.new()
@@ -284,7 +284,7 @@ func _build_ui() -> void:
 	panel.add_child(box)
 
 	title_l = Label.new()
-	UiStyle.title(title_l, 24)
+	UiStyle.title(title_l, 30)
 	box.add_child(title_l)
 
 	stage = Stage.new()
@@ -304,7 +304,7 @@ func _build_ui() -> void:
 	desc_l.add_theme_font_size_override("normal_font_size", 17)
 	desc_l.add_theme_color_override("default_color",UiStyle.C_TEXT)
 	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_l.custom_minimum_size = Vector2(700, 130)
+	desc_l.custom_minimum_size = Vector2(700, 0)
 	box.add_child(desc_l)
 
 	var foot := HBoxContainer.new()
@@ -315,8 +315,8 @@ func _build_ui() -> void:
 	page_l.add_theme_color_override("font_color", UiStyle.C_DIM)
 	page_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(page_l)
-	btn = Button.new()
-	UiStyle.button(btn, font, 24)
+	btn = UiStyle.TextMenuButton.new()
+	UiStyle.menu_button(btn, font, 24)
 	btn.custom_minimum_size = Vector2(204, 44)
 	btn.pressed.connect(func() -> void: _open_next(false))
 	foot.add_child(btn)
@@ -414,7 +414,8 @@ class Stage extends Control:
 	# ── 장면 ──
 	func _draw() -> void:
 		var s := size
-		UiStyle.plate(self,Rect2(Vector2.ONE,s-Vector2.ONE*2))
+		draw_rect(Rect2(Vector2.ZERO,s),Color("0c1822"))
+		draw_line(Vector2.ZERO,Vector2(s.x,0),Color("35505b"),2)
 		draw_rect(Rect2(0, s.y - 22, s.x, 22), Color(0.45, 0.14, 0.05))      # 용암
 		draw_rect(Rect2(0, s.y - 22, s.x, 3), Color(1.0, 0.5, 0.15))
 		match kind:
