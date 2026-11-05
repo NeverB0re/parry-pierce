@@ -23,6 +23,7 @@ extends "res://scripts/colossus_base.gd"
 ## 촉수 모양은 척추(마디 N 개)로 그린다: 강철 마디판 + 관절 링 + 유압 피스톤 + 집게 끝. 쉬는 촉수는 크라켄이, 공격 중인 촉수는 그 공격 모듈(attacks/tentacle.gd)이 움직인다.
 ## 바닥 y=0, 위쪽이 음수. 몸 중심 x=0.
 
+const KrakenArt := preload("res://scripts/kraken_art.gd")
 const ArmoredCore := preload("res://scripts/armored_core.gd")
 const Hammer := preload("res://scripts/attacks/hammer.gd")
 const Chase := preload("res://scripts/attacks/chase.gd")
@@ -130,6 +131,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	KrakenArt.warm()
+	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	var outline := []
 	for k in 20:
 		var a := k * TAU / 20.0
@@ -839,8 +842,7 @@ func _draw_emit_glow() -> void:
 func _draw_arm(i: int) -> void:
 	var root: Vector2 = ROOTS[i]
 	if grown[i] <= 0.02:                                  # 떨어져 나간 자리: 뜯긴 소켓 + 끊긴 케이블 + 튀는 불꽃
-		draw_circle(root, 44.0, C_BODY_DARK)
-		draw_arc(root, 44.0, 0.0, TAU, 20, Color(C_RIM, 0.6), 4.0)
+		KrakenArt.fit(self,"root_cut",root+Vector2(0,15),Vector2(108,136))
 		for c in 3:
 			var a := PI * 0.5 + (c - 1) * 0.5
 			draw_line(root, root + Vector2.from_angle(a + 0.2 * sin(t * 3.0 + c)) * 70.0, Color(0.1, 0.1, 0.1), 5.0)
@@ -854,16 +856,11 @@ func _draw_arm(i: int) -> void:
 	if not hunter and phase == 1 and part_stage[i] >= 2:                 # 한 번 요격당한 촉수: 뿌리 관절에서 불꽃이 튄다 (다음 요격이면 끊어진다)
 		if int(t * 8.0 + i) % 3 == 0:
 			draw_circle(spines[i][PART_AT] + Vector2(sin(t * 23.0 + i) * 18.0, cos(t * 19.0) * 18.0), 3.0, Color(1.0, 0.85, 0.5))
-	_draw_mech(spines[i], 0.72 if hunter else 1.0, C_BODY_DARK if hunter else C_STEEL, revived)
+	_draw_mech(spines[i], 0.72 if hunter else 1.0, C_BODY_DARK if hunter else C_STEEL, revived,not hunter and part_hp[i]<PART_HP)
 	if hunter:                                           # 사냥 촉수 끝: 넓적한 곤봉
 		var sp := spines[i]
 		var d := (sp[N - 1] - sp[N - 3]).normalized()
-		draw_set_transform(sp[N - 1] - d * 40.0, d.angle())
-		draw_colored_polygon(PackedVector2Array([Vector2(-120, 0), Vector2(-20, -46), Vector2(110, -30), Vector2(150, 0), Vector2(110, 30), Vector2(-20, 46)]), C_BODY_DARK)
-		draw_polyline(PackedVector2Array([Vector2(-120, 0), Vector2(-20, -46), Vector2(110, -30), Vector2(150, 0)]), Color(C_RIM, 0.45), 3.0)
-		for q in 4:
-			draw_circle(Vector2(-40 + q * 45, 0), 9.0, Color(C_RIM, 0.4))
-		draw_set_transform(Vector2.ZERO, 0.0)
+		KrakenArt.fit(self,"hunter_tip",sp[N-1]+d*15,Vector2(92,270),d.angle()+PI/2,Color(0.58,0.65,0.65))
 	if striking or lit:                                  # 판정이 있는 공격 중 = 금색(패리할 수 있음) / 차지·조준 중 요격할 수 있으면 밝게
 		var c := Color(C_PARRY, 0.75) if striking else Color(1.0, 0.92, 0.6, 0.45 + 0.35 * sin(t * 12.0))
 		for k in range(m.hit_from, N - 1):
@@ -872,44 +869,29 @@ func _draw_arm(i: int) -> void:
 
 ## 기계 촉수: 강철 마디판(사다리꼴) + 등줄기 + 유압 피스톤 + 관절 링·볼트 + 끝의 집게.
 ## revived = 코어 페이즈에 다시 자라난 촉수 → 관절이 붉게 달아오른다
-func _draw_mech(sp: PackedVector2Array, ws: float, col: Color, revived: bool) -> void:
-	var rim := Color(C_RIM, 0.5)
-	for k in N - 1:
-		var a := sp[k]
-		var b := sp[k + 1]
-		if a.distance_to(b) < 1.0:
-			continue
-		var d := (b - a).normalized()
-		var o := d.orthogonal()
-		var wa := width_at(k) * ws * 0.5
-		var wb := width_at(k + 1) * ws * 0.5 * 0.9
-		var plate := PackedVector2Array([a + o * wa, b + o * wb, b - o * wb, a - o * wa])
-		draw_colored_polygon(plate, col)
-		draw_line(a + o * wa, b + o * wb, rim, 2.5)
-		draw_line(a - o * wa, b - o * wb, Color(C_RIM, 0.25), 2.0)
-		draw_line(a.lerp(b, 0.15) - o * wa * 0.15, a.lerp(b, 0.85) - o * wb * 0.15, Color(C_BODY_DARK, 0.9), 5.0)   # 등줄기 홈
-		var pa := a + o * wa * 0.62                       # 유압 피스톤: 실린더 + 반짝이는 막대
-		var pm := a.lerp(b, 0.55) + o * (wa + wb) * 0.31
-		var pb := b + o * wb * 0.62
-		draw_line(pa, pm, Color(C_BODY_DARK, 1.0), 7.0)
-		draw_line(pm, pb, Color(C_PISTON, 0.55), 2.5)
-	for k in range(1, N):                                 # 관절 링 + 볼트
-		var r := width_at(k) * ws * 0.36
-		draw_circle(sp[k], r, C_BODY_DARK)
-		draw_arc(sp[k], r, 0.0, TAU, 14, Color(C_RIM, 0.55), 2.5)
-		var bc := Color(C_HEART, 0.55 + 0.3 * sin(t * 6.0 + k)) if revived else Color(C_RIM, 0.7)
-		draw_circle(sp[k], r * 0.3, bc)
-	draw_circle(sp[0], width_at(0) * ws * 0.55, C_BODY_DARK)
-	draw_arc(sp[0], width_at(0) * ws * 0.55, 0.0, TAU, 20, Color(C_RIM, 0.6), 4.0)
-	var tip := sp[N - 1]                                  # 집게: 바깥으로 벌어진 두 갈래
-	var td := (tip - sp[N - 2]).normalized() if tip.distance_to(sp[N - 2]) > 1.0 else Vector2.DOWN
-	var to := td.orthogonal()
-	var wt := width_at(N - 1) * ws * 0.5
-	for s in [-1.0, 1.0]:
-		var base: Vector2 = tip + to * wt * 0.5 * s
-		var prong := PackedVector2Array([base - to * 9.0 * s, base + to * 9.0 * s, tip + td * 62.0 * ws + to * (wt + 10.0) * s])
-		draw_colored_polygon(prong, col)
-		draw_polyline(PackedVector2Array([prong[1], prong[2], prong[0]]), rim, 2.0)
+func _draw_mech(sp: PackedVector2Array, ws: float, _col: Color, revived: bool, wounded:=false) -> void:
+	var hunter:=ws<0.9
+	var tint:=Color(0.55,0.62,0.63) if hunter else Color.WHITE
+	# 관절은 판 뒤에 들어간다. 중심은 점등하지 않는다.
+	for k in range(1,N): KrakenArt.fit(self,"joint",sp[k],Vector2.ONE*width_at(k)*ws*0.85,0.0,tint.darkened(0.15))
+	for k in N-1:
+		var a:=sp[k]
+		var b:=sp[k+1]
+		if a.distance_to(b)<1: continue
+		var name: String="hunter_segment" if hunter else ("segment_wide" if k<4 else ("segment_mid" if k<8 else "segment_tip"))
+		if wounded and k<3: name="segment_damaged"
+		var wa:=width_at(k)*ws*0.5
+		var wb:=width_at(k+1)*ws*0.5*0.9
+		KrakenArt.segment(self,name,a,b,wa,wb,tint)
+		# 유압 왕복/구동 느낌을 같은 실제 마디 끝에 연결한다.
+		var o:=(b-a).normalized().orthogonal()
+		draw_line(a+o*wa*0.62,a.lerp(b,0.55)+o*(wa+wb)*0.31,Color("101e2c"),7)
+		draw_line(a.lerp(b,0.55)+o*(wa+wb)*0.31,b+o*wb*0.62,Color(C_PISTON,0.45),2.5)
+		if revived: draw_circle(b,3,Color(C_HEART,0.55+0.3*sin(t*6+k)))
+	KrakenArt.fit(self,"root_socket",sp[0],Vector2.ONE*width_at(0)*ws*1.1,0,tint)
+	if not hunter:
+		var d:=(sp[N-1]-sp[N-2]).normalized()
+		KrakenArt.fit(self,"clamp",sp[N-1]+d*22,Vector2(90,80)*ws,d.angle()+PI/2,tint)
 
 
 ## 몸통 (기계 오징어): 기다란 외투막이 눈알을 축으로 비스듬히(LEAN) 기울어 천천히 흔들리고, 끝에는 마름모 지느러미 둘이 펄럭인다.
@@ -927,33 +909,9 @@ func _draw_mantle() -> void:
 	for sd in [-1.0, 1.0]:                                        # 지느러미 (외투막 뒤, 펄럭인다)
 		var flap := 0.8 + 0.2 * sin(t * 2.2 + (0.0 if sd < 0.0 else 0.6))
 		var fin := PackedVector2Array([Vector2(sd * 60.0, -3830.0), Vector2(sd * 860.0 * flap, -3480.0), Vector2(sd * 470.0, -3090.0), Vector2(sd * 220.0, -3200.0)])
-		draw_colored_polygon(fin, C_BODY_DARK)
-		draw_polyline(PackedVector2Array([fin[0], fin[1], fin[2]]), Color(C_RIM, 0.45), 4.0)
-		for q in 3:                                              # 지느러미 살
-			draw_line(Vector2(sd * 140.0, -3720.0 + q * 180.0), fin[1].lerp(fin[2], 0.2 + q * 0.3), Color(C_RIM, 0.2), 3.0)
-	var body := PackedVector2Array()
-	for q in 21:                                                  # 오른쪽 (끝 → 목깃 위) → 목깃 → 왼쪽 (끝 점은 한 번만)
-		var y := lerpf(tip_y, -2300.0, q / 20.0)
-		body.append(Vector2(half.call(y), y))
-	body.append_array(PackedVector2Array([Vector2(400, -2170), Vector2(0, -2130), Vector2(-400, -2170)]))
-	for q in 20:
-		var y := lerpf(-2300.0, tip_y, q / 20.0)
-		body.append(Vector2(-half.call(y), y))
-	draw_colored_polygon(body, C_BODY)
-	var ol := body.duplicate()
-	ol.append(body[0])
-	draw_polyline(ol, Color(C_RIM, 0.55), 4.0)
-	draw_polyline(PackedVector2Array([Vector2(-60, -3780), Vector2(-half.call(-3300.0) + 35.0, -3300), Vector2(-half.call(-2750.0) + 30.0, -2750)]), Color(0.6, 0.75, 1.0, 0.3), 7.0)   # 테두리 빛 (왼쪽 위)
-	for y in [-3600.0, -3320.0, -3040.0]:                        # 장갑판 띠: 아래로 꺾인 V + 리벳
-		var w: float = half.call(y)
-		var band := PackedVector2Array([Vector2(-w, y), Vector2(0, y + 90.0), Vector2(w, y)])
-		draw_polyline(band, C_BODY_DARK, 8.0)
-		draw_polyline(band, Color(C_RIM, 0.25), 2.0)
-		for q in 5:
-			var p := band[0].lerp(band[1], (q + 1) / 6.0) if q < 3 else band[1].lerp(band[2], (q - 2) / 3.0)
-			draw_circle(p + Vector2(0, 14), 4.0, Color(C_RIM, 0.5))
-	draw_line(Vector2(0, tip_y + 60.0), Vector2(0, -2760), C_BODY_DARK, 14.0)   # 등뼈
-	draw_line(Vector2(0, tip_y + 60.0), Vector2(0, -2760), Color(C_RIM, 0.3), 3.0)
+		KrakenArt.patch(self,"fin",fin,sd>0)
+
+	KrakenArt.local_rect(self,"mantle",Rect2(-580*breathe,tip_y,1160*breathe,1770))
 	for sd in [-1.0, 1.0]:                                        # 양옆 발광등: 아래에서 위로 물결친다 (살아 있는 느낌)
 		for q in 9:
 			var y := lerpf(-2380.0, -3650.0, q / 8.0)
@@ -962,17 +920,10 @@ func _draw_mantle() -> void:
 			draw_circle(Vector2(x, y), 11.0, C_BODY_DARK)
 			draw_circle(Vector2(x, y), 6.0, Color(C_GLOW, 0.15 + 0.75 * on))
 	draw_set_transform(Vector2(0, DROP))
-	var collar := PackedVector2Array([Vector2(-570, -2260), Vector2(-380, -2165), Vector2(0, -2130), Vector2(380, -2165), Vector2(570, -2260)])   # 목깃: 촉수가 모이는 띠 + 볼트 (기울지 않는다)
-	draw_polyline(collar, C_BODY_DARK, 40.0)
-	draw_polyline(collar, Color(C_RIM, 0.45), 3.0)
-	for q in 9:
-		var p := collar[0].lerp(collar[4], q / 8.0)
-		p.y = -2130.0 - 130.0 * pow(absf(p.x) / 570.0, 2.0)
-		draw_circle(p, 6.0, Color(C_RIM, 0.6))
+	KrakenArt.local_rect(self,"collar",Rect2(-590,-2290,1180,180))
 	draw_set_transform(Vector2.ZERO)
 	# 분사구 (먹물 포)
-	draw_circle(SIPHON, 46.0, C_BODY_DARK)
-	draw_arc(SIPHON, 46.0, 0.0, PI, 18, C_RIM, 4.0)
+	KrakenArt.fit(self,"siphon",SIPHON,Vector2.ONE*105)
 	draw_circle(SIPHON + Vector2(0, 14), 18.0 + 14.0 * siphon_glow, Color(C_GLOW, 0.2 + 0.6 * siphon_glow))
 
 
@@ -1061,25 +1012,17 @@ func _draw_core() -> void:
 ## 어두운 베젤 + 조각난 발광 홍채 고리 + 검은 렌즈 + 하얗게 달아오른 동공. 광학부가 플레이어 쪽으로 굴러간다. 동심원·광선을 모을 때는 보라로 달아오른다
 func _draw_iris(hc: Vector2, f: float, beat: float, flick: float) -> void:
 	var R := EYE_RX
-	draw_circle(hc, R, Color(0.2, 0.23, 0.26).lerp(Color(0.12, 0.1, 0.1), f))             # 하우징
-	draw_circle(hc + Vector2(R * 0.18, R * 0.22), R * 0.86, Color(0.13, 0.15, 0.17).lerp(Color(0.08, 0.07, 0.07), f))   # 아래쪽 그늘
-	draw_arc(hc, R - 6.0, PI * 1.05, PI * 1.6, 16, Color(0.75, 0.82, 0.88, 0.5), 5.0)    # 윗쪽 반사광
-	draw_arc(hc, R, 0.0, TAU, 48, Color(C_RIM, 0.8), 3.0)
-	for s2 in [-1.0, 1.0]:                                                        # 위아래 이음매 + 볼트
-		draw_arc(hc, R * 0.82, PI * 0.5 + s2 * PI * 0.5 - 0.9, PI * 0.5 + s2 * PI * 0.5 + 0.9, 16, Color(0.05, 0.06, 0.07), 3.0)
-	for k in 4:
-		draw_circle(hc + Vector2.from_angle(PI * 0.25 + k * PI * 0.5) * R * 0.86, 5.0, Color(C_RIM, 0.8))
+	KrakenArt.fit(self,"eye_shell",hc,Vector2.ONE*R*2,0,Color.WHITE.darkened(f*0.25))
+	KrakenArt.fit(self,"eye_bezel",hc,Vector2.ONE*R*2.18)
 	var look := (eye_look if t - eye_look_t < 0.1 else _ppos) - hc               # 광학부가 플레이어 쪽으로 굴러간다 (광선을 쏠 때는 광선 쪽으로)
 	var oc := hc + look.normalized() * (EYE_LOOK if t - eye_look_t < 0.1 else minf(look.length() * 0.03, EYE_LOOK))
 	var hot := Color(C_HEART).lerp(Color(1.0, 0.62, 0.86), eye_charge).lerp(Color.WHITE, core.flash * 0.5)
 	draw_circle(oc, 98.0, Color(0.04, 0.045, 0.05))                              # 베젤
 	draw_arc(oc, 98.0, 0.0, TAU, 40, Color(C_RIM, 0.6), 3.0)
 	_soft_glow(oc, 120.0, hot, (0.22 + 0.12 * beat) * flick)
-	for k in 8:                                                                   # 조각난 홍채 고리 (조리개 판 여덟)
-		var a := k * TAU / 8.0 + t * 0.3
-		draw_arc(oc, 68.0, a + 0.06, a + TAU / 8.0 - 0.06, 6, Color(hot, (0.75 + 0.25 * beat) * flick), 22.0)
+	KrakenArt.fit(self,"iris",oc,Vector2.ONE*158,t*0.3,Color(1,1,1,(0.75+0.25*beat)*flick).lerp(Color(1,0.65,0.9,flick),eye_charge))
 	draw_circle(oc, 46.0, Color(0.08, 0.02, 0.02))                                # 렌즈
-	draw_circle(oc, (15.0 + 10.0 * eye_charge + 4.0 * beat), Color(1.0, 0.92, 0.8, flick))   # 동공
+	KrakenArt.fit(self,"pupil",oc,Vector2.ONE*(15+10*eye_charge+4*beat)*2,0,Color(1,1,1,flick))   # 동공
 	draw_circle(oc + Vector2(-22, -22), 7.0, Color(1, 1, 1, 0.55))                # 렌즈 반짝임
 
 
@@ -1102,14 +1045,14 @@ func _draw_shield() -> void:
 			continue
 		if part_alive(j) and part_hp[j] < PART_HP and int(t * 12.0 + j) % 3 == 0:   # 상처 입은 촉수의 판: 꺼질 듯 깜빡인다
 			continue
-		var poly := PackedVector2Array()
-		for q in 9:
-			poly.append(hc + Vector2.from_angle(a - half + 2.0 * half * q / 8.0) * SHIELD_R)
-		for q in 9:
-			poly.append(hc + Vector2.from_angle(a + half - 2.0 * half * q / 8.0) * (SHIELD_R - 20.0))
-		draw_colored_polygon(poly, Color(c, (0.22 + 0.2 * shield_flash) * k))
-		draw_arc(hc, SHIELD_R, a - half, a + half, 10, Color(c, (0.8 + 0.2 * shield_flash) * k), 4.0)
-		draw_arc(hc, SHIELD_R - 20.0, a - half, a + half, 10, Color(c, 0.35 * k), 2.0)
+		var inner:=EYE_RX+10
+		var outer:=SHIELD_R
+		var x0:=inner*cos(half)
+		var extent:=Vector2(outer-x0,outer*sin(half)*2)
+		var at:=hc+Vector2.from_angle(a)*(outer+x0)*0.5
+		var name:="shield_damaged" if part_alive(j) and part_hp[j]<PART_HP else "shield_plate"
+		KrakenArt.fit(self,name,at,extent,a,Color(1,1,1,k))
+
 	if pierce > 0.0 and phase == 1:                           # 방금 뚫은 일격: 방어막이 약할수록 창이 코어 깊이까지 들어간다
 		var from := hc + pierce_n * (SHIELD_R + 30.0)
 		var depth := lerpf(0.25, 1.0, (pierce_k - SHIELD_PASS_MIN) / (SHIELD_PASS_MAX - SHIELD_PASS_MIN))
@@ -1169,7 +1112,7 @@ func _draw_debris() -> void:
 		for q in pts.size() - 1:
 			var dd := (pts[q + 1] - pts[q]).normalized()
 			var o := dd.orthogonal()
-			draw_colored_polygon(PackedVector2Array([pts[q] + o * ws[q] * 0.5, pts[q + 1] + o * ws[q + 1] * 0.45, pts[q + 1] - o * ws[q + 1] * 0.45, pts[q] - o * ws[q] * 0.5]), C_STEEL)
+			KrakenArt.segment(self,"segment_damaged",pts[q],pts[q+1],ws[q]*0.5,ws[q+1]*0.45)
 			draw_circle(pts[q + 1], ws[q + 1] * 0.36, C_BODY_DARK)
 		draw_circle(pts[0], ws[0] * 0.4, Color(C_HEART, 0.5))
 		draw_circle(pts[0], ws[0] * 0.2, Color(1.0, 0.85, 0.5, 0.8))

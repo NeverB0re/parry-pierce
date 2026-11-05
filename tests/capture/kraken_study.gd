@@ -2,10 +2,13 @@ extends "res://tests/capture/observer_audit.gd"
 ## 크라켄 아트 제작 전 실제 구조·모션·파괴 상태를 조사한다.
 func _initialize() -> void:
 	super._initialize()
-	cases=["wide","damaged","core","combo","close","barrage"]
+	cases=["wide","damaged","core","combo","close","barrage","damage-close","shatter","eye-wind","eye-fire","sweep","constrict","exposed","dense","combat"]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--states="): cases=Array(arg.trim_prefix("--states=").split(","))
 func _setup(which: String) -> void:
 	seed(157)
 	main.start_stage(2)
+	Loc.set_lang("en" if OS.get_cmdline_user_args().has("--en") else "ko")
 	main.world.close()
 	main.hud.clear_banner()
 	main.hud.flash_a=0
@@ -15,28 +18,42 @@ func _setup(which: String) -> void:
 	var boss=main.boss
 	boss.next_t=999
 	boss.t=1.3
-	if which=="damaged":
+	if which in ["damaged","damage-close"]:
 		boss.damage_part(0,99)
 		boss.damage_part(3,8)
 		boss.core.armor_hp=240
-	if which=="core":
+	if which in ["core","exposed"]:
 		boss.phase=3
 		boss.core.armor_hp=80
 		for i in 6: boss.panel_gone[i]=true
+	if which=="exposed":
+		boss.core.armor_hp=0
+		boss.core.broken=true
+	if which=="shatter":
+		for i in 6: boss.damage_part(i,99)
+	if which in ["eye-wind","eye-fire"]: boss.start_attack(boss.EyeSweep.new(boss.CORE_POS))
+	if which=="sweep": boss.start_attack(boss.Lash.new(7))
+	if which=="constrict": boss.start_attack(boss.Constrict.new(0,1))
 	if which=="combo":
 		var ready: Array[int]=[0,1,2,3,4,5]
 		boss.start_attack(boss._pound(ready,main.player.position))
 	if which=="barrage": boss.start_attack(boss.Barrage.new("tips",boss.emitters(),main.player.position))
-	for frame in (80 if which=="combo" else (120 if which=="barrage" else 30)):
+	for frame in (80 if which in ["combo","sweep","constrict"] else (120 if which=="barrage" else (200 if which=="eye-fire" else (50 if which=="eye-wind" else (8 if which=="shatter" else 30))))):
 		boss.step(1.0/60,main.player.position)
-	if which=="close":
+	if which in ["close","damage-close"]:
 		main.cam.position=boss.CORE_POS
 		main.cam.zoom=Vector2.ONE*0.54
+	if which in ["combat","dense"]:
+		main.cam.position=Vector2(0,-1300)
+		main.cam.zoom=Vector2.ONE*0.54
+	if which=="dense":
+		for i in 72: boss.shots.spawn(Vector2(-900+(i%12)*170,-1800+(i/12)*160),Vector2.DOWN*140,5,0,0,boss.shots.Kind.BOLT if i%7==0 else boss.shots.Kind.SMALL)
 	main.hud.queue_redraw()
 	main.player.queue_redraw()
 	boss.queue_redraw()
 func _capture(which: String) -> void:
 	await RenderingServer.frame_post_draw
-	var err:=root.get_texture().get_image().save_png("res://docs/art/kraken-study-%s.png"%which)
+	var prefix:="kraken-study" if audit_tag=="pc" else "kraken-v"+audit_tag
+	var err:=root.get_texture().get_image().save_png("res://docs/art/%s-%s.png"%[prefix,which])
 	if err!=OK: audit_failed=true
 	print("KRAKEN STUDY ",which," ",err)

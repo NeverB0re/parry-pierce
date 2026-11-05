@@ -36,6 +36,7 @@ run test_rules.gd
 run test_player_art.gd
 run test_combat_art.gd
 run test_observer_motion.gd
+run test_kraken_art.gd
 run test_observer_art.gd
 run test_fortress_parts.gd
 run test_fortress_art.gd
