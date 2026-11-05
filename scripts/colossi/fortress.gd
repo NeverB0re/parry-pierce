@@ -546,7 +546,7 @@ func _draw() -> void:
 	_draw_silos()
 	_draw_treads()
 	_draw_part_marks()
-	_draw_gauge()
+	# 체력은 HUD의 하단 중앙 바에서 표시한다.
 	_draw_debris()
 	_draw_shards()
 	for a in active_attacks():

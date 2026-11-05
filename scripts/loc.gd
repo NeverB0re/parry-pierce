@@ -54,6 +54,9 @@ static func on_change(cb: Callable) -> void:
 
 # ── 영어 표 (소스의 한글 문자열을 모아 만든 표. 새 문자열을 추가하면 여기에도 영어를 넣는다) ──
 const EN := {
+	"장갑": "ARMOR",
+	"주포": "MAIN GUN",
+	"코어 노출": "CORE EXPOSED",
 	"실드 셀": "SHIELD CELLS",
 	"화면의 큰 버튼 탭": "Tap the big button",
 	"좌클릭": "Left-click",

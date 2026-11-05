@@ -7,6 +7,8 @@ const Player := preload("res://scripts/player.gd")
 const Sprites := preload("res://scripts/sprites.gd")
 const UiStyle := preload("res://scripts/ui_style.gd")
 
+var boss_bar := preload("res://scripts/boss_hp_bar.gd").new()
+
 var main: Node
 var font: Font
 var banner_title := ""
@@ -51,6 +53,8 @@ func warp(t: float) -> void:
 
 
 func step(dt: float) -> void:
+	if main!=null and main.boss!=null:
+		boss_bar.step(dt,main.boss.get_instance_id(),main.boss.gauge_values())
 	flash_a = maxf(0.0, flash_a - dt * 3.0)
 	warp_t = maxf(0.0, warp_t - dt)
 	queue_redraw()
@@ -167,6 +171,23 @@ func _draw() -> void:
 
 	if flash_a > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(flash_c, flash_a))
+
+	_draw_boss_bar(s)
+
+func _draw_boss_bar(s: Vector2) -> void:
+	if main.state!=main.State.PLAY or banner_title!="" or main.stage_idx>=4: return
+	var boss=main.boss
+	if boss.dead or (main.stage_idx==0 and not boss.awake): return
+	var values: Vector3=boss.gauge_values()
+	if values.y<=0: return
+	# 물리 정지 캡처/도약 직후에도 이전 보스의 수치를 그리지 않는다.
+	if boss_bar.owner_id!=boss.get_instance_id() or boss_bar.seen!=values.x:
+		boss_bar.step(0,boss.get_instance_id(),values)
+	var role:=Loc.t("주포") if main.stage_idx==1 else Loc.t("장갑")
+	var title:=Loc.t(main.Stages.LIST[main.stage_idx]["name"])+"  /  "+role
+	var amount:=str(ceili(values.x/values.y*100))+"%"
+	if values.x<=0: amount=Loc.t("코어 노출")
+	boss_bar.draw(self,s,font,title,amount)
 
 
 ## 다음 표적(부위 또는 심장)이 화면 밖이면 가장자리에 방향 표시

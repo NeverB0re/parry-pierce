@@ -1,0 +1,46 @@
+extends "res://tests/capture/observer_audit.gd"
+func _initialize() -> void:
+	super._initialize()
+	cases=["idle","weak","strong","rise","late","aim","exposed","offscreen","fortress","death","carrier","reactor","kraken","satellite","sleep","win"]
+	if OS.get_cmdline_user_args().has("--en"): Loc.set_lang("en")
+func _setup(which: String) -> void:
+	super._setup("normal-chest")
+	Loc.set_lang("en" if OS.get_cmdline_user_args().has("--en") else "ko")
+	var bar=main.hud.boss_bar
+	bar.owner_id=0
+	bar.step(0,main.boss.get_instance_id(),main.boss.gauge_values())
+	if which in ["weak","strong","rise","late","aim"]:
+		main.boss.core.armor_hp=228 if which=="weak" else 120
+		bar.step(0,main.boss.get_instance_id(),main.boss.gauge_values())
+		var dt:=0.15 if which=="rise" else (0.7 if which=="late" else 0.025)
+		bar.step(dt,main.boss.get_instance_id(),main.boss.gauge_values())
+	if which=="aim":
+		main.player.aim_phase=true
+		main.player.aim_left=0.7
+	if which=="exposed":
+		main.boss.core.armor_hp=0
+		main.boss.core.broken=true
+	if which=="offscreen": main.cam.position=Vector2(0,-1100)
+	if which in ["fortress","carrier","reactor","kraken","satellite"]:
+		main.start_stage({"fortress":1,"kraken":2,"satellite":3,"carrier":4,"reactor":5}[which])
+		main.world.close()
+		main.hud.clear_banner()
+		main.cam.zoom=Vector2.ONE*0.54
+		main.cam.position=Vector2(0,-1850)
+		if which=="fortress": main.boss.part_hp[main.boss.BIG]=125
+	if which=="sleep": main.boss.awake=false
+	if which=="win":
+		main.state=main.State.WON
+		main.hud.banner(Loc.t("코어 에너지 확보"),"","win")
+	if which=="death":
+		main.lives=0
+		main._die()
+	main.hud.queue_redraw()
+	main.boss.queue_redraw()
+func _capture(which: String) -> void:
+	await RenderingServer.frame_post_draw
+	var small:=OS.get_cmdline_user_args().has("--compact")
+	var tag:="en" if OS.get_cmdline_user_args().has("--en") else "ko"
+	var err:=root.get_texture().get_image().save_png("res://docs/art/hp-v0156-%s-%s%s.png"%[which,tag,"-small" if small else ""])
+	if err!=OK: audit_failed=true
+	print("HP FINAL ",which," ",tag," ",err)

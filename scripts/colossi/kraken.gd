@@ -814,7 +814,7 @@ func _draw() -> void:
 		_draw_arm(i)
 	_draw_emit_glow()
 	_draw_shield()
-	_draw_gauge()
+	# 체력은 HUD의 하단 중앙 바에서 표시한다.
 	_draw_zaps()
 	_draw_debris()
 	_draw_shards()
