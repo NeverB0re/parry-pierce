@@ -18,6 +18,8 @@ source,fortress,art/source/fortress/rear-gun-source-v2.png,1774,887,2,154,31,155
 source,fortress,art/source/fortress/weapon-source-v1.png,1254,1254,2,0,21,1240,1233,128657a5d90bce8bcb1bcdc7e32afb84912c6d7576846c08a92fc1aba4c2a39e
 source,fortress,art/source/fortress/weapon-source.png,1254,1254,2,33,28,1203,1226,8a6ab2d57ff139c7eb84b30b8f8cc0666f4366fd49a609fa598e42bd66088ab6
 source,fortress_stage,art/source/fortress_stage/environment-source.png,1254,1254,2,0,0,1254,1254,cd064ec5ee03d0efed6e6582ccedabd6ac00d9bce3b201486350213e6ada57f8
+source,kraken,art/source/kraken/concept-v1.png,1672,941,0,0,0,1672,941,670c7a610e9aef34556467812bb2f62c71d6f7fb67c2c3f6db4f62cbc72e8f97
+source,kraken,art/source/kraken/concept-v2.png,1672,941,0,0,0,1672,941,672ad265c60c25728c1b28f3fb801d0456b91e745ad7b0a3ddb7a8c43104fbc8
 source,observer,art/source/observer/body-sharp-source.png,1774,887,2,0,0,1773,887,6ff9726960cc5cbb2d93dc4abcdc8a55c265c07b865e571a1e2217151ac3b1d5
 source,observer,art/source/observer/body-source.png,1774,887,2,0,0,1773,887,2021fd4d0a539540fbe398cf1f59c309270b3771c5ee9e83e2a1a9dc83e404a1
 source,observer,art/source/observer/detail-source.png,1536,1024,2,0,0,1530,1024,caca999ec443fde811002ff4618e6283de478568f1ab1d805885f03ff638a844
