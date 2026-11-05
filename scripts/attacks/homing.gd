@@ -23,6 +23,7 @@ func _init() -> void:
 
 
 func step(_dt: float, ppos: Vector2) -> void:
+	if boss.has_method("aim_homing"): boss.aim_homing(ppos,1.0-exp(-10.0*_dt))
 	if origins.is_empty():
 		origins = boss.homing_origins()
 	if not fired:
@@ -35,14 +36,16 @@ func step(_dt: float, ppos: Vector2) -> void:
 			return
 	if burst_index < bursts and t >= WIND+burst_index*REPEAT_GAP:
 		fired = true
+		if boss.has_method("aim_homing"): boss.aim_homing(ppos,1.0)
 		for o in boss.homing_origins():
 			var p: Vector2 = o[1]
 			var side := signf(p.x) if absf(p.x) > 1.0 else 0.0
 			var dir := (ppos - p).normalized() if steer > 0.0 else Vector2(side * 0.5, -1.0).normalized()
+			if int(o[0])>=0 and boss.has_method("homing_launch_dir"): dir=boss.homing_launch_dir(int(o[0]))
 			if int(o[0]) in [-5,-6]: p=aim_source(int(o[0]),dir.angle(),p)
 			boss.shots.spawn(p, dir * speed, LIFE, 0.0, 0.0, Projectiles.Kind.HOMING, 0, 0.0, 0.0, steer)
 			boss.set_glow(int(o[0]), 1.0)
-		boss.emit(Ev.BOLT, origins[0][1])
+		boss.emit(Ev.BOLT, boss.homing_origins()[0][1])
 		burst_index += 1
 		return
 	if burst_index >= bursts and t >= WIND+(bursts-1)*REPEAT_GAP+AFTER:
@@ -56,7 +59,7 @@ func draw() -> void:
 	var c: CanvasItem = boss
 	var k := clampf(t / WIND, 0.0, 1.0)
 	var blink := 0.5 + 0.5 * sin(boss.t * 22.0)
-	for o in origins:
+	for o in boss.homing_origins():
 		var p: Vector2 = o[1]
 		CombatArt.charge(c, p, k, Color(1.0, 0.88, 0.35))
 		c.draw_arc(p, 60.0 - 24.0 * k, 0.0, TAU, 28, Color(1.0, 0.95, 0.7, (0.3 + 0.6 * k) * blink), 3.0)

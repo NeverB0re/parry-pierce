@@ -31,9 +31,11 @@ if echo "$pre" | grep -qE "SCRIPT ERROR|Parse Error|Compile Error"; then
 	exit 1
 fi
 
+run test_desktop_scope.gd
 run test_rules.gd
 run test_player_art.gd
 run test_combat_art.gd
+run test_observer_motion.gd
 run test_observer_art.gd
 run test_fortress_parts.gd
 run test_fortress_art.gd
@@ -41,9 +43,7 @@ run test_fortress_motion.gd
 run test_fortress_stage.gd
 run test_ui.gd
 run test_ui_input.gd
-run test_touch_ui.gd
 run smoke.gd
-run smoke.gd -- --touch
 run smoke_stages.gd
 run smoke.gd -- --stage=1
 run smoke_stages.gd -- --stage=1

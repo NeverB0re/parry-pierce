@@ -113,18 +113,9 @@ func _ready() -> void:
 	Loc.init()                                    # 저장된 언어 (없으면 OS 언어)
 	AudioSettings.init()                          # 음량 버스 (Music·SFX) + 저장된 음량 (처음엔 전체 절반)
 	get_window().title = "Parry Pierce"           # 프로젝트 이름은 그대로 둔다 (저장 폴더 이름이 이 이름을 따르므로 바꾸면 기존 진행이 사라진다)
-	var touch_mode := OS.has_feature("mobile")
-	Quality.low = touch_mode                      # 모바일: 연출 일부를 줄여 프레임을 지킨다
-	if touch_mode:
-		Engine.max_fps = 60
-		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)   # 가로 화면 고정
-	for a in OS.get_cmdline_user_args():
-		if a == "--touch":                        # 데스크톱에서 터치 UI 시험
-			touch_mode = true
-		elif a == "--lowfx":
-			Quality.low = true
-	if not touch_mode:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if OS.has_feature("web") else Input.MOUSE_MODE_CONFINED   # 플레이 중엔 창 밖으로 못 나감 (ESC 메뉴에서 해제, 웹은 가둘 수 없다)
+	# 모바일 출시 폐기. PC 기본 품질을 유지하고 저사양 효과는 명시 옵션으로만 사용한다.
+	Quality.low = OS.get_cmdline_user_args().has("--lowfx")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if OS.has_feature("web") else Input.MOUSE_MODE_CONFINED
 	for a in OS.get_cmdline_user_args():      # 테스트용: -- --spawn=x,y
 		if a.begins_with("--spawn="):
 			var xy := a.trim_prefix("--spawn=").split(",")
@@ -181,7 +172,7 @@ func _ready() -> void:
 	sfx.process_mode = Node.PROCESS_MODE_ALWAYS          # FTL 도약(일시정지 중)에도 소리
 	add_child(sfx)
 	menu = PauseMenu.new()
-	menu.ui_scale = 1.7 if touch_mode else 1.0
+	menu.ui_scale = 1.0
 	add_child(menu)
 	menu.restart_requested.connect(reset_run)
 	world = WorldMap.new()
@@ -194,7 +185,7 @@ func _ready() -> void:
 	add_child(ftl)
 	ftl.arrived.connect(_on_arrived)
 	tutorial = Tutorial.new()
-	tutorial.touch = touch_mode
+	tutorial.touch = false
 	tutorial.enabled = DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--notutorial")
 	add_child(tutorial)
 	menu.tutorial = tutorial
@@ -224,13 +215,6 @@ func _ready() -> void:
 	debug = Debug.new()
 	debug.main = self
 	add_child(debug)
-	if touch_mode:
-		var touch_layer := CanvasLayer.new()
-		touch_layer.layer = 20
-		add_child(touch_layer)
-		touch_ui = TouchControls.new()
-		touch_ui.main = self
-		touch_layer.add_child(touch_ui)
 	_apply_loadout()
 	reset_run()
 	var args := OS.get_cmdline_user_args()

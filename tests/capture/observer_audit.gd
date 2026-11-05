@@ -11,10 +11,8 @@ func _initialize() -> void:
 		root.size=Vector2i(960,540)
 		root.content_scale_size=Vector2i(960,540)
 		audit_tag="compact"
-	if OS.get_cmdline_user_args().has("--touch"):
-		cases=MOBILE.duplicate()
-		audit_tag="touch-compact" if audit_tag=="compact" else "touch"
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--tag="): audit_tag=arg.trim_prefix("--tag=")
 		if arg.begins_with("--states="): cases=Array(arg.trim_prefix("--states=").split(","))
 	root.title="Observer harness audit / auto-close"
 func _process(_dt: float) -> bool:

@@ -59,7 +59,7 @@ static func cannon(ci: CanvasItem, name: String, base: Vector2, muzzle: Vector2)
 		fit(ci,name,base+Vector2(0,-4),Vector2(112,88))
 		return
 	var start := base+direction*30.0
-	var end := muzzle+direction*20.0
+	var end := muzzle
 	fit(ci,"barrel",(start+end)*0.5,Vector2(start.distance_to(end),48),direction.angle())
 	fit(ci,"cannon_housing_damaged" if name == "cannon_damaged" else "cannon_housing",base+Vector2(0,-4),Vector2(128,96))
 

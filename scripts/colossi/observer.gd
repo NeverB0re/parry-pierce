@@ -102,6 +102,7 @@ var awake := false
 var wake_k := 0.0                    # 깨어난 정도 (그림: 눈·헤일로 밝기, 대검 높이)
 var sleep_t := 0.0
 var intro: Array[String] = []
+var cannon_aim: Array[float] = [0.0,0.0]
 
 
 func _init() -> void:
@@ -120,6 +121,7 @@ func _ready() -> void:
 
 func reset() -> void:
 	super()
+	for i in 2: cannon_aim[i]=(MUZZLES[i]-cannon_base(i)).angle()
 	feet.clear()
 	feet.append(FOOT_REST[0])
 	feet.append(FOOT_REST[1])
@@ -165,6 +167,17 @@ func pauldron_center(c: int) -> Vector2:
 	return SHOULDERS[c]+Vector2(-40.0 if c == 0 else 40.0,-75.0)
 
 
+## 받침은 고정하고 포신·실제 발사점·조준 외곽만 같은 축으로 회전한다.
+func cannon_origin(i: int) -> Vector2:
+	return cannon_base(i)+Vector2.from_angle(cannon_aim[i])*cannon_base(i).distance_to(MUZZLES[i])
+
+func aim_homing(target: Vector2, weight: float) -> void:
+	for i in 2:
+		if part_alive(i): cannon_aim[i]=lerp_angle(cannon_aim[i],(target-cannon_base(i)).angle(),weight)
+
+func homing_launch_dir(i: int) -> Vector2:
+	return Vector2.from_angle(cannon_aim[i])
+
 func part_pos(i: int) -> Vector2:
 	return cannon_base(i).lerp(MUZZLES[i], 0.55)
 
@@ -172,7 +185,7 @@ func part_pos(i: int) -> Vector2:
 ## 어깨포 그림 외곽: 수평 포가와 조향 포신을 감싸는 시각적 윤곽. 판정에는 쓰지 않는다.
 func part_outline(i: int) -> PackedVector2Array:
 	var b := cannon_base(i)
-	var mz: Vector2 = MUZZLES[i]
+	var mz: Vector2 = cannon_origin(i)
 	var d := (mz - b).normalized()
 	var n := d.orthogonal()
 	return Geometry2D.convex_hull(PackedVector2Array([b+Vector2(-64,-52),b+Vector2(64,-52),b+Vector2(64,44),b+Vector2(-64,44),b+d*30+n*24,b+d*30-n*24,mz+d*20+n*24,mz+d*20-n*24]))
@@ -315,7 +328,7 @@ func _arm_bent(a: int) -> Vector2:
 func _on_part_broken(i: int) -> void:
 	var s := 1.0 if i % 2 == 1 else -1.0
 	var base := cannon_base(i)
-	var mz: Vector2 = MUZZLES[i]
+	var mz: Vector2 = cannon_origin(i)
 	debris.append({"pos": (base + mz) * 0.5, "half": (mz - base) * 0.5, "w": 54.0,
 		"vel": Vector2(s * 260.0, -380.0), "rot": 0.0, "rotv": s * 3.5, "rest": false})
 
@@ -325,6 +338,11 @@ func _step_effects(dt: float) -> void:
 
 
 func _step_phase(dt: float) -> void:
+	var aiming := false
+	for attack in active_attacks():
+		if attack.kind=="homing": aiming=true
+	if not aiming:
+		for i in 2: cannon_aim[i]=lerp_angle(cannon_aim[i],(MUZZLES[i]-cannon_base(i)).angle(),1.0-exp(-3.0*dt))
 	eye_glow = move_toward(eye_glow, 0.0, dt * 2.0)
 	shield_glow = move_toward(shield_glow, 0.0, dt * 2.0)
 	for k in halo_glow.size():
@@ -433,7 +451,7 @@ func homing_origins() -> Array:
 	var out := []
 	for i in 2:
 		if part_alive(i):
-			out.append([i, MUZZLES[i]])
+			out.append([i, cannon_origin(i)])
 	if out.is_empty():
 		out.append([-1, shield_center()])
 	return out
@@ -702,17 +720,17 @@ func _draw_shield() -> void:
 ## 어깨포: 각진 포좌 상자 + 곧은 포신 + 포구 제퇴기 (직선). 부서지면 포좌만 남고 그을린다
 func _draw_cannon(a: int) -> void:
 	var b := cannon_base(a)
-	var mz: Vector2 = MUZZLES[a]
+	var mz: Vector2 = cannon_origin(a)
 	var d := (mz-b).normalized()
-	# 어깨 장갑과 별개인 수평 받침. 포구·표적 좌표는 유지한다.
+	# 어깨 장갑과 별개인 고정 받침. 포구만 회전하고 표적 판정 중심은 유지한다.
 	ObserverArt.fit(self,"pedestal",b+Vector2(0,60),Vector2(160,32))
 	if part_alive(a):
 		ObserverArt.cannon(self,"cannon_damaged" if part_hp[a]*2 <= PART_HP else "cannon",b,mz)
 		if awake and not dead: rim_poly(part_outline(a),rim_color(a),5.0)
 		var g := cannon_glow[a]
 		var on := 0.1+0.9*wake_k
-		draw_circle(mz+d*20.0,18.0+22.0*g,Color(C_EYE,(0.12+0.5*g)*on))
-		draw_circle(mz+d*20.0,8.0+6.0*g,Color(C_EYE,(0.55+0.45*g)*on))
+		draw_circle(mz,18.0+22.0*g,Color(C_EYE,(0.12+0.5*g)*on))
+		draw_circle(mz,8.0+6.0*g,Color(C_EYE,(0.55+0.45*g)*on))
 	else:
 		ObserverArt.cannon(self,"cannon_broken",b,mz)
 		_draw_stump(b+d*40.0,d,30.0)
