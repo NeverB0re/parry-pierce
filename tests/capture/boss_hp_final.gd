@@ -2,6 +2,8 @@ extends "res://tests/capture/observer_audit.gd"
 func _initialize() -> void:
 	super._initialize()
 	cases=["idle","weak","strong","rise","late","aim","exposed","offscreen","fortress","death","carrier","reactor","kraken","satellite","sleep","win"]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--states="): cases=Array(arg.trim_prefix("--states=").split(","))
 	if OS.get_cmdline_user_args().has("--en"): Loc.set_lang("en")
 func _setup(which: String) -> void:
 	super._setup("normal-chest")
@@ -20,6 +22,8 @@ func _setup(which: String) -> void:
 	if which=="exposed":
 		main.boss.core.armor_hp=0
 		main.boss.core.broken=true
+		bar.step(0,main.boss.get_instance_id(),main.boss.gauge_values())
+		bar.step(0.7,main.boss.get_instance_id(),main.boss.gauge_values())
 	if which=="offscreen": main.cam.position=Vector2(0,-1100)
 	if which in ["fortress","carrier","reactor","kraken","satellite"]:
 		main.start_stage({"fortress":1,"kraken":2,"satellite":3,"carrier":4,"reactor":5}[which])
@@ -41,6 +45,6 @@ func _capture(which: String) -> void:
 	await RenderingServer.frame_post_draw
 	var small:=OS.get_cmdline_user_args().has("--compact")
 	var tag:="en" if OS.get_cmdline_user_args().has("--en") else "ko"
-	var err:=root.get_texture().get_image().save_png("res://docs/art/hp-v0156-%s-%s%s.png"%[which,tag,"-small" if small else ""])
+	var err:=root.get_texture().get_image().save_png("res://docs/art/hp-v%s-%s-%s%s.png"%[str(ProjectSettings.get_setting("application/config/version")).replace(".",""),which,tag,"-small" if small else ""])
 	if err!=OK: audit_failed=true
 	print("HP FINAL ",which," ",tag," ",err)

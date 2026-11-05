@@ -48,14 +48,21 @@ func offset() -> Vector2:
 func draw(ci: CanvasItem, size_: Vector2, font: Font, title: String, amount: String) -> void:
 	var rect:=rect_for(size_)
 	rect.position+=offset()
+	var exposed:=seen<=0
+	if exposed: rect.size.y=22
 	var ink:=Color("0b1720")
 	var fill:=Color("eddbb5").lerp(Color.WHITE,punch*0.5)
 	var edge:=Color("83aaa6")
 	ci.draw_rect(rect.grow(3),ink)
-	ci.draw_rect(rect,Color("344c57"))
-	if seen>0: ci.draw_rect(Rect2(rect.position,Vector2(rect.size.x*lag,12)),Color("54736f"))
-	ci.draw_rect(Rect2(rect.position,Vector2(rect.size.x*clampf(seen/maximum,0,1),12)),fill)
-	for i in range(1,4): ci.draw_line(rect.position+Vector2(rect.size.x*i/4,0),rect.position+Vector2(rect.size.x*i/4,12),Color(ink,0.5),1)
+	if exposed:
+		# 코어 노출은 남은 HP가 아닌 상태 표시: 전체 면과 내부 문구를 바꾼다.
+		ci.draw_rect(rect,Color("a13d3d"))
+		ci.draw_line(rect.position,rect.position+Vector2(rect.size.x,0),Color("e77b65"),2)
+	else:
+		ci.draw_rect(rect,Color("344c57"))
+		ci.draw_rect(Rect2(rect.position,Vector2(rect.size.x*lag,12)),Color("54736f"))
+		ci.draw_rect(Rect2(rect.position,Vector2(rect.size.x*clampf(seen/maximum,0,1),12)),fill)
+		for i in range(1,4): ci.draw_line(rect.position+Vector2(rect.size.x*i/4,0),rect.position+Vector2(rect.size.x*i/4,12),Color(ink,0.5),1)
 	for piece in pieces:
 		var u: float=piece.age/0.6
 		var pos:=rect.position+Vector2(rect.size.x*piece.from,-15-(9+22*piece.strength)*u)
@@ -64,7 +71,12 @@ func draw(ci: CanvasItem, size_: Vector2, font: Font, title: String, amount: Str
 		ci.draw_rect(Rect2(pos,extent),Color(fill,1-u))
 
 	_label(ci,font,rect.position+Vector2(0,-10),title,18,edge)
-	_label(ci,font,rect.position+Vector2(rect.size.x-font.get_string_size(amount,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x,-10),amount,16,fill)
+	if exposed:
+		var x: float=(rect.size.x-font.get_string_size(amount,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)/2
+		var y: float=(rect.size.y+font.get_ascent(14)-font.get_descent(14))/2
+		_label(ci,font,rect.position+Vector2(x,y),amount,14,Color("fff0dc"))
+	else:
+		_label(ci,font,rect.position+Vector2(rect.size.x-font.get_string_size(amount,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x,-10),amount,16,fill)
 
 func _label(ci: CanvasItem,font: Font,pos: Vector2,text: String,size_: int,color: Color) -> void:
 	ci.draw_string_outline(font,pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size_,4,Color("0b1720"))

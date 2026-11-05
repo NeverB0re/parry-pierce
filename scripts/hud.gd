@@ -183,8 +183,7 @@ func _draw_boss_bar(s: Vector2) -> void:
 	# 물리 정지 캡처/도약 직후에도 이전 보스의 수치를 그리지 않는다.
 	if boss_bar.owner_id!=boss.get_instance_id() or boss_bar.seen!=values.x:
 		boss_bar.step(0,boss.get_instance_id(),values)
-	var role:=Loc.t("주포") if main.stage_idx==1 else Loc.t("장갑")
-	var title:=Loc.t(main.Stages.LIST[main.stage_idx]["name"])+"  /  "+role
+	var title:=Loc.t(main.Stages.LIST[main.stage_idx]["name"])
 	var amount:=str(ceili(values.x/values.y*100))+"%"
 	if values.x<=0: amount=Loc.t("코어 노출")
 	boss_bar.draw(self,s,font,title,amount)
