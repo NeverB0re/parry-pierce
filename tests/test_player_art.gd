@@ -54,7 +54,7 @@ func _initialize() -> void:
 		_check(image.get_size() == Vector2i(24, 24), "wingman cell")
 		_check(image.get_used_rect().size != Vector2i.ZERO, "wingman visible")
 	if OS.get_cmdline_user_args().has("--packaged"):
-		_check(ProjectSettings.get_setting("application/config/version", "") == "0.158", "package project settings")
+		_check(ProjectSettings.get_setting("application/config/version", "") == "0.159", "package project settings")
 		_check(ProjectSettings.get_setting("application/config/name", "") == "Parry Pierce (prototype)", "package save name")
 		var scene: PackedScene = load("res://main.tscn")
 		var game := scene.instantiate()

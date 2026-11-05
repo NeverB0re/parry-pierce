@@ -1,5 +1,16 @@
 # 크라켄 아트 시안 원본
 
+## v0.159 — 정상 외장 정돈
+
+사용자가 v0.158의 울퉁불퉁하고 벗겨진 윤곽을 지적했다. 기존 원본은 이력으로 보존한다. `mantle-clean-source.png`는 내장 image_gen 편집으로 새로 만든 1024×1536 투명 원본이다. 참조1 `body-source.png`, 참조2 `concept-v2.png`, transparent_background=true. 생성 결과의 잔여 색 얼룩·판선 요철은 오프라인 exporter에서 두 큰 색면·세 직선 판선·연속 윤곽으로 정돈한다. 정상 지느러미의 벗겨진 크림색 조각은 제거하고 다른 정상 부품의 작은 색 군집도 정리한다. 손상 전용 그림은 보존한다.
+
+정확한 프롬프트:
+
+```text
+Use case: stylized-concept. Create ONE replacement production sprite of the mechanical Kraken MANTLE SHELL ONLY on a genuinely transparent background, tall portrait composition and generous margin. Reference1 body-source.png first top-left item defines the exact simple long pointed tapered shell shape and placement of three broad V panel seams; reference2 concept-v2.png defines the approved clean warm low-detail art direction. No fins, eye, eye socket or hole, collar, tentacles, vents, extra parts or text. The mantle surface is opaque continuous metal so an eye can be drawn over it in code.
+The user rejected the ragged, scraped outline and mottled material in the current game asset. Correct that specifically: CLEAN continuous deep-navy outline of uniform thickness; orderly fine pixel stair steps following smooth taper; intact clean exterior contour with NO notches, chips, scratches, flaking, broken edges, erosion, outlines made of scattered dots or isolated dark pixels. Use large completely UNIFORM flat teal polygon planes, only THREE teal face tones (#233b49 #385965 #4b6b75), one dark-navy outline (#172b3a), and a very sparse THIN CONTINUOUS aged-ivory edge strip (#c4b99f). The ivory strip must NOT be chipped paint; make it an intact thin metal trim along a short part of the lower-left silhouette, with no random ivory patches. No textures, dither, noise, gradients, light bloom, shadow halo, grain, irregular color islands, mottling or distressed metal. Three clean simple V seams as straight connected dark lines, no rivets. Preserve a friendly warm crisp pixel-game feel, no photorealism and no shiny smooth 3D rendering. Entire object vertical and front-facing, point at top, broad gently rounded lower end. High source resolution and clear fine pixel steps; do not pretend low resolution by randomly damaging the silhouette. Flat neutral lighting. Transparent pixels outside the object, opaque pixels inside.
+```
+
 사용자가 concept-v2에 '괜찮네. 이대로 진행해.'라고 응답해 디자인 방향을 승인했다. v0.158에서 아래 투명 부품 원본3장으로20 PNG를 등록·게임 연결했다. 기존 시안 승인 전 문구는 당시 기록이다. 변환 도구는 tools/art/export_kraken.gd, 실제 연결은 scripts/kraken_art.gd 및 colossi/kraken.gd다.
 
 ## body-source.png — 승인 시안의 런타임 부품 원본

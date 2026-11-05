@@ -42,6 +42,7 @@ func _run() -> void:
 		var after:=trace_boss(load("res://scripts/colossi/kraken.gd"))
 		check(before==after,"2000 frame gameplay and RNG unchanged")
 	if OS.get_cmdline_user_args().has("--packaged"):
+		check(not FileAccess.file_exists("res://art/source/kraken/mantle-clean-source.png"),"clean mantle source excluded")
 		check(not FileAccess.file_exists("res://art/source/kraken/body-source.png"),"raw body excluded")
 		check(not FileAccess.file_exists("res://art/source/kraken/arms-source.png"),"raw arms excluded")
 		check(not FileAccess.file_exists("res://art/source/kraken/eye-source.png"),"raw eye excluded")
