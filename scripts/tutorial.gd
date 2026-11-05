@@ -31,6 +31,7 @@ var btn: Button
 
 func _ready() -> void:
 	Sprites.warm_player()
+	preload("res://scripts/effect_art.gd").warm()
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
@@ -218,7 +219,9 @@ func _open_next(first: bool) -> void:
 	desc_l.text = _colorize(desc_plain)
 	_fit_desc()
 	page_l.text = "" if queue.is_empty() else Loc.t("다음 장 %d개 남음") % queue.size()
-	btn.text = Loc.t("다음 (Enter)") if not queue.is_empty() else Loc.t("계속하기 (Enter)")
+	btn.text = Loc.t("다음 (탭)") if not queue.is_empty() else Loc.t("계속하기 (탭)")
+	if not touch: btn.text = Loc.t("다음 (Enter)") if not queue.is_empty() else Loc.t("계속하기 (Enter)")
+	stage.set("touch", touch)
 	stage.set("kind", current)
 	stage.set("t", 0.0)
 	stage.set_process(true)
@@ -324,6 +327,8 @@ func _build_ui() -> void:
 
 # ═══ 애니메이션 무대 ═══════════════════════════════════
 class Stage extends Control:
+	const EffectArt := preload("res://scripts/effect_art.gd")
+	var touch := false
 	const CombatArt := preload("res://scripts/combat_art.gd")
 	const Sprites := preload("res://scripts/sprites.gd")
 	const Loc := preload("res://scripts/loc.gd")
@@ -390,6 +395,20 @@ class Stage extends Control:
 			draw_line(p + d * rad * (0.3 + 0.5 * k), p + d * rad * (0.5 + 0.9 * k), Color(c, 1.0 - k), 3.0)
 		_ring(p, rad * (0.4 + k), Color(c, 1.0 - k), 3.0)
 
+	func _impact(p: Vector2, k: float, c: Color, n := 10, rad := 40.0) -> void:
+		if k < 0.0 or k >= 1.0: return
+		var texture := EffectArt.mark_texture("intercept" if n>=14 else "impact",k)
+		var extent := Vector2.ONE*rad*2.2
+		if n>=12:
+			var fire := EffectArt.texture("fire",EffectArt.frame_at(k,6))
+			draw_texture_rect(fire,Rect2(p-extent*0.6,extent*1.2),false,Color(1,1,1,1.0-k*0.5))
+		draw_texture_rect(texture,Rect2(p-extent*0.5,extent),false,Color(1,1,1,1.0-k*0.5))
+		_ring(p,rad*(0.3+k),Color(c,(1.0-k)*0.7),2.0)
+		# 방사선 대신 짧고 굵은 금속 파편이 흩어진다.
+		for i in 5:
+			var pos := p+Vector2.from_angle(i*TAU/5+0.3)*rad*k
+			draw_rect(Rect2(pos,Vector2(3,3)),Color(c,1.0-k))
+
 	func _target(p: Vector2, hit_k := 0.0, cracks := 0) -> void:
 		draw_circle(p, 30.0, Color(0.1, 0.11, 0.14))
 		_ring(p, 30.0, Color(0.62, 0.3, 0.14), 3.0)
@@ -399,6 +418,16 @@ class Stage extends Control:
 			draw_line(p + Vector2.from_angle(a) * 6.0, p + Vector2.from_angle(a + 0.3) * 26.0, Color(1.0, 0.7, 0.3), 2.0)
 
 	func _mouse(p: Vector2, left: bool, right: bool) -> void:
+		if touch:
+			# 실제 입력과 같은 큰 회피/차지, 작은 금색 패리 버튼.
+			for i in 2:
+				var center := p+Vector2(-42 if i==0 else 0,0)
+				var active := left if i==0 else right
+				var color := MINT if i==0 else GOLD
+				draw_circle(center,24 if i==0 else 16,Color(color,0.35 if active else 0.08))
+				_ring(center,24 if i==0 else 16,color,2)
+				_txt("»" if i==0 else "+",center+Vector2(-6,6),18,color)
+			return
 		var r := Rect2(p - Vector2(15, 22), Vector2(30, 44))
 		draw_rect(r, Color(0.2, 0.22, 0.28))
 		draw_rect(r, Color(0.7, 0.75, 0.85), false, 2.0)
@@ -458,7 +487,7 @@ class Stage extends Control:
 				_flame(Vector2(sx, y), 0.0)
 			_bolt(Vector2(bx, y), Vector2.LEFT)
 			if tt < d0 + 0.05 and tt > d0 - 0.4:
-				_txt(Loc.t("좌클릭!"), Vector2(sx - 30.0, y + 52.0), 16, GOLD)
+				_txt(Loc.t("큰 버튼 탭!") if touch else Loc.t("좌클릭!"), Vector2(sx - 30.0, y + 52.0), 16, GOLD)
 				_mouse(Vector2(sx + 40.0, y + 60.0), tt >= d0, false)
 		else:
 			_caption(Loc.t("② 돌진으로 표적에 부딪히면 피해 + 튕겨 오른다"), GOLD)
@@ -482,16 +511,16 @@ class Stage extends Control:
 			if u < d0:
 				_flame(pos, (tgt - sp).angle())
 			if u >= d0 - 0.4 and u < d0 + 0.05:
-				_txt(Loc.t("좌클릭!"), Vector2(sp.x - 30.0, sp.y + 52.0), 16, GOLD)
+				_txt(Loc.t("큰 버튼 탭!") if touch else Loc.t("좌클릭!"), Vector2(sp.x - 30.0, sp.y + 52.0), 16, GOLD)
 				_mouse(Vector2(sp.x + 40.0, sp.y + 60.0), u >= d0, false)
 			if u >= hit and u < hit + 0.9:
-				_spark(tgt, _smooth(hit, hit + 0.5, u), Color(0.85, 0.93, 1.0), 8, 34.0)
+				_impact(tgt, _smooth(hit, hit + 0.5, u), Color(0.85, 0.93, 1.0), 8, 34.0)
 				_txt(Loc.t("적중!"), Vector2(tgt.x - 30.0, tgt.y - 50.0), 18, GOLD)
 
 	func _parry() -> void:
 		var T := 6.4
 		var tt := fmod(t, T)
-		_caption(Loc.t("우클릭 꾹 → 막으면 슬로우 → 방향 정하고 떼면 리버스 드라이브"), GOLD)
+		_caption(Loc.t("작은 금색 버튼 꾹 → 막으면 방향 정하고 떼기") if touch else Loc.t("우클릭 꾹 → 막으면 슬로우 → 방향 정하고 떼면 리버스 드라이브"), GOLD)
 		var sp := Vector2(150, 175)
 		var tgt := Vector2(540, 90)
 		var shift := _smooth(0.0, 1.0, tt)
@@ -534,7 +563,7 @@ class Stage extends Control:
 			_txt(Loc.t("방향 지정 (슬로우)"), Vector2(sp.x + 40.0, sp.y + 54.0), 16, Color(0.8, 0.92, 1.0))
 		if tt >= 4.2 and tt < 5.8:
 			_txt(Loc.t("적중!"), Vector2(tgt.x - 30.0, tgt.y - 50.0), 20, GOLD)
-			_spark(tgt, _smooth(4.25, 4.8, tt), Color(1.0, 0.85, 0.5), 12, 60.0)
+			_impact(tgt, _smooth(4.25, 4.8, tt), Color(1.0, 0.85, 0.5), 12, 60.0)
 		_mouse(Vector2(size.x - 40.0, 60.0), false, holding)
 		if holding:
 			_txt(Loc.t("꾹"), Vector2(size.x - 52.0, 100.0), 15, GOLD)
@@ -596,7 +625,7 @@ class Stage extends Control:
 					pos.y -= 40.0 * sin(_smooth(0.65, 1.4, tt) * PI)
 				_target(tgt, _smooth(0.65, 0.8, tt) * (1.0 - _smooth(0.8, 1.2, tt)), 0)
 				if tt >= 0.65 and tt < 1.3:
-					_spark(tgt - Vector2(34, 0), _smooth(0.65, 1.0, tt), Color(0.85, 0.93, 1.0), 6, 28.0)
+					_impact(tgt - Vector2(34, 0), _smooth(0.65, 1.0, tt), Color(0.85, 0.93, 1.0), 6, 28.0)
 					_txt(Loc.t("약한 일격"), Vector2(tgt.x - 30.0, tgt.y - 50.0), 17, Color(0.85, 0.93, 1.0))
 				_mouse(Vector2(size.x - 40.0, 60.0), tt >= 0.4 and tt < 0.65, false)
 			else:
@@ -620,7 +649,7 @@ class Stage extends Control:
 					col = "r"
 				_target(tgt, _smooth(1.4, 1.55, u) * (1.0 - _smooth(1.55, 1.9, u)), 3 if u >= 1.4 else 0)
 				if u >= 1.4 and u < 2.2:
-					_spark(tgt - Vector2(34, 0), _smooth(1.4, 1.9, u), Color(1.0, 0.7, 0.3), 14, 56.0)
+					_impact(tgt - Vector2(34, 0), _smooth(1.4, 1.9, u), Color(1.0, 0.7, 0.3), 14, 56.0)
 					_txt(Loc.t("강한 일격"), Vector2(tgt.x - 30.0, tgt.y - 54.0), 22, Color(1.0, 0.75, 0.35))
 				_mouse(Vector2(size.x - 40.0, 60.0), held, false)
 				if held:
@@ -671,7 +700,7 @@ class Stage extends Control:
 			if dashing:
 				_ring(pos, 40.0, Color(1.0, 0.6, 0.2, 0.6), 2.0)
 			if u >= 2.4 and u < 3.6:
-				_spark(mid, _smooth(2.4, 3.0, u), Color(1.0, 0.85, 0.5), 14, 60.0)
+				_impact(mid, _smooth(2.4, 3.0, u), Color(1.0, 0.85, 0.5), 14, 60.0)
 				_txt(Loc.t("요격!"), Vector2(mid.x + 10.0, mid.y + 40.0), 22, GOLD)
 			if u >= 1.5 and u < 2.4:
 				_mouse(Vector2(size.x - 40.0, 60.0), true, false)
@@ -743,7 +772,7 @@ class Stage extends Control:
 			var c := Vector2(40.0 + q * 30.0, 195.0)
 			draw_circle(c, 9.0, GOLD if q < done else Color(0.3, 0.32, 0.38))
 		if not cut and tt >= t0 and u >= 1.0 and u < 1.5:
-			_spark(tip + Vector2(0, 10), _smooth(1.0, 1.4, u), Color(1.0, 0.85, 0.5), 12, 46.0)
+			_impact(tip + Vector2(0, 10), _smooth(1.0, 1.4, u), Color(1.0, 0.85, 0.5), 12, 46.0)
 			_txt(Loc.t("요격! 차지 즉시 회복"), Vector2(sp.x + 34.0, sp.y - 40.0), 16, GOLD)
 		if cut:
 			_caption(Loc.t("② 끝까지 요격 → 촉수가 끊어지고 방어막이 약해진다"), GOLD)
@@ -866,9 +895,9 @@ class Stage extends Control:
 				if u >= hk - 0.6 and u < hk:
 					_small(Vector2(bx, sp.y - 4.0 + k * 4.0))
 				if u >= hk and u < hk + 0.4:
-					_spark(sp + Vector2(16, 0), _smooth(hk, hk + 0.4, u), Color(1.0, 0.4, 0.1), 8, 30.0)
+					_impact(sp + Vector2(16, 0), _smooth(hk, hk + 0.4, u), Color(1.0, 0.4, 0.1), 8, 30.0)
 			if broke and u >= 2.2 and u < 3.2:
-				_spark(Vector2(98, 62), _smooth(2.2, 2.8, u), Color(1.0, 0.4, 0.2), 10, 26.0)
+				_impact(Vector2(98, 62), _smooth(2.2, 2.8, u), Color(1.0, 0.4, 0.2), 10, 26.0)
 				_txt(Loc.t("실드 셀 깨짐"), Vector2(130, 56), 16, Color(1.0, 0.5, 0.35))
 		else:
 			var u := tt - 6.2
@@ -886,5 +915,5 @@ class Stage extends Control:
 			_ship(pos, heading, 1.0, "r" if u >= 0.6 and u < 0.9 else "b")
 			_heat_ring(pos, n, 1, 1.0 - _smooth(0.9, 1.3, u) if u >= 0.9 else 0.0)
 			if u >= 0.9:
-				_spark(tgt, _smooth(0.9, 1.4, u), Color(1.0, 0.85, 0.5), 12, 60.0)
+				_impact(tgt, _smooth(0.9, 1.4, u), Color(1.0, 0.85, 0.5), 12, 60.0)
 				_txt(Loc.t("과열 -1"), Vector2(pos.x - 30.0, pos.y + 56.0), 18, Color(0.75, 0.95, 1.0))
