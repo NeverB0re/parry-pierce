@@ -12,3 +12,6 @@ itch/*.zip
 
 # 텔레메트리 빌드의 플레이 기록 (실행 파일 옆 logs/)
 logs/
+
+# Local Codex MCP credentials
+/.codex/config.toml

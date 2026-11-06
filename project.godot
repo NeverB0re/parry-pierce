@@ -16,20 +16,35 @@ run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7")
 config/icon="res://icon.png"
 
+[autoload]
+
+BeckettRuntime="*uid://do68dqybesb7r"
+
+[beckett]
+
+port=18870
+auto_write_client_config=false
+effort_schema=2
+dock_revealed=true
+
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
-window/stretch/mode.mobile="viewport"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
+window/stretch/mode.mobile="viewport"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/beckett/plugin.cfg")
 
 [rendering]
 
-textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_2d=2
-anti_aliasing/quality/msaa_2d.mobile=0
 environment/defaults/default_clear_color=Color(0.03, 0.035, 0.05, 1)
+anti_aliasing/quality/msaa_2d.mobile=0
