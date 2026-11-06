@@ -74,7 +74,12 @@ run smoke_stages.gd -- --stage=5
 # 동작 궤적: 시드·입력을 고정해 4200 프레임 상태를 기록하고 tests/golden/trace.txt 와 비교한다.
 # 수치·규칙을 의도적으로 바꿨다면 나머지 검사를 모두 통과한 뒤 --update-trace 로 갱신한다.
 tmp="$(mktemp -d)" || exit 1
-trap 'rm -rf -- "$tmp"' EXIT
+golden_stage=
+cleanup() {
+	if [[ -n "$golden_stage" ]]; then rm -f -- "$golden_stage"; fi
+	rm -rf -- "$tmp"
+}
+trap cleanup EXIT
 trace_dir="$(cd "$tmp" && (pwd -W 2>/dev/null || pwd))" || exit 1
 trace_status=0
 trace_out="$(timeout 300 "$G" --headless --path "$ROOT" -s "$ROOT/tests/trace.gd" -- --out="$trace_dir/trace.txt" 2>&1)" || trace_status=$?
@@ -89,7 +94,10 @@ if [[ "${1:-}" == --update-trace ]]; then
 		echo '[trace] 검사 실패로 기준 갱신 중단'
 		exit 1
 	fi
-	cp "$trace" "$golden" || exit 1
+	# 기존 골든을 비우기 전에 같은 디렉터리의 임시 파일에 복사를 끝낸다.
+	golden_stage="$(mktemp "$golden.tmp.XXXXXX")" || exit 1
+	cp -- "$trace" "$golden_stage" && mv -f -- "$golden_stage" "$golden" || exit 1
+	golden_stage=
 	echo "[trace] 기준 갱신"
 elif cmp -s "$trace" "$golden"; then
 	echo "[trace] 같음 (동작 변화 없음)"

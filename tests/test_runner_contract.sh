@@ -28,7 +28,7 @@ case "$script" in
 		if command -v cygpath >/dev/null; then output="$(cygpath -u "$output")"; fi
 		case "$SCENARIO" in
 			trace_empty) : > "$output" ;;
-			trace_diff|update|case_nonzero_with_success) printf 'new trace\n' > "$output" ;;
+			trace_diff|update|update_copy_partial|case_nonzero_with_success) printf 'new trace\n' > "$output" ;;
 			*) printf 'golden trace\n' > "$output" ;;
 		esac ;;
 	test_desktop_scope.gd)
@@ -52,7 +52,17 @@ if [[ "$SCENARIO" == case_timeout && "$*" == *test_desktop_scope.gd* ]]; then
 fi
 exec "$REAL_TIMEOUT" "$@"
 EOF
-chmod +x "$tmp/bin/godot-stub" "$tmp/bin/timeout"
+export REAL_CP="$(command -v cp)"
+cat >"$tmp/bin/cp" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$SCENARIO" == update_copy_partial ]]; then
+	if [[ "$1" == -- ]]; then shift; fi
+	head -c 3 "$1" > "$2"
+	exit 1
+fi
+exec "$REAL_CP" "$@"
+EOF
+chmod +x "$tmp/bin/godot-stub" "$tmp/bin/timeout" "$tmp/bin/cp"
 
 golden="$tmp/tests/golden/trace.txt"
 fails=0
@@ -70,6 +80,7 @@ run_case() {
 	fi
 }
 
+run_case update_copy_partial 1 'golden trace' --update-trace
 run_case ok 0 'golden trace'
 for scenario in preflight_nonzero case_nonzero_with_success case_timeout case_missing_summary case_failure_summary trace_nonzero trace_missing trace_empty trace_diff; do
 	run_case "$scenario" 1 'golden trace'
