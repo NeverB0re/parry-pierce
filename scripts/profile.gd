@@ -43,9 +43,9 @@ func load_from_disk() -> void:
 		equipped.append(cores[cores.size() - 1])
 
 
-func save() -> void:
+func save() -> Error:
 	if not persist:
-		return
+		return OK
 	var cf := ConfigFile.new()
 	cf.set_value("run", "stage", stage)
 	cf.set_value("run", "cleared", Array(cleared))
@@ -53,7 +53,10 @@ func save() -> void:
 	cf.set_value("run", "best", best)
 	cf.set_value("upgrade", "cores", Array(cores))
 	cf.set_value("upgrade", "equip", Array(equipped))
-	cf.save(path)
+	var result := cf.save(path)
+	if result != OK:
+		push_warning("Profile save failed (%s): %s" % [path, error_string(result)])
+	return result
 
 
 func reset() -> void:

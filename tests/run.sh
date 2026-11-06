@@ -45,6 +45,7 @@ fi
 
 run test_desktop_scope.gd
 run test_rules.gd
+run test_profile_save.gd
 run test_player_art.gd
 run test_combat_art.gd
 run test_observer_motion.gd
