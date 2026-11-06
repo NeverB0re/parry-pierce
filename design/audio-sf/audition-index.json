@@ -1,0 +1,312 @@
+{
+  "parry-ab.wav": [
+    {
+      "id": "initial-normal",
+      "time_s": 0.0
+    },
+    {
+      "id": "current-normal",
+      "time_s": 1.05
+    },
+    {
+      "id": "parry-shield",
+      "time_s": 2.1
+    },
+    {
+      "id": "parry-field",
+      "time_s": 3.15
+    },
+    {
+      "id": "initial-perfect",
+      "time_s": 4.2
+    },
+    {
+      "id": "current-perfect",
+      "time_s": 5.25
+    },
+    {
+      "id": "perfect-parry-shield",
+      "time_s": 6.3
+    },
+    {
+      "id": "perfect-parry-field",
+      "time_s": 7.35
+    }
+  ],
+  "player-cues.wav": [
+    {
+      "id": "dash-parry-air",
+      "time_s": 0.0
+    },
+    {
+      "id": "absorb",
+      "time_s": 1.55
+    },
+    {
+      "id": "reflect",
+      "time_s": 3.1
+    },
+    {
+      "id": "dash",
+      "time_s": 4.65
+    },
+    {
+      "id": "evade",
+      "time_s": 6.2
+    },
+    {
+      "id": "full-sync",
+      "time_s": 7.75
+    },
+    {
+      "id": "charge-ready",
+      "time_s": 9.3
+    },
+    {
+      "id": "charge-launch",
+      "time_s": 10.85
+    },
+    {
+      "id": "drive-launch",
+      "time_s": 12.4
+    },
+    {
+      "id": "hit-light",
+      "time_s": 13.95
+    },
+    {
+      "id": "hit-charge",
+      "time_s": 15.5
+    },
+    {
+      "id": "hit-drive",
+      "time_s": 17.05
+    },
+    {
+      "id": "hit-perfect-drive",
+      "time_s": 18.6
+    },
+    {
+      "id": "intercept",
+      "time_s": 20.15
+    },
+    {
+      "id": "blocked",
+      "time_s": 21.7
+    },
+    {
+      "id": "graze",
+      "time_s": 23.25
+    },
+    {
+      "id": "hurt",
+      "time_s": 24.8
+    },
+    {
+      "id": "recover",
+      "time_s": 26.35
+    }
+  ],
+  "boss-cues.wav": [
+    {
+      "id": "bolt",
+      "time_s": 0.0
+    },
+    {
+      "id": "sniper-lock",
+      "time_s": 1.55
+    },
+    {
+      "id": "sniper-fire",
+      "time_s": 3.1
+    },
+    {
+      "id": "melee-warn",
+      "time_s": 4.65
+    },
+    {
+      "id": "melee-swing",
+      "time_s": 6.2
+    },
+    {
+      "id": "stomp",
+      "time_s": 7.75
+    },
+    {
+      "id": "cannon-fire",
+      "time_s": 9.3
+    },
+    {
+      "id": "carrier-fire",
+      "time_s": 10.85
+    },
+    {
+      "id": "beam-fire",
+      "time_s": 12.4
+    },
+    {
+      "id": "barrier-ring",
+      "time_s": 13.95
+    },
+    {
+      "id": "part-crack",
+      "time_s": 15.5
+    },
+    {
+      "id": "part-break",
+      "time_s": 17.05
+    },
+    {
+      "id": "core-opening",
+      "time_s": 18.6
+    },
+    {
+      "id": "core-exposed",
+      "time_s": 20.15
+    },
+    {
+      "id": "lava",
+      "time_s": 21.7
+    },
+    {
+      "id": "landing",
+      "time_s": 23.25
+    },
+    {
+      "id": "victory",
+      "time_s": 24.8
+    },
+    {
+      "id": "defeat",
+      "time_s": 26.35
+    },
+    {
+      "id": "ftl",
+      "time_s": 27.9
+    }
+  ],
+  "music-ab.wav": [
+    {
+      "id": "observer-current",
+      "time_s": 0.0
+    },
+    {
+      "id": "observer-tension",
+      "time_s": 4.8
+    },
+    {
+      "id": "fortress-current",
+      "time_s": 9.6
+    },
+    {
+      "id": "fortress-tension",
+      "time_s": 14.4
+    },
+    {
+      "id": "kraken-current",
+      "time_s": 19.2
+    },
+    {
+      "id": "kraken-tension",
+      "time_s": 24.0
+    },
+    {
+      "id": "satellite-current",
+      "time_s": 28.8
+    },
+    {
+      "id": "satellite-tension",
+      "time_s": 33.6
+    },
+    {
+      "id": "carrier-current",
+      "time_s": 38.4
+    },
+    {
+      "id": "carrier-tension",
+      "time_s": 43.2
+    },
+    {
+      "id": "reactor-current",
+      "time_s": 48.0
+    },
+    {
+      "id": "reactor-tension",
+      "time_s": 52.8
+    }
+  ],
+  "observer-combat-demo.wav": [
+    {
+      "time_s": 1.1,
+      "id": "sniper-lock"
+    },
+    {
+      "time_s": 1.26,
+      "id": "sniper-fire"
+    },
+    {
+      "time_s": 1.48,
+      "id": "parry-shield"
+    },
+    {
+      "time_s": 1.86,
+      "id": "drive-launch"
+    },
+    {
+      "time_s": 2.14,
+      "id": "hit-drive"
+    },
+    {
+      "time_s": 3.11,
+      "id": "bolt"
+    },
+    {
+      "time_s": 3.24,
+      "id": "dash"
+    },
+    {
+      "time_s": 3.33,
+      "id": "evade"
+    },
+    {
+      "time_s": 4.15,
+      "id": "melee-warn"
+    },
+    {
+      "time_s": 4.74,
+      "id": "charge-ready"
+    },
+    {
+      "time_s": 4.97,
+      "id": "charge-launch"
+    },
+    {
+      "time_s": 5.16,
+      "id": "intercept"
+    },
+    {
+      "time_s": 6.16,
+      "id": "sniper-lock"
+    },
+    {
+      "time_s": 6.32,
+      "id": "sniper-fire"
+    },
+    {
+      "time_s": 6.54,
+      "id": "perfect-parry-shield"
+    },
+    {
+      "time_s": 6.92,
+      "id": "drive-launch"
+    },
+    {
+      "time_s": 7.17,
+      "id": "hit-perfect-drive"
+    },
+    {
+      "time_s": 7.26,
+      "id": "part-break"
+    }
+  ]
+}
