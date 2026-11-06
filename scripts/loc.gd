@@ -57,6 +57,7 @@ const EN := {
 	"장갑": "ARMOR",
 	"주포": "MAIN GUN",
 	"코어 노출": "CORE EXPOSED",
+	"개방 중": "OPENING",
 	"실드 셀": "SHIELD CELLS",
 	"화면의 큰 버튼 탭": "Tap the big button",
 	"좌클릭": "Left-click",

@@ -1,7 +1,7 @@
 extends "res://tests/capture/observer_audit.gd"
 func _initialize() -> void:
 	super._initialize()
-	cases=["idle","weak","strong","rise","late","aim","exposed","offscreen","fortress","death","carrier","reactor","kraken","satellite","sleep","win"]
+	cases=["idle","weak","strong","rise","late","aim","exposed","offscreen","fortress","fortress-opening","fortress-exposed","death","carrier","reactor","kraken","satellite","sleep","win"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--states="): cases=Array(arg.trim_prefix("--states=").split(","))
 	if OS.get_cmdline_user_args().has("--en"): Loc.set_lang("en")
@@ -25,13 +25,23 @@ func _setup(which: String) -> void:
 		bar.step(0,main.boss.get_instance_id(),main.boss.gauge_values())
 		bar.step(0.7,main.boss.get_instance_id(),main.boss.gauge_values())
 	if which=="offscreen": main.cam.position=Vector2(0,-1100)
-	if which in ["fortress","carrier","reactor","kraken","satellite"]:
-		main.start_stage({"fortress":1,"kraken":2,"satellite":3,"carrier":4,"reactor":5}[which])
+	var stage_case := "fortress" if which.begins_with("fortress-") else which
+	if stage_case in ["fortress","carrier","reactor","kraken","satellite"]:
+		main.start_stage({"fortress":1,"kraken":2,"satellite":3,"carrier":4,"reactor":5}[stage_case])
 		main.world.close()
 		main.hud.clear_banner()
 		main.cam.zoom=Vector2.ONE*0.54
 		main.cam.position=Vector2(0,-1850)
 		if which=="fortress": main.boss.part_hp[main.boss.BIG]=125
+		if which in ["fortress-opening","fortress-exposed"]:
+			var boss=main.boss
+			bar.step(0,boss.get_instance_id(),boss.gauge_values())
+			boss.gun_exposed=true
+			boss.damage_part(boss.BIG,boss.BIG_HP*10)
+			bar.step(0,boss.get_instance_id(),boss.gauge_values())
+			var elapsed: float=boss.open_time+0.01 if which=="fortress-exposed" else 0.15
+			boss.step(elapsed,main.player.position)
+			bar.step(elapsed,boss.get_instance_id(),boss.gauge_values())
 	if which=="sleep": main.boss.awake=false
 	if which=="win":
 		main.state=main.State.WON

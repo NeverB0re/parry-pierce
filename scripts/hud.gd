@@ -7,7 +7,8 @@ const Player := preload("res://scripts/player.gd")
 const Sprites := preload("res://scripts/sprites.gd")
 const UiStyle := preload("res://scripts/ui_style.gd")
 
-var boss_bar := preload("res://scripts/boss_hp_bar.gd").new()
+const BossHpBar := preload("res://scripts/boss_hp_bar.gd")
+var boss_bar := BossHpBar.new()
 
 var main: Node
 var font: Font
@@ -184,9 +185,13 @@ func _draw_boss_bar(s: Vector2) -> void:
 	if boss_bar.owner_id!=boss.get_instance_id() or boss_bar.seen!=values.x:
 		boss_bar.step(0,boss.get_instance_id(),values)
 	var title:=Loc.t(main.Stages.LIST[main.stage_idx]["name"])
-	var amount:=str(ceili(values.x/values.y*100))+"%"
-	if values.x<=0: amount=Loc.t("코어 노출")
-	boss_bar.draw(self,s,font,title,amount)
+	var state := BossHpBar.display_state(values.x,boss.core_sealed())
+	var amount: String
+	match state:
+		BossHpBar.DisplayState.OPENING: amount=Loc.t("개방 중")
+		BossHpBar.DisplayState.EXPOSED: amount=Loc.t("코어 노출")
+		_: amount=str(ceili(values.x/values.y*100))+"%"
+	boss_bar.draw(self,s,font,title,amount,state)
 
 
 ## 다음 표적(부위 또는 심장)이 화면 밖이면 가장자리에 방향 표시
