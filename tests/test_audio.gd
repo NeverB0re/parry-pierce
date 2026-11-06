@@ -83,7 +83,13 @@ func _run() -> void:
 	_check(combat.volume_db < -6.0, "parry briefly opens space in the music mix")
 	await _wait(0.075)
 	main._parry_feedback(Vector2.ZERO, true, {"pos": Vector2.ZERO})
+	_check(_voices(sfx.streams["parry_weight"]) == 1 and _voices(sfx.streams["perfect"]) == 0,
+		"perfect parry adds a bass hit instead of a melody")
 	await _wait(0.16)
+	var last_duck: int = sfx.music_duck_until_ms
+	main._absorb_feedback(Vector2.ZERO)
+	_check(_voices(sfx.streams["parry_minor"]) == 1 and sfx.music_duck_until_ms == last_duck,
+		"small shot absorption plays its own cue without ducking the music")
 	sfx.play("dash_big", 4.0, 0.0, "drive_launch")
 	await _wait(0.22)
 	main._perfect_impact(Vector2.ZERO, Vector2.RIGHT)
@@ -119,7 +125,9 @@ func _run() -> void:
 
 	if recorder != null:
 		recorder.set_recording_active(false)
-		_check(recorder.get_recording().save_to_wav("res://.godot/audio_mix_v0165.wav") == OK, "Windows mix saved")
+		var version := str(ProjectSettings.get_setting("application/config/version")).replace(".", "")
+		var path := "res://.godot/audio_mix_v%s.wav" % version
+		_check(recorder.get_recording().save_to_wav(path) == OK, "Windows mix saved")
 	print("AUDIO ", checks, " CHECKS / FAILS ", fails)
 	quit(1 if fails else 0)
 

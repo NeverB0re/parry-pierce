@@ -953,7 +953,7 @@ func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 		fx.ring(contact, Color(1, 0.95, 0.8), 300.0, 0.5, 10.0)
 		fx.ring(contact, Color(1, 0.6, 0.3), 190.0, 0.4, 7.0)
 		fx.ring(contact, Color(0.7, 0.9, 1.0), 110.0, 0.3, 5.0)
-		sfx.play("perfect", 4.0)
+		sfx.play("perfect", 4.0, 0.04, "parry_weight")
 		sfx.play("parry", 0.0)
 	else:
 		hitstop = 0.12
@@ -1007,7 +1007,7 @@ func _parried_bullet(hb: Dictionary) -> void:
 ## 잔탄 흡수: 아주 작은 연출 (탄막 속에서 연달아 일어난다)
 func _absorb_feedback(at: Vector2) -> void:
 	tele.add("parry_absorb")
-	sfx.play("parry", -12.0)
+	sfx.play("parry", -12.0, 0.06, "parry_minor")
 	fx.burst(at, 5, Color(1.0, 0.7, 0.3), 260.0, 0.18, 2.0)
 
 
@@ -1018,7 +1018,7 @@ func _reflect() -> void:
 	var n: int = boss.shots.reflect_near(player.position, Player.REFLECT_RADIUS, boss.target_pos(player.position))
 	if n > 0:
 		tele.add("reflect", n)
-		sfx.play("parry", -6.0)
+		sfx.play("parry", -6.0, 0.06, "parry_minor")
 		fx.ring(player.position, Color(0.75, 1.0, 1.0), 110.0, 0.2, 4.0)
 
 
