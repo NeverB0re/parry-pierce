@@ -1,0 +1,102 @@
+{
+  "pairs": [
+    {
+      "id": "dash",
+      "stage": "observer",
+      "current_s": 0.0,
+      "candidate_s": 2.65,
+      "contact_after_s": 0.88,
+      "same_pair_gain_db": 0.0,
+      "contact_rms_80ms_dbfs": -23.76
+    },
+    {
+      "id": "evade",
+      "stage": "observer",
+      "current_s": 5.3,
+      "candidate_s": 7.95,
+      "contact_after_s": 0.88,
+      "same_pair_gain_db": 0.0,
+      "contact_rms_80ms_dbfs": -21.46
+    },
+    {
+      "id": "hit-light",
+      "stage": "fortress",
+      "current_s": 10.6,
+      "candidate_s": 13.25,
+      "contact_after_s": 0.88,
+      "same_pair_gain_db": 0.0,
+      "contact_rms_80ms_dbfs": -14.67
+    },
+    {
+      "id": "hit-charge",
+      "stage": "fortress",
+      "current_s": 15.9,
+      "candidate_s": 18.55,
+      "contact_after_s": 0.88,
+      "same_pair_gain_db": -0.4,
+      "contact_rms_80ms_dbfs": -9.84
+    },
+    {
+      "id": "hit-drive",
+      "stage": "fortress",
+      "current_s": 21.2,
+      "candidate_s": 23.85,
+      "contact_after_s": 0.88,
+      "same_pair_gain_db": -1.72,
+      "contact_rms_80ms_dbfs": -9.0
+    },
+    {
+      "id": "hit-perfect-drive",
+      "stage": "fortress",
+      "current_s": 26.5,
+      "candidate_s": 29.15,
+      "contact_after_s": 0.88,
+      "same_pair_gain_db": -7.64,
+      "contact_rms_80ms_dbfs": -11.95
+    },
+    {
+      "id": "intercept",
+      "stage": "kraken",
+      "current_s": 31.8,
+      "candidate_s": 34.45,
+      "contact_after_s": 0.88,
+      "same_pair_gain_db": -4.82,
+      "contact_rms_80ms_dbfs": -10.29
+    }
+  ],
+  "metrics": {
+    "duration": 37.1,
+    "peak_dbfs": -1.5,
+    "true_peak_dbtp": -1.5,
+    "rms_dbfs": -22.6,
+    "lufs": -19.5,
+    "short_term_max_lufs": -16.3,
+    "lra_lu": 5.4,
+    "clipped_samples": 0,
+    "dc": 0.00035,
+    "noise_floor_dbfs": -200.0,
+    "dynamic_range_db": 193.5,
+    "digital_silence_frac": 0.1323,
+    "side_to_mid_db": -36.5,
+    "correlation": 1.0,
+    "attack_at": 0.024,
+    "peak_at": 22.101,
+    "attack_ms": 27.0,
+    "decay_ms": 1128.0,
+    "centroid_hz": 521,
+    "rolloff95_hz": 1894,
+    "bands_db": {
+      "sub": -15.0,
+      "low": -2.2,
+      "lowmid": -6.4,
+      "mid": -9.3,
+      "presence": -20.9,
+      "air": -21.9,
+      "top": -38.9
+    },
+    "bandwidth_hz": 20480,
+    "flatness": 0.0061,
+    "brightness_hz": 2358,
+    "tonal_peak_ratio_db": 48.7
+  }
+}
