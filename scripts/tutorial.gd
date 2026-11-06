@@ -56,7 +56,7 @@ func _pages() -> Dictionary:
 		"parry": {
 			"title": Loc.t("패리"),
 			"lines": [
-				Loc.t("노란 조준선이 번쩍이면 %s(으)로 저격탄을 받아내세요. 다른 금색 탄은 닿기 직전에 누릅니다.") % par,
+				Loc.t("노란 선이 밝게 변하면 곧 쏩니다. %s(을)를 눌러 유지하면 저격탄을 막을 수 있습니다.") % par,
 				Loc.t("막으면 시간이 느려집니다. 방향을 정하고 버튼을 떼면 리버스 드라이브 — 받아낸 힘으로 돌진하는 강력한 일격입니다."),
 			],
 		},
@@ -525,11 +525,15 @@ class Stage extends Control:
 		var tgt := Vector2(540, 90)
 		var muzzle := Vector2(650, 119)
 		var aim_point := sp + Vector2(18, -4)
-		var locked := tt >= 1.45
-		var flashing := tt >= 1.65 and tt < 1.75
-		var bolt_k := clampf((tt - 1.75) / 0.15, 0.0, 1.0)
-		var parried := tt >= 1.9
-		var holding := tt >= 1.78 and tt < 4.0
+		var lock_at := 1.40
+		var flash_at := 1.68
+		var fire_at := 1.84
+		var hit_at := 2.06
+		var locked := tt >= lock_at
+		var flashing := tt >= flash_at and tt < fire_at
+		var bolt_k := clampf((tt - fire_at) / (hit_at - fire_at), 0.0, 1.0)
+		var parried := tt >= hit_at
+		var holding := tt >= flash_at and tt < 4.0
 		var ship_pos := sp
 		var heading := -PI * 0.5
 		var dashing := tt >= 4.0 and tt < 4.25
@@ -549,17 +553,21 @@ class Stage extends Control:
 		_ship(ship_pos, heading, 1.0, "r" if dashing else "b")
 		if tt < 4.0:
 			_flame(ship_pos, heading, 14.0)
-		if tt < 1.75:
-			var end := aim_point if locked else aim_point + Vector2(0, 38.0 * (1.0 - _smooth(0.1, 1.45, tt)))
+		if tt < fire_at:
+			var end := aim_point if locked else aim_point + Vector2(0, 38.0 * (1.0 - _smooth(0.1, lock_at, tt)))
 			draw_line(muzzle, end, Color(GOLD, 1.0 if flashing else (0.7 if locked else 0.35)), 6.0 if flashing else 2.0)
 			draw_circle(muzzle, 12.0 if flashing else 6.0, GOLD)
+			if flashing:
+				var white_gold := Color(1.0, 0.98, 0.82)
+				draw_line(muzzle, end, white_gold, 3.0)
+				draw_circle(muzzle, 7.0, white_gold)
 		elif not parried:
 			_bolt(muzzle.lerp(aim_point, bolt_k), muzzle.direction_to(aim_point))
 		if holding:
 			var pr := 40.0 + (4.0 if int(t * 10.0) % 2 == 0 else 0.0)
 			_ring(sp, pr, Color(1.0, 0.95, 0.75, 0.9), 2.5)
-		if parried and tt < 2.3:
-			var k := (tt - 1.9) / 0.4
+		if parried and tt < hit_at + 0.4:
+			var k := (tt - hit_at) / 0.4
 			_spark(sp + Vector2(20, -4), k, Color(1, 1, 1), 12, 56.0)
 			_txt(Loc.t("막았다!"), Vector2(sp.x - 24.0, sp.y - 62.0), 18, GOLD)
 		if parried and tt >= 2.3 and tt < 4.0:

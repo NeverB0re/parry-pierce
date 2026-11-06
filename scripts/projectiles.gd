@@ -23,8 +23,10 @@ const SHELL_HOME := 9.0               # 대구경 포탄: 이 시간 동안 플�
 const SHELL_TURN := 1.1
 const STRAY := -1                     # 묶음 번호 대신: 견제 사격 같은 외톨이 탄 — 근접공격 시작을 막지 않는다 (shots_clear 가 건너뛴다)
 const SNIPE := -2                    # 저격 전용 이동과 연속 충돌 판정
-const SNIPE_STEER_TIME := 0.18
+const SNIPE_STEER_TIME := 0.42
+const SNIPE_WAKE_LENGTH := 148.0
 const SNIPE_CONE := 0.45
+const SNIPE_TRACK_WIDTH := 245.0      # 옆 돌진으로 궤도에서 멀어지면 다시 따라붙지 않는다
 const ORBIT_SPIN := 1.3               # 호위탄이 포탄 둘레를 도는 속도 (rad/s)
 const REFLECT_SPEED := 1500.0         # 반사된 탄 속도
 const REFLECT_DMG := [1.0, 1.0, 0.5, 3.0, 3.0]   # 반사된 탄의 피해: 주탄 1 · 용융물 1 · 잔탄 0.5 · 유도탄 3 · 대구경 3 (main.gd 가 소수점을 모은다)
@@ -134,8 +136,9 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 		var a := age[i] + dt
 		var sniping := grp[i] == SNIPE
 		if sniping and a < SNIPE_STEER_TIME:
-			var da := angle_difference(v.angle(), (player - pos[i]).angle())
-			if absf(da) < SNIPE_CONE:
+			var to_player := player - pos[i]
+			var da := angle_difference(v.angle(), to_player.angle())
+			if absf(da) < SNIPE_CONE and absf(to_player.cross(v.normalized())) < SNIPE_TRACK_WIDTH:
 				v = v.rotated(clampf(da, -steer[i] * dt, steer[i] * dt))
 		elif not sniping and kind[i] == Kind.HOMING and a < HOMING_TIME:
 			var want := (boss_target if mine[i] == 1 else player) - pos[i]
@@ -333,7 +336,7 @@ func _draw_tails(ci: CanvasItem) -> void:
 			path.clear()
 			path.append(pos[i])
 			if grp[i] == SNIPE:
-				path.append(pos[i] - d * WAKE_LENGTH)
+				path.append(pos[i] - d * SNIPE_WAKE_LENGTH)
 			else:
 				for p in wake[i]:
 					if path[-1].distance_squared_to(p) > 0.25: path.append(p)

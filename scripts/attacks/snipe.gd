@@ -1,18 +1,20 @@
 extends "res://scripts/attacks/attack.gd"
 ## 어깨포 저격. 고정된 선은 회피, 직전 섬광은 패리 타이밍을 알린다.
 const Projectiles := preload("res://scripts/projectiles.gd")
-const WIND := 0.9
-const LOCK := 0.32
-const FLASH := 0.085
-const ARRIVAL := 0.10
+const WIND := 1.4
+const LOCK := 0.44
+const FLASH := 0.16
+const ARRIVAL := 0.22
 const PARRY_MARGIN := 66.0           # 기본 패리 반경 42 + 유도탄 반경 24
 const MIN_RANGE := 360.0
-const MIN_SPEED := 2900.0
-const MAX_SPEED := 16000.0
-const TURN := 2.1
-const LEAD_TIME := 0.22
-const MAX_LEAD := 92.0
+const MIN_SPEED := 1500.0
+const MAX_SPEED := 7000.0
+const TURN := 3.4
+const LEAD_TIME := 0.29
+const MAX_LEAD := 115.0
 const AFTER := 0.25
+const FLASH_RIM := Color(1.0, 0.70, 0.20)
+const FLASH_CORE := Color(1.0, 0.98, 0.82)
 
 var origin := Vector2.ZERO
 var direction := Vector2.DOWN
@@ -67,11 +69,14 @@ func draw() -> void:
 	var flashing := t >= WIND - FLASH and not fired
 	if not fired:
 		var end := origin + direction * 3800.0
-		var alpha := 0.88 if flashing else (0.65 if locked else 0.35)
-		canvas.draw_line(origin, end, Color(0.09, 0.07, 0.10, 0.85), 16.0 if flashing else 9.0)
-		canvas.draw_line(origin, end, Color(Projectiles.C_BOLT, alpha), 10.0 if flashing else 4.0)
+		var alpha := 0.65 if locked else 0.35
+		canvas.draw_line(origin, end, Color(0.09, 0.07, 0.10, 0.9), 21.0 if flashing else 9.0)
 		if flashing:
-			canvas.draw_line(origin, end, Color(1.0, 0.98, 0.8), 3.0)
+			canvas.draw_line(origin, end, FLASH_RIM, 14.0)
+			canvas.draw_line(origin, end, FLASH_CORE, 7.0)
+		else:
+			canvas.draw_line(origin, end, Color(Projectiles.C_BOLT, alpha), 4.0)
 	if flashing or (fired and t < WIND + 0.07):
-		canvas.draw_circle(origin, 36.0, Color(1.0, 0.79, 0.32, 0.85))
-		canvas.draw_circle(origin, 16.0, Color(1.0, 0.99, 0.85))
+		canvas.draw_circle(origin, 48.0, Color(FLASH_RIM, 0.45))
+		canvas.draw_circle(origin, 31.0, FLASH_RIM)
+		canvas.draw_circle(origin, 20.0, FLASH_CORE)

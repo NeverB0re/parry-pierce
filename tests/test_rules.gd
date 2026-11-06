@@ -2622,7 +2622,7 @@ func _zone_test() -> void:
 		attack.t = attack.WIND
 		attack.step(DT, target)
 		var arrival := -1
-		for frame in range(1, 16):
+		for frame in range(1, 28):
 			o.shots.step(DT, target, o.HEART_POS)
 			for hb in o.hitboxes(target):
 				if hb["id"] == "bolt" and o.overlaps(hb, target, 42.0):
@@ -2634,7 +2634,7 @@ func _zone_test() -> void:
 		o.atk = null
 		o.shots.clear()
 	_check("observer: near and far sniper shots reach parry range within two frames (%s)" % str(arrivals),
-		arrivals[0] > 0 and arrivals[1] > 0 and absi(arrivals[0] - arrivals[1]) <= 2)
+		arrivals[0] >= 12 and arrivals[1] >= 12 and absi(arrivals[0] - arrivals[1]) <= 2)
 	# 한 틱에 기체를 통째로 건너는 속도에서도 지나간 구간이 판정에 들어온다.
 	o.shots.spawn(pp + Vector2(-130, 0), Vector2(15600, 0), 1.0, 0.0, 0.0,
 		o.shots.Kind.HOMING, o.shots.SNIPE)
@@ -2651,10 +2651,12 @@ func _zone_test() -> void:
 		o.start_attack(attack)
 		attack.start(target)
 		var hit := false
-		for frame in range(1, 80):
-			var speed: float = 300.0 if not attack.locked else dodge_speed
-			target.x += speed * DT
+		var lateral := -signf(target.x)
+		for frame in range(1, 125):
 			attack.t = frame * DT
+			var dodge_now: bool = attack.t >= attack.WIND - 0.20 and attack.t < attack.WIND + 0.08
+			var speed: float = dodge_speed if dodge_now else 300.0
+			target.x += lateral * speed * DT
 			attack.step(DT, target)
 			o.shots.step(DT, target, o.HEART_POS)
 			for hb in o.hitboxes(target):
