@@ -1,0 +1,222 @@
+[
+  {
+    "event": "parry",
+    "dispatch_ms": 133.5,
+    "dispatch_frame": 36,
+    "first_render_frame": 36,
+    "draw_minus_dispatch_ms": 2.69,
+    "onset_minus_draw_buffer_ms": 0.5,
+    "voices": [
+      {
+        "cue": "parry",
+        "db": 0.0,
+        "pitch": 1.00347602367401
+      }
+    ]
+  },
+  {
+    "event": "perfect_parry",
+    "dispatch_ms": 1113.03,
+    "dispatch_frame": 94,
+    "first_render_frame": 94,
+    "draw_minus_dispatch_ms": 3.02,
+    "onset_minus_draw_buffer_ms": 0.5,
+    "voices": [
+      {
+        "cue": "parry_weight",
+        "db": -7.5,
+        "pitch": 0.961372256278992
+      },
+      {
+        "cue": "parry",
+        "db": -1.0,
+        "pitch": 0.970106720924377
+      }
+    ]
+  },
+  {
+    "event": "dash_parry",
+    "dispatch_ms": 2112.79,
+    "dispatch_frame": 154,
+    "first_render_frame": 154,
+    "draw_minus_dispatch_ms": 2.89,
+    "onset_minus_draw_buffer_ms": 0.48,
+    "voices": [
+      {
+        "cue": "parry",
+        "db": 0.0,
+        "pitch": 0.972624063491821
+      },
+      {
+        "cue": "parry",
+        "db": 0.0,
+        "pitch": 1.0283670425415
+      },
+      {
+        "cue": "dash",
+        "db": -10.0,
+        "pitch": 1.0
+      }
+    ]
+  },
+  {
+    "event": "evade",
+    "dispatch_ms": 3113.0,
+    "dispatch_frame": 214,
+    "first_render_frame": 214,
+    "draw_minus_dispatch_ms": 2.85,
+    "onset_minus_draw_buffer_ms": 0.88,
+    "voices": [
+      {
+        "cue": "dash",
+        "db": -14.0,
+        "pitch": 1.0508109331131
+      },
+      {
+        "cue": "sync",
+        "db": -15.0,
+        "pitch": 0.97131472826004
+      }
+    ]
+  },
+  {
+    "event": "charge_hit",
+    "dispatch_ms": 4113.01,
+    "dispatch_frame": 274,
+    "first_render_frame": 274,
+    "draw_minus_dispatch_ms": 2.99,
+    "onset_minus_draw_buffer_ms": 0.52,
+    "voices": [
+      {
+        "cue": "hit_charge",
+        "db": -1.5,
+        "pitch": 1.02163529396057
+      }
+    ]
+  },
+  {
+    "event": "drive_hit",
+    "dispatch_ms": 5112.73,
+    "dispatch_frame": 334,
+    "first_render_frame": 334,
+    "draw_minus_dispatch_ms": 1.82,
+    "onset_minus_draw_buffer_ms": 0.5,
+    "voices": [
+      {
+        "cue": "hit_drive",
+        "db": -0.5,
+        "pitch": 1.03175413608551
+      }
+    ]
+  },
+  {
+    "event": "perfect_drive_hit",
+    "dispatch_ms": 6112.82,
+    "dispatch_frame": 394,
+    "first_render_frame": 394,
+    "draw_minus_dispatch_ms": 3.35,
+    "onset_minus_draw_buffer_ms": 0.5,
+    "voices": [
+      {
+        "cue": "hit_perfect",
+        "db": -1.5,
+        "pitch": 0.992904305458069
+      },
+      {
+        "cue": "perfect",
+        "db": -8.0,
+        "pitch": 0.957597315311432
+      },
+      {
+        "cue": "break",
+        "db": -4.5,
+        "pitch": 0.994443476200104
+      },
+      {
+        "cue": "perfect",
+        "db": -8.0,
+        "pitch": 0.940240442752838
+      }
+    ]
+  },
+  {
+    "event": "hurt",
+    "dispatch_ms": 7112.81,
+    "dispatch_frame": 454,
+    "first_render_frame": 454,
+    "draw_minus_dispatch_ms": 2.21,
+    "onset_minus_draw_buffer_ms": 0.92,
+    "voices": [
+      {
+        "cue": "hurt",
+        "db": -5.0,
+        "pitch": 1.01069951057434
+      }
+    ]
+  },
+  {
+    "event": "sniper_warn",
+    "dispatch_ms": 7971.1,
+    "dispatch_frame": 505,
+    "first_render_frame": 505,
+    "draw_minus_dispatch_ms": 1.65,
+    "onset_minus_draw_buffer_ms": 0.75,
+    "voices": [
+      {
+        "cue": "sniper_warn",
+        "db": -7.0,
+        "pitch": 1.0
+      }
+    ]
+  },
+  {
+    "event": "sniper_fire",
+    "dispatch_ms": 8137.7,
+    "dispatch_frame": 515,
+    "first_render_frame": 515,
+    "draw_minus_dispatch_ms": 2.56,
+    "onset_minus_draw_buffer_ms": -10.15,
+    "voices": [
+      {
+        "cue": "sniper_fire",
+        "db": -5.0,
+        "pitch": 1.04893851280212
+      }
+    ]
+  },
+  {
+    "event": "cannon_fire",
+    "dispatch_ms": 9163.99,
+    "dispatch_frame": 566,
+    "first_render_frame": 566,
+    "draw_minus_dispatch_ms": 3.55,
+    "onset_minus_draw_buffer_ms": 0.56,
+    "voices": [
+      {
+        "cue": "stomp",
+        "db": -22.5,
+        "pitch": 1.015833735466
+      },
+      {
+        "cue": "cannon_fire",
+        "db": -5.5,
+        "pitch": 1.00540196895599
+      }
+    ]
+  },
+  {
+    "event": "beam_fire",
+    "dispatch_ms": 9990.57,
+    "dispatch_frame": 610,
+    "first_render_frame": 610,
+    "draw_minus_dispatch_ms": 3.43,
+    "onset_minus_draw_buffer_ms": 3.12,
+    "voices": [
+      {
+        "cue": "beam",
+        "db": -3.0,
+        "pitch": 1.0
+      }
+    ]
+  }
+]

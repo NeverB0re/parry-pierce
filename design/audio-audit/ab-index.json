@@ -1,0 +1,202 @@
+{
+  "player-ab": [
+    {
+      "event": "parry",
+      "take": "current",
+      "start_s": 0.0,
+      "gain_db": -4.52,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "parry",
+      "take": "parry-A",
+      "start_s": 0.82,
+      "gain_db": -2.74,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "parry",
+      "take": "parry-B",
+      "start_s": 1.64,
+      "gain_db": -2.2,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "perfect_parry",
+      "take": "current",
+      "start_s": 2.73,
+      "gain_db": -5.37,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "perfect_parry",
+      "take": "perfect-parry-A",
+      "start_s": 3.55,
+      "gain_db": -4.48,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "perfect_parry",
+      "take": "perfect-parry-B",
+      "start_s": 4.37,
+      "gain_db": -4.47,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "dash",
+      "take": "current",
+      "start_s": 5.46,
+      "gain_db": 6.69,
+      "rms_80ms_dbfs": -17.07
+    },
+    {
+      "event": "dash",
+      "take": "dash-A",
+      "start_s": 6.28,
+      "gain_db": 0.1,
+      "rms_80ms_dbfs": -17.07
+    },
+    {
+      "event": "evade",
+      "take": "current",
+      "start_s": 7.37,
+      "gain_db": 3.9,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "evade",
+      "take": "evade-A",
+      "start_s": 8.19,
+      "gain_db": -0.67,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "charge_hit",
+      "take": "current",
+      "start_s": 9.28,
+      "gain_db": -5.86,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "charge_hit",
+      "take": "charge-hit-A",
+      "start_s": 10.1,
+      "gain_db": -5.82,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "drive_hit",
+      "take": "current",
+      "start_s": 11.19,
+      "gain_db": -7.99,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "drive_hit",
+      "take": "drive-hit-A",
+      "start_s": 12.01,
+      "gain_db": -7.61,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "perfect_drive_hit",
+      "take": "current",
+      "start_s": 13.1,
+      "gain_db": -9.31,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "perfect_drive_hit",
+      "take": "perfect-drive-hit-A",
+      "start_s": 13.92,
+      "gain_db": -8.39,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "hurt",
+      "take": "current",
+      "start_s": 15.01,
+      "gain_db": -1.48,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "hurt",
+      "take": "hurt-A",
+      "start_s": 15.83,
+      "gain_db": -6.15,
+      "rms_80ms_dbfs": -15.39
+    }
+  ],
+  "boss-ab": [
+    {
+      "event": "sniper_warn",
+      "take": "current",
+      "start_s": 0.0,
+      "gain_db": -1.34,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "sniper_warn",
+      "take": "sniper-warn-A",
+      "start_s": 0.82,
+      "gain_db": -0.13,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "sniper_fire",
+      "take": "current",
+      "start_s": 1.91,
+      "gain_db": -1.94,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "sniper_fire",
+      "take": "sniper-fire-A",
+      "start_s": 2.73,
+      "gain_db": -4.49,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "melee_warn",
+      "take": "current",
+      "start_s": 3.82,
+      "gain_db": -1.47,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "melee_warn",
+      "take": "melee-warn-A",
+      "start_s": 4.64,
+      "gain_db": -1.94,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "cannon_fire",
+      "take": "current",
+      "start_s": 5.73,
+      "gain_db": -4.02,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "cannon_fire",
+      "take": "cannon-fire-A",
+      "start_s": 6.55,
+      "gain_db": -7.3,
+      "rms_80ms_dbfs": -15.39
+    },
+    {
+      "event": "beam_fire",
+      "take": "current",
+      "start_s": 7.64,
+      "gain_db": 1.42,
+      "rms_80ms_dbfs": -18.78
+    },
+    {
+      "event": "beam_fire",
+      "take": "beam-fire-A",
+      "start_s": 8.46,
+      "gain_db": -7.94,
+      "rms_80ms_dbfs": -18.78
+    }
+  ]
+}
