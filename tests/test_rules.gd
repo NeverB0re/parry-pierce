@@ -2678,6 +2678,45 @@ func _zone_test() -> void:
 				break
 		results.append(hit)
 	_check("observer: ordinary lateral flight is threatened but a lateral dash escapes (%s)" % str(results), results == [true, false])
+	# 발사 전후 기체를 실제 무입력 물리로 움직인다. 포구와 비슷한 높이부터
+	# 먼 아래쪽까지, 막 낙하하기 시작할 때와 자연 낙하 상한 모두 확인한다.
+	o.reset()
+	var misses: Array[Vector2] = []
+	var cases := 0
+	var ship = main.player
+	var saved_stick = main.touch_ui
+	main.touch_ui = FakeStick.new()
+	main.plat_on = false
+	for x in [-1000.0, -390.0, 0.0, 390.0, 1000.0]:
+		for y in [-2780.0, -2550.0, -2050.0, -1200.0, -460.0]:
+			for speed in [0.0, ship.BASE_FALL]:
+				o.shots.clear()
+				var start := Vector2(x, y)
+				ship.reset(start, false)
+				ship.vel = Vector2.DOWN * speed
+				var cannon: int = o._sniper_cannon(start)
+				if cannon < 0:
+					continue
+				cases += 1
+				var attack = o.Snipe.new(cannon)
+				o.start_attack(attack)
+				attack.start(ship.position)
+				var hit := false
+				for frame in 48:
+					if not attack.fired:
+						attack.t = attack.WIND + (frame - 12) * DT
+						attack.step(DT, ship.position)
+					o.shots.step(DT, ship.position, o.HEART_POS)
+					ship.step(DT)
+					for hb in o.hitboxes(ship.position):
+						hit = hit or (hb["id"] == "bolt" and o.overlaps(hb, ship.position, ship.RADIUS))
+					if hit or ship.position.y > -32.0:
+						break
+				if not hit:
+					misses.append(start)
+	main.touch_ui = saved_stick
+	_check("observer: unsteered gravity fall stays in the sniper's path (%d cases, misses %s)" % [cases, str(misses)],
+		cases == 50 and misses.is_empty())
 	o.shots.clear()
 	o.atk = null
 	main.reset_run()

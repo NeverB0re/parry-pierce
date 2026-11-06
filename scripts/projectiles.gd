@@ -23,10 +23,11 @@ const SHELL_HOME := 9.0               # 대구경 포탄: 이 시간 동안 플�
 const SHELL_TURN := 1.1
 const STRAY := -1                     # 묶음 번호 대신: 견제 사격 같은 외톨이 탄 — 근접공격 시작을 막지 않는다 (shots_clear 가 건너뛴다)
 const SNIPE := -2                    # 저격 전용 이동과 연속 충돌 판정
-const SNIPE_STEER_TIME := 0.15        # 발사까지 추적하므로 탄은 초반에만 방향을 보정한다
+const SNIPE_STEER_TIME := 0.43        # 먼 거리에서도 도착 직전까지 자연 낙하를 추적한다
 const SNIPE_WAKE_LENGTH := 148.0
 const SNIPE_DRAW_SCALE := 1.15        # 저격탄 그림과 꼬리 폭만 키운다
 const SNIPE_CONE := 0.45
+const SNIPE_MAX_BEND := 0.27          # 발사 축에서 벗어나는 각도 상한. 옆 돌진을 따라 크게 휘지 않는다
 const SNIPE_TRACK_WIDTH := 245.0      # 옆 돌진으로 궤도에서 멀어지면 다시 따라붙지 않는다
 const ORBIT_SPIN := 1.3               # 호위탄이 포탄 둘레를 도는 속도 (rad/s)
 const REFLECT_SPEED := 1500.0         # 반사된 탄 속도
@@ -48,7 +49,7 @@ var kind := PackedByteArray()
 var mine := PackedByteArray()         # 1 = 플레이어 것 (반사됨)
 var dodged := PackedByteArray()       # 1 = 플레이어가 회피 무적으로 통과한 탄 (그 뒤로는 맞지 않는다)
 var grp := PackedInt32Array()         # 묶음 번호 (0 = 없음). 묶음의 우두머리(orb_r 0)를 나머지가 orb_r 반지름으로 돌며 따라간다
-var orb := PackedFloat64Array()       # 묶음 안의 각도
+var orb := PackedFloat64Array()       # 묶음 안의 각도. 저격탄은 발사 축 각도
 var orb_r := PackedFloat64Array()
 var steer := PackedFloat64Array()     # 유도탄 선회력 (0 = 기본 HOMING_TURN, 그 밖 = 이 값으로 앞쪽 목표만 쫓는다)
 var wake: Array[PackedVector2Array] = []  # 유도탄만 실제 지나온 위치를 짧게 보관한다. 이동·판정에는 쓰지 않는다.
@@ -94,7 +95,7 @@ func spawn(p: Vector2, v: Vector2, lf: float, a := 0.0, g := 0.0, k := Kind.BOLT
 	mine.append(0)
 	dodged.append(0)
 	grp.append(group)
-	orb.append(orbit_a)
+	orb.append(v.angle() if group == SNIPE else orbit_a)
 	orb_r.append(orbit_r)
 	steer.append(turn)
 	wake.append(PackedVector2Array([p]) if k == Kind.HOMING else PackedVector2Array())
@@ -140,7 +141,9 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 			var to_player := player - pos[i]
 			var da := angle_difference(v.angle(), to_player.angle())
 			if absf(da) < SNIPE_CONE and absf(to_player.cross(v.normalized())) < SNIPE_TRACK_WIDTH:
-				v = v.rotated(clampf(da, -steer[i] * dt, steer[i] * dt))
+				var bend := angle_difference(orb[i], v.angle())
+				var turn := clampf(da, -steer[i] * dt, steer[i] * dt)
+				v = v.rotated(clampf(bend + turn, -SNIPE_MAX_BEND, SNIPE_MAX_BEND) - bend)
 		elif not sniping and kind[i] == Kind.HOMING and a < HOMING_TIME:
 			var want := (boss_target if mine[i] == 1 else player) - pos[i]
 			var da := wrapf(want.angle() - v.angle(), -PI, PI)
