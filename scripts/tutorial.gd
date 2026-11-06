@@ -64,7 +64,7 @@ func _pages() -> Dictionary:
 			"title": Loc.t("돌진패리"),
 			"lines": [
 				Loc.t("탄을 향해 돌진하며 패리하면 리버스 드라이브가 더 강해집니다."),
-				Loc.t("드라이브를 발사하면 돌진·차지 쿨다운이 초기화됩니다."),
+				Loc.t("드라이브를 발사하면 돌진 쿨다운이 초기화됩니다."),
 				Loc.t("돌진 초반의 무적으로 주탄을 둘러싼 잔탄 고리를 뚫고 들어갈 수 있습니다."),
 			],
 		},
@@ -593,7 +593,7 @@ class Stage extends Control:
 		if tt >= 4.0 and tt < 4.3:
 			_txt(Loc.t("뗀다"), Vector2(size.x - 60.0, 100.0), 15, Color(0.8, 0.9, 1.0))
 
-	## 돌진패리: 금탄을 받아내고, 리버스 드라이브를 발사할 때 돌진·차지 쿨다운이 돌아온다.
+	## 돌진패리: 금탄을 받아내고, 리버스 드라이브를 발사할 때 돌진 쿨다운이 돌아온다.
 	func _dashparry() -> void:
 		var T := 6.0
 		var tt := fmod(t, T)
@@ -638,7 +638,7 @@ class Stage extends Control:
 			_spark(Vector2(sx + 30.0, y), _smooth(tm, tm + 0.5, tt), Color(1, 1, 1), 12, 56.0)
 			_txt(Loc.t("돌진패리!"), Vector2(sx - 70.0, y - 62.0), 20, GOLD)
 		if tt >= release:
-			_txt(Loc.t("돌진·차지 쿨다운 초기화"), Vector2(390.0, y + 62.0), 18, MINT)
+			_txt(Loc.t("돌진 쿨다운 초기화"), Vector2(390.0, y + 62.0), 18, MINT)
 		if tt >= release and tt < release + 0.35:
 			_txt(Loc.t("뗀다"), Vector2(size.x - 60.0, 100.0), 15, MINT)
 

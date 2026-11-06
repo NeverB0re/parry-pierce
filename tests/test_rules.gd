@@ -206,7 +206,23 @@ func _run() -> void:
 	_check("charged release during cooldown is kept (pending %s)" % p.pending_kind, p.pending_kind == "charge" or p.dash_kind == "charge")
 	_step(int(0.2 / DT))
 	_check("pending charge fires after cooldown", p.dash_kind == "charge" or p.charge_t > 0.0)
-	# 차지 쿨다운: 차지 강습 뒤에는 다음 차지가 바로 완료되지 않는다
+	# 시험판: 차지 강습 뒤 바로 모을 수 있지만, 빗나간 뒤 돌진 쿨다운은 그대로다.
+	_air(Vector2(-900, -1500))
+	_dash_dir("charge", Vector2.RIGHT)
+	_check("trial charge has no separate cooldown but keeps dash cooldown", p.charge_cd == 0.0 and is_equal_approx(p.dash_cd, p.stats.dash_cooldown))
+	main._dash_input(true)
+	_step(int(0.3 / DT))
+	_check("next charge builds immediately but still needs the normal hold", p.charge_t > 0.0 and not p.is_charged())
+	_step(int(0.32 / DT))
+	_check("next charge completes while dash cooldown is still running", p.is_charged() and p.dash_cd > 0.0)
+	main._dash_input(false)
+	_check("ready charge waits for the remaining dash cooldown", p.pending_kind == "charge" and p.dash_t <= 0.0)
+	_step(int(0.35 / DT))
+	_check("queued charge launches once the dash cooldown ends", p.dash_kind == "charge" and p.dash_t > 0.0)
+	# 1.2초 비교 수치를 넣어도 기존 대기 규칙이 작동하는지 확인한다.
+	var trial_stats: Resource = p.stats
+	p.stats = trial_stats.duplicate()
+	p.stats.charge_cooldown = 1.2
 	_air(Vector2(-900, -1500))
 	_dash_dir("charge", Vector2.RIGHT)
 	_check("charge sets charge cooldown (%.2f)" % p.charge_cd, absf(p.charge_cd - p.stats.charge_cooldown) < 0.01 and p.stats.charge_cooldown >= 1.0)
@@ -227,6 +243,7 @@ func _run() -> void:
 	_check("then completes after a full charge time", p.is_charged())
 	main._dash_input(false)
 	_check("then fires a charge assault", p.dash_kind == "charge")
+	p.stats = trial_stats
 
 	# ── 타격 + 솟구침 (v0.6 방식) ──
 	var pp: Vector2 = b.part_pos(0)
@@ -1712,7 +1729,7 @@ func _v044_test() -> void:
 	main.start_stage(0)
 	var b = main.boss
 	var p = main.player
-	_check("charge auto-fire 0.9s, charge cooldown 1.2s", p.CHARGE_AUTO == 0.9 and absf(p.stats.charge_cooldown - 1.2) < 0.001)
+	_check("charge still needs a 0.6s hold and auto-fires after 0.9s", is_equal_approx(p.stats.charge_time, 0.6) and p.CHARGE_AUTO == 0.9)
 	var pp: Vector2 = b.part_pos(0)
 	_air(pp + Vector2(-160, 0))
 	_dash_dir("charge", Vector2.RIGHT)
