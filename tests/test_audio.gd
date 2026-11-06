@@ -77,13 +77,16 @@ func _run() -> void:
 	sfx.play("bolt")
 	sfx.play("bolt")
 	_check(_voices(sfx.streams["bolt"]) == 1, "bolt spam is throttled")
-	sfx.play("parry")
-	await _wait(0.13)
-	sfx.play("perfect")
+	main._parry_feedback(Vector2.ZERO, false, {"pos": Vector2.ZERO})
+	_check(_voices(sfx.streams["parry"]) == 1, "parry success plays its chip cue")
+	await _wait(0.055)
+	_check(combat.volume_db < -6.0, "parry briefly opens space in the music mix")
+	await _wait(0.075)
+	main._parry_feedback(Vector2.ZERO, true, {"pos": Vector2.ZERO})
 	await _wait(0.16)
 	sfx.play("dash_big", 4.0, 0.0, "drive_launch")
 	await _wait(0.22)
-	sfx.play("hit_perfect")
+	main._perfect_impact(Vector2.ZERO, Vector2.RIGHT)
 	for i in 25:
 		sfx.play("hit_light")
 	_check(_voices(sfx.streams["hit_light"]) == 1, "simultaneous light hits are coalesced")
@@ -116,7 +119,7 @@ func _run() -> void:
 
 	if recorder != null:
 		recorder.set_recording_active(false)
-		_check(recorder.get_recording().save_to_wav("res://.godot/audio_mix_qa.wav") == OK, "Windows mix saved")
+		_check(recorder.get_recording().save_to_wav("res://.godot/audio_mix_v0165.wav") == OK, "Windows mix saved")
 	print("AUDIO ", checks, " CHECKS / FAILS ", fails)
 	quit(1 if fails else 0)
 

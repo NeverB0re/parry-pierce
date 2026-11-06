@@ -1,11 +1,6 @@
 extends Node
-## 에셋 없이 효과음을 합성한다(AudioStreamWAV, 16bit mono). 체계: docs/SOUND.md
-##   보상(쾌감) = 크고 선명하고 높은 소리 (맑은 금속음·차임·상승음)  — parry, perfect, hit_drive, hit_perfect, sync, crack, open, heal, charged
-##   실패·막힘   = 둔탁하거나 튕겨 나는 소리 (낮은 퉁·텅, 울림 없음)   — deflect, hurt, graze
-##   이동·회피   = 쉬익 하는 바람 소리 (걸러진 잡음이 쓸고 지나감)       — dash, dash_big
-##   중립 타격   = 짧고 가벼운 타격 (보상보다 작게)                     — hit_light, hit_charge
-##   적          = 낮거나 기계적인 소리 (플레이어 보상음과 겹치지 않게)  — bolt, beam, stomp, break, land
-## 배경음악은 music.gd (따로)
+## 레트로 펄스, 피치 스윕, 계단식 잡음으로 각 게임 사건의 소리를 합성한다.
+## 큐와 우선순위는 docs/SOUND.md에 정리한다.
 
 const RATE := 22050
 
@@ -13,10 +8,12 @@ var streams := {}
 var players: Array[AudioStreamPlayer] = []
 var serial := 0
 var last_played_ms := {}
+var music_duck_until_ms := 0
 
 const MIN_INTERVAL_MS := {"bolt": 80, "hit_light": 40}
 
 const BACKGROUND := ["bolt", "land", "graze", "dash", "hit_light"]
+const FRONT_CUES := ["parry", "hit_charge", "hit_drive", "hit_perfect", "intercept"]
 const CRITICAL := ["parry", "perfect", "hit_drive", "hit_perfect", "intercept", "win", "defeat", "jump",
 	"sniper_warn", "sniper_fire", "cannon_fire", "melee_warn", "beam"]
 
@@ -27,90 +24,52 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		players.append(p)
-	# ── 보상: 크고 선명하고 높게 ──
-	streams["sync"] = _build(0.75, func(t: float) -> float:             # 완전 동조(청록): 빠르게 오르는 3화음 반짝임
-		var s := 0.0
-		for k in 3:
-			var st := k * 0.045
-			if t >= st:
-				var f: float = [1568.0, 2093.0, 2637.0][k]
-				s += sin(TAU * f * (t - st)) * exp(-(t - st) * 6.0) * 0.32
-		return s + sin(TAU * 5274.0 * t) * exp(-t * 12.0) * 0.08)
-	streams["crack"] = _build(0.55, func(t: float) -> float:            # 결계·장갑에 금: 유리가 갈라지는 밝은 파열 + 낮은 받침
-		return randf_range(-1, 1) * exp(-t * 14.0) * 0.45 + sin(TAU * 3200.0 * t) * exp(-t * 10.0) * 0.28 \
-			+ sin(TAU * 4700.0 * t) * exp(-t * 13.0) * 0.18 + sin(TAU * 160.0 * t) * exp(-t * 9.0) * 0.45)
-	streams["open"] = _build(0.9, func(t: float) -> float:              # 열림·코어 노출: 위로 쓸어 올리는 밝은 상승음
-		var ph := TAU * (300.0 * t + 700.0 * t * t)
-		return (sin(ph) * 0.35 + sin(ph * 2.0) * 0.15) * sin(PI * clampf(t / 0.9, 0.0, 1.0)) + randf_range(-1, 1) * exp(-t * 30.0) * 0.3)
-	streams["heal"] = _build(0.28, func(t: float) -> float:             # 긁힘 치료: 부드러운 높은 두 음
-		return (sin(TAU * 1320.0 * t) + sin(TAU * 1760.0 * t) * 0.7) * exp(-t * 11.0) * 0.28)
-	streams["charged"] = _build(0.22, func(t: float) -> float:          # 차지 완료: 올라가는 두 음 '띵-딩'
-		var f := 880.0 if t < 0.06 else 1320.0
-		return sin(TAU * f * t) * exp(-fmod(t, 0.06) * 10.0) * 0.32)
-	# ── 실패·막힘: 둔탁하게 ──
-	streams["hurt"] = _build(0.35, func(t: float) -> float:
-		var ph := TAU * 420.0 * t * exp(-t * 3.0)
-		return (fmod(ph, TAU) / PI - 1.0) * exp(-t * 7.0) * 0.4 + randf_range(-1, 1) * exp(-t * 30.0) * 0.3)
-	streams["graze"] = _build(0.2, func(t: float) -> float:             # 잔탄 긁힘: 치익 (작은 실패)
-		return randf_range(-1, 1) * exp(-t * 16.0) * 0.3 * (0.6 + 0.4 * sin(TAU * 90.0 * t)) + sin(TAU * 260.0 * t) * exp(-t * 25.0) * 0.2)
-	# ── 이동·회피: 쉬익 ──
-	streams["dash"] = _whoosh(0.22, 900.0, 3200.0, 0.55)
-	streams["dash_big"] = _whoosh(0.34, 500.0, 4200.0, 0.75)
-	# ── 적 ──
-	streams["break"] = _build(0.5, func(t: float) -> float:
-		return randf_range(-1, 1) * exp(-t * 9.0) * 0.6 + sin(TAU * (220.0 - 150.0 * t) * t) * exp(-t * 8.0) * 0.6)
-	streams["stomp"] = _build(0.9, func(t: float) -> float:
-		return sin(TAU * (50.0 - 15.0 * t) * t) * exp(-t * 4.0) + randf_range(-1, 1) * exp(-t * 12.0) * 0.35)
-	streams["bolt"] = _build(0.25, func(t: float) -> float:
-		return sin(TAU * 660.0 * t + 3.0 * sin(TAU * 30.0 * t)) * exp(-t * 10.0) * 0.3)
-	streams["beam"] = _build(0.6, func(t: float) -> float:               # 패리 불가 발사: 낮게 웅웅거리는 전기음
-		var saw := fmod(110.0 * t, 1.0) * 2.0 - 1.0
-		return (saw * 0.35 + randf_range(-1, 1) * 0.15) * (0.7 + 0.3 * sin(TAU * 18.0 * t)) * minf(1.0, t * 30.0) * exp(-t * 3.5))
-	streams["land"] = _build(0.3, func(t: float) -> float:
-		return sin(TAU * 80.0 * t) * exp(-t * 10.0) * 0.6 + randf_range(-1, 1) * exp(-t * 30.0) * 0.3)
-	streams["win"] = _build(2.5, func(t: float) -> float:
-		return (sin(TAU * 220.0 * t) + sin(TAU * 277.2 * t) + sin(TAU * 329.6 * t) + sin(TAU * 440.0 * t)) * exp(-t * 1.2) * 0.18 \
-			+ sin(TAU * (60.0 - 20.0 * t) * t) * exp(-t * 3.0) * 0.7)
+	# 성공음은 음정이 뚜렷한 펄스, 타격음은 짧은 전자 클릭과 내려치는 저역.
+	streams["parry"] = _chip_notes([1397.0, 2093.0], 0.032, 0.155)
+	streams["perfect"] = _chip_notes([784.0, 1175.0, 1568.0], 0.037, 0.28)
+	streams["sync"] = _chip_notes([988.0, 1319.0, 1976.0, 2637.0], 0.051, 0.42)
+	streams["charged"] = _chip_notes([587.0, 1175.0], 0.054, 0.18)
+	streams["heal"] = _chip_notes([659.0, 880.0, 1319.0], 0.068, 0.26)
+	streams["open"] = _chip_notes([330.0, 440.0, 659.0, 880.0, 1319.0, 1760.0], 0.062, 0.64)
+	streams["win"] = _chip_notes([523.0, 659.0, 784.0, 1047.0, 784.0, 1047.0, 1568.0], 0.082, 1.18)
+	streams["defeat"] = _chip_notes([587.0, 440.0, 311.0, 196.0], 0.094, 0.62)
 
-	# 아케이드 리워크: 금속성 어택, 무게 중심, 잔향을 서로 독립적으로 만든다.
-	streams["parry"] = _impact(0.29, 340.0, 1468.0, 0.36, 0.54, 12.0)
-	streams["perfect"] = _impact(0.46, 97.0, 1860.0, 0.65, 0.53, 8.0)
-	streams["hit_light"] = _impact(0.11, 278.0, 1275.0, 0.35, 0.28, 40.0)
-	streams["hit_charge"] = _impact(0.24, 145.0, 960.0, 0.58, 0.43, 17.0)
-	streams["hit_drive"] = _impact(0.32, 125.0, 1265.0, 0.64, 0.53, 12.0)
-	streams["hit_perfect"] = _impact(0.57, 105.0, 1460.0, 0.85, 0.54, 6.5)
-	streams["intercept"] = _impact(0.35, 168.0, 1720.0, 0.68, 0.60, 10.0)
-	streams["deflect"] = _impact(0.16, 205.0, 384.0, 0.55, 0.20, 29.0)
-	streams["sniper_fire"] = _impact(0.23, 173.0, 630.0, 0.66, 0.68, 23.0)
-	streams["cannon_fire"] = _impact(0.61, 88.0, 350.0, 0.92, 0.62, 6.0)
-	streams["carrier_fire"] = _impact(0.44, 80.0, 275.0, 0.73, 0.36, 9.0)
-	streams["sniper_warn"] = _build(0.135, func(t: float) -> float:
-		return sin(TAU * 1040.0 * t + sin(TAU * 410.0 * t)) * exp(-t * 18.0) * 0.43)
-	streams["melee_warn"] = _build(0.17, func(t: float) -> float:
-		return sin(TAU * 520.0 * t + sin(TAU * 340.0 * t)) * (0.75 + 0.25 * cos(TAU * 24.0 * t)) * exp(-t * 15.0) * 0.48)
-	streams["drive_launch"] = _build(0.24, func(t: float) -> float:
-		var p := TAU * (200.0 * t + 2000.0 * t * t)
-		return sin(p + 1.5 * sin(1.5 * p)) * sin(PI * t / 0.24) * exp(-t * 4.0) * 0.42)
-	streams["jump"] = _build(1.45, func(t: float) -> float:
-		var p := TAU * (55.0 * t + 40.0 * t * t + 64.0 * t * t * t)
-		var lift := sin(PI * pow(t / 1.45, 1.65))
-		return (sin(p + sin(2.03 * p)) * 0.33 + sin(1.49 * p) * 0.12) * lift)
-	streams["defeat"] = _build(0.66, func(t: float) -> float:
-		var p := TAU * (80.0 * t + 54.0 * (1.0 - exp(-3.8 * t)))
-		return (sin(p) + 0.4 * sin(1.51 * p)) * exp(-t * 5.5) * 0.54)
+	streams["hit_light"] = _chip_hit(0.105, 310.0, 1190.0, 35.0, 0.45)
+	streams["hit_charge"] = _chip_hit(0.24, 218.0, 1120.0, 19.0, 0.58)
+	streams["hit_drive"] = _chip_hit(0.31, 185.0, 1568.0, 13.0, 0.64)
+	streams["hit_perfect"] = _chip_hit(0.45, 150.0, 2093.0, 8.5, 0.74)
+	streams["intercept"] = _chip_hit(0.31, 252.0, 1760.0, 12.0, 0.60)
+	streams["deflect"] = _chip_hit(0.13, 270.0, 455.0, 33.0, 0.34)
+	streams["crack"] = _chip_hit(0.29, 285.0, 2330.0, 17.0, 0.80)
+	streams["break"] = _chip_hit(0.44, 160.0, 720.0, 9.0, 0.89)
+	streams["stomp"] = _chip_hit(0.60, 110.0, 365.0, 6.5, 0.50)
+	streams["land"] = _chip_hit(0.15, 135.0, 322.0, 27.0, 0.30)
+	streams["sniper_fire"] = _chip_hit(0.23, 240.0, 1070.0, 21.0, 0.78)
+	streams["cannon_fire"] = _chip_hit(0.57, 122.0, 385.0, 7.0, 0.77)
+	streams["carrier_fire"] = _chip_hit(0.43, 99.0, 295.0, 10.0, 0.67)
+
+	# 짧은 레이저 스윕, 엔진 가속, 경고음은 타격과 다른 길이와 방향을 쓴다.
+	streams["hurt"] = _chip_sweep(0.25, 690.0, 135.0, 0.36)
+	streams["graze"] = _chip_sweep(0.085, 1170.0, 405.0, 0.62)
+	streams["dash"] = _chip_sweep(0.15, 185.0, 790.0, 0.24)
+	streams["dash_big"] = _chip_sweep(0.27, 105.0, 1120.0, 0.30)
+	streams["bolt"] = _chip_sweep(0.085, 725.0, 200.0, 0.10)
+	streams["beam"] = _chip_sweep(0.48, 110.0, 315.0, 0.39)
+	streams["drive_launch"] = _chip_sweep(0.22, 160.0, 1490.0, 0.23)
+	streams["jump"] = _chip_sweep(1.45, 54.0, 850.0, 0.26)
+	streams["sniper_warn"] = _chip_notes([884.0, 1326.0], 0.045, 0.135)
+	streams["melee_warn"] = _chip_notes([470.0, 416.0], 0.060, 0.19)
 
 
-## 소리마다 크기 맞춤 (dB): 합성한 소리의 순간 최대 음량(K 가중, 400ms)을 재서 등급별 목표에 맞춘 값 (v0.121 측정).
-##   큰 보상·사건(퍼펙트·파괴·개방·승리) -16 / 보통 보상(패리·드라이브 적중) -18 / 피격 -17 / 적의 큰 소리 -19 /
-##   돌진 -19~-21 / 잔잔한 것(작은 탄·스침·가벼운 타격) -22  — 음악(-24 LUFS)보다 4~8dB 위에 오게
+## 큐별 재생 게인. 패리와 타격의 첫 순간을 가장 앞으로 두고 연사음은 낮춘다.
 const TRIM := {
-	"beam": -0.2, "bolt": -1.8, "break": -6.4, "charged": -3.6, "crack": -4.4, "dash": -4.3, "dash_big": -7.3,
-	"deflect": -3.7, "graze": 0.5, "heal": -0.3, "hit_charge": -4.3, "hit_drive": -5.4, "hit_light": 0.3,
-	"hit_perfect": -10.2, "hurt": -0.5, "land": -5.6, "open": -7.1, "parry": -3.3, "perfect": -6.6,
-	"stomp": -9.1, "sync": -6.3, "win": -7.2,
-	"intercept": -6.0, "sniper_warn": -7.0, "sniper_fire": -7.0,
-	"cannon_fire": -8.0, "carrier_fire": -9.0, "melee_warn": -8.0,
-	"drive_launch": -6.0, "jump": -7.0, "defeat": -6.0,
+	"beam": -4.0, "bolt": -13.0, "break": -6.5, "charged": -6.0, "crack": -6.5,
+	"dash": -10.0, "dash_big": -7.0, "deflect": -7.0, "graze": -12.0, "heal": -10.0,
+	"hit_charge": -3.0, "hit_drive": -2.0, "hit_light": -5.0, "hit_perfect": -4.5,
+	"hurt": -5.0, "land": -11.0, "open": -5.0, "parry": -1.5, "perfect": -8.0,
+	"stomp": -8.5, "sync": -7.0, "win": -5.5, "intercept": -3.0,
+	"sniper_warn": -7.0, "sniper_fire": -5.0, "cannon_fire": -5.5, "carrier_fire": -7.0,
+	"melee_warn": -7.0, "drive_launch": -5.0, "jump": -4.0, "defeat": -5.0,
 }
 const CALL_K := 0.5                  # 부르는 쪽이 더한 강조(+db)는 반만 쓴다 (+6 이 겹쳐 튀지 않게). 일부러 줄인 것(-db)은 그대로
 
@@ -159,6 +118,8 @@ func _play(name: String, db: float, pitch: float) -> void:
 	voice.volume_db = float(TRIM[name]) + (db * CALL_K if db > 0.0 else db)
 	voice.pitch_scale = pitch
 	voice.play()
+	if db >= 0.0 and name in FRONT_CUES:
+		music_duck_until_ms = Time.get_ticks_msec() + 85
 
 
 func fade_combat() -> void:
@@ -173,19 +134,45 @@ func fade_combat() -> void:
 			p.set_meta("fade", fade)
 
 
-func _impact(dur: float, body_hz: float, metal_hz: float, body: float, snap: float, decay: float) -> AudioStreamWAV:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7523
-	var noise_state := [0.0]
-	return _build(dur, func(t: float) -> float:
-		var p := TAU * body_hz * (0.57 * t + 0.006 * (1.0 - exp(-72.0 * t)))
-		var m := TAU * metal_hz * t
-		var n := rng.randf_range(-1.0, 1.0)
-		noise_state[0] = lerpf(noise_state[0], n, 0.16)
-		var grit: float = (n - noise_state[0]) * exp(-t * 115.0)
-		var ring := (sin(m) * 0.48 + sin(1.47 * m) * 0.24 + sin(2.37 * m) * 0.10)
-		return body * (sin(p) + 0.21 * sin(2.07 * p)) * exp(-t * decay) \
-			+ snap * (ring * exp(-t * decay * 1.3) + 0.78 * grit))
+## 구형파의 주된 홀수 배음만 합성해 게임기의 펄스 음색을 낸다.
+func _pulse(phase: float) -> float:
+	return sin(phase) + 0.33 * sin(phase * 3.0)
+
+
+func _chip_noise(t: float) -> float:
+	return float(hash(floori(t * 6400.0)) % 2048) / 1024.0 - 1.0
+
+
+func _chip_notes(notes: Array[float], spacing: float, duration: float) -> AudioStreamWAV:
+	return _build(duration, func(t: float) -> float:
+		var index := mini(floori(t / spacing), notes.size() - 1)
+		var age := t - index * spacing
+		var last := index == notes.size() - 1
+		var release := exp(-age * (19.0 if last else 8.0))
+		var gate := minf(1.0, age * 850.0)
+		if not last:
+			gate *= minf(1.0, (spacing - age) * 720.0)
+		return 0.78 * gate * release * _pulse(TAU * notes[index] * age))
+
+
+func _chip_hit(duration: float, low_hz: float, snap_hz: float, decay: float, grit: float) -> AudioStreamWAV:
+	return _build(duration, func(t: float) -> float:
+		var body := TAU * low_hz * (0.62 * t + 0.015 * (1.0 - exp(-64.0 * t)))
+		var snap := TAU * snap_hz * (0.46 * t + 0.008 * (1.0 - exp(-95.0 * t)))
+		var thump := (sin(body) + 0.27 * sin(2.0 * body) + 0.20 * sin(3.0 * body)) * exp(-decay * t)
+		var click := _pulse(snap) * exp(-t * 49.0)
+		var noise := _chip_noise(t) * grit * exp(-t * 32.0)
+		return tanh(1.12 * thump + 0.84 * click + noise))
+
+
+func _chip_sweep(duration: float, start_hz: float, end_hz: float, grit: float) -> AudioStreamWAV:
+	return _build(duration, func(t: float) -> float:
+		var x := t / duration
+		var phase := TAU * t * lerpf(start_hz, end_hz, x * 0.5)
+		var gate := minf(t * 320.0, 1.0) * pow(1.0 - x, 1.4)
+		if end_hz > start_hz:
+			gate = sin(PI * x)
+		return gate * (0.60 * _pulse(phase) + grit * _chip_noise(t)))
 
 
 func _build(dur: float, gen: Callable) -> AudioStreamWAV:
@@ -194,23 +181,6 @@ func _build(dur: float, gen: Callable) -> AudioStreamWAV:
 	buf.resize(n)
 	for i in n:
 		buf[i] = gen.call(float(i) / RATE)
-	return _wav(buf)
-
-
-## 쉬익: 잡음을 한 극 저역 통과 필터로 거르며 차단 주파수를 f0 → f1 로 올려 쓸고 지나가는 바람 소리
-func _whoosh(dur: float, f0: float, f1: float, gain: float) -> AudioStreamWAV:
-	var n := int(dur * RATE)
-	var buf := PackedFloat32Array()
-	buf.resize(n)
-	var lp := 0.0
-	var lp2 := 0.0
-	for i in n:
-		var t := float(i) / n
-		var fc := lerpf(f0, f1, t * t)
-		var a := 1.0 - exp(-TAU * fc / RATE)
-		lp += (randf_range(-1, 1) - lp) * a
-		lp2 += (lp - lp2) * a
-		buf[i] = lp2 * sin(PI * t) * gain * 1.8
 	return _wav(buf)
 
 

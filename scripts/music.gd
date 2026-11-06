@@ -52,8 +52,12 @@ func _process(delta: float) -> void:
 		elif main.state == main.State.RESPAWN:
 			target = -8.0
 		elif main.player.aim_phase:
-			target = -5.0
-	duck_db = lerpf(duck_db, target, 1.0 - exp(-delta * (12.0 if target < duck_db else 7.0)))
+			target = -8.0
+	var accent: bool = not in_route and not in_jump and Time.get_ticks_msec() < main.sfx.music_duck_until_ms
+	if accent:
+		target = minf(target, -7.0)
+	var speed := (55.0 if accent else 12.0) if target < duck_db else 9.0
+	duck_db = lerpf(duck_db, target, 1.0 - exp(-delta * speed))
 	for deck in decks:
 		if deck.playing:
 			_mix(float(deck.get_meta("gain", 0.0)), deck)
