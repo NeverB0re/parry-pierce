@@ -8,26 +8,38 @@ G="${GODOT:-godot}"
 cd "$(dirname "$0")/.."
 ROOT="$(pwd -W 2>/dev/null || pwd)"
 fail=0
+script_error='SCRIPT ERROR|Parse Error|Compile Error'
+
+report_error() {
+	local label="$1" status="$2" out="$3"
+	printf '[ERROR] %s (exit=%s)\n' "$label" "$status"
+	if [[ -n "$out" ]]; then printf '%s\n' "$out" | tail -12; fi
+}
 
 run() {
 	local name="$1"; shift
-	local out
-	out="$(timeout 180 "$G" --headless --path "$ROOT" -s "$ROOT/tests/$name" "$@" 2>&1)"
-	if echo "$out" | grep -qE "SCRIPT ERROR|Parse Error"; then
-		echo "[ERROR] $name"
-		echo "$out" | grep -E "SCRIPT ERROR|Parse Error|at:" | head -10
+	local out status=0 marker summary
+	case "$name" in
+		smoke.gd) marker='^smoke ok( |$)' ;;
+		smoke_stages.gd) marker='^stages ok( |$)' ;;
+		*) marker='(^|[[:space:]])FAILS [0-9]+[[:space:]]*$' ;;
+	esac
+	out="$(timeout 180 "$G" --headless --path "$ROOT" -s "$ROOT/tests/$name" "$@" 2>&1)" || status=$?
+	summary="$(grep -E "$marker" <<< "$out" | tail -1)"
+	if [[ "$status" -ne 0 || -z "$summary" ]] ||
+		grep -qE "$script_error|^FAIL  |(^|[[:space:]])FAILS [1-9][0-9]*([[:space:]]|$)" <<< "$out"; then
+		report_error "$name${*:+ $*}" "$status" "$out"
 		fail=1
 		return
 	fi
-	echo "$out" | grep -E "^FAIL  " && fail=1
-	echo "[$name] $(echo "$out" | grep -E "FAILS [0-9]|smoke ok|stages ok" | tail -1)"
+	printf '[%s%s] %s\n' "$name" "${*:+ $*}" "$summary"
 }
 
 # 먼저 게임이 뜨는지 확인한다: 스크립트 오류로 메인 씬이 못 뜨면 테스트들이 끝나지 않고 시간 제한까지 매달리므로 바로 멈춘다
-pre="$(timeout 60 "$G" --headless --path "$ROOT" --quit-after 5 2>&1)"
-if echo "$pre" | grep -qE "SCRIPT ERROR|Parse Error|Compile Error"; then
-	echo "[ERROR] 게임이 로드되지 않음 (스크립트 오류)"
-	echo "$pre" | grep -E "SCRIPT ERROR|Parse Error|Compile Error|at:" | head -10
+pre_status=0
+pre="$(timeout 60 "$G" --headless --path "$ROOT" --quit-after 5 2>&1)" || pre_status=$?
+if [[ "$pre_status" -ne 0 ]] || grep -qE "$script_error" <<< "$pre"; then
+	report_error '게임이 로드되지 않음' "$pre_status" "$pre"
 	exit 1
 fi
 
@@ -60,16 +72,33 @@ run smoke.gd -- --stage=5
 run smoke_stages.gd -- --stage=5
 
 # 동작 궤적: 시드·입력을 고정해 4200 프레임 상태를 기록하고 tests/golden/trace.txt 와 비교한다.
-# 리팩터라면 "같음"이어야 한다. 수치·규칙을 일부러 바꿨다면 --update-trace 로 새 기준을 저장한다 (실패로 치지 않음)
-tmp="$(mktemp -d)"
-timeout 300 "$G" --headless --path "$ROOT" -s "$ROOT/tests/trace.gd" -- --out="$(cd "$tmp" && (pwd -W 2>/dev/null || pwd))/trace.txt" >/dev/null 2>&1
-if [ "${1:-}" = "--update-trace" ]; then
-	cp "$tmp/trace.txt" tests/golden/trace.txt
+# 수치·규칙을 의도적으로 바꿨다면 나머지 검사를 모두 통과한 뒤 --update-trace 로 갱신한다.
+tmp="$(mktemp -d)" || exit 1
+trap 'rm -rf -- "$tmp"' EXIT
+trace_dir="$(cd "$tmp" && (pwd -W 2>/dev/null || pwd))" || exit 1
+trace_status=0
+trace_out="$(timeout 300 "$G" --headless --path "$ROOT" -s "$ROOT/tests/trace.gd" -- --out="$trace_dir/trace.txt" 2>&1)" || trace_status=$?
+trace="$tmp/trace.txt"
+golden=tests/golden/trace.txt
+if [[ "$trace_status" -ne 0 || ! -s "$trace" ]] || grep -qE "$script_error" <<< "$trace_out"; then
+	report_error 'trace 실행 실패 또는 결과 파일 누락/비어 있음' "$trace_status" "$trace_out"
+	exit 1
+fi
+if [[ "${1:-}" == --update-trace ]]; then
+	if [[ "$fail" -ne 0 ]]; then
+		echo '[trace] 검사 실패로 기준 갱신 중단'
+		exit 1
+	fi
+	cp "$trace" "$golden" || exit 1
 	echo "[trace] 기준 갱신"
-elif cmp -s "$tmp/trace.txt" tests/golden/trace.txt; then
+elif cmp -s "$trace" "$golden"; then
 	echo "[trace] 같음 (동작 변화 없음)"
 else
-	echo "[trace] 달라짐: 첫 차이 $(diff "$tmp/trace.txt" tests/golden/trace.txt | head -1) — 의도한 변경이면 --update-trace"
+	if [[ "$?" -eq 1 ]]; then
+		echo "[trace] 달라짐: 첫 차이 $(diff "$trace" "$golden" | head -1) — 의도한 변경이면 --update-trace"
+	else
+		echo '[trace] 기준 파일을 비교할 수 없음'
+	fi
+	fail=1
 fi
-rm -rf "$tmp"
 exit $fail
