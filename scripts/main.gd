@@ -340,7 +340,7 @@ func _on_arrived() -> void:
 ## 멈췄다 돌아오면(튜토리얼 장·ESC 메뉴) 잠깐 세계가 느렸다가 원래 속도로 돌아온다 — 상황을 파악할 유예.
 ## 기본 RESUME_GRACE, 관측자의 패리 불가·요격 장 뒤엔 TUT_GRACE.
 ## 관측자(튜토리얼 보스)의 장면별 튜토리얼: 그 공격이 처음 닥치는 순간에 장을 띄운다 (처음 보는 장일 때만).
-## 패리 = 첫 저격선이 고정될 때 (포대가 모두 부서졌으면 다가오는 금빛 탄) · 패리 불가 = 보라 동심원이 화면에 들어와 플레이어 쪽으로 더 다가왔을 때 · 요격 = 대검이 자세를 잡고 경고할 때
+## 패리 = 첫 저격선이 밝아질 때 (포대가 모두 부서졌으면 다가오는 금빛 탄) · 패리 불가 = 보라 동심원이 화면에 들어와 플레이어 쪽으로 더 다가왔을 때 · 요격 = 대검이 자세를 잡고 경고할 때
 func _observer_tutor(delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if tutorial.enabled and last_phys_ms > 0 and now - last_phys_ms > 250 and state == State.PLAY:   # 멈췄다 돌아왔다
@@ -361,9 +361,9 @@ func _observer_tutor(delta: float) -> void:
 	if stage_idx != 0 or state != State.PLAY or boss.dead or not boss.awake or player.aim_phase:
 		return
 	var sniper = boss.atk if boss.attack_kind() == "snipe" else null
-	var snipe_locked: bool = sniper != null and sniper.locked and not sniper.fired
+	var snipe_warning: bool = sniper != null and sniper.prefire_warning()
 	var no_sniper: bool = boss.parts_left() == 0 and _bolt_coming(400.0)
-	_tut_moment("parry", snipe_locked or no_sniper, RESUME_GRACE)
+	_tut_moment("parry", snipe_warning or no_sniper, RESUME_GRACE)
 	var ring_seen := false
 	for a in boss.active_attacks():
 		if a.kind == "rings":

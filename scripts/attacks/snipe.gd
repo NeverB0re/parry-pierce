@@ -1,8 +1,7 @@
 extends "res://scripts/attacks/attack.gd"
-## 어깨포 저격. 고정된 선은 회피, 직전 섬광은 패리 타이밍을 알린다.
+## 어깨포 저격. 발사 직전까지 목표를 따라가고 섬광으로 발사 시점을 알린다.
 const Projectiles := preload("res://scripts/projectiles.gd")
 const WIND := 1.4
-const LOCK := 0.44
 const FLASH := 0.16
 const ARRIVAL := 0.22
 const PARRY_MARGIN := 66.0           # 기본 패리 반경 42 + 유도탄 반경 24
@@ -18,7 +17,6 @@ const FLASH_CORE := Color(1.0, 0.98, 0.82)
 
 var origin := Vector2.ZERO
 var direction := Vector2.DOWN
-var locked := false
 var fired := false
 var previous_target := Vector2.ZERO
 var target_velocity := Vector2.ZERO
@@ -47,14 +45,12 @@ func step(dt: float, ppos: Vector2) -> void:
 		if t >= WIND + AFTER:
 			boss.finish_attack()
 		return
-	if not locked:
-		if dt > 0.0:
-			var measured := ((ppos - previous_target) / dt).limit_length(MAX_LEAD / LEAD_TIME)
-			target_velocity = target_velocity.lerp(measured, 1.0 - exp(-12.0 * dt))
-		previous_target = ppos
-		_track(ppos + target_velocity * LEAD_TIME)
-		locked = t >= WIND - LOCK
-	boss.set_glow(part, 1.0 if t >= WIND - FLASH else minf(0.8, t / WIND))
+	if dt > 0.0:
+		var measured := ((ppos - previous_target) / dt).limit_length(MAX_LEAD / LEAD_TIME)
+		target_velocity = target_velocity.lerp(measured, 1.0 - exp(-12.0 * dt))
+	previous_target = ppos
+	_track(ppos + target_velocity * LEAD_TIME)
+	boss.set_glow(part, 1.0 if prefire_warning() else minf(0.8, t / WIND))
 	if t >= WIND:
 		var ahead := (ppos - origin).dot(direction)
 		var speed := clampf((ahead - PARRY_MARGIN) / ARRIVAL, MIN_SPEED, MAX_SPEED)
@@ -64,18 +60,21 @@ func step(dt: float, ppos: Vector2) -> void:
 		fired = true
 
 
+func prefire_warning() -> bool:
+	return not fired and t >= WIND - FLASH and t < WIND
+
+
 func draw() -> void:
 	var canvas: CanvasItem = boss
-	var flashing := t >= WIND - FLASH and not fired
+	var flashing := prefire_warning()
 	if not fired:
 		var end := origin + direction * 3800.0
-		var alpha := 0.65 if locked else 0.35
 		canvas.draw_line(origin, end, Color(0.09, 0.07, 0.10, 0.9), 21.0 if flashing else 9.0)
 		if flashing:
 			canvas.draw_line(origin, end, FLASH_RIM, 14.0)
 			canvas.draw_line(origin, end, FLASH_CORE, 7.0)
 		else:
-			canvas.draw_line(origin, end, Color(Projectiles.C_BOLT, alpha), 4.0)
+			canvas.draw_line(origin, end, Color(Projectiles.C_BOLT, lerpf(0.35, 0.65, t / WIND)), 4.0)
 	if flashing or (fired and t < WIND + 0.07):
 		canvas.draw_circle(origin, 48.0, Color(FLASH_RIM, 0.45))
 		canvas.draw_circle(origin, 31.0, FLASH_RIM)

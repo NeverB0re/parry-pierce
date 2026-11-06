@@ -525,11 +525,9 @@ class Stage extends Control:
 		var tgt := Vector2(540, 90)
 		var muzzle := Vector2(650, 119)
 		var aim_point := sp + Vector2(18, -4)
-		var lock_at := 1.40
 		var flash_at := 1.68
 		var fire_at := 1.84
 		var hit_at := 2.06
-		var locked := tt >= lock_at
 		var flashing := tt >= flash_at and tt < fire_at
 		var bolt_k := clampf((tt - fire_at) / (hit_at - fire_at), 0.0, 1.0)
 		var parried := tt >= hit_at
@@ -554,8 +552,8 @@ class Stage extends Control:
 		if tt < 4.0:
 			_flame(ship_pos, heading, 14.0)
 		if tt < fire_at:
-			var end := aim_point if locked else aim_point + Vector2(0, 38.0 * (1.0 - _smooth(0.1, lock_at, tt)))
-			draw_line(muzzle, end, Color(GOLD, 1.0 if flashing else (0.7 if locked else 0.35)), 6.0 if flashing else 2.0)
+			var end := aim_point + Vector2(0, 42.0 * (1.0 - tt / fire_at))
+			draw_line(muzzle, end, Color(GOLD, 1.0 if flashing else lerpf(0.35, 0.65, tt / fire_at)), 6.0 if flashing else 2.0)
 			draw_circle(muzzle, 12.0 if flashing else 6.0, GOLD)
 			if flashing:
 				var white_gold := Color(1.0, 0.98, 0.82)

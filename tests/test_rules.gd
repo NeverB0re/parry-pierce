@@ -2613,14 +2613,25 @@ func _zone_test() -> void:
 		var attack = o.Snipe.new(cannon)
 		o.start_attack(attack)
 		attack.start(target)
-		attack.t = attack.WIND - attack.LOCK
+		attack.t = attack.WIND - attack.FLASH + DT
 		attack.step(DT, target)
-		var locked_direction: Vector2 = attack.direction
-		attack.t = attack.WIND - attack.FLASH
+		var warning_direction: Vector2 = attack.direction
+		var shows_warning: bool = attack.prefire_warning()
+		attack.t = attack.WIND - DT
 		attack.step(DT, target + Vector2(200, 0))
-		_check("observer: aim remains locked through the flash", attack.direction.is_equal_approx(locked_direction))
+		_check("observer: aim tracks during the bright prefire warning", shows_warning and not attack.direction.is_equal_approx(warning_direction))
+		# 탄속을 재는 두 표적은 정지 상태에서 별도로 시작한다.
+		attack = o.Snipe.new(cannon)
+		o.start_attack(attack)
+		attack.start(target)
 		attack.t = attack.WIND
 		attack.step(DT, target)
+		var launch: Vector2 = attack.direction
+		_check("observer: sniper projectile starts along the muzzle and the warning ends",
+			launch.is_equal_approx(o.shots.vel[0].normalized()) and not attack.prefire_warning())
+		attack.t += DT
+		attack.step(DT, target + Vector2(-200, 0))
+		_check("observer: shot no longer steers the muzzle after firing", attack.direction.is_equal_approx(launch))
 		var arrival := -1
 		for frame in range(1, 28):
 			o.shots.step(DT, target, o.HEART_POS)
@@ -2654,7 +2665,7 @@ func _zone_test() -> void:
 		var lateral := -signf(target.x)
 		for frame in range(1, 125):
 			attack.t = frame * DT
-			var dodge_now: bool = attack.t >= attack.WIND - 0.20 and attack.t < attack.WIND + 0.08
+			var dodge_now: bool = attack.fired and attack.t < attack.WIND + 0.28
 			var speed: float = dodge_speed if dodge_now else 300.0
 			target.x += lateral * speed * DT
 			attack.step(DT, target)
