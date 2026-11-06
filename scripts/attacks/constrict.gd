@@ -132,17 +132,27 @@ func melee_warning() -> bool:
 	return phase == "set" or phase == "warn"
 
 
+func _warning_pos(tent: int) -> Vector2:
+	if not melee_warning() or released.has(tent):
+		return Vector2.INF
+	var spine: PackedVector2Array = boss.spines[tent]
+	# 첫 나선 마디 바로 옆의 판정 선분은 두 표지를 플레이어 좌우로 가른다.
+	return spine[hit_from + 1].lerp(spine[hit_from + 2], 0.5)
+
+
 ## 예고: 감길 고리 전체 (원) + 촉수마다 표지 (요격할 곳이 둘)
 func draw() -> void:
-	if not (phase == "set" or phase == "warn"):             # 준비 동작(prep) 중엔 경고 없음
+	if not melee_warning():
 		return
 	var c: CanvasItem = boss
 	var level := 1 if phase == "set" else 2
 	var rr: float = r * (1.0 + COIL_IN * 0.5) + boss.width_at(boss.N - 1) * 0.5
-	var pts := PackedVector2Array([center])
-	for q in 33:
+	# zone()이 윤곽을 닫으므로 꼭짓점 목록에는 중심점과 중복 끝점을 넣지 않는다.
+	var pts := PackedVector2Array()
+	for q in 32:
 		pts.append(center + Vector2.from_angle(q * TAU / 32.0) * rr)
 	MeleeWarn.zone(c, pts, level, boss.t)
-	for j in 2:
-		if not released.has(tents[j]):
-			MeleeWarn.tag(c, center + Vector2.from_angle(COIL_START[j]) * rr * 0.5, level, boss.t)
+	for tent in tents:
+		var marker := _warning_pos(tent)
+		if marker.is_finite():
+			MeleeWarn.tag(c, marker, level, boss.t)

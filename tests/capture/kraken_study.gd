@@ -18,6 +18,9 @@ func _setup(which: String) -> void:
 	var boss=main.boss
 	boss.next_t=999
 	boss.t=1.3
+	if which.begins_with("constrict-target-"):
+		_capture_constrict_target(which)
+		return
 	if which in ["damaged","damage-close"]:
 		boss.damage_part(0,99)
 		boss.damage_part(3,8)
@@ -51,6 +54,31 @@ func _setup(which: String) -> void:
 	main.hud.queue_redraw()
 	main.player.queue_redraw()
 	boss.queue_redraw()
+
+func _capture_constrict_target(which: String) -> void:
+	var boss=main.boss
+	var at:=Vector2(0,-1300)
+	main.player.reset(at,false)
+	main.cam.position=at
+	main.cam.zoom=Vector2.ONE*0.54
+	var con=boss.Constrict.new(0,1)
+	boss.start_attack(con)
+	con.claim()
+	var target_phase := "warn" if which.ends_with("warn") or which.ends_with("released") else "set"
+	for frame in 120:
+		boss.step(1.0/60,at)
+		if which.ends_with("prep") and frame==12:
+			break
+		if con.phase==target_phase:
+			if which.ends_with("released"):
+				var point: Vector2=boss.spines[0][con.hit_from+1]
+				con.on_parried(con.clash_box(point))
+				boss.step(1.0/60,at)
+			break
+	main.hud.queue_redraw()
+	main.player.queue_redraw()
+	boss.queue_redraw()
+
 func _capture(which: String) -> void:
 	await RenderingServer.frame_post_draw
 	var prefix:="kraken-study" if audit_tag=="pc" else "kraken-v"+audit_tag

@@ -2190,12 +2190,13 @@ func _v047_test() -> void:
 			break
 	_check("sweep passes over the player it aimed at", swept)
 
-	# 조이기: 고리가 만들어지면 판정, 위에 틈, 한쪽을 요격하면 둘 다 풀린다
+	# 조이기: 고리가 만들어지면 판정이 생기고, 한쪽을 요격해도 다른 쪽은 남는다.
 	main.reset_run()
 	b.next_t = 99.0
 	var con = b.Constrict.new(0, 1)
 	b.start_attack(con)
 	con.claim()
+	_check("constrict: prep has no target markers", not con._warning_pos(0).is_finite() and not con._warning_pos(1).is_finite())
 	for k in 200:
 		main.hitstop = 0
 		p.position = Vector2(0, -1300)
@@ -2207,6 +2208,10 @@ func _v047_test() -> void:
 	var c0: Vector2 = con.center
 	var ring_hb: Array = b.hitboxes(c0).filter(func(h): return h["id"] == "arm")
 	_check("constrict: ring of two arcs around the player (centre untouched)", ring_hb.size() == 2 and not b.overlaps(ring_hb[0], c0, 12.0) and not b.overlaps(ring_hb[1], c0, 12.0))
+	for tent in con.tents:
+		var marker: Vector2 = con._warning_pos(tent)
+		var target: Dictionary = con.clash_box(marker) if marker.is_finite() else {}
+		_check("constrict: marker points to a reachable segment of tentacle %d" % tent, target.get("tent", -1) == tent and b.overlaps(target, marker, 12.0))
 	var on_ring: Vector2 = c0 + Vector2(-con.r, 0)
 	var ring_hb2: Array = b.hitboxes(on_ring).filter(func(h): return h["id"] == "arm")
 	_check("constrict: touching the ring hurts", ring_hb2.size() == 2 and (b.overlaps(ring_hb2[0], on_ring, 12.0) or b.overlaps(ring_hb2[1], on_ring, 12.0)))
@@ -2221,9 +2226,12 @@ func _v047_test() -> void:
 	main._clash(hb0, on_ring)
 	var hpc: int = b.part_hp[con.tents[0]] + b.part_hp[con.tents[1]]
 	_check("constrict: the first intercept frees only that tentacle, the other still squeezes (hp %d->%d)" % [hp0, hpc], hpc == hp0 - 8 and b.atk != null and b.atk._harmful() and b.atk._active_tents().size() == 1)
+	var remaining: Array[int] = con._active_tents()
+	_check("constrict: only the unblocked tentacle keeps a marker", remaining.size() == 1 and con._warning_pos(remaining[0]).is_finite() and not con._warning_pos(int(hb0["tent"])).is_finite())
 	var hb1: Dictionary = b.clash_box(c0 + Vector2(con.r, 0))
 	main._clash(hb1, c0 + Vector2(con.r, 0))
 	_check("constrict: the second intercept on the other tentacle frees the player", b.atk == null or not b.atk._harmful())
+	_check("constrict: markers disappear after both intercepts", not con._warning_pos(0).is_finite() and not con._warning_pos(1).is_finite())
 
 	# 코어 페이즈 (피해 누적으로 방어막이 깨진 경우): 남은 촉수가 계속 싸운다. 소용돌이는 동시에 예고하는 촉수가 최대 2개
 	main.reset_run()

@@ -22,25 +22,25 @@
 - 관측자·탄막 요새에서 금탄을 여전히 받아치고 싶은지, 연속 차지와 공중 정지가 너무 안전해졌는지 확인한다. 횟수만으로 결론 내리지 말고 의도했던 대응을 차지가 대신한 장면을 기록한다.
 - 이번 시험판에서는 돌진패리와 완전 동조 적중의 차지 쿨다운 환급이 체감상 사라진다. 돌진패리 피해 보너스·돌진 쿨다운 환급과 요격 후 빠른 차지는 여전히 작동한다. 정식 적용은 비교 후 판단한다.
 
-### 보류 후보 — 조이기의 요격 표지를 실제 촉수로 옮기기
+### v0.170 — 조이기의 요격 표지를 실제 촉수로 이동
 
 고정 입력 헤드리스 재현에서 촉수 0·1의 조이기를 시작해 첫 `set` 프레임을 검사했다. 현재 ⚠ 표지 중심은 각 촉수의 가장 가까운 판정 중심선에서 **140.4 월드 px** 떨어져 있고, 표지 위치에서는 해당 촉수와 겹치지 않았다. 반면 요격 가능 표적은 처음 두 개였고 첫 요격 직후 남은 촉수 하나로 줄었다. 표지는 공격 범위를 경고하고 있지만 어느 촉수에 돌진해야 하는지 직접 가리키지는 않는다. 이 차이가 이번 피격 원인인지는 플레이 피드백으로 확인한다. [조이기 표시](../../scripts/attacks/constrict.gd#L136) · [촉수 요격 판정](../../scripts/attacks/tentacle.gd#L150)
 
-- **제안 범위** `constrict.gd`의 경고 표지 두 개를 각 활성 촉수의 판정이 시작되는 나선 위로 옮긴다. 첫 요격 후에는 남은 촉수의 표지만 표시한다. 공통 경고, 원형 위험 예고, 공격 타이밍과 판정은 기존 동작을 사용한다.
-- **완료 조건** 준비 중에는 표지 없음. `set/warn`에는 두 표지가 각각 해당 촉수를 가리키고, 첫 요격 뒤 하나만 남는다. 일반 전투 줌에서 두 표지와 남은 촉수를 식별할 수 있는지 실제 렌더로 비교한다. 기존 조이기 중앙 안전·양쪽 요격 검사를 재실행한다.
-- **전환 조건** 사용자가 내려치기의 다음 촉수를 더 자주 놓쳤다고 확인하면, 같은 표시 변경을 두 패턴에 넣지 않는다. 내려치기의 순번 점과 다음 타가 화면에 들어오는 순간부터 별도로 확인한다.
+- v0.170은 표지 두 개를 각 활성 촉수의 실제 요격 판정 위로 옮긴다. 준비 중에는 표지가 없고, 첫 요격 후에는 남은 촉수만 표시한다. 원형 경고에서 중심점과 중복 끝점을 제거해 기존 도형 오류도 해소했다. 공격 타이밍·판정과 v0.169 차지 설정은 같다.
+- 같은 입력과 전투 줌 0.54로 캡처해 [이전](../../logs/constrict-v0170-final/kraken-vbefore-constrict-target-set.png), [수정 후](../../logs/constrict-v0170-final/kraken-vafter-constrict-target-set.png), [첫 요격 뒤](../../logs/constrict-v0170-final/kraken-vafter-constrict-target-released.png)를 비교했다. 두 표지가 실제 서로 다른 촉수 판정을 가리키는지, 하나씩 풀리는지 규칙 검사에 추가했다.
+- 차지 쿨다운은 [보관한 v0.168](../../logs/refinement-archived-builds/ParryPierce0.168.exe)과 v0.170으로 비교할 수 있다. 표지 효과만 비교할 때는 같은 차지 설정을 쓰는 v0.169와 v0.170을 사용한다. 플레이 시 조이기에서 어디를 향해 요격해야 하는지와 첫 요격 뒤 남은 촉수를 한눈에 찾을 수 있는지를 기록한다.
 
 ## 플레이 시작
 
-숙련 재도전은 프로젝트의 `ParryPierce0.168.exe`로 플레이하면 된다. 기존 저장·튜토리얼 본 기록과 분리한 **첫 플레이**는 다음 PowerShell 명령으로 임시 사본을 시작한다. 새 참가자마다 다시 실행해 각자의 새 저장을 사용한다. 조작 안내는 게임에서 자연스럽게 보이는 대로 진행한다.
+숙련 재도전은 프로젝트의 `ParryPierce0.170.exe`로 플레이하면 된다. 기존 저장·튜토리얼 본 기록과 분리한 **첫 플레이**는 다음 PowerShell 명령으로 임시 사본을 시작한다. 새 참가자마다 다시 실행해 각자의 새 저장을 사용한다. 조작 안내는 게임에서 자연스럽게 보이는 대로 진행한다.
 
 ```powershell
 $repo = 'C:\AI 작업물\ParryPierce'
-$session = Join-Path $env:TEMP ('ParryPierce-0168-play-' + [guid]::NewGuid().ToString('N'))
+$session = Join-Path $env:TEMP ('ParryPierce-0170-play-' + [guid]::NewGuid().ToString('N'))
 $userdata = Join-Path $session 'userdata'
 New-Item -ItemType Directory -Path $session, $userdata | Out-Null
-$exe = Join-Path $session 'ParryPierce0.168.exe'
-Copy-Item -LiteralPath (Join-Path $repo 'ParryPierce0.168.exe') -Destination $exe
+$exe = Join-Path $session 'ParryPierce0.170.exe'
+Copy-Item -LiteralPath (Join-Path $repo 'ParryPierce0.170.exe') -Destination $exe
 $originalAppData = $env:APPDATA
 try {
     $env:APPDATA = $userdata
@@ -48,7 +48,7 @@ try {
 } finally {
     $env:APPDATA = $originalAppData
 }
-Write-Output (Join-Path $session 'logs\ParryPierce0.168_log.md')
+Write-Output (Join-Path $session 'logs\ParryPierce0.170_log.md')
 ```
 
 종료 후 출력된 경로의 요약 로그를 확인한다. 세부 JSON은 임시 `userdata\Godot\app_userdata\Parry Pierce (prototype)\telemetry`에 있다. 판이 끝나야 기록이 생기므로 플레이 중 관찰은 시각을 간단히 메모한다. 숙련자가 기존 저장으로 재도전한 기록과 신규 참가자가 각 스테이지에 처음 도착한 기록은 나눠 집계한다.
