@@ -49,7 +49,7 @@ func _pages() -> Dictionary:
 		"dodge": {
 			"title": Loc.t("회피"),
 			"lines": [
-				Loc.t("%s(짧게)으로 돌진합니다. 돌진하는 동안은 무적이라 탄을 통과할 수 있습니다.") % dash,
+				Loc.t("%s(짧게)으로 돌진합니다. 돌진 직후 짧은 무적으로 탄을 통과합니다.") % dash,
 				Loc.t("돌진으로 표적에 부딪히면 피해를 주고 튕겨 오릅니다."),
 			],
 		},
@@ -63,8 +63,9 @@ func _pages() -> Dictionary:
 		"dashparry": {
 			"title": Loc.t("돌진패리"),
 			"lines": [
-				Loc.t("탄을 향해 돌진하면서 패리하면 돌진패리 — 이어지는 리버스 드라이브가 더 강한 피해를 줍니다."),
-				Loc.t("돌진 중엔 무적이라 주탄을 둘러싼 잔탄 고리도 뚫고 들어갈 수 있습니다."),
+				Loc.t("탄을 향해 돌진하며 패리하면 리버스 드라이브가 더 강해집니다."),
+				Loc.t("드라이브를 발사하면 돌진·차지 쿨다운이 초기화됩니다."),
+				Loc.t("돌진 초반의 무적으로 주탄을 둘러싼 잔탄 고리를 뚫고 들어갈 수 있습니다."),
 			],
 		},
 		"charge": {
@@ -112,7 +113,7 @@ const C_ORANGE := "#ff9a3d"
 const C_BLUE := "#6fd3ff"
 const TERMS := {
 	"ko": [["금색 탄", C_GOLD], ["주탄", C_GOLD], ["유도탄", C_GOLD], ["보라색 공격", C_PURPLE], ["근접공격", C_RED], ["근접 공격", C_RED],
-		["잔탄", C_ORANGE], ["무적", C_BLUE], ["완전 동조", C_BLUE], ["더 강한 피해", C_BLUE], ["바로 다시 모여", C_BLUE], ["한 칸 내려갑니다", C_BLUE]],
+		["잔탄", C_ORANGE], ["무적", C_BLUE], ["완전 동조", C_BLUE], ["쿨다운이 초기화", C_BLUE], ["바로 다시 모여", C_BLUE], ["한 칸 내려갑니다", C_BLUE]],
 	"en": [["gold bullets", C_GOLD], ["Gold bullets", C_GOLD], ["main shot", C_GOLD], ["homing missiles", C_GOLD], ["Purple attacks", C_PURPLE],
 		["melee attack", C_RED], ["Melee attack", C_RED], ["melee blows", C_RED], ["melee", C_RED], ["small bullets", C_ORANGE], ["small bullet", C_ORANGE],
 		["Small bullet", C_ORANGE], ["invincible", C_BLUE], ["Full Sync", C_BLUE], ["hits harder", C_BLUE], ["refills your charge", C_BLUE], ["removes one heat", C_BLUE]],
@@ -470,9 +471,9 @@ class Stage extends Control:
 		var T := 6.0
 		var tt := fmod(t, T)
 		if tt < 3.0:
-			_caption(Loc.t("① 돌진으로 통과 — 돌진 중엔 무적"))
+			_caption(Loc.t("① 돌진 초반의 무적으로 탄을 통과"))
 			var y := 150.0
-			var bx := lerpf(680.0, 20.0, _smooth(0.2, 2.6, tt))
+			var bx := lerpf(680.0, 20.0, _smooth(0.2, 2.12, tt))
 			var d0 := 1.0
 			var sx := 220.0
 			var dashing := tt >= d0 and tt < d0 + 0.28
@@ -482,7 +483,7 @@ class Stage extends Control:
 				for k in 3:
 					_ship(Vector2(sx - 26.0 * (k + 1), y), 0.0, 0.18, "b")
 			_ship(Vector2(sx, y), 0.0)
-			if dashing:
+			if tt >= d0 and tt < d0 + 0.16:
 				_immune_ship(Vector2(sx, y), 0.0)
 			if tt < d0:
 				_flame(Vector2(sx, y), 0.0)
@@ -592,42 +593,54 @@ class Stage extends Control:
 		if tt >= 4.0 and tt < 4.3:
 			_txt(Loc.t("뗀다"), Vector2(size.x - 60.0, 100.0), 15, Color(0.8, 0.9, 1.0))
 
-	## 돌진패리: 주탄(+호위탄 고리)을 향해 돌진하며 패리하면 이어지는 리버스 드라이브가 더 강하다
+	## 돌진패리: 금탄을 받아내고, 리버스 드라이브를 발사할 때 돌진·차지 쿨다운이 돌아온다.
 	func _dashparry() -> void:
 		var T := 6.0
 		var tt := fmod(t, T)
 		var y := 150.0
 		var x0 := 170.0
 		var d0 := 1.5                                   # 돌진 시작
-		var tm := d0 + 0.17                              # 돌진 중간에 탄과 만난다
+		var tm := d0 + 0.14                              # 돌진 무적 구간에서 탄을 받아낸다
+		var release := 3.0
+		var drive_end := release + 0.28
 		var te := minf(tt, tm)
 		var sx := x0 + 300.0 * _smooth(d0, d0 + 0.28, te)
 		var dashing := tt >= d0 and tt < tm
 		var parried := tt >= tm
-		if tt < d0:
-			_caption(Loc.t("① 다가오는 탄막을 보고 스스로 돌진하며 패리를 누른다"), MINT)
-		else:
-			_caption(Loc.t("② 돌진하며 패리 → 더 강한 리버스 드라이브"), GOLD)
+		var driving := tt >= release and tt < drive_end
 		if not parried:
-			_shell(Vector2(394.0 + 180.0 * (tm - tt), y), Vector2.LEFT)
+			_caption(Loc.t("① 다가오는 탄막을 보고 스스로 돌진하며 패리를 누른다"), MINT)
+		elif tt < release:
+			_caption(Loc.t("② 금탄을 막고 방향을 정한다"), GOLD)
+		else:
+			_caption(Loc.t("③ 버튼을 떼면 리버스 드라이브"), MINT)
+		if not parried:
+			_shell(Vector2(350.0 + 180.0 * (tm - tt), y), Vector2.LEFT)
+		var ship_x := lerpf(sx, 565.0, _smooth(release, drive_end, tt))
 		if dashing:
 			for k in 3:
 				_ship(Vector2(sx - 26.0 * (k + 1), y), 0.0, 0.18, "b")
 			_immune_ship(Vector2(sx, y), 0.0)
-		_ship(Vector2(sx, y), 0.0)
+		if driving:
+			for k in 3:
+				_ship(Vector2(ship_x - 24.0 * (k + 1), y), 0.0, 0.2, "r")
+		_ship(Vector2(ship_x, y), 0.0, 1.0, "r" if driving else "b")
 		if tt < d0:
 			_flame(Vector2(sx, y), 0.0)
-		if tt >= d0 - 0.5 and tt < tm + 0.3:
-			_mouse(Vector2(size.x - 40.0, 60.0), tt >= d0 and tt < d0 + 0.15, tt >= d0 + 0.02)
+		if tt >= d0 - 0.5 and tt < release + 0.35:
+			_mouse(Vector2(size.x - 40.0, 60.0), dashing, tt >= d0 + 0.02 and tt < release)
 		if tt >= d0 - 0.5 and tt < d0:
 			_txt(Loc.t("돌진 + 패리!"), Vector2(x0 - 40.0, y + 52.0), 16, GOLD)
 		if dashing:
 			_ring(Vector2(sx, y), 46.0, Color(0.5, 1.0, 0.88, 0.9), 3.0)
-		if parried and tt < 4.6:
+		if parried and tt < release:
+			draw_line(Vector2(sx + 26.0, y), Vector2(620.0, y), Color(MINT, 0.75), 2.0)
 			_spark(Vector2(sx + 30.0, y), _smooth(tm, tm + 0.5, tt), Color(1, 1, 1), 12, 56.0)
 			_txt(Loc.t("돌진패리!"), Vector2(sx - 70.0, y - 62.0), 20, GOLD)
-			if tt >= tm + 0.5:
-				_txt(Loc.t("더 강한 피해"), Vector2(sx - 100.0, y + 64.0), 16, MINT)
+		if tt >= release:
+			_txt(Loc.t("돌진·차지 쿨다운 초기화"), Vector2(390.0, y + 62.0), 18, MINT)
+		if tt >= release and tt < release + 0.35:
+			_txt(Loc.t("뗀다"), Vector2(size.x - 60.0, 100.0), 15, MINT)
 
 	func _charge(intercept := false) -> void:   # 앞 3.6초 = 차지 강습, 뒤 4.4초 = 요격 (따로 반복)
 		var tt := 3.6 + fmod(t, 4.4) if intercept else fmod(t, 3.6)
