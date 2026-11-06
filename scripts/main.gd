@@ -847,6 +847,7 @@ func _dash_parry_feedback(p: Vector2, dir: Vector2) -> void:
 	hud.flash(0.18, Color(0.6, 1.0, 0.9))
 	hud.warp(0.4)
 	shake = maxf(shake, 20.0)
+	sfx.play("parry", 2.0)
 	sfx.play("dash", 0.0, 0.0)
 	fx.ring(p, mint, 240.0, 0.4, 7.0, true)
 	fx.ring(p, Color(1, 1, 1), 130.0, 0.25, 4.0)
@@ -952,7 +953,8 @@ func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 		fx.ring(contact, Color(1, 0.95, 0.8), 300.0, 0.5, 10.0)
 		fx.ring(contact, Color(1, 0.6, 0.3), 190.0, 0.4, 7.0)
 		fx.ring(contact, Color(0.7, 0.9, 1.0), 110.0, 0.3, 5.0)
-		sfx.play("parry_perfect", 0.0, 0.03)
+		sfx.play("perfect", 4.0, 0.04, "parry_weight")
+		sfx.play("parry", 0.0)
 	else:
 		hitstop = 0.12
 		shake = 14.0
@@ -961,7 +963,7 @@ func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 		fx.rays_burst(contact, 12, Color(0.85, 0.92, 1.0), 380.0, 0.4, 6.0)
 		fx.ring(contact, Color(0.85, 0.92, 1.0), 200.0, 0.4, 8.0)
 		fx.ring(contact, Color(0.6, 0.75, 1.0), 120.0, 0.3, 5.0)
-		sfx.play("parry", 0.0, 0.03)
+		sfx.play("parry", 2.0)
 
 
 ## 프레스(천장 근접공격): 판 아래로 밀어낸다. 패리하면 막기는 하지만 아래로 내리꽂힌다(융해 지대로).

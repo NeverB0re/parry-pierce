@@ -13,8 +13,8 @@ var music_duck_until_ms := 0
 const MIN_INTERVAL_MS := {"bolt": 80, "hit_light": 40}
 
 const BACKGROUND := ["bolt", "land", "graze", "dash", "hit_light", "parry_minor"]
-const FRONT_CUES := ["parry", "parry_perfect", "hit_charge", "hit_drive", "hit_perfect", "intercept"]
-const CRITICAL := ["parry", "parry_perfect", "perfect", "hit_drive", "hit_perfect", "intercept", "win", "defeat", "jump",
+const FRONT_CUES := ["parry", "hit_charge", "hit_drive", "hit_perfect", "intercept"]
+const CRITICAL := ["parry", "parry_weight", "perfect", "hit_drive", "hit_perfect", "intercept", "win", "defeat", "jump",
 	"sniper_warn", "sniper_fire", "cannon_fire", "melee_warn", "beam"]
 
 
@@ -24,9 +24,9 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		players.append(p)
-	# 금탄이 실드에 닿아 에너지가 잠기는 승인 음원.
-	streams["parry"] = preload("res://assets/sfx/parry-field.wav")
-	streams["parry_perfect"] = preload("res://assets/sfx/perfect-parry-field.wav")
+	# 패리는 접촉 프레임에 단발 금속음. PERFECT는 같은 순간에 저역을 겹친다.
+	streams["parry"] = _parry_clang()
+	streams["parry_weight"] = _chip_hit(0.23, 140.0, 430.0, 14.0, 0.20)
 	streams["parry_minor"] = _chip_sweep(0.058, 1180.0, 540.0, 0.12)
 	streams["perfect"] = _chip_notes([784.0, 1175.0, 1568.0], 0.037, 0.28)
 	streams["sync"] = _chip_notes([988.0, 1319.0, 1976.0, 2637.0], 0.051, 0.42)
@@ -68,7 +68,7 @@ const TRIM := {
 	"beam": -4.0, "bolt": -13.0, "break": -6.5, "charged": -6.0, "crack": -6.5,
 	"dash": -10.0, "dash_big": -7.0, "deflect": -7.0, "graze": -12.0, "heal": -10.0,
 	"hit_charge": -3.0, "hit_drive": -2.0, "hit_light": -5.0, "hit_perfect": -4.5,
-	"hurt": -5.0, "land": -11.0, "open": -5.0, "parry": -3.0, "parry_perfect": 0.0, "parry_minor": -2.0, "perfect": -8.0,
+	"hurt": -5.0, "land": -11.0, "open": -5.0, "parry": -1.0, "parry_weight": -9.5, "parry_minor": -2.0, "perfect": -8.0,
 	"stomp": -8.5, "sync": -7.0, "win": -5.5, "intercept": -3.0,
 	"sniper_warn": -7.0, "sniper_fire": -5.0, "cannon_fire": -5.5, "carrier_fire": -7.0,
 	"melee_warn": -7.0, "drive_launch": -5.0, "jump": -4.0, "defeat": -5.0,
@@ -143,6 +143,16 @@ func _pulse(phase: float) -> float:
 
 func _chip_noise(t: float) -> float:
 	return float(hash(floori(t * 6400.0)) % 2048) / 1024.0 - 1.0
+
+
+func _parry_clang() -> AudioStreamWAV:
+	return _build(0.15, func(t: float) -> float:
+		# 몸통과 비정수 배음이 한 번에 시작하고, 높을수록 빨리 감쇠한다.
+		var p := TAU * 765.0 * t
+		var body := (0.93 * _pulse(p) + 0.55 * sin(p * 1.58)) * exp(-t * 43.0)
+		var ring := 0.49 * sin(p * 2.53) * exp(-t * 23.0) + 0.37 * sin(p * 4.17) * exp(-t * 40.0)
+		var snap := (0.56 * _chip_noise(t) + 0.35 * sin(p * 6.02)) * exp(-t * 240.0)
+		return tanh(body + ring + snap))
 
 
 func _chip_notes(notes: Array[float], spacing: float, duration: float) -> AudioStreamWAV:
