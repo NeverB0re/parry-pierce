@@ -26,7 +26,7 @@ func _run() -> void:
 		recorder.set_recording_active(true)
 
 	for stage in main.Stages.LIST:
-		var track: AudioStreamWAV = load("res://assets/music/%s.wav" % stage["id"])
+		var track: AudioStreamWAV = load("res://assets/music/tension/%s.wav" % stage["id"])
 		_check(track != null and track.stereo and track.loop_mode == AudioStreamWAV.LOOP_FORWARD,
 			"%s stereo forward loop" % stage["id"])
 
@@ -54,6 +54,7 @@ func _run() -> void:
 		and not music.decks[1 - music.active].playing and music.decks[1 - music.active].stream == null,
 		"new deck reaches full gain and releases the old resource")
 	var combat_stream := combat.stream
+	_check(combat_stream.resource_path == "res://assets/music/tension/fortress.wav", "active combat deck uses approved tension arrangement")
 	main.player.aim_phase = true
 	await _wait(0.36)
 	_check(combat.volume_db < -6.0, "aiming reduces music")
@@ -78,14 +79,21 @@ func _run() -> void:
 	sfx.play("bolt")
 	_check(_voices(sfx.streams["bolt"]) == 1, "bolt spam is throttled")
 	main._parry_feedback(Vector2.ZERO, false, {"pos": Vector2.ZERO})
-	_check(_voices(sfx.streams["parry"]) == 1, "parry success plays its chip cue")
+	_check(_voices(sfx.streams["parry"]) == 1, "parry success plays its field cue")
 	await _wait(0.055)
 	_check(combat.volume_db < -6.0, "parry briefly opens space in the music mix")
-	await _wait(0.075)
+	await _wait(0.21)
+	var voices_before: int = sfx.serial
 	main._parry_feedback(Vector2.ZERO, true, {"pos": Vector2.ZERO})
-	_check(_voices(sfx.streams["parry_weight"]) == 1 and _voices(sfx.streams["perfect"]) == 0,
-		"perfect parry adds a bass hit instead of a melody")
-	await _wait(0.16)
+	_check(sfx.serial == voices_before + 1 and _voices(sfx.streams["parry_perfect"]) == 1,
+		"PERFECT parry plays one energy-field cue")
+	await _wait(0.32)
+	voices_before = sfx.serial
+	main._parry_feedback(Vector2.ZERO, false, {"pos": Vector2.ZERO})
+	main._dash_parry_feedback(Vector2.ZERO, Vector2.RIGHT)
+	_check(sfx.serial == voices_before + 2 and _voices(sfx.streams["parry"]) == 1 and _voices(sfx.streams["dash"]) == 1,
+		"dash parry plays one field contact and the existing movement cue")
+	await _wait(0.24)
 	var last_duck: int = sfx.music_duck_until_ms
 	main._absorb_feedback(Vector2.ZERO)
 	_check(_voices(sfx.streams["parry_minor"]) == 1 and sfx.music_duck_until_ms == last_duck,

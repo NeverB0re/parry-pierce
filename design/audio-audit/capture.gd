@@ -26,6 +26,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if ProjectSettings.get_setting("application/config/version") != "0.166":
+		push_error("This capture preserves the v0.166 baseline. Run it with v0.166 before writing the audit files.")
+		quit(1)
+		return
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.set_physics_process(false)

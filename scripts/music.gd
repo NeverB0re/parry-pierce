@@ -73,7 +73,7 @@ func _select(id: String, duration: float) -> void:
 				next = i
 				break
 		if next == -1:
-			var path := DIRECTORY + id + ".wav"
+			var path := DIRECTORY + ("route.wav" if id == "route" else "tension/" + id + ".wav")
 			if not ResourceLoader.exists(path):
 				return
 			# An interrupted transition reuses the quieter deck.
