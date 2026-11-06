@@ -37,7 +37,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 			boss.set_cannon_glow(t / AIM)
 			if t >= AIM:
 				set_phase("fly")
-				boss.emit(Ev.BOLT, origin)
+				boss.emit(Ev.BOLT, origin, {"sound": "carrier_fire"})
 				boss.cannon_kick()
 		"fly":
 			origin = boss.cannon_world()

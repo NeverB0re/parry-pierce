@@ -83,8 +83,8 @@ func _fire() -> void:
 		var a := k * TAU / ESCORT
 		boss.shots.spawn(m + Vector2.from_angle(a) * ESCORT_R, v, SHELL_LIFE, Projectiles.WARMUP, 0.0, Projectiles.Kind.SMALL, g, a, ESCORT_R)
 	boss.gun_recoil = 1.0
-	boss.emit(Ev.STOMP, m)
-	boss.emit(Ev.BOLT, m)
+	boss.emit(Ev.STOMP, m, {"sound_db": -14.0})
+	boss.emit(Ev.BOLT, m, {"sound": "cannon_fire"})
 
 
 ## 흩뿌리는 잔탄: 코어에서 사방으로, 비울 방향(skip, 플레이어·포탄 쪽) 부채꼴만 빼고 속도와 각도를 조금씩 흐트러뜨린다

@@ -55,6 +55,7 @@ var fx
 var hud
 var sfx
 var music                            # 배경음악 (music.gd)
+var melee_audio := false
 var bg
 var lava_front                       # 앞쪽 바닥 (용암 표면 / 대기권 경계)
 var cam: Camera2D
@@ -167,6 +168,7 @@ func _ready() -> void:
 	hud_layer.add_child(hud)
 
 	music = Music.new()
+	music.main = self
 	add_child(music)
 	sfx = Sfx.new()
 	sfx.process_mode = Node.PROCESS_MODE_ALWAYS          # FTL 도약(일시정지 중)에도 소리
@@ -228,6 +230,8 @@ func reset_run() -> void:
 	if tele != null:
 		tele.finish("restart", run_time, lives, _tele_extra())
 		tele.begin()
+	sfx.fade_combat()
+	melee_audio = false
 	boss.reset()
 	fx.clear()
 	state = State.PLAY
@@ -325,8 +329,8 @@ func _on_title_continue() -> void:
 func _on_jump() -> void:
 	title.close()
 	var st: Dictionary = Stages.LIST[profile.stage]
-	sfx.play("dash_big", -4.0, 0.0)               # 도약: 게임을 시작하는 첫 소리라 놀라지 않게 작게
-	sfx.play("perfect", -6.0, 0.0)
+	sfx.fade_combat()
+	sfx.play_cue("jump")
 	ftl.play(Loc.t("%s — 콜로서스 「%s」") % [Loc.t(st["coord"]), Loc.t(st["name"])], func() -> void: start_stage(profile.stage))
 
 
@@ -553,6 +557,10 @@ func _physics_body(delta: float) -> void:
 		if kd != "" and state == State.PLAY:
 			tele.pattern(kd, run_time)                     # 보스 패턴 사용 횟수·순서
 		tele_kd = kd
+	var melee_now: bool = state == State.PLAY and not boss.dead and boss.melee_warning()
+	if melee_now and not melee_audio:
+		sfx.play_cue("melee_warn")
+	melee_audio = melee_now
 	_drain_boss_events()
 	player.step(delta)
 	_heat_cool(dt)
@@ -788,8 +796,8 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	hitstop = maxf(hitstop, 0.2)
 	shake = maxf(shake, 24.0)
 	hud.flash(0.22, Color(1.0, 0.85, 0.55))
-	sfx.play("hit_drive", 4.0)
-	sfx.play("hit_charge", 2.0)
+	sfx.play("hit_drive", 4.0, 0.03, "intercept")
+	sfx.play("hit_charge", -8.0)
 	fx.burst(at, 50, Color(1.0, 0.8, 0.45), 1400.0, 0.6, 4.5)
 	fx.burst(at, 24, Color(1.0, 0.55, 0.25), 900.0, 0.5, 3.5)
 	fx.shards_burst(at, 16, Color(1.0, 0.9, 0.6), 500.0, 0.45, 7.0)
@@ -1040,7 +1048,7 @@ func _drain_boss_events() -> void:
 		match ev["type"]:
 			Ev.STOMP:                            # 발 구르기 → 용암이 튄다
 				shake = maxf(shake, 14.0)
-				sfx.play("stomp", 2.0)
+				sfx.play("stomp", ev.get("sound_db", 2.0))
 				fx.burst(pos, 30, Color(1.0, 0.45, 0.15, 0.9), 700.0, 0.7, 5.0, 1200.0, Vector2.UP, PI * 0.4)
 				fx.ring(pos, Color(1.0, 0.5, 0.2, 0.6), 360.0, 0.35, 6.0)
 			Ev.BLAST:                            # 리버스 드라이브가 꽂혀 터진 폭발: 크게 밀려나 아래로 (무적)
@@ -1064,7 +1072,10 @@ func _drain_boss_events() -> void:
 				sfx.play("stomp", -4.0)
 				fx.ring(pos, Color(0.9, 0.5, 0.4, 0.7), 260.0, 0.3, 6.0)
 			Ev.BOLT:
-				sfx.play("bolt", -4.0)
+				var shot_sound: String = ev.get("sound", "sniper_fire" if ev.get("sniper", false) else "bolt")
+				sfx.play("bolt", -4.0 if shot_sound == "bolt" else 0.0, 0.06, shot_sound)
+			Ev.SNIPER_WARN:
+				sfx.play_cue("sniper_warn")
 			Ev.BOLT_POP:
 				fx.burst(pos, 8, Color(1.0, 0.78, 0.42), 300.0, 0.3)
 			Ev.PART_BREAK:                       # 부위 파괴: 크게 터지고 떨어져 나간다
@@ -1312,11 +1323,11 @@ func on_power_dash_end(perfect := false) -> void:
 func on_parry_launch(pos: Vector2, dir: Vector2) -> void:
 	drive_from = pos
 	if not player.perfect_dash:                 # 일반 패리 드라이브: 작게
-		sfx.play("dash_big", -2.0, 0.0)
+		sfx.play("dash_big", -2.0, 0.0, "drive_launch")
 		shake = maxf(shake, 6.0)
 		fx.burst(pos, 12, Color(0.8, 0.92, 1.0), 800.0, 0.3, 2.5, 0.0, -dir, 0.5)
 		return
-	sfx.play("dash_big", 4.0, 0.0)
+	sfx.play("dash_big", 4.0, 0.0, "drive_launch")
 	shake = maxf(shake, 16.0)
 	hud.flash(0.14, Color(1.0, 0.92, 0.75))
 	fx.burst(pos, 40, Color(1.0, 0.92, 0.7), 1500.0, 0.45, 3.5, 0.0, -dir, 0.5)
@@ -1417,7 +1428,7 @@ func _core_destroyed(pos: Vector2) -> void:
 	fx.burst(pos, 60, Color(1.0, 0.5, 0.25), 1400.0, 1.0, 5.0)
 	fx.burst(pos, 30, Color(1, 1, 1), 900.0, 0.6, 3.0)
 	fx.ring(pos, Color(1, 0.9, 0.7), 500.0, 0.8, 10.0)
-	sfx.play("perfect", 4.0, 0.0)
+	sfx.play("perfect", -6.0, 0.0)
 	sfx.play("win", 0.0, 0.0)
 	var got: Dictionary = profile.record_clear(stage_idx, run_time)
 	var reward := ""
@@ -1432,5 +1443,7 @@ func _core_destroyed(pos: Vector2) -> void:
 func _die() -> void:
 	tele.finish("dead", run_time, lives, _tele_extra())
 	state = State.DEAD
+	sfx.fade_combat()
+	sfx.play_cue("defeat")
 	dead_t = 2.5
 	hud.banner(Loc.t("기체 손실"),Loc.t("잠시 후 재시작") if touch_ui!=null else Loc.t("잠시 후 재시작 (R: 즉시)"),"loss")

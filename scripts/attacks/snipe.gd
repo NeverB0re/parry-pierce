@@ -19,6 +19,7 @@ const FLASH_CORE := Color(1.0, 0.98, 0.82)
 var origin := Vector2.ZERO
 var direction := Vector2.DOWN
 var fired := false
+var warned := false
 var previous_target := Vector2.ZERO
 var target_velocity := Vector2.ZERO
 
@@ -52,6 +53,9 @@ func step(dt: float, ppos: Vector2) -> void:
 	previous_target = ppos
 	_track(ppos + target_velocity * LEAD_TIME)
 	boss.set_glow(part, lerpf(0.1, 0.8, minf(t / WIND, 1.0)))
+	if not warned and t >= WIND - FLASH:
+		warned = true
+		boss.emit(Ev.SNIPER_WARN, origin)
 	if t >= WIND:
 		var ahead := (ppos - origin).dot(direction)
 		var speed := clampf((ahead - PARRY_MARGIN) / ARRIVAL, MIN_SPEED, MAX_SPEED)

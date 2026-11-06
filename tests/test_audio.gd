@@ -1,0 +1,140 @@
+extends SceneTree
+## 음악 버스, 실제 화면 전환 경로, 음성 우선순위의 회귀 검사.
+## 창이 있는 실행에서 -- --record-audio 를 붙이면 Master 믹스를 .godot에 기록한다.
+
+var main
+var checks := 0
+var fails := 0
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	main.tutorial.enabled = false
+	main.profile.persist = false
+	main.set_physics_process(false)
+	main.music.set_process(true)
+
+	var recorder: AudioEffectRecord
+	if OS.get_cmdline_user_args().has("--record-audio"):
+		recorder = AudioEffectRecord.new()
+		AudioServer.add_bus_effect(0, recorder)
+		recorder.set_recording_active(true)
+
+	for stage in main.Stages.LIST:
+		var track: AudioStreamWAV = load("res://assets/music/%s.wav" % stage["id"])
+		_check(track != null and track.stereo and track.loop_mode == AudioStreamWAV.LOOP_FORWARD,
+			"%s stereo forward loop" % stage["id"])
+
+	main._open_title()
+	await _wait(0.65)
+	var music = main.music
+	var route: AudioStreamPlayer = music.decks[music.active]
+	_check(music.cue == "route" and route.playing and route.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD,
+		"title plays looping route theme")
+	var route_stream := route.stream
+	main._on_title_continue()
+	await _wait(0.2)
+	_check(music.decks[music.active] == route and not music.transition.is_running(), "map keeps route deck")
+
+	main.profile.stage = 1
+	main.world.close()
+	main._on_jump()
+	await _wait(0.3)
+	_check(music.cue.is_empty() and route.playing and route.volume_db < -3.0, "FTL first fades out route")
+	await _wait(1.16)
+	_check(main.ftl.is_playing() and main.ftl.swapped and music.cue == "fortress", "FTL flash starts new stage music")
+	await _wait(0.78)
+	var combat: AudioStreamPlayer = music.decks[music.active]
+	_check(combat.playing and combat.stream != route_stream and combat.volume_db > -4.0
+		and not music.decks[1 - music.active].playing and music.decks[1 - music.active].stream == null,
+		"new deck reaches full gain and releases the old resource")
+	var combat_stream := combat.stream
+	main.player.aim_phase = true
+	await _wait(0.36)
+	_check(combat.volume_db < -6.0, "aiming reduces music")
+	main.player.aim_phase = false
+	main.menu.open()
+	await _wait(0.36)
+	_check(paused and combat.playing and combat.volume_db < -10.0, "ESC keeps music playing at lower volume")
+	main.menu.resume()
+	main.tutorial.enabled = true
+	main.tutorial.replay("parry")
+	await _wait(0.3)
+	_check(main.tutorial.is_open() and combat.playing and combat.volume_db < -10.0, "tutorial keeps music playing")
+	main.tutorial._close()
+	main.tutorial.enabled = false
+	main.reset_run()
+	await _wait(0.55)
+	_check(music.decks[music.active] == combat and combat.stream == combat_stream and combat.volume_db > -3.0,
+		"closing overlays and restarting restores the same music")
+
+	var sfx = main.sfx
+	sfx.play("bolt")
+	sfx.play("bolt")
+	_check(_voices(sfx.streams["bolt"]) == 1, "bolt spam is throttled")
+	sfx.play("parry")
+	await _wait(0.13)
+	sfx.play("perfect")
+	await _wait(0.16)
+	sfx.play("dash_big", 4.0, 0.0, "drive_launch")
+	await _wait(0.22)
+	sfx.play("hit_perfect")
+	for i in 25:
+		sfx.play("hit_light")
+	_check(_voices(sfx.streams["hit_light"]) == 1, "simultaneous light hits are coalesced")
+	for i in 15:
+		sfx.play("land", -50.0)
+	_check(_voices(sfx.streams["hit_perfect"]) == 1, "light hits cannot steal the strongest impact")
+	await _wait(0.65)
+	sfx.play_cue("sniper_warn")
+	await _wait(0.16)
+	main.boss.emit(main.Ev.BOLT, Vector2.ZERO, {"sniper": true})
+	main._drain_boss_events()
+	_check(_voices(sfx.streams["sniper_fire"]) == 1, "sniper event plays its distinct firing cue")
+	await _wait(0.45)
+	main.boss.emit(main.Ev.BOLT, Vector2.ZERO, {"sound": "cannon_fire"})
+	main._drain_boss_events()
+	_check(_voices(sfx.streams["cannon_fire"]) == 1, "cannon event plays its distinct firing cue")
+	await _wait(0.7)
+	main._die()
+	await _wait(0.35)
+	_check(combat.volume_db < -32.0 and _voices(sfx.streams["defeat"]) == 1, "loss fades music behind defeat cue")
+	main.reset_run()
+	await _wait(0.55)
+	_check(combat.playing and combat.volume_db > -3.0, "retry brings combat music back")
+	main._core_destroyed(Vector2.ZERO)
+	await _wait(0.4)
+	_check(combat.volume_db < -32.0 and _voices(sfx.streams["win"]) == 1, "victory fades music behind victory cue")
+	main.open_world()
+	await _wait(0.65)
+	_check(music.cue == "route" and not combat.playing, "result returns to route theme")
+
+	if recorder != null:
+		recorder.set_recording_active(false)
+		_check(recorder.get_recording().save_to_wav("res://.godot/audio_mix_qa.wav") == OK, "Windows mix saved")
+	print("AUDIO ", checks, " CHECKS / FAILS ", fails)
+	quit(1 if fails else 0)
+
+
+func _wait(seconds: float) -> Signal:
+	return create_timer(seconds).timeout
+
+
+func _voices(stream: AudioStream) -> int:
+	var count := 0
+	for voice in main.sfx.players:
+		if voice.playing and voice.stream == stream:
+			count += 1
+	return count
+
+
+func _check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		fails += 1
+		print("FAIL  ", message)

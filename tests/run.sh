@@ -45,6 +45,7 @@ run test_fortress_stage.gd
 run test_boss_hp_bar.gd
 run test_ui.gd
 run test_ui_input.gd
+run test_audio.gd
 run smoke.gd
 run smoke_stages.gd
 run smoke.gd -- --stage=1
