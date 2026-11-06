@@ -12,6 +12,7 @@ const TURN := 3.4
 const LEAD_TIME := 0.29
 const MAX_LEAD := 115.0
 const AFTER := 0.25
+const MUZZLE_FLASH := 0.12
 const FLASH_RIM := Color(1.0, 0.70, 0.20)
 const FLASH_CORE := Color(1.0, 0.98, 0.82)
 
@@ -50,12 +51,13 @@ func step(dt: float, ppos: Vector2) -> void:
 		target_velocity = target_velocity.lerp(measured, 1.0 - exp(-12.0 * dt))
 	previous_target = ppos
 	_track(ppos + target_velocity * LEAD_TIME)
-	boss.set_glow(part, 1.0 if prefire_warning() else minf(0.8, t / WIND))
+	boss.set_glow(part, lerpf(0.1, 0.8, minf(t / WIND, 1.0)))
 	if t >= WIND:
 		var ahead := (ppos - origin).dot(direction)
 		var speed := clampf((ahead - PARRY_MARGIN) / ARRIVAL, MIN_SPEED, MAX_SPEED)
 		boss.shots.spawn(origin, direction * speed, 1.2, 0.0, 0.0,
 			Projectiles.Kind.HOMING, Projectiles.SNIPE, 0.0, 0.0, TURN)
+		boss.set_glow(part, 1.0)
 		boss.emit(Ev.BOLT, origin, {"sniper": true})
 		fired = true
 
@@ -64,18 +66,29 @@ func prefire_warning() -> bool:
 	return not fired and t >= WIND - FLASH and t < WIND
 
 
+## 한 번의 예고에 두 번만 번쩍인다. 펄스 사이에도 기준 조준선은 남는다.
+static func warning_pulse(progress: float) -> float:
+	var wave := sin(PI * fposmod(progress * 2.0, 1.0))
+	return wave * wave
+
+
 func draw() -> void:
 	var canvas: CanvasItem = boss
-	var flashing := prefire_warning()
 	if not fired:
 		var end := origin + direction * 3800.0
-		canvas.draw_line(origin, end, Color(0.09, 0.07, 0.10, 0.9), 21.0 if flashing else 9.0)
-		if flashing:
-			canvas.draw_line(origin, end, FLASH_RIM, 14.0)
-			canvas.draw_line(origin, end, FLASH_CORE, 7.0)
-		else:
-			canvas.draw_line(origin, end, Color(Projectiles.C_BOLT, lerpf(0.35, 0.65, t / WIND)), 4.0)
-	if flashing or (fired and t < WIND + 0.07):
-		canvas.draw_circle(origin, 48.0, Color(FLASH_RIM, 0.45))
-		canvas.draw_circle(origin, 31.0, FLASH_RIM)
-		canvas.draw_circle(origin, 20.0, FLASH_CORE)
+		var charge := clampf(t / (WIND - FLASH), 0.0, 1.0)
+		var pulse := warning_pulse((t - WIND + FLASH) / FLASH) if prefire_warning() else 0.0
+		var width := lerpf(2.5, 6.0, charge)
+		canvas.draw_line(origin, end, Color(0.09, 0.07, 0.10, lerpf(0.32, 0.9, charge)), width + 4.0 + 9.0 * pulse)
+		canvas.draw_line(origin, end, Color(Projectiles.C_BOLT, lerpf(0.22, 0.82, charge)), width)
+		if pulse > 0.0:
+			canvas.draw_line(origin, end, Color(FLASH_RIM, pulse), 12.0)
+			canvas.draw_line(origin, end, Color(FLASH_CORE, pulse), 6.0)
+			canvas.draw_circle(origin, 40.0, Color(FLASH_RIM, 0.62 * pulse))
+			canvas.draw_circle(origin, 24.0, Color(FLASH_CORE, pulse))
+	elif t < WIND + MUZZLE_FLASH:
+		var k := (t - WIND) / MUZZLE_FLASH
+		var fade := 1.0 - k
+		canvas.draw_arc(origin, lerpf(26.0, 72.0, k), 0.0, TAU, 24, Color(FLASH_RIM, fade), 4.0)
+		canvas.draw_line(origin, origin + direction * 96.0, Color(FLASH_RIM, fade), 17.0 * fade)
+		canvas.draw_circle(origin, 23.0 * fade, Color(FLASH_CORE, fade))

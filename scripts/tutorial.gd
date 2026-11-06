@@ -56,7 +56,7 @@ func _pages() -> Dictionary:
 		"parry": {
 			"title": Loc.t("패리"),
 			"lines": [
-				Loc.t("노란 선이 밝게 변하면 곧 쏩니다. %s(을)를 눌러 유지하면 저격탄을 막을 수 있습니다.") % par,
+				Loc.t("노란 선이 점멸하면 곧 쏩니다. %s(을)를 눌러 유지하면 저격탄을 막을 수 있습니다.") % par,
 				Loc.t("막으면 시간이 느려집니다. 방향을 정하고 버튼을 떼면 리버스 드라이브 — 받아낸 힘으로 돌진하는 강력한 일격입니다."),
 			],
 		},
@@ -330,6 +330,7 @@ class Stage extends Control:
 	const EffectArt := preload("res://scripts/effect_art.gd")
 	var touch := false
 	const CombatArt := preload("res://scripts/combat_art.gd")
+	const Snipe := preload("res://scripts/attacks/snipe.gd")
 	const Sprites := preload("res://scripts/sprites.gd")
 	const Loc := preload("res://scripts/loc.gd")
 	const GOLD := Color(1.0, 0.86, 0.3)
@@ -525,7 +526,7 @@ class Stage extends Control:
 		var tgt := Vector2(540, 90)
 		var muzzle := Vector2(650, 119)
 		var aim_point := sp + Vector2(18, -4)
-		var flash_at := 1.68
+		var flash_at := 1.84 - Snipe.FLASH
 		var fire_at := 1.84
 		var hit_at := 2.06
 		var flashing := tt >= flash_at and tt < fire_at
@@ -553,14 +554,23 @@ class Stage extends Control:
 			_flame(ship_pos, heading, 14.0)
 		if tt < fire_at:
 			var end := aim_point + Vector2(0, 42.0 * (1.0 - tt / fire_at))
-			draw_line(muzzle, end, Color(GOLD, 1.0 if flashing else lerpf(0.35, 0.65, tt / fire_at)), 6.0 if flashing else 2.0)
-			draw_circle(muzzle, 12.0 if flashing else 6.0, GOLD)
+			var charge := minf(tt / flash_at, 1.0)
+			draw_line(muzzle, end, Color(GOLD, lerpf(0.22, 0.82, charge)), lerpf(1.0, 3.0, charge))
+			draw_circle(muzzle, 6.0, GOLD)
 			if flashing:
-				var white_gold := Color(1.0, 0.98, 0.82)
-				draw_line(muzzle, end, white_gold, 3.0)
-				draw_circle(muzzle, 7.0, white_gold)
+				var pulse := Snipe.warning_pulse((tt - flash_at) / Snipe.FLASH)
+				draw_line(muzzle, end, Color(Snipe.FLASH_RIM, pulse), 6.0)
+				draw_line(muzzle, end, Color(Snipe.FLASH_CORE, pulse), 3.0)
+				draw_circle(muzzle, 11.0, Color(Snipe.FLASH_CORE, pulse))
 		elif not parried:
-			_bolt(muzzle.lerp(aim_point, bolt_k), muzzle.direction_to(aim_point))
+			var dir := muzzle.direction_to(aim_point)
+			if tt < fire_at + Snipe.MUZZLE_FLASH:
+				var k := (tt - fire_at) / Snipe.MUZZLE_FLASH
+				draw_arc(muzzle, lerpf(8.0, 24.0, k), 0.0, TAU, 20, Color(Snipe.FLASH_RIM, 1.0 - k), 2.0)
+				draw_circle(muzzle, 10.0 * (1.0 - k), Snipe.FLASH_CORE)
+			var bullet := muzzle.lerp(aim_point, bolt_k)
+			CombatArt.tail(self, bullet, dir, 43.2, 11.8, Color(GOLD, 0.82))
+			CombatArt.stamp(self, "homing_round_contrast", bullet, Vector2.ONE * 36.0)
 		if holding:
 			var pr := 40.0 + (4.0 if int(t * 10.0) % 2 == 0 else 0.0)
 			_ring(sp, pr, Color(1.0, 0.95, 0.75, 0.9), 2.5)

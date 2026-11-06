@@ -25,6 +25,7 @@ const STRAY := -1                     # 묶음 번호 대신: 견제 사격 같�
 const SNIPE := -2                    # 저격 전용 이동과 연속 충돌 판정
 const SNIPE_STEER_TIME := 0.15        # 발사까지 추적하므로 탄은 초반에만 방향을 보정한다
 const SNIPE_WAKE_LENGTH := 148.0
+const SNIPE_DRAW_SCALE := 1.15        # 저격탄 그림과 꼬리 폭만 키운다
 const SNIPE_CONE := 0.45
 const SNIPE_TRACK_WIDTH := 245.0      # 옆 돌진으로 궤도에서 멀어지면 다시 따라붙지 않는다
 const ORBIT_SPIN := 1.3               # 호위탄이 포탄 둘레를 도는 속도 (rad/s)
@@ -328,6 +329,7 @@ func _draw_tails(ci: CanvasItem) -> void:
 		var d := vel[i].normalized()
 		if d == Vector2.ZERO: continue
 		var r: float = RADII[k]*DRAW_SCALE
+		if grp[i] == SNIPE: r *= SNIPE_DRAW_SCALE
 		var p0 := pos[i] - d * r * 0.65
 		var half_width := r * (0.25 if k == Kind.SMALL else 0.32)
 		var color := C_MINE if mine[i] == 1 else (C_SMALL if k == Kind.SMALL else (C_HOMING if k == Kind.HOMING else C_BOLT))
@@ -396,5 +398,6 @@ func draw(ci: CanvasItem) -> void:
 		var tex: Texture2D = _textures[k + (5 if mine[i] == 1 else 0)]
 		var mod := Color(1, 1, 1, blink) if k == Kind.SMALL and mine[i] == 0 else Color.WHITE
 		var sz: Vector2 = DRAW_SIZES[k]
+		if grp[i] == SNIPE: sz *= SNIPE_DRAW_SCALE
 		# 구체의 반사광은 고정하고 경로 꼬리로 진행 방향을 보여 준다.
 		ci.draw_texture_rect(tex, Rect2(pos[i] - sz * 0.5, sz), false, mod)

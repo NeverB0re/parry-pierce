@@ -36,7 +36,7 @@ func _run() -> void:
 			check(before==after,"2000 fortress frames match previous simulation including RNG")
 			print("FORTRESS A/B ",before.sha256_text()," / ",after.sha256_text())
 	if OS.get_cmdline_user_args().has("--packaged"):
-		check(ProjectSettings.get_setting("application/config/version")=="0.162","package version")
+		check(ProjectSettings.get_setting("application/config/version")=="0.163","package version")
 		for path in ["art/source/fortress/rear-gun-source-v2.png","art/source/fortress/body-source.png","art/source/fortress/rear-articulation-source.png","tools/art/export_fortress.gd","design/FORTRESS_ART.md"]:
 			check(not FileAccess.file_exists("res://"+path),"development source excluded "+path)
 	print("FORTRESS ART checked ",checks," FAILS ",fails)
