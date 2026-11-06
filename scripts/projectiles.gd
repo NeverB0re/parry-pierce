@@ -22,6 +22,9 @@ const END_BLINK_HZ := 7.0
 const SHELL_HOME := 9.0               # 대구경 포탄: 이 시간 동안 플레이어 쪽으로 천천히 방향을 튼다 (중요한 탄이 엉뚱한 데로 지나가지 않게)
 const SHELL_TURN := 1.1
 const STRAY := -1                     # 묶음 번호 대신: 견제 사격 같은 외톨이 탄 — 근접공격 시작을 막지 않는다 (shots_clear 가 건너뛴다)
+const SNIPE := -2                    # 저격 전용 이동과 연속 충돌 판정
+const SNIPE_STEER_TIME := 0.18
+const SNIPE_CONE := 0.45
 const ORBIT_SPIN := 1.3               # 호위탄이 포탄 둘레를 도는 속도 (rad/s)
 const REFLECT_SPEED := 1500.0         # 반사된 탄 속도
 const REFLECT_DMG := [1.0, 1.0, 0.5, 3.0, 3.0]   # 반사된 탄의 피해: 주탄 1 · 용융물 1 · 잔탄 0.5 · 유도탄 3 · 대구경 3 (main.gd 가 소수점을 모은다)
@@ -129,7 +132,12 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 		var v := vel[i]
 		v.y += grav[i] * dt
 		var a := age[i] + dt
-		if kind[i] == Kind.HOMING and a < HOMING_TIME:
+		var sniping := grp[i] == SNIPE
+		if sniping and a < SNIPE_STEER_TIME:
+			var da := angle_difference(v.angle(), (player - pos[i]).angle())
+			if absf(da) < SNIPE_CONE:
+				v = v.rotated(clampf(da, -steer[i] * dt, steer[i] * dt))
+		elif not sniping and kind[i] == Kind.HOMING and a < HOMING_TIME:
 			var want := (boss_target if mine[i] == 1 else player) - pos[i]
 			var da := wrapf(want.angle() - v.angle(), -PI, PI)
 			if steer[i] <= 0.0:
@@ -139,7 +147,8 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 		elif kind[i] == Kind.SHELL and mine[i] == 0 and a < SHELL_HOME:
 			var da2 := wrapf((player - pos[i]).angle() - v.angle(), -PI, PI)
 			v = v.rotated(clampf(da2, -SHELL_TURN * dt, SHELL_TURN * dt))
-		var p := pos[i] + v * lerpf(WARMUP_FLOOR, 1.0, minf(1.0, a / WARMUP)) * dt
+		var speed_scale := 1.0 if sniping else lerpf(WARMUP_FLOOR, 1.0, minf(1.0, a / WARMUP))
+		var p := pos[i] + v * speed_scale * dt
 		var lf := life[i] - dt
 		var bounded := mine[i] == 0 and (kind[i] == Kind.SHELL or orb_r[i] > 0.0)   # 주포 탄과 호위탄은 바닥·벽에 닿아도 사라지지 않는다 (수명으로만 사라진다)
 		if bounded and kind[i] == Kind.SHELL:            # 주포 탄은 튕긴다 (호위탄은 _follow_groups 로 따라온다)
@@ -150,9 +159,14 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 			if absf(p.x) > KILL_X - rr:
 				p.x = signf(p.x) * (KILL_X - rr)
 				v.x = -signf(p.x) * absf(v.x)
-		if lf <= 0.0 or p.y < KILL_TOP or (not bounded and (p.y > KILL_FLOOR or p.x < -KILL_X or p.x > KILL_X)):
+		var outside := p.y < KILL_TOP or (not bounded and (p.y > KILL_FLOOR or absf(p.x) > KILL_X))
+		# 경계를 넘는 저격탄도 마지막 이동 구간은 한 틱 동안 판정한다.
+		var crossing := sniping and pos[i].y >= KILL_TOP and pos[i].y <= KILL_FLOOR and absf(pos[i].x) <= KILL_X
+		if lf <= 0.0 or (outside and not crossing):
 			popped.append(p)
 			continue
+		# 저격탄은 꼬리 대신 이 틱의 출발점을 보관한다.
+		var history := PackedVector2Array([pos[i]]) if sniping else wake[i]
 		pos[w] = p
 		vel[w] = v
 		life[w] = lf
@@ -165,7 +179,7 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 		orb[w] = orb[i]
 		orb_r[w] = orb_r[i]
 		steer[w] = steer[i]
-		wake[w] = wake[i]
+		wake[w] = history
 		w += 1
 	if w < pos.size():
 		pos.resize(w)
@@ -184,7 +198,7 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 	_follow_groups()
 	# 유도탄에만 위치열을 만든다. 호위탄 위치 보정 뒤의 실제 위치도 반영한다.
 	for i in pos.size():
-		if kind[i] != Kind.HOMING: continue
+		if kind[i] != Kind.HOMING or grp[i] == SNIPE: continue
 		var history := wake[i]
 		if history.is_empty() or pos[i].distance_squared_to(history[0]) >= WAKE_SPACING * WAKE_SPACING:
 			history.insert(0, pos[i])
@@ -222,8 +236,11 @@ func hitboxes_near(p: Vector2, reach: float, out: Array[Dictionary]) -> void:
 		if mine[i] == 1:
 			continue
 		var r: float = RADII[kind[i]]
-		if pos[i].distance_squared_to(p) <= (reach + r) * (reach + r):
-			out.append({"id": "bolt", "pos": pos[i], "r": r, "push": vel[i].normalized(), "idx": i,
+		var contact := pos[i]
+		if grp[i] == SNIPE and not wake[i].is_empty() and wake[i][0] != contact:
+			contact = Geometry2D.get_closest_point_to_segment(p, wake[i][0], contact)
+		if contact.distance_squared_to(p) <= (reach + r) * (reach + r):
+			out.append({"id": "bolt", "pos": contact, "r": r, "push": vel[i].normalized(), "idx": i,
 				"lava": kind[i] == Kind.LAVA, "small": kind[i] == Kind.SMALL, "homing": kind[i] == Kind.HOMING})
 
 
@@ -315,8 +332,11 @@ func _draw_tails(ci: CanvasItem) -> void:
 		if k == Kind.HOMING:
 			path.clear()
 			path.append(pos[i])
-			for p in wake[i]:
-				if path[-1].distance_squared_to(p) > 0.25: path.append(p)
+			if grp[i] == SNIPE:
+				path.append(pos[i] - d * WAKE_LENGTH)
+			else:
+				for p in wake[i]:
+					if path[-1].distance_squared_to(p) > 0.25: path.append(p)
 			if path.size() < 2: continue
 		for layer in 2:
 			var tint := Color(Color("172b3a"), 0.85) if layer == 0 else color

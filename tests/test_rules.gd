@@ -1488,12 +1488,12 @@ func _v037_test() -> void:
 	# 관측자 유도탄 선회: 앞쪽 목표는 쫓고, 지나친 목표로는 돌아오지 않는다
 	var sh = b.shots
 	sh.clear()
-	sh.spawn(Vector2(0, -1500), Vector2(300, 0), 5.0, 0.0, 0.0, K.HOMING, 0, 0.0, 0.0, b.MISSILE_STEER)
+	sh.spawn(Vector2(0, -1500), Vector2(300, 0), 5.0, 0.0, 0.0, K.HOMING, 0, 0.0, 0.0, b.PLACEMENT_STEER)
 	for k in 20:
 		sh.step(DT, Vector2(400, -1300), Vector2.ZERO)
 	var bent_front: float = sh.vel[0].angle()
 	sh.clear()
-	sh.spawn(Vector2(0, -1500), Vector2(300, 0), 5.0, 0.0, 0.0, K.HOMING, 0, 0.0, 0.0, b.MISSILE_STEER)
+	sh.spawn(Vector2(0, -1500), Vector2(300, 0), 5.0, 0.0, 0.0, K.HOMING, 0, 0.0, 0.0, b.PLACEMENT_STEER)
 	for k in 20:
 		sh.step(DT, Vector2(-400, -1500), Vector2.ZERO)
 	var bent_back: float = sh.vel[0].angle()
@@ -1509,7 +1509,7 @@ func _v037_test() -> void:
 	pdp.power_boost = false
 	pdp.dash_kind = ""
 	_check("dash-parry reverse drive deals 20%% more (%d -> %d)" % [d_plain, d_boost], d_boost == int(round(d_plain * 1.2)) and d_boost > d_plain)
-	_check("observer missile chases a target ahead but does not turn back for one behind (ahead %.2f rad, behind %.2f)" % [bent_front, bent_back], bent_front > 0.3 and absf(bent_back) < 0.01)
+	_check("observer missile chases a target ahead but does not turn back for one behind (ahead %.2f rad, behind %.2f)" % [bent_front, bent_back], bent_front > 0.10 and bent_front < 0.25 and absf(bent_back) < 0.01)
 	var pr_open = main.Profile.new()
 	pr_open.persist = false
 	pr_open.open_all = true
@@ -2570,51 +2570,101 @@ func _zone_test() -> void:
 	o.damage({"kind": "core"}, 4)
 	_check("small hits never flinch", o.flinch_t == 0.0)
 	var order := []
-	for i in 4:
+	for i in 3:
 		o.atk = null
 		o.shots.clear()
 		o.lingering.clear()
 		o._choose(pp)
 		order.append(o.attack_kind())
-	_check("observer: after waking it shows missile, halo, rings, then the greatsword (%s)" % str(order), order == ["homing", "halo", "rings", "sword"])
+	_check("observer: first lessons are sniper, rings and sword (%s)" % str(order), order == ["snipe", "rings", "sword"])
 	o.atk = null
 	o.lingering.clear()
 	o.shots.clear()
-	o.shots.spawn(pp + Vector2(-400, 0), Vector2(300, 0), 5.0)       # 플레이어에게 다가오는 탄
-	var swung := 0
-	for i in 40:
-		o.atk = null
-		o.last = ""
-		o.sword_hold = 0.0                                           # 기다리는 시간 안에서는
-		o._choose(pp)
-		if o.atk != null and o.atk.kind == "sword":
-			swung += 1
-	_check("observer: no greatsword while a bullet is coming (%d)" % swung, swung == 0)
-	o.shots.clear()
-	swung = 0
 	var seen := {}
 	o.bag.clear()
-	for i in 8:                                                      # 한 바퀴씩: 두 바퀴(8번)면 패턴마다 꼭 두 번
+	for i in 6:
 		o.atk = null
-		o.shots.clear()
-		o.lingering.clear()
 		o._choose(pp)
-		if o.atk != null:
-			seen[o.atk.kind] = int(seen.get(o.atk.kind, 0)) + 1
-	_check("observer: every pattern comes round once per cycle (%s)" % str(seen), seen.size() == 4 and seen.values().all(func(v): return v == 2))
-	# 대검만 남았는데 탄이 계속 오면: 잠깐 기다렸다가 그래도 긋는다 (탄막으로 바퀴를 채우지 않는다)
+		seen[o.atk.kind] = int(seen.get(o.atk.kind, 0)) + 1
+	_check("observer: each signature comes once per cycle", seen.size() == 3 and seen.values().all(func(v): return v == 2))
+	o.atk = null
+	o.bag.assign(["snipe"])
+	o.shots.spawn(pp + Vector2(0, 150), Vector2.DOWN * 360.0, 5.0, 0.3, 0.0, o.shots.Kind.BOLT, o.shots.STRAY)
+	o._choose(pp)
+	_check("observer: placement gold can coexist with a sniper telegraph", o.attack_kind() == "snipe" and o.shots.size() == 1)
+	o.placement_t = 0.0
+	o.placement_homing = false
+	o._step_placement(DT, pp)
+	_check("observer: placement can start during a signature", o.attack_kind() == "snipe" and o.is_lingering("halo"))
+	var sniper_part: int = o.atk.part
+	o.damage_part(sniper_part, 999)
+	_check("observer: destroying the shoulder cancels its sniper shot", o.atk == null and not o.shots.grp.has(o.shots.SNIPE))
+	o.lingering.clear()
+	o.start_side(o.Rings.new(o.shield_center()))
 	o.bag.assign(["sword"])
-	o.sword_hold = 0.0
-	var waited := 0
-	for i in 80:
+	o._choose(pp)
+	_check("observer: a lingering purple ring blocks another signature", o.atk == null)
+	o.lingering.clear()
+	o.shots.clear()
+	var arrivals: Array[int] = []
+	for distance in [550.0, 1400.0]:
+		var cannon: int = 1 - sniper_part
+		var target: Vector2 = o.cannon_pivot(cannon) + Vector2.DOWN * (distance + o.cannon_pivot(cannon).distance_to(o.MUZZLES[cannon]))
+		var attack = o.Snipe.new(cannon)
+		o.start_attack(attack)
+		attack.start(target)
+		attack.t = attack.WIND - attack.LOCK
+		attack.step(DT, target)
+		var locked_direction: Vector2 = attack.direction
+		attack.t = attack.WIND - attack.FLASH
+		attack.step(DT, target + Vector2(200, 0))
+		_check("observer: aim remains locked through the flash", attack.direction.is_equal_approx(locked_direction))
+		attack.t = attack.WIND
+		attack.step(DT, target)
+		var arrival := -1
+		for frame in range(1, 16):
+			o.shots.step(DT, target, o.HEART_POS)
+			for hb in o.hitboxes(target):
+				if hb["id"] == "bolt" and o.overlaps(hb, target, 42.0):
+					arrival = frame
+					break
+			if arrival > 0:
+				break
+		arrivals.append(arrival)
 		o.atk = null
 		o.shots.clear()
-		o.shots.spawn(pp + Vector2(-400, 0), Vector2(300, 0), 5.0)
-		o._choose(pp)
-		if o.atk != null:
-			break
-		waited += 1
-	_check("observer: a held greatsword waits for the field, then still comes (waited %d, atk %s, bag %s)" % [waited, o.attack_kind(), str(o.bag)], waited >= 1 and o.attack_kind() == "sword" and o.bag.is_empty())
+	_check("observer: near and far sniper shots reach parry range within two frames (%s)" % str(arrivals),
+		arrivals[0] > 0 and arrivals[1] > 0 and absi(arrivals[0] - arrivals[1]) <= 2)
+	# 한 틱에 기체를 통째로 건너는 속도에서도 지나간 구간이 판정에 들어온다.
+	o.shots.spawn(pp + Vector2(-130, 0), Vector2(15600, 0), 1.0, 0.0, 0.0,
+		o.shots.Kind.HOMING, o.shots.SNIPE)
+	o.shots.step(DT, pp, o.HEART_POS)
+	var swept := false
+	for hb in o.hitboxes(pp):
+		swept = swept or (hb["id"] == "bolt" and o.overlaps(hb, pp, 12.0))
+	_check("observer: fast sniper crossing still hits the ship", swept)
+	var results: Array[bool] = []
+	for dodge_speed in [300.0, 2000.0]:
+		o.shots.clear()
+		var target: Vector2 = o.cannon_pivot(1 - sniper_part) + Vector2.DOWN * 780.0
+		var attack = o.Snipe.new(1 - sniper_part)
+		o.start_attack(attack)
+		attack.start(target)
+		var hit := false
+		for frame in range(1, 80):
+			var speed: float = 300.0 if not attack.locked else dodge_speed
+			target.x += speed * DT
+			attack.t = frame * DT
+			attack.step(DT, target)
+			o.shots.step(DT, target, o.HEART_POS)
+			for hb in o.hitboxes(target):
+				if hb["id"] == "bolt" and o.overlaps(hb, target, 12.0):
+					hit = true
+					break
+			if hit:
+				break
+		results.append(hit)
+	_check("observer: ordinary lateral flight is threatened but a lateral dash escapes (%s)" % str(results), results == [true, false])
 	o.shots.clear()
 	o.atk = null
 	main.reset_run()
@@ -3339,16 +3389,25 @@ func _reactor_test() -> void:
 	main.start_stage(0)
 
 
-## 한 번의 밀도를 늘리지 않고 기존 패턴을 짧은 간격으로 두 번 실행하는지 확인한다.
+## 배치탄 밀도와 패리 불가 고리의 2연속을 확인한다.
 func _observer_pair_test() -> void:
 	var target := Vector2(200,-1500)
 	for kind in ["homing","halo","rings"]:
 		var boss = load("res://scripts/colossi/observer.gd").new()
 		root.add_child(boss)
 		boss.wake()
-		boss.intro.assign([kind])
-		boss._choose(target)
-		var attack = boss.atk
+		var attack
+		if kind == "rings":
+			boss.intro.assign(["rings"])
+			boss._choose(target)
+			attack = boss.atk
+		else:
+			boss.intro.clear()
+			boss.placement_t = 0.0
+			boss.placement_homing = kind == "homing"
+			boss._step_placement(DT, target)
+			attack = boss.lingering[0]
+			boss._stepping_linger = attack
 		var batches: Array[int] = []
 		var times: Array[float] = []
 		var count := 0
@@ -3362,11 +3421,11 @@ func _observer_pair_test() -> void:
 				times.append(attack.t)
 				count += after-before
 			if kind == "rings" and attack.started == 2: break
-			if kind != "rings" and boss.atk == null: break
+			if kind != "rings" and boss.lingering.is_empty(): break
 		if kind == "homing":
-			_check("observer homing: two separated original two-shot volleys", batches == [2,2] and times[1]-times[0] > 0.3 and times[1]-times[0] < 0.4)
+			_check("observer homing placement: one missile per shoulder", batches == [2])
 		elif kind == "halo":
-			_check("observer halo: same four lenses fire twice, one projectile per shot", count == 8 and batches.size() == 8 and batches.max() == 1 and times[4]-times[3] > 0.25 and times[4]-times[3] < 0.35)
+			_check("observer halo placement: two gold bullets and two small bullets", count == 4 and boss.shots.kind.count(boss.shots.Kind.BOLT) == 2 and boss.shots.kind.count(boss.shots.Kind.SMALL) == 2)
 		else:
 			_check("observer rings: two separate waves before yielding", batches == [1,1] and times[1]-times[0] > 0.4 and times[1]-times[0] < 0.5 and boss.atk == null and boss.lingering.has(attack))
 		boss.free()

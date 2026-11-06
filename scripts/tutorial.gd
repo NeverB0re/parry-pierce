@@ -8,7 +8,7 @@ const UiStyle := preload("res://scripts/ui_style.gd")
 const Loc := preload("res://scripts/loc.gd")
 const Sprites := preload("res://scripts/sprites.gd")
 
-const ORDER := ["dodge", "charge", "parry", "unparry", "intercept", "barrage", "dashparry", "tentacle"]   # 처음 보여 주는 순서 (조작법 목록도 이 순서): ① 도착 시 돌진·차지, 관측자의 유도탄·동심원·대검에서 패리·패리 불가·요격 ② 도착 시 잔탄, 주포 탄에서 돌진패리 ③ 첫 연속 내려치기에서 연속 요격 (결계 위성은 스스로 알아낸다)
+const ORDER := ["dodge", "charge", "parry", "unparry", "intercept", "barrage", "dashparry", "tentacle"]   # 처음 보여 주는 순서 (조작법 목록도 이 순서): ① 도착 시 돌진·차지, 관측자의 저격·동심원·대검에서 패리·패리 불가·요격 ② 도착 시 잔탄, 주포 탄에서 돌진패리 ③ 첫 연속 내려치기에서 연속 요격 (결계 위성은 스스로 알아낸다)
 const SAVE_PATH := "user://tutorial.cfg"
 
 var enabled := true                  # false: 자동 팝업·저장 없음 (테스트·헤드리스)
@@ -56,7 +56,7 @@ func _pages() -> Dictionary:
 		"parry": {
 			"title": Loc.t("패리"),
 			"lines": [
-				Loc.t("금색 탄은 %s(으)로 막을 수 있습니다. 탄이 닿기 직전에 누르세요.") % par,
+				Loc.t("노란 조준선이 번쩍이면 %s(으)로 저격탄을 받아내세요. 다른 금색 탄은 닿기 직전에 누릅니다.") % par,
 				Loc.t("막으면 시간이 느려집니다. 방향을 정하고 버튼을 떼면 리버스 드라이브 — 받아낸 힘으로 돌진하는 강력한 일격입니다."),
 			],
 		},
@@ -523,10 +523,13 @@ class Stage extends Control:
 		_caption(Loc.t("작은 금색 버튼 꾹 → 막으면 방향 정하고 떼기") if touch else Loc.t("우클릭 꾹 → 막으면 슬로우 → 방향 정하고 떼면 리버스 드라이브"), GOLD)
 		var sp := Vector2(150, 175)
 		var tgt := Vector2(540, 90)
-		var shift := _smooth(0.0, 1.0, tt)
-		var bolt_k := _smooth(0.3, 1.9, tt)
+		var muzzle := Vector2(650, 119)
+		var aim_point := sp + Vector2(18, -4)
+		var locked := tt >= 1.45
+		var flashing := tt >= 1.65 and tt < 1.75
+		var bolt_k := clampf((tt - 1.75) / 0.15, 0.0, 1.0)
 		var parried := tt >= 1.9
-		var holding := tt >= 1.3 and tt < 4.0
+		var holding := tt >= 1.78 and tt < 4.0
 		var ship_pos := sp
 		var heading := -PI * 0.5
 		var dashing := tt >= 4.0 and tt < 4.25
@@ -546,9 +549,12 @@ class Stage extends Control:
 		_ship(ship_pos, heading, 1.0, "r" if dashing else "b")
 		if tt < 4.0:
 			_flame(ship_pos, heading, 14.0)
-		if not parried:
-			var bp := Vector2(680, 150).lerp(sp + Vector2(18, -4), bolt_k)
-			_bolt(bp, Vector2(-1, 0.2))
+		if tt < 1.75:
+			var end := aim_point if locked else aim_point + Vector2(0, 38.0 * (1.0 - _smooth(0.1, 1.45, tt)))
+			draw_line(muzzle, end, Color(GOLD, 1.0 if flashing else (0.7 if locked else 0.35)), 6.0 if flashing else 2.0)
+			draw_circle(muzzle, 12.0 if flashing else 6.0, GOLD)
+		elif not parried:
+			_bolt(muzzle.lerp(aim_point, bolt_k), muzzle.direction_to(aim_point))
 		if holding:
 			var pr := 40.0 + (4.0 if int(t * 10.0) % 2 == 0 else 0.0)
 			_ring(sp, pr, Color(1.0, 0.95, 0.75, 0.9), 2.5)

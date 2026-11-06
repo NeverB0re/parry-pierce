@@ -4,11 +4,10 @@ extends "res://scripts/colossus_base.gd"
 ##   금빛 탄 패리 → 리버스 드라이브로 되꽂기 · 떠다니는 대검 요격 → 쳐낸 검이 코어에 꽂힘 · 방패 동심원(패리 불가) 완전 동조 → 강한 일격
 ## 부위는 어깨포 둘뿐 (부목표: 부수면 그쪽 탄이 멎는다). 코어 바깥 12면 장갑이 다 떨어지면 맨 결정 — 직접 한 대면 터진다.
 ## 페이즈는 1 그대로 (개방 연출 없음): 부위와 코어를 함께 노린다.
-## 공격: 유도탄(어깨포마다 큰 유도탄 한 발, 둘 다 부서지면 방패 보석) · 헤일로 사격 · 대검 긋기(요격) · 방패 동심원(패리 불가)
-## 다음 패턴은 필드(적 탄·자리를 내준 공격)가 빌 때까지 기다렸다가 나온다 (초보자가 정신없지 않게, CLEAR_WAIT 까지)
+## 대표 공격: 어깨포 저격 · 대검 긋기 · 방패 동심원. 필드 탄은 별도 주기로 배치한다.
 ## 고르기는 한 바퀴씩 (PATTERNS 를 섞어 차례로 다 쓴 뒤 다시 섞는다): 고르게, 그러나 순서는 매번 다르게
 ## 튜토리얼 보스 (docs/BOSS_observer.md 4.1): 처음엔 잠들어 있다 (패턴 없음, 눈·헤일로가 꺼져 있음) — 플레이어가 둘러보며
-## 심장을 자유롭게 때린다. 심장에 WAKE_DMG 가 쌓이면 깨어나 INTRO 순서(유도탄 → 헤일로 → 동심원 → 대검)로 한 번씩 보여 준 뒤 바퀴로 돈다
+## 심장을 자유롭게 때린다. 심장에 WAKE_DMG 가 쌓이면 깨어나 INTRO 순서(저격 → 동심원 → 대검)로 한 번씩 보여 준 뒤 바퀴로 돈다
 ## 바닥 y=0, 위쪽이 음수. 몸 중심 x=0.
 
 const ObserverArt := preload("res://scripts/observer_art.gd")
@@ -18,6 +17,7 @@ const HaloShot := preload("res://scripts/attacks/halo_shot.gd")
 const Greatsword := preload("res://scripts/attacks/greatsword.gd")
 const Rings := preload("res://scripts/attacks/rings.gd")
 const Homing := preload("res://scripts/attacks/homing.gd")
+const Snipe := preload("res://scripts/attacks/snipe.gd")
 
 # ── 구조 ───────────────────────────────────────────────
 const HEART_POS := Vector2(0, -1790)        # 동력 코어 중심 (가슴 갑옷에 박힌 하트 컷 보석)
@@ -64,11 +64,12 @@ const HALO_R := 860.0
 const LENSES := 16
 
 # ── 공격 고르기 ────────────────────────────────────────
-const PATTERNS := ["homing", "halo", "sword", "rings"]   # 한 바퀴에 하나씩
-const MISSILE_STEER := 2.6           # 유도탄 선회력 (앞쪽 목표만, 지나치면 돌아오지 않는다)
-const CLEAR_WAIT := 5.0              # 필드가 비길 기다리는 최대 시간 (오래 남는 탄 때문에 멈추지 않게)
-const SWORD_HOLD := 2.5              # 대검 차례에 탄이 걷히길 기다리는 최대 시간
-const INTRO := ["homing", "halo", "rings", "sword"]   # 깨어난 뒤 한 번씩 보여 주는 순서 (패리 → 패리 → 패리 불가 → 요격)
+const PATTERNS := ["snipe", "sword", "rings"]
+const INTRO := ["snipe", "rings", "sword"]
+const PLACEMENT_GAP := 2.8
+const PLACEMENT_MAX := 8
+const PLACEMENT_VOLLEY := 4
+const PLACEMENT_STEER := 0.48
 const WAKE_DMG := 12                 # 심장에 이만큼 쌓이면 깨어난다 (v0.95: 20 → 12, 차지 강습 네 번쯤)
 const WAKE_FALLBACK := 40.0          # 아무것도 안 해도 이만큼 지나면 깨어난다 (막힘 방지)
 const WAKE_TIME := 1.4               # 깨어나는 연출 (눈·헤일로가 켜지고 대검이 떠오른다)
@@ -96,8 +97,8 @@ var sword_piv := SWORD_REST          # 대검 회전축 (손잡이 쪽 끝)
 var sword_ang := PI * 0.5            # 대검 방향 (회전축 → 칼끝)
 var halo_glow: Array[float] = []     # 렌즈별 발사 전 발광
 var bag: Array[String] = []          # 이번 바퀴에 남은 패턴
-var sword_hold := 0.0
-var clear_wait := 0.0
+var placement_t := 0.7
+var placement_homing := false
 var awake := false
 var wake_k := 0.0                    # 깨어난 정도 (그림: 눈·헤일로 밝기, 대검 높이)
 var sleep_t := 0.0
@@ -138,8 +139,8 @@ func reset() -> void:
 	for k in LENSES:
 		halo_glow.append(0.0)
 	bag.clear()
-	sword_hold = 0.0
-	clear_wait = 0.0
+	placement_t = 0.7
+	placement_homing = false
 	awake = false
 	wake_k = 0.0
 	sleep_t = 0.0
@@ -170,6 +171,15 @@ func pauldron_center(c: int) -> Vector2:
 ## 받침은 고정하고 포신·실제 발사점·조준 외곽만 같은 축으로 회전한다.
 func cannon_origin(i: int) -> Vector2:
 	return cannon_base(i)+Vector2.from_angle(cannon_aim[i])*cannon_base(i).distance_to(MUZZLES[i])
+
+func cannon_pivot(cannon: int) -> Vector2:
+	return cannon_base(cannon)
+
+
+func aim_cannon(cannon: int, angle: float, weight := 1.0) -> Vector2:
+	cannon_aim[cannon] = lerp_angle(cannon_aim[cannon], angle, weight)
+	return cannon_origin(cannon)
+
 
 func aim_homing(target: Vector2, weight: float) -> void:
 	for i in 2:
@@ -340,7 +350,7 @@ func _step_effects(dt: float) -> void:
 func _step_phase(dt: float) -> void:
 	var aiming := false
 	for attack in active_attacks():
-		if attack.kind=="homing": aiming=true
+		if attack.kind in ["homing", "snipe"]: aiming = true
 	if not aiming:
 		for i in 2: cannon_aim[i]=lerp_angle(cannon_aim[i],(MUZZLES[i]-cannon_base(i)).angle(),1.0-exp(-3.0*dt))
 	eye_glow = move_toward(eye_glow, 0.0, dt * 2.0)
@@ -370,10 +380,13 @@ func _step_phase(dt: float) -> void:
 	fists[1] = fists[1].lerp(reach, 1.0 - exp(-rate * dt))
 
 
-## 한 바퀴씩 고른다: 패턴 다섯을 섞어 차례로 쓰고, 다 쓰면 다시 섞는다 (바퀴가 바뀌어도 같은 패턴이 연달아 나오지 않게).
-## 대검(근접)은 날아오는 탄이 걷힌 뒤에만 — 제 차례에 잠깐(SWORD_HOLD) 기다리고, 그래도 안 걷히면 다음 패턴을 먼저 쓴다.
-## 대검만 남았으면 기다린 뒤 그대로 긋는다 (바퀴 밖의 탄막을 끼우지 않는다: 탄막만 이어지던 v0.81 버그)
-## 심장이 깎일수록 사나워진다: 패턴 진행 최대 +20%, 탄 속도 최대 +15% (v0.107 — 모든 보스가 진행할수록 빨라지게)
+func step(dt: float, ppos: Vector2) -> void:
+	super(dt, ppos)
+	if not dead:
+		_step_placement(dt, ppos)
+
+
+## 심장이 깎일수록 대표 패턴과 기존 탄이 빨라진다.
 const FURY_TEMPO := 0.2
 const FURY_BOLT := 0.15
 
@@ -387,38 +400,38 @@ func bolt_mult() -> float:
 
 
 func _choose(ppos: Vector2) -> void:
-	if not awake:                                        # 잠든 동안은 공격하지 않는다
+	if not awake:
 		next_t = 0.3
 		return
-	if _field_busy() and clear_wait < CLEAR_WAIT:       # 앞 패턴의 탄이 다 사라질 때까지 기다린다
-		clear_wait += 0.2
+	if is_lingering("rings") or shots.grp.has(Projectiles.SNIPE):
 		next_t = 0.2
 		return
-	var list: Array[String] = intro if not intro.is_empty() else bag   # 깨어난 직후엔 INTRO 순서대로
+	var list: Array[String] = intro if not intro.is_empty() else bag
 	if list.is_empty():
 		bag.assign(PATTERNS)
 		bag.shuffle()
-		if bag[0] == last and bag.size() > 1:
+		if bag[0] == last:
 			bag.push_back(bag.pop_front())
 		list = bag
 	var kind: String = list[0]
-	if kind == "sword" and not shots_clear(ppos):
-		if sword_hold < SWORD_HOLD:                     # 제 차례에서 잠깐 기다린다 (순서가 늘 맨 뒤로 밀려 뻔해지지 않게)
-			sword_hold += 0.15
-			next_t = 0.15
+	var cannon := -1
+	if kind == "snipe":
+		cannon = _sniper_cannon(ppos)
+		if cannon < 0:
+			list.pop_front()
+			next_t = 0.2
 			return
-		if list.size() > 1:                             # 그래도 안 걷히면 다음 패턴 먼저 (대검은 이번 바퀴에 남는다)
-			kind = list[1]
-	sword_hold = 0.0
-	clear_wait = 0.0
-	list.erase(kind)
+		# 느린 유도탄의 포신 회전이 끝나면 저격 포신을 잡는다.
+		if is_lingering("homing"):
+			next_t = 0.2
+			return
+	list.pop_front()
 	last = kind
 	match kind:
-		"halo":
-			var hs := HaloShot.new()
-			hs.bursts = 2
-			start_attack(hs)
-			hs.pick(ppos)
+		"snipe":
+			var shot := Snipe.new(cannon)
+			start_attack(shot)
+			shot.start(ppos)
 		"rings":
 			var rings := Rings.new(shield_center())
 			rings.count = 2
@@ -428,22 +441,50 @@ func _choose(ppos: Vector2) -> void:
 			var gs := Greatsword.new()
 			start_attack(gs)
 			gs.aim_at(ppos)
-		"homing":
-			var hm := Homing.new()
-			hm.bursts = 2
-			hm.speed = Homing.SPEED * 1.15                  # 플레이어 쪽으로 쏘고, 날아오는 동안 앞의 목표를 쫓는다
-			hm.steer = MISSILE_STEER
-			start_attack(hm)
 
 
-## 필드에 적 탄이나 자리를 내준 공격(퍼지는 동심원)이 남아 있는가
-func _field_busy() -> bool:
-	if not lingering.is_empty():
-		return true
+func _sniper_cannon(ppos: Vector2) -> int:
+	var selected := -1
+	var farthest := Snipe.MIN_RANGE
+	for cannon in 2:
+		if not part_alive(cannon):
+			continue
+		var pivot := cannon_base(cannon)
+		var reach := pivot.distance_to(ppos) - pivot.distance_to(MUZZLES[cannon])
+		if reach >= farthest:
+			selected = cannon
+			farthest = reach
+	return selected
+
+
+## 필드 배치는 대표 공격과 별도 시계로 진행하며, 적 배치탄의 총량을 제한한다.
+func _step_placement(dt: float, ppos: Vector2) -> void:
+	if not awake or hold_attacks or intro.has("snipe"):
+		return
+	if not intro.is_empty() and atk != null and atk.kind == "snipe":
+		return  # 첫 저격은 배치탄 없이 보여 준다.
+	placement_t = maxf(0.0, placement_t - dt)
+	if placement_t > 0.0 or is_lingering("halo") or is_lingering("homing"):
+		return
+	var placed := 0
 	for i in shots.size():
-		if shots.mine[i] == 0:
-			return true
-	return false
+		if shots.mine[i] == 0 and shots.grp[i] == Projectiles.STRAY:
+			placed += 1
+	if placed > PLACEMENT_MAX - PLACEMENT_VOLLEY:
+		return
+	var use_homing: bool = placement_homing and (atk == null or atk.kind != "snipe")
+	if use_homing:
+		var missiles := Homing.new()
+		missiles.placement = true
+		missiles.steer = PLACEMENT_STEER
+		start_side(missiles)
+	else:
+		var halo := HaloShot.new()
+		halo.placement = true
+		start_side(halo)
+		halo.pick(ppos)
+	placement_homing = not use_homing
+	placement_t = PLACEMENT_GAP
 
 
 ## 유도탄 발사점 (homing.gd): 살아 있는 어깨포의 포구마다 한 발, 둘 다 부서지면 방패 보석(-1)
@@ -842,11 +883,13 @@ func eye_color() -> Color:
 	if atk != null:
 		if atk.kind == "sword" and atk.phase in ["rise","set","warn","swing","hold"]: return MeleeWarn.C
 		if atk.kind == "rings": return EYE_PURPLE
-		if atk.kind in ["homing","halo"]: return EYE_GOLD
+		if atk.kind in ["snipe","homing","halo"]: return EYE_GOLD
 	for attack in lingering:
 		if attack.kind == "rings":
 			for k in attack.count:
 				if not attack.dodged_rings.has(k) and attack._radius(k) <= attack.MAX_R: return EYE_PURPLE
+	for attack in lingering:
+		if attack.kind in ["homing", "halo"]: return EYE_GOLD
 	for i in shots.size():
 		if shots.mine[i] == 0: return EYE_GOLD
 	return Color.WHITE

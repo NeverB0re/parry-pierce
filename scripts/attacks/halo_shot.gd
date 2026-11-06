@@ -13,6 +13,7 @@ const LIFE := 9.0
 
 var lenses: Array[int] = []          # 쏠 렌즈 번호 (헤일로 양옆에서 고른다)
 var fired := 0
+var placement := false
 var bursts := 1
 const REPEAT_GAP := 0.3              # 첫 사격 순서의 마지막 발과 다음 순서 첫 발 사이
 
@@ -46,7 +47,12 @@ func step(_dt: float, ppos: Vector2) -> void:
 			boss.halo_glow[k] = minf(1.0, (t - t0) / WIND)
 		if i == fired and t >= t0 + WIND:
 			var o: Vector2 = boss.lens_pos(k)
-			boss.shots.spawn(o, (ppos - o).normalized() * SPEED * boss.bolt_mult(), LIFE, Projectiles.WARMUP)
+			if placement:
+				var lane := Vector2(-signf(o.x) * (0.25 if fired % 2 == 0 else 0.5), 1.0).normalized()
+				var ammo := Projectiles.Kind.BOLT if fired % 2 == 0 else Projectiles.Kind.SMALL
+				boss.shots.spawn(o, lane * SPEED, 6.0, Projectiles.WARMUP, 0.0, ammo, Projectiles.STRAY)
+			else:
+				boss.shots.spawn(o, (ppos - o).normalized() * SPEED * boss.bolt_mult(), LIFE, Projectiles.WARMUP)
 			boss.emit(Ev.BOLT, o)
 			boss.halo_glow[k] = 0.0
 			fired += 1
