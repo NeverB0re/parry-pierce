@@ -1922,6 +1922,9 @@ func _kraken_shield_test() -> void:
 		if b.part_alive(kd.tents[0]):
 			alive_n += 1
 	_check("intercepting every hit of a combo cuts the last one (and only it)", ks.size() == 3 and alive_n == 2 and not b.part_alive(ks[2].tents[0]))
+	var attack_refs := _kraken_restart_refs(b, rd6)
+	_check("restart releases the Kraken combo and its child", attack_refs[0].get_ref() == null and attack_refs[1].get_ref() == null)
+	_check("restart releases an intercepted standalone Kraken attack", attack_refs[2].get_ref() == null)
 
 	# 첫 타 여유: 단독 내려치기는 판정까지 LEAD_K 배, 연타의 두 번째부터는 원래 박자
 	main.reset_run()
@@ -1993,6 +1996,23 @@ func _kraken_shield_test() -> void:
 
 
 ## 내려치기가 판정을 낼 때까지 프레임 수 (플레이어는 무적으로 고정)
+func _kraken_restart_refs(b, ready: Array[int]) -> Array[WeakRef]:
+	main.reset_run()
+	b.next_t = 99.0
+	var combo = b._pound(ready, Vector2(300, -1200))
+	b.start_attack(combo)
+	b.step(DT, Vector2(300, -1200))
+	var refs: Array[WeakRef] = [weakref(combo), weakref(combo.kids[0])]
+	main.reset_run()
+	var solo = b.Hammer.new(1)
+	b.start_attack(solo)
+	solo.claim()
+	b.damage_part(1, 8)
+	refs.append(weakref(solo))
+	main.reset_run()
+	return refs
+
+
 func _frames_to_strike(h, at: Vector2) -> int:
 	for k in 600:
 		main.hitstop = 0

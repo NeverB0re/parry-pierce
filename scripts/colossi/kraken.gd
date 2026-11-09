@@ -327,8 +327,11 @@ func _wound(i: int, dmg: int) -> bool:
 	var mod = busy[i]
 	var grp = null
 	if mod != null:
-		grp = mod.combo if mod.get("combo") != null else mod
-		if not grp.hit_mods.has(mod):
+		var combo_ref: WeakRef = mod.get("combo_ref")
+		grp = combo_ref.get_ref() if combo_ref != null else null
+		if grp == null:
+			grp = mod
+		elif not grp.hit_mods.has(mod):
 			grp.hit_mods.append(mod)
 	var kids = grp.get("kids") if grp != null else null
 	var all_hit: bool = kids != null and kids.size() >= 2 and grp.hit_mods.size() >= kids.size() and mod == kids[kids.size() - 1]

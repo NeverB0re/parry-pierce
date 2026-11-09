@@ -23,7 +23,7 @@ var after_gap := 0.0                  # 앞 타가 풀린 뒤 이만큼 더 기�
 var trace_t := 0.0                    # 방향 점선이 그어진 시간 (예고가 보이는 동안 쌓인다)
 var fired_t := -1.0                   # 판정이 처음 나오거나 요격당한 시각 (boss.t)
 var lead := true                      # 아직 첫 타 전 (첫 판정이 나오거나 요격당하면 false). 연타의 두 번째부터는 false 로 시작
-var combo = null                      # 연타에 속하면 그 연타 (combo.gd)
+var combo_ref: WeakRef               # 연타가 자식 모듈을 소유하므로 역참조는 약하게 둔다
 var _recoil_from: Array = []          # 움츠러들기 시작한 척추들
 var _recoil_to: Array = []
 
