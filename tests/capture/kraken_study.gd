@@ -18,6 +18,23 @@ func _setup(which: String) -> void:
 	var boss=main.boss
 	boss.next_t=999
 	boss.t=1.3
+	if which == "journey-reward":
+		var profile = main.Profile.new()
+		profile.persist = false
+		profile.record_clear(0, 82.0)
+		profile.record_clear(1, 91.0)
+		main.profile = profile
+		main.world.profile = profile
+		main.title.profile = profile
+		main.run_time = 104.0
+		main._core_destroyed(boss.CORE_POS)
+		if not profile.cores.has("assault"):
+			audit_failed = true
+		main.fx.clear()
+		main.hud.flash_a = 0.0
+		main.hud.queue_redraw()
+		boss.queue_redraw()
+		return
 	if which.begins_with("constrict-target-"):
 		_capture_constrict_target(which)
 		return
