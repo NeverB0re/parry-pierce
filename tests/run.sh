@@ -55,6 +55,7 @@ run test_fortress_parts.gd
 run test_fortress_art.gd
 run test_fortress_motion.gd
 run test_fortress_stage.gd
+run test_kraken_stage.gd
 run test_boss_hp_bar.gd
 run test_ui.gd
 run test_ui_input.gd

@@ -66,8 +66,18 @@ func _setup(which: String) -> void:
 	if which in ["combat","dense"]:
 		main.cam.position=Vector2(0,-1300)
 		main.cam.zoom=Vector2.ONE*0.54
+	if which == "shaft-platform":
+		main.player.reset(main.SPAWN, true)
+		main.lava.plat_center = main.Player.PLAT_CENTER
+		main.lava.plat_half = main.Player.PLAT_HALF
+		main.lava.plat_sink = 0.0
+		main.lava.plat_crack = 0.0
+		main.lava.queue_redraw()
+		main.cam.position = Vector2(480, -510)
+		main.cam.zoom = Vector2.ONE * 0.54
 	if which=="dense":
 		for i in 72: boss.shots.spawn(Vector2(-900+(i%12)*170,-1800+(i/12)*160),Vector2.DOWN*140,5,0,0,boss.shots.Kind.BOLT if i%7==0 else boss.shots.Kind.SMALL)
+	main.bg.cam = main.cam.position
 	main.hud.queue_redraw()
 	main.player.queue_redraw()
 	boss.queue_redraw()
