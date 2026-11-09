@@ -1,7 +1,11 @@
 extends SceneTree
 ## 생성 원본을 고정 셀·제한 팔레트·이진 알파로 등록한다. 오프라인 전용.
+const Contour := preload("res://tools/art/sprite_contour.gd")
 const OUT="res://art/original/kraken/"
 const PALETTE=["101e2c","172b3a","233b49","385965","4b6b75","63858a","8b9994","a89c83","c4b99f","f1deb6","551f2b","7e2832","a53737","ce503d","e9794c","f2b269","fff0cf"]
+const CONTOUR_RADII := {"mantle": 5, "fin": 3, "collar": 3, "root_socket": 2, "joint": 2,
+	"segment_wide": 3, "segment_mid": 3, "segment_tip": 2, "segment_damaged": 3,
+	"clamp": 2, "hunter_tip": 2, "eye_shell": 3, "eye_bezel": 2, "shield_plate": 2, "shield_damaged": 2}
 var meta:={}
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
@@ -77,6 +81,9 @@ func _part(sheet: Image,columns: int,index: int,name: String,size_: Vector2i,sin
 							most=counts[key]
 							best=c
 				result.set_pixel(x,y,best)
+	if CONTOUR_RADII.has(name):
+		var contour_radius: int = CONTOUR_RADII[name]
+		result = Contour.smooth(Contour.smooth(result, contour_radius), contour_radius)
 	if name=="mantle": result=_mantle_planes(result)
 	if name=="fin":
 		for y in size_.y:

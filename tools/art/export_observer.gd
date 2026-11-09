@@ -1,8 +1,12 @@
 extends SceneTree
 ## 생성 시트를 제한 팔레트·이진 알파·고정 피벗의 런타임 부품으로 정리한다.
+const Contour := preload("res://tools/art/sprite_contour.gd")
 const OUT := "res://art/original/observer/"
 const PALETTE := ["101e2c", "172b3a", "233b49", "344350", "385965", "4b6b75", "63858a", "8b9994", "8b806d", "a89c83", "c4b99f", "f1deb6", "fff0cd", "9b652e", "ce842e", "551f2b", "7e2832", "a53737", "ce503d", "e9794c", "f2b269", "fff0cf"]
 const HEART := [Vector2(0,-0.55), Vector2(0.38,-0.95), Vector2(0.78,-0.88), Vector2(1,-0.5), Vector2(0.95,-0.05), Vector2(0.5,0.5), Vector2(0,1), Vector2(-0.5,0.5), Vector2(-0.95,-0.05), Vector2(-1,-0.5), Vector2(-0.78,-0.88), Vector2(-0.38,-0.95)]
+const CONTOUR_RADII := {"head": 8, "torso": 7, "pauldron": 5, "shield": 7, "cloak": 8,
+	"upper_arm": 4, "forearm": 4, "thigh": 4, "shin": 4, "boot": 4,
+	"hand_grip": 3, "hand_control": 3, "hand_open": 3, "hand_closed": 3}
 var meta := {}
 
 func _initialize() -> void:
@@ -143,6 +147,9 @@ func _part(sheet: Image, columns: int, index: int, name: String, cell: Vector2i,
 				var world := Vector2(-640,-2462)+Vector2(x+0.5,y+0.5)*2.0
 				if not Geometry2D.is_point_in_polygon(world,outline) and not Rect2(-380,-1300,760,280).has_point(world): image.set_pixel(x,y,Color.TRANSPARENT)
 				elif image.get_pixel(x,y).a > 0 and absf(world.x) > 200 and image.get_pixel(x,y).get_luminance() > 0.45: image.set_pixel(x,y,Color("385965"))
+	if CONTOUR_RADII.has(name):
+		var radius: int = CONTOUR_RADII[name]
+		image = Contour.smooth(Contour.smooth(image, radius), radius)
 	_save(image,name)
 	return image
 
@@ -156,7 +163,9 @@ func _hands() -> void:
 				shape.set_pixel(x,y,Color.TRANSPARENT if c.a < 0.98 else Color(c,1.0))
 		shape = shape.get_region(shape.get_used_rect())
 		shape.resize(240,216 if k == 0 else 156,Image.INTERPOLATE_NEAREST)
-		_save(shape,"hand_grip" if k == 0 else "hand_control")
+		var name := "hand_grip" if k == 0 else "hand_control"
+		var radius: int = CONTOUR_RADII[name]
+		_save(Contour.smooth(Contour.smooth(shape, radius), radius), name)
 
 func _simplify(image: Image) -> Image:
 	var result: Image = image.duplicate()

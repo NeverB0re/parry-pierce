@@ -1,9 +1,13 @@
 extends SceneTree
 ## 생성 시트의 실제 알파를 정리하고 고정 셀·회전축·8장 장갑으로 등록한다.
+const Contour := preload("res://tools/art/sprite_contour.gd")
 const Boss := preload("res://scripts/colossi/fortress.gd")
 const BASE := "res://art/source/fortress/"
 const OUT := "res://art/original/fortress/"
 const PALETTE := ["0b1824","172b3a","233b49","304954","385965","4b6b75","63858a","8b9994","71624f","a89c83","c4b99f","f1deb6","fff0cd","50382f","795038","a46a43","c5824f","d95d2c","f19342","ffd08a","fff0cf"]
+const CONTOUR_RADII := {"tier_lower": 5, "tier_middle": 5, "tier_upper": 5, "bridge": 4,
+	"track_frame": 4, "rear_tower": 3, "turret": 2, "turret_damaged": 2, "pod": 2, "pod_damaged": 2,
+	"frame": 3, "shutter": 2, "core_plate": 3}
 var parts := {}
 var images := {}
 var colors := {}
@@ -88,6 +92,9 @@ func _part(sheet: Image, index: int, name: String, cell: Vector2i, extent: Vecto
 			var selected: Color = colors[key]
 			if dim: selected = selected.darkened(0.45)
 			image.set_pixelv(at+Vector2i(x,y),selected)
+	if CONTOUR_RADII.has(name):
+		var radius: int = CONTOUR_RADII[name]
+		image = Contour.smooth(Contour.smooth(image, radius), radius)
 	# 알파 바깥 한 픽셀의 남청 분리선. 회전/확대 때 외장이 배경에 섞이지 않게 한다.
 	var before: Image = image.duplicate()
 	for y in cell.y:
