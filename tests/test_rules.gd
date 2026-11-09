@@ -659,6 +659,11 @@ func _meta_test() -> void:
 	_check("cores screen opens over the map, a core tile toggles equip (open %s, off %s, now %s)" % [cv_open, off, mp.equipped], cv_open and off and mp.equipped == ["counter"] and not main.world.cores_view.visible and main.world.visible)
 	main.world.jump()
 	_check("FTL starts", main.ftl.is_playing() and not main.world.visible)
+	if OS.has_feature("windows"):
+		var destination: String = main.Stages.LIST[1]["script"]
+		var load_status := ResourceLoader.load_threaded_get_status(destination)
+		_check("FTL requests the destination script before the flash",
+			load_status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or load_status == ResourceLoader.THREAD_LOAD_LOADED)
 	main.ftl.skip()
 	_check("arrived: next stage with the core on (stage %d, counter %s)" % [main.stage_idx, p.stats.counter],
 		not paused and main.state == main.State.PLAY and main.stage_idx == 1 and p.stats.counter and main.lives == p.stats.shield_cells)

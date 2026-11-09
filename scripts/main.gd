@@ -274,14 +274,16 @@ func _apply_loadout() -> void:
 
 
 ## 스테이지 시작: 콜로서스가 다르면 바꿔 끼우고, 개조를 반영해 처음부터
-func start_stage(i: int) -> void:
+func start_stage(i: int, stage_script: Script = null) -> void:
 	stage_idx = i
 	var path: String = Stages.LIST[i]["script"]
 	if boss.get_script().resource_path != path:
+		if stage_script == null:
+			stage_script = load(path)
 		var at: int = boss.get_index()
 		remove_child(boss)
 		boss.free()
-		boss = load(path).new()
+		boss = stage_script.new()
 		add_child(boss)
 		move_child(boss, at)
 		player.boss = boss
@@ -330,10 +332,20 @@ func _on_title_continue() -> void:
 
 func _on_jump() -> void:
 	title.close()
-	var st: Dictionary = Stages.LIST[profile.stage]
+	var destination: int = profile.stage
+	var st: Dictionary = Stages.LIST[destination]
+	var path: String = st["script"]
 	sfx.fade_combat()
 	sfx.play_cue("jump")
-	ftl.play(Loc.t("%s — 콜로서스 「%s」") % [Loc.t(st["coord"]), Loc.t(st["name"])], func() -> void: start_stage(profile.stage))
+	# Windows에서 도약 연출 동안 스크립트를 읽는다. 교체 시점에는 기존과 같이 도착할 스테이지가 필요하다.
+	var requested := false
+	if OS.has_feature("windows") and boss.get_script().resource_path != path:
+		requested = ResourceLoader.load_threaded_request(path, "Script") == OK
+	ftl.play(Loc.t("%s — 콜로서스 「%s」") % [Loc.t(st["coord"]), Loc.t(st["name"])], func() -> void:
+		var stage_script: Script
+		if requested:
+			stage_script = ResourceLoader.load_threaded_get(path) as Script
+		start_stage(destination, stage_script))
 
 
 func _on_arrived() -> void:
