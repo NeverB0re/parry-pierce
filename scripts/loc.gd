@@ -54,6 +54,7 @@ static func on_change(cb: Callable) -> void:
 
 # ── 영어 표 (소스의 한글 문자열을 모아 만든 표. 새 문자열을 추가하면 여기에도 영어를 넣는다) ──
 const EN := {
+	"진행을 저장하지 못했습니다. 종료하면 변경 사항을 잃을 수 있습니다.": "Could not save progress. You may lose changes if you quit.",
 	"장갑": "ARMOR",
 	"주포": "MAIN GUN",
 	"코어 노출": "CORE EXPOSED",

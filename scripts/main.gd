@@ -24,6 +24,7 @@ const Stages := preload("res://scripts/stages.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
 const Ftl := preload("res://scripts/ftl.gd")
+const UiStyle := preload("res://scripts/ui_style.gd")
 
 const SPAWN := Vector2(650, -52)   # 시작 발판 위 (Player.PLAT_CENTER - 반지름)
 const CAM_ZOOM := 0.54             # 기본 줌아웃 (넓게 보여서 탄막 사이 빈틈이 보이게). v0.103: 0.6 → 0.54 (기체도 함께 작아진다 — 보스가 압도적으로 보이게)
@@ -53,6 +54,7 @@ var player
 var boss
 var fx
 var hud
+var save_notice: Label
 var sfx
 var music                            # 배경음악 (music.gd)
 var melee_audio := false
@@ -166,6 +168,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.main = self
 	hud_layer.add_child(hud)
+	_setup_save_notice()
 
 	music = Music.new()
 	music.main = self
@@ -224,6 +227,48 @@ func _ready() -> void:
 		_open_title()
 	else:
 		tutorial.request(["dodge", "charge", "parry"])        # 처음 실행: 돌진 → 차지 → 패리 순서로 한 장씩
+
+
+func _setup_save_notice() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "SaveNotice"
+	layer.layer = 90
+	add_child(layer)
+
+	var message := Label.new()
+	message.name = "Message"
+	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message.add_theme_font_override("font", UiStyle.UiFont.make())
+	message.add_theme_font_size_override("font_size", 16)
+	message.add_theme_color_override("font_color", UiStyle.C_TITLE)
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = UiStyle.C_INK
+	panel.content_margin_left = 12
+	panel.content_margin_right = 12
+	panel.content_margin_top = 8
+	panel.content_margin_bottom = 8
+	message.add_theme_stylebox_override("normal", panel)
+	layer.add_child(message)
+	save_notice = message
+	message.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	message.offset_left = 16
+	message.offset_right = -16
+	message.offset_top = 12
+	message.hide()
+
+	_refresh_save_notice()
+	Loc.on_change(_refresh_save_notice)
+	profile.save_finished.connect(_on_profile_save_finished)
+
+
+func _refresh_save_notice() -> void:
+	save_notice.text = Loc.t("진행을 저장하지 못했습니다. 종료하면 변경 사항을 잃을 수 있습니다.")
+
+
+func _on_profile_save_finished(result: Error) -> void:
+	save_notice.visible = result != OK
 
 
 func reset_run() -> void:

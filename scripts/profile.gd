@@ -6,6 +6,8 @@ const Stages := preload("res://scripts/stages.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const PATH := "user://profile.cfg"
 
+signal save_finished(result: Error)
+
 var path := PATH                     # 테스트에서는 다른 파일로 바꾼다
 var persist := true                  # false 면 읽기·쓰기를 하지 않는다
 var stage := 0                       # 다음에 싸울 스테이지 번호 (Stages.LIST)
@@ -56,6 +58,7 @@ func save() -> Error:
 	var result := cf.save(path)
 	if result != OK:
 		push_warning("Profile save failed (%s): %s" % [path, error_string(result)])
+	save_finished.emit(result)
 	return result
 
 
