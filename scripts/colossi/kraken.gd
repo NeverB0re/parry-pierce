@@ -45,6 +45,9 @@ const CORE_FLOOR := 100                      # 방어막이 남은 채 코어가
 const SHIELD_R := 240.0                      # 방어막 반지름
 const SHIELD_SHATTER := 1.6                  # 방어막이 깨지는 연출 시간 (페이즈 2)
 const CORE_R := 46.0
+const CUT_METAL := Color("9d624f")
+const CUT_HEAT := Color("ffd5aa")
+const EXPOSED_RIM := Color("e9917e")
 const EYE_RX := 175.0                        # 눈알(코어 껍질) 반지름 (가로·세로): 완전히 둥근 기계 눈
 const EYE_RY := 175.0
 const EYE_LOOK := 28.0                       # 광학부가 굴러가는 최대 거리 (광선은 이만큼 떨어진 동공 중심에서 나온다)
@@ -844,12 +847,15 @@ func _draw_emit_glow() -> void:
 
 func _draw_arm(i: int) -> void:
 	var root: Vector2 = ROOTS[i]
-	if grown[i] <= 0.02:                                  # 떨어져 나간 자리: 뜯긴 소켓 + 끊긴 케이블 + 튀는 불꽃
-		KrakenArt.fit(self,"root_cut",root+Vector2(0,15),Vector2(108,136))
+	if grown[i] <= 0.02:
+		var heat := part_flash[i] if not dead and i < part_flash.size() else 0.0
+		KrakenArt.fit(self,"root_cut",root+Vector2(0,15),Vector2(108,136),0.0,Color.WHITE.darkened(0.18 * (1.0 - heat)))
 		for c in 3:
 			var a := PI * 0.5 + (c - 1) * 0.5
-			draw_line(root, root + Vector2.from_angle(a + 0.2 * sin(t * 3.0 + c)) * 70.0, Color(0.1, 0.1, 0.1), 5.0)
-		draw_circle(root, 16.0, Color(C_HEART, 0.3 + 0.25 * float(int(t * 11.0 + i) % 3 == 0)))
+			var end := root + Vector2.from_angle(a + 0.2 * sin(t * 3.0 + c)) * (60.0 if c == 1 else 72.0)
+			draw_line(root, end, C_BODY_DARK, 9.0)
+			draw_line(end.lerp(root, 0.2), end, CUT_METAL.lerp(CUT_HEAT, heat), 5.0)
+		draw_arc(root, 28.0, 0.25, PI - 0.25, 10, CUT_METAL.lerp(CUT_HEAT, heat), 7.0)
 		return
 	var m = busy[i]
 	var striking: bool = m != null and m.delay <= 0.0 and m._harmful()
@@ -947,8 +953,17 @@ func _draw_cables() -> void:
 			pts.append(root.bezier_interpolate(c1, c2, end, float(q) / 14.0))
 		draw_polyline(pts, C_BODY_DARK, 16.0)
 		if panel_gone[i]:                                    # 끊긴 선: 짧게 늘어져 불꽃
-			if int(t * 9.0 + i) % 4 == 0:
-				draw_circle(pts[pts.size() - 1], 5.0, Color(1.0, 0.85, 0.5))
+			# 0.25초 기존 파츠 플래시를 따라 절단점의 열이 판 쪽으로 빠진다.
+			var heat: float = part_flash[i]
+			draw_circle(pts[pts.size() - 1], 5.0, CUT_METAL.lerp(CUT_HEAT, heat))
+			if heat > 0.0:
+				var head := 1.0 - heat
+				var trail := PackedVector2Array()
+				for sample in 7:
+					var u := lerpf(maxf(0.0, head - 0.24), head, sample / 6.0)
+					trail.append(root.bezier_interpolate(c1, c2, end, u))
+				draw_polyline(trail, Color(C_BODY_DARK, heat), 12.0)
+				draw_polyline(trail, Color(CUT_HEAT, minf(1.0, heat * 2.4)), 5.0)
 			continue
 		var wounded: bool = part_hp[i] < PART_HP
 		var on := 1.0 if not wounded else (0.25 if int(t * 12.0 + i) % 3 == 0 else 1.0)
@@ -982,7 +997,8 @@ func _draw_core() -> void:
 		flick = 0.55 + 0.45 * float(int(t * (8.0 + f * 10.0)) % 4 != 0)
 	if core.broken:
 		flick = 0.55 + 0.45 * float(int(t * 14.0) % 3 != 0)
-	_draw_iris(hc, f, beat, flick)
+	var exposed: bool = phase == 3 and core.broken and core.guard <= 0.0
+	_draw_iris(hc, f, beat, maxf(flick, 0.92) if exposed else flick)
 	var n := int(ceil(f * cracks.size()))                     # 균열: 쌓인 피해만큼
 	for k in n:
 		var cr: PackedVector2Array = cracks[k]
@@ -1000,8 +1016,12 @@ func _draw_core() -> void:
 		for k in 3:
 			var cr: PackedVector2Array = cracks[(int(t * 2.0) + k * 3) % maxi(1, n)]
 			draw_circle(hc + cr[cr.size() - 1] + Vector2(sin(t * 31.0 + k) * 10.0, -fmod(t * 300.0, 40.0)), 3.0, Color(1.0, 0.85, 0.5))
-	if core.broken:
-		draw_arc(hc, CORE_R + 22.0 + 6.0 * beat, 0.0, TAU, 40, Color(1.0, 0.95, 0.7, 0.55 + 0.4 * beat), 3.0)
+	if exposed:
+		# 외눈 베젤에 붙는 분할 표시. 보라색 공격 예고는 바로 위에 그린다.
+		for quadrant in 4:
+			var a := (quadrant + 0.5) * TAU / 4.0
+			draw_arc(hc, EYE_RX + 2.0, a - 0.4, a + 0.4, 12, C_BODY_DARK, 11.0)
+			draw_arc(hc, EYE_RX + 2.0, a - 0.4, a + 0.4, 12, Color(EXPOSED_RIM, 0.78 + 0.17 * beat), 5.0)
 	if eye_charge > 0.0:                                     # 동심원을 모은다: 보라 빛이 눈알로 빨려 든다
 		var uc := Color(0.6, 0.08, 0.36)
 		draw_circle(hc, EYE_RX * (0.6 + 0.5 * eye_charge), Color(uc, 0.25 * eye_charge))
@@ -1044,7 +1064,9 @@ func _draw_shield() -> void:
 	for j in PANELS:                                          # 떨어져 나간 자리는 비어 있다
 		var a := panel_angle(j)
 		if panel_gone[j]:
-			draw_arc(hc, SHIELD_R - 4.0, a - half, a + half, 10, Color(c, 0.12 * k), 2.0)
+			var residual := maxf(0.0, 1.0 - absf(part_flash[j] * 5.0 - 1.0))
+			var trace := Color(c, 0.12 * k).lerp(Color(CUT_HEAT, 0.82 * k), residual)
+			draw_arc(hc, SHIELD_R - 4.0, a - half, a + half, 10, trace, 2.0 + 4.0 * residual)
 			continue
 		if part_alive(j) and part_hp[j] < PART_HP and int(t * 12.0 + j) % 3 == 0:   # 상처 입은 촉수의 판: 꺼질 듯 깜빡인다
 			continue
