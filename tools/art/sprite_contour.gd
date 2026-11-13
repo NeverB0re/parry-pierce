@@ -52,3 +52,49 @@ static func _neighbor_color(image: Image, point: Vector2i, bounds: Rect2i, radiu
 				distance = squared
 				nearest = color
 	return nearest
+
+
+## 양자화 뒤 잘게 끊긴 색면을 주변의 대표색으로 정리한다. 알파와 팔레트는 그대로 쓴다.
+static func clean_faces(image: Image, radius: int) -> Image:
+	var bounds := image.get_used_rect()
+	var width := image.get_width()
+	var pixels := PackedInt32Array()
+	pixels.resize(width * image.get_height())
+	var palette: Array[Color] = [Color.TRANSPARENT]
+	var indices := {}
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			var color := image.get_pixel(x, y)
+			if color.a == 0:
+				continue
+			var key := color.to_rgba32()
+			if not indices.has(key):
+				indices[key] = palette.size()
+				palette.append(color)
+			pixels[y * width + x] = indices[key]
+	var result: Image = image.duplicate()
+	for y in range(bounds.position.y, bounds.end.y):
+		var top := maxi(bounds.position.y, y - radius)
+		var bottom := mini(bounds.end.y, y + radius + 1)
+		var counts := PackedInt32Array()
+		counts.resize(palette.size())
+		for x in range(bounds.position.x, mini(bounds.end.x, bounds.position.x + radius)):
+			for row in range(top, bottom):
+				counts[pixels[row * width + x]] += 1
+		for x in range(bounds.position.x, bounds.end.x):
+			if x + radius < bounds.end.x:
+				for row in range(top, bottom):
+					counts[pixels[row * width + x + radius]] += 1
+			if x - radius > bounds.position.x:
+				for row in range(top, bottom):
+					counts[pixels[row * width + x - radius - 1]] -= 1
+			var current := pixels[y * width + x]
+			if current == 0:
+				continue
+			var best := current
+			for i in range(1, counts.size()):
+				if counts[i] > counts[best]:
+					best = i
+			if best != current:
+				result.set_pixel(x, y, palette[best])
+	return result

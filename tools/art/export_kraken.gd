@@ -126,13 +126,16 @@ func _mantle_contour(image: Image) -> Image:
 	for y in image.get_height():
 		if edges[y].y<edges[y].x: continue
 		var sum:=Vector2.ZERO
-		var count:=0
-		for q in range(maxi(0,y-6),mini(image.get_height(),y+7)):
+		var total_weight := 0
+		# 중간과 하부의 완만한 곡률을 잇고, 팁과 끝단은 기존 급한 형상을 살린다.
+		var span := mini(42, mini(y, image.get_height() - 1 - y))
+		for q in range(y - span, y + span + 1):
 			if edges[q].y<edges[q].x: continue
-			sum+=Vector2(edges[q])
-			count+=1
-		var left:=roundi(sum.x/count)
-		var right:=roundi(sum.y/count)
+			var weight := span + 1 - absi(y - q)
+			sum += Vector2(edges[q]) * weight
+			total_weight += weight
+		var left := roundi(sum.x / total_weight)
+		var right := roundi(sum.y / total_weight)
 		for x in range(left,right+1):
 			result.set_pixel(x,y,image.get_pixel(clampi(x,edges[y].x,edges[y].y),y))
 	return result
@@ -151,7 +154,7 @@ func _mantle_planes(image: Image) -> Image:
 		for x in range(left,right+1):
 			var u:=float(x-rect.position.x)/rect.size.x
 			var color:=Color("4b6b75") if u<0.5 else Color("385965")
-			var border:=mini(x-left,right-x)<5
+			var border := mini(x - left, right - x) < 5
 			if border: color=Color("172b3a")
 			elif x-left<9 and h>0.77 and h<0.9: color=Color("c4b99f")
 			else:

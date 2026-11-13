@@ -8,6 +8,10 @@ const PALETTE := ["0b1824","172b3a","233b49","304954","385965","4b6b75","63858a"
 const CONTOUR_RADII := {"tier_lower": 5, "tier_middle": 5, "tier_upper": 5, "bridge": 4,
 	"track_frame": 4, "rear_tower": 3, "turret": 2, "turret_damaged": 2, "pod": 2, "pod_damaged": 2,
 	"frame": 3, "shutter": 2, "core_plate": 3}
+const ARMOR_FACES := ["tier_lower", "tier_middle", "tier_upper", "shutter"]
+const PAINT_SHADOW := Color("304954")
+const PAINT_LIGHT := Color("385965")
+const PAINT := Color("334f5b")
 var parts := {}
 var images := {}
 var colors := {}
@@ -90,6 +94,10 @@ func _part(sheet: Image, index: int, name: String, cell: Vector2i, extent: Vecto
 						best = candidate
 				colors[key] = best
 			var selected: Color = colors[key]
+			# 생성 시트에서 같은 판 안에 섞인 두 중간색을 하나의 도장면으로 묶는다.
+			# 짙은 판 이음새, 밝은 모서리, 주황 경고 띠는 원래 색을 유지한다.
+			if name in ARMOR_FACES and (selected == PAINT_SHADOW or selected == PAINT_LIGHT):
+				selected = PAINT
 			if dim: selected = selected.darkened(0.45)
 			image.set_pixelv(at+Vector2i(x,y),selected)
 	if CONTOUR_RADII.has(name):
