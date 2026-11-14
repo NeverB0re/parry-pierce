@@ -81,6 +81,7 @@ source,player,art/source/player/effects-source.png,1448,1086,2,0,0,1434,1086,6d5
 source,player,art/source/player/exhaust-source.png,1536,1024,2,33,9,1489,1015,3f3c82a5206213f3328c0f0a28c607c49a50458ee4e46070df1bb97b57e3e57e
 source,player,art/source/player/shield-source.png,1254,1254,2,0,21,1236,1233,c59112c4f648768c11e7f49c58b798820778f8c329ccb5a328a9743329099c70
 source,player,art/source/player/wingman-source.png,2172,724,2,69,49,2031,633,5396b30f9a08eee9300a350d40a652d9daeca89757655b86f97f81b7d58d0678
+source,satellite,art/source/satellite/master-v1.png,1672,941,2,0,9,1658,932,653255574765521ac3b5f1382f8082d03a49471a63fe83133878a21f1e0d4675
 source,ui,art/source/ui/logo-source.png,2172,724,2,25,39,2129,685,6cb3114f9f49527ae76def386e1acbcde689885e56c47e597cbbde3347dff4fd
 original,combat,art/original/combat/beam.png,16,16,0,0,0,16,16,cc2019e89e64ba4342afe0615584822efeb53232601ee67e475619729e6bfdd3
 original,combat,art/original/combat/beam_cross.png,32,32,1,1,1,30,29,784ae3f90a8efc54c0204e1e55b46817ab986c929e1dd771778cfc84d184fb60
