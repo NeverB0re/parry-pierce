@@ -78,11 +78,26 @@ godot --path . -s res://tests/capture/fortress_assembly.gd -- --tag=v182
 
 정지 비교 재현은 `godot --path . -s res://tests/capture/kraken_master.gd -- --notutorial`에 `--from-master`를 빼거나 붙여 각각 실행한다. 전투·탄막 밀집·외눈 접근 캡처가 `logs/kraken-master/`에 저장된다. 게임 적용 검증은 파츠 분리 이후의 작업이다.
 
+### v0.183 게임 적용
+
+전신 마스터에서 외투막과 지느러미, 촉수 마디와 관절, 소켓, 집게, 외눈, 방어판을 추출해 20개 에셋으로 등록했다. 외투막의 기울기는 원본에서 제거하고 기존 움직임에서 적용한다. 외눈과 동력선 앞으로 가려져 있던 몸체 장갑을 이어 그렸다. 방어판은 각도에 맞춰 반복 조립하며, 마디 뒤에서 틈을 잇는 어두운 관절과 손상·절단 에셋을 분리했다. 추적하는 외눈은 외부 베젤과 움직이는 홍채로 나눴다. 먹물 분사구의 정상 밝기를 낮추고 기존 동력선과 코어 노출 표시를 적용했다.
+
+전후 각각 13개 고정 상태를 0.54 전투 줌에서 렌더했다. 2,000프레임 고정 입력의 보스 전투 기록과 RNG가 일치했다. 소스 에셋 검사 68개와 전투 규칙 검사, Windows 내장 팩의 에셋 72개·무대 33개·600프레임 실행 검사를 통과했다. [게임 화면 비교](../docs/art/kraken-v0183-master-comparison.png)
+
+```text
+godot --headless --path . -s res://tools/art/extract_kraken_master.gd
+godot --path . -s res://tests/capture/kraken_assembly.gd -- --preview --notutorial
+godot --headless --path . -s res://tools/art/extract_kraken_master.gd -- --install
+godot --path . -s res://tests/capture/kraken_assembly.gd -- --notutorial --tag=v183
+```
+
+기존 파츠는 `0e00cb5`에 보존돼 있다.
+
 ## 후속 제작 순서
 
 1. 관측자 전신 마스터 적용과 전투 근접 비교를 v0.181에서 완료했다.
 2. 탄막 요새 전신 마스터 적용과 전투 근접 비교를 v0.182에서 완료했다.
-3. 크라켄은 승인 전신 시안의 맨틀, 외눈, 여섯 방어판과 연결선, 전투 촉수 여섯 개와 사냥 촉수 두 개를 기준으로 한다. 촉수는 기존 척추에 배치하며 굽힘·절단·외눈 노출과 v0.180 시인성을 유지한다.
+3. 크라켄 전신 마스터 적용과 전투 근접 비교를 v0.183에서 완료했다.
 4. 결계 위성과 모함은 기존 코드 렌더의 조립·판정 기준을 먼저 정리한 뒤 각각 마스터를 제작한다. 반응로는 사용자가 보류를 해제할 때 이어간다.
 
 모든 보스는 기본·공격·파괴의 전후 근접 컷, 원본 아트와 조립 결과, 전투 규칙과 회귀 검증이 있어야 적용 완료로 기록한다.
