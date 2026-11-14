@@ -2,11 +2,14 @@ extends SceneTree
 ## 관측자 마스터의 보이는 파츠를 기존 회전 셀로 등록한다.
 const Contour := preload("res://tools/art/sprite_contour.gd")
 const SOURCE := "res://art/source/observer/master-v3.png"
-const OUT := "res://art/source/observer/master-v3-derived/"
+const LIVE := "res://art/original/observer/"
+const PREVIEW := "res://art/source/observer/master-v3-derived/"
+const FRAMES := "res://art/source/observer/frame-reference/"
 const STEEL := ["101e2c", "172b3a", "233b49", "344350", "385965", "4b6b75", "63858a", "7b9ba1"]
 const BRASS := ["8b806d", "a89c83", "c4b99f", "f1deb6", "9b652e", "ce842e"]
 const DULLED_TRIM := ["8b806d", "a89c83", "c4b99f"]
 const RUBY := ["551f2b", "7e2832", "a53737", "ce503d", "e9794c", "f2b269", "fff0cf"]
+const FABRIC := ["101e2c", "272b3d", "35384e", "42465c"]
 # 원본 1197×1314에서 검은 독립 실루엣이다. 손과 수평 투영이 겹치는 행은 분리한다.
 const CROP := Rect2i(986, 496, 154, 443)
 const HEAD := [Vector2(421, 151), Vector2(455, 139), Vector2(501, 155), Vector2(539, 209),
@@ -43,7 +46,9 @@ const GEM_SOCKET := [Vector2(542, 550), Vector2(564, 533), Vector2(583, 532),
 	Vector2(662, 578), Vector2(658, 600), Vector2(600, 653), Vector2(545, 604),
 	Vector2(539, 580)]
 var source: Image
+var out := PREVIEW
 var failed := false
+var parts := {}
 
 func _initialize() -> void:
 	var master := Image.load_from_file(SOURCE)
@@ -51,7 +56,9 @@ func _initialize() -> void:
 		push_error("Master source missing or wrong size")
 		quit(1)
 		return
-	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT)) != OK:
+	if OS.get_cmdline_user_args().has("--install"):
+		out = LIVE
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out)) != OK:
 		push_error("Could not create output directory")
 		quit(1)
 		return
@@ -61,6 +68,8 @@ func _initialize() -> void:
 	_chest()
 	_heart()
 	_shield()
+	_cloak()
+	_halo()
 	_piece("pauldron", SHOULDER, Vector2i(256, 128), Rect2i(18, 16, 220, 94), true)
 	_piece("hand_grip", GRIP, Vector2i(240, 216), Rect2i(0, 0, 240, 216))
 	_piece("hand_control", PALM, Vector2i(240, 156), Rect2i(0, 0, 240, 156))
@@ -71,6 +80,7 @@ func _initialize() -> void:
 		Vector2(566, 1020), Vector2(545, 1114), Vector2(554, 1138), Vector2(552, 1151),
 		Vector2(474, 1151), Vector2(471, 1134), Vector2(482, 1116), Vector2(466, 1010),
 		Vector2(450, 979), Vector2(450, 932)], Vector2i(192, 384), Rect2i(20, 28, 152, 328))
+	_thigh()
 	_rotated_piece("upper_arm", [Vector2(746, 446), Vector2(781, 426), Vector2(818, 426),
 		Vector2(833, 446), Vector2(857, 527), Vector2(859, 546), Vector2(840, 559),
 		Vector2(804, 564), Vector2(785, 546), Vector2(762, 498)], -0.37,
@@ -78,9 +88,11 @@ func _initialize() -> void:
 	_rotated_piece("forearm", [Vector2(791, 582), Vector2(801, 566), Vector2(827, 553),
 		Vector2(852, 552), Vector2(873, 564), Vector2(890, 587), Vector2(905, 612),
 		Vector2(896, 625), Vector2(871, 643), Vector2(852, 658), Vector2(833, 641),
-		Vector2(805, 620)], -0.69, Vector2i(160, 384), Rect2i(20, 28, 120, 328))
+		Vector2(805, 620)], -0.69, Vector2i(160, 384), Rect2i(20, 28, 120, 328), true)
 	_turret()
 	_lens()
+	if not failed and out == LIVE:
+		_install()
 	quit(1 if failed else 0)
 
 func _sword(master: Image) -> void:
@@ -165,7 +177,6 @@ func _heart() -> void:
 	var names := ["heart", "heart_inner"]
 	for i in 12:
 		names.append("heart_facet_%02d" % i)
-	const LIVE := "res://art/original/observer/"
 	for name: String in names:
 		var mask := Image.load_from_file(LIVE + name + ".png")
 		if mask == null or mask.get_size() != colors.get_size():
@@ -180,7 +191,7 @@ func _heart() -> void:
 
 func _shield() -> void:
 	# 손에 가린 상단은 기존 프레임 안에서 정리하고, 그 아래 면은 마스터에서 추출한다.
-	var result := Image.load_from_file("res://art/original/observer/shield.png")
+	var result := Image.load_from_file(FRAMES + "shield.png")
 	if result == null or result.get_size() != Vector2i(320, 640):
 		push_error("Invalid shield frame")
 		failed = true
@@ -204,6 +215,76 @@ func _shield() -> void:
 			result.set_pixel(x, y, mapped)
 	_save("shield", Contour.clean_faces(result, 4))
 
+func _thigh() -> void:
+	var plate := Image.load_from_file(FRAMES + "thigh.png")
+	if plate == null:
+		push_error("Missing thigh frame")
+		failed = true
+		return
+	# 마스터에서 보이는 무릎판의 재질을, 흉갑에 가려지는 허벅지 연결부까지 이어 준다.
+	var mount := _nearest_color(source.get_pixel(513, 868))
+	var face := _nearest_color(source.get_pixel(519, 950))
+	var edge := _nearest_color(source.get_pixel(535, 1127), true)
+	var bounds := plate.get_used_rect()
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			var old := plate.get_pixel(x, y)
+			if old.a <= 0.0:
+				continue
+			var value := old.get_luminance()
+			var color := mount if value < 0.32 else face
+			if value < 0.15:
+				color = Color("101e2c")
+			elif old.r > old.b * 1.15:
+				color = edge
+			plate.set_pixel(x, y, color)
+	_save("thigh", plate)
+
+func _cloak() -> void:
+	var cloak := Image.load_from_file(FRAMES + "cloak.png")
+	if cloak == null:
+		push_error("Missing cloak frame")
+		failed = true
+		return
+	# 마스터의 보이는 오른쪽 접힘을 따라 색을 읽어, 뒤에 가린 천에도 같은 재질을 이어 준다.
+	var folds: Array[Color] = []
+	for x in [746, 758, 800]:
+		folds.append(_match_palette(source.get_pixel(x, 965), FABRIC))
+	var bounds := cloak.get_used_rect()
+	var hem := Image.create(cloak.get_width(), cloak.get_height(), false, Image.FORMAT_RGBA8)
+	for x in range(bounds.position.x, bounds.end.x):
+		var last := -1
+		for y in range(bounds.position.y, bounds.end.y):
+			var color := cloak.get_pixel(x, y)
+			if color.a <= 0.0:
+				continue
+			var shade := color.get_luminance()
+			var material := folds[0] if shade < 0.09 else (folds[1] if shade < 0.155 else folds[2])
+			cloak.set_pixel(x, y, material)
+			last = y
+		if last >= 0:
+			hem.set_pixel(x, last, Color.WHITE)
+	_save("cloak", cloak)
+	_save("cloak_edge", hem)
+
+func _halo() -> void:
+	# 렌즈 사이의 고리 재질만 추출한다. 16개 렌즈의 순환 위치는 기존 스크립트가 담당한다.
+	var segment := Image.load_from_file(FRAMES + "halo_segment.png")
+	if segment == null:
+		push_error("Missing halo frame")
+		failed = true
+		return
+	var rim := _nearest_color(source.get_pixel(778, 93))
+	var face := _nearest_color(source.get_pixel(781, 99))
+	var bounds := segment.get_used_rect()
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			var old := segment.get_pixel(x, y)
+			if old.a > 0.0:
+				var shade := old.get_luminance()
+				segment.set_pixel(x, y, Color("101e2c") if shade < 0.14 else (face if shade < 0.28 else rim))
+	_save("halo_segment", segment)
+
 func _lens() -> void:
 	var shape := _selection([Vector2(579, 28), Vector2(590, 19), Vector2(611, 19),
 		Vector2(622, 30), Vector2(623, 48), Vector2(613, 57), Vector2(589, 57), Vector2(579, 47)])
@@ -224,10 +305,7 @@ func _turret() -> void:
 	_rotated_piece("barrel", [Vector2(796, 318), Vector2(826, 290), Vector2(838, 293),
 		Vector2(846, 305), Vector2(838, 315), Vector2(810, 339)], -0.69,
 		Vector2i(32, 24), Rect2i(4, 4, 24, 16))
-	var normal := Image.load_from_file(OUT + "cannon_housing.png")
-	if normal == null:
-		failed = true
-		return
+	var normal: Image = parts["cannon_housing"]
 	var damaged := normal.duplicate() as Image
 	var crater := PackedVector2Array([Vector2(21, 6), Vector2(25, 11), Vector2(23, 16),
 		Vector2(28, 22), Vector2(24, 24), Vector2(19, 17), Vector2(20, 12)])
@@ -238,12 +316,23 @@ func _turret() -> void:
 				var burnt := Color("344350") if Geometry2D.is_point_in_polygon(Vector2(x, y), crater) else color.darkened(0.28)
 				damaged.set_pixel(x, y, burnt)
 	_save("cannon_housing_damaged", damaged)
+	var wreck := Image.create(80, 48, false, Image.FORMAT_RGBA8)
+	var torn_edge := PackedVector2Array([Vector2(8, 30), Vector2(13, 17), Vector2(21, 23),
+		Vector2(25, 14), Vector2(29, 25), Vector2(36, 28), Vector2(36, 36), Vector2(8, 36)])
+	for y in range(14, 36):
+		for x in range(8, 36):
+			if not Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), torn_edge):
+				continue
+			var metal := normal.get_pixel(x + 2, mini(35, y + 5))
+			var color := Color("101e2c") if metal.a == 0.0 else _match_palette(metal.darkened(0.62), STEEL)
+			wreck.set_pixel(x, y, color)
+	_save("cannon_broken", wreck)
 
 func _piece(name: String, points: Array, cell: Vector2i, used: Rect2i, muted := false) -> void:
 	var shape := _selection(points, muted)
 	_register(name, shape.get_region(shape.get_used_rect()), cell, used)
 
-func _rotated_piece(name: String, points: Array, angle: float, cell: Vector2i, used: Rect2i) -> void:
+func _rotated_piece(name: String, points: Array, angle: float, cell: Vector2i, used: Rect2i, inset_joint := false) -> void:
 	var shape := _selection(points)
 	var bounds := shape.get_used_rect()
 	var center := Vector2(bounds.get_center())
@@ -254,7 +343,14 @@ func _rotated_piece(name: String, points: Array, angle: float, cell: Vector2i, u
 		for x in extent:
 			var p := Vector2i((Vector2(x, y) - middle).rotated(angle) + center)
 			aligned.set_pixel(x, y, shape.get_pixelv(p))
-	_register(name, aligned.get_region(aligned.get_used_rect()), cell, used)
+	var part := aligned.get_region(aligned.get_used_rect())
+	if inset_joint:
+		for y in part.get_height():
+			for x in part.get_width():
+				var color := part.get_pixel(x, y)
+				if color.a > 0.0 and color.r > color.b * 1.15:
+					part.set_pixel(x, y, Color("233b49") if y < part.get_height() / 2 else Color("4b6b75"))
+	_register(name, part, cell, used)
 
 func _register(name: String, part: Image, cell: Vector2i, used: Rect2i) -> void:
 	part.resize(used.size.x, used.size.y, Image.INTERPOLATE_NEAREST)
@@ -280,11 +376,50 @@ func _selection(points: Array, muted := false) -> Image:
 
 func _save(name: String, part: Image) -> void:
 	var used := part.get_used_rect()
-	if not used.has_area() or part.save_png(OUT + name + ".png") != OK:
+	if not used.has_area():
+		push_error("Empty part " + name)
+		failed = true
+	elif out == PREVIEW and part.save_png(out + name + ".png") != OK:
 		push_error("Could not save " + name)
 		failed = true
 	else:
+		parts[name] = part
 		print("MASTER ", name, " ", part.get_size(), " ", used)
+
+func _install() -> void:
+	var frame_path := LIVE + "frames.json"
+	var frames: Variant = JSON.parse_string(FileAccess.get_file_as_string(frame_path))
+	if not frames is Dictionary or not frames.has("parts"):
+		push_error("Missing observer frame registration")
+		failed = true
+		return
+	for name: String in parts:
+		var part: Image = parts[name]
+		var cell := part.get_size()
+		var registered: Array = frames.parts.get(name, {}).get("cell", [])
+		if registered.size() != 2 or Vector2i(int(registered[0]), int(registered[1])) != cell:
+			push_error("Cell mismatch for " + name)
+			failed = true
+	if failed:
+		return
+	for name: String in parts:
+		var part: Image = parts[name]
+		if part.save_png(LIVE + name + ".png") != OK:
+			push_error("Could not install " + name)
+			failed = true
+			return
+		var box := part.get_used_rect()
+		frames.parts[name].used = [box.position.x, box.position.y, box.size.x, box.size.y]
+	frames.body_world_units_per_pixel = int(frames.body_world_units_per_pixel)
+	for registration: Dictionary in frames.parts.values():
+		registration.cell = registration.cell.map(func(value: Variant) -> int: return int(value))
+		registration.used = registration.used.map(func(value: Variant) -> int: return int(value))
+	var file := FileAccess.open(frame_path, FileAccess.WRITE)
+	if file == null:
+		push_error("Could not save observer frame registration")
+		failed = true
+		return
+	file.store_string(JSON.stringify(frames, "\t") + "\n")
 
 func _nearest_color(color: Color, muted := false) -> Color:
 	var palette := STEEL
