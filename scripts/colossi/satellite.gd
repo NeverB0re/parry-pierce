@@ -12,6 +12,7 @@ extends "res://scripts/colossus_base.gd"
 ## 표적은 코어 하나 (페이즈는 처음부터 3: 게이지는 코어 체력). 외부 시스템 없음.
 ## 바닥 y=0 (궤도 무대에서는 대기권 경계), 위쪽이 음수.
 
+const Art := preload("res://scripts/satellite_art.gd")
 const ArmoredCore := preload("res://scripts/armored_core.gd")
 const OrbitBeam := preload("res://scripts/attacks/orbit_beam.gd")
 const RadialBurst := preload("res://scripts/attacks/radial_burst.gd")
@@ -46,10 +47,6 @@ const SEED_LIFE := 9.0
 const SEED_TO := [Vector2(-700, -900), Vector2(700, -900), Vector2(-350, -500), Vector2(350, -500), Vector2(0, -1100)]   # 천천히 흘러갈 곳 (겨누지 않는다)
 
 # ── 색 ─────────────────────────────────────────────────
-const C_HULL := Color(0.09, 0.1, 0.13)
-const C_HULL_DARK := Color(0.05, 0.055, 0.075)
-const C_RIM := Color(0.5, 0.56, 0.68)
-const C_RING := Color(0.32, 0.36, 0.46)
 const C_BARRIER := Color(0.6, 0.08, 0.36)          # 패리 불가 보라 (결계도 같은 색 언어)
 const C_BARRIER_CORE := Color(1.0, 0.62, 0.86)
 const C_CORE := Color(0.55, 0.95, 1.0)
@@ -335,85 +332,71 @@ func _draw() -> void:
 ## 고리: 뒤쪽 절반(back) → 몸통 → 앞쪽 절반. 마디판과 이음매가 돈다
 func _draw_rings(back: bool) -> void:
 	for k in RING_R.size():
-		var pts := PackedVector2Array()
-		var n := 48
-		var a0 := PI if back else 0.0
-		for j in n + 1:
-			pts.append(ring_point(k, a0 + PI * j / n))
-		var w := 40.0 - k * 6.0
-		draw_polyline(pts, C_HULL_DARK if back else C_HULL, w + 8.0)
-		draw_polyline(pts, Color(C_RING, 0.55 if back else 0.9), w)
-		draw_polyline(pts, Color(C_RIM, 0.25 if back else 0.5), 2.0)
-		for j in 18:                                 # 도는 마디 + 가시
-			var a := a0 + fposmod(t * RING_SPIN[k] + j * TAU / 18.0, PI)
-			var p := ring_point(k, a)
-			draw_circle(p, w * 0.34, Color(C_RIM, 0.35 if back else 0.7))
-			if not back and j % 3 == 0:
-				var outv := (p - CORE_POS).normalized()
-				draw_line(p, p + outv * (40.0 + 10.0 * k), Color(C_HULL, 0.9), 8.0)
+		var points := PackedVector2Array()
+		var segments := 48
+		var start := PI if back else 0.0
+		for j in segments+1:
+			points.append(ring_point(k,start+PI*j/segments))
+		var width := 48.0-k*6.0
+		Art.gimbal(self,points,width,CORE_POS,back)
+		for j in 9:
+			var a := start+fposmod(t*RING_SPIN[k]+j*TAU/18.0,PI)
+			var p := ring_point(k,a)
+			var tangent := ring_point(k,a+0.005)-ring_point(k,a-0.005)
+			var paint := Art.rail_tint(p,CORE_POS,back)
+			Art.stamp(self,Art.CLAMP,p,Vector2(24.0,width+3.0),tangent.angle(),paint)
+			if not back and j%3 == 0:
+				var d := (p-CORE_POS).normalized()
+				Art.stamp(self,Art.FIN,p+d*31.0,Vector2(16.0,40.0+k*10.0),d.angle()+PI*0.5,paint)
 
 
-## 뒤쪽 후광: 위성 둘레의 옅은 보라 빛 (크기를 느끼게)
+## 코어 주변의 낮은 광량은 외장 뒤에 그린다.
 func _draw_aura() -> void:
 	_soft_glow(CORE_POS, 1500.0, C_BARRIER, 0.16)
 
 
 ## 양옆 태양 전지판 날개: 경기장 밖까지 뻗는 거대한 트러스 + 패널 격자 (천천히 기운다)
 func _draw_wings() -> void:
-	for side in [-1.0, 1.0]:
-		var tilt: float = sin(t * 0.2) * 0.04 * side
-		var base: Vector2 = CORE_POS + Vector2(side * 380.0, -40.0)
-		var dirv := Vector2(side, 0).rotated(tilt)
-		var up: Vector2 = dirv.orthogonal() * side
-		var tip: Vector2 = base + dirv * 1500.0
-		draw_line(base, tip, C_HULL_DARK, 46.0)             # 트러스
-		draw_line(base, tip, Color(C_RIM, 0.35), 3.0)
-		for q in 6:                                       # 패널 6장
-			var c0: Vector2 = base + dirv * (180.0 + q * 220.0)
-			var poly := PackedVector2Array([c0 + up * 230.0, c0 + up * 230.0 + dirv * 200.0, c0 - up * 230.0 + dirv * 200.0, c0 - up * 230.0])
-			draw_colored_polygon(poly, Color(0.07, 0.1, 0.2))
-			var ol := poly.duplicate()
-			ol.append(poly[0])
-			draw_polyline(ol, Color(C_RIM, 0.4), 3.0)
-			for g in 4:                                    # 전지 격자
-				var f := (g + 1) / 5.0
-				draw_line(c0 + up * 230.0 + dirv * 200.0 * f, c0 - up * 230.0 + dirv * 200.0 * f, Color(0.25, 0.35, 0.6, 0.35), 2.0)
-				draw_line(c0 + up * (230.0 - 460.0 * f), c0 + up * (230.0 - 460.0 * f) + dirv * 200.0, Color(0.25, 0.35, 0.6, 0.35), 2.0)
-			var gl := 0.5 + 0.5 * sin(t * 1.5 + q * 0.7 + side)
-			draw_rect(Rect2(c0 + dirv * 90.0 * side - Vector2(6, 6), Vector2(12, 12)), Color(C_BARRIER_CORE, 0.15 + 0.35 * gl))
+	for side in [-1.0,1.0]:
+		var tilt: float = sin(t*0.2)*0.04*side
+		var base: Vector2 = CORE_POS+Vector2(side*380.0,-40.0)
+		var d := Vector2(side,0).rotated(tilt)
+		for q in 6:
+			var mount := base+d*(180.0+q*220.0)
+			Art.link(self,Art.SPAR,mount-d*23.0,mount+d*230.0,43.0)
+			Art.stamp(self,Art.PANEL,mount+d*100.0,Vector2(202.0,466.0),tilt)
+			if q<5:
+				Art.stamp(self,Art.WING_CONNECTOR,mount+d*209.0,Vector2(39.0,55.0),tilt)
+			var light := 0.5+0.5*sin(t*1.5+q*0.7+side)
+			draw_rect(Rect2(mount+d*100.0-Vector2(5,5),Vector2(10,10)),Color(C_BARRIER_CORE,0.1+0.26*light))
+		Art.link(self,Art.SPAR,base,base+d*198.0,48.0)
+		Art.stamp(self,Art.WING_COLLAR,base+d*154.0,Vector2(105.0,203.0),tilt if side>0.0 else tilt+PI)
 
 
-## 결계를 두른 외피: 큰 장갑 고리 + 방열 핀 + 표시등 (표적은 아니다, 결계 바깥의 몸통)
+## 고정 외장 둘레에서 방열판과 표시등이 움직인다.
 func _draw_shell() -> void:
-	var r := 360.0
-	draw_arc(CORE_POS, r, 0.0, TAU, 72, C_HULL_DARK, 70.0)
-	draw_arc(CORE_POS, r + 35.0, 0.0, TAU, 72, Color(C_RIM, 0.45), 3.0)
-	draw_arc(CORE_POS, r - 35.0, 0.0, TAU, 72, Color(C_RIM, 0.3), 2.0)
+	var radius := 360.0
+	Art.stamp(self,Art.MAST,CORE_POS+Vector2(0,-747),Vector2(224,648))
 	for k in 24:
-		var a := k * TAU / 24.0 + t * 0.05
+		var a := k*TAU/24.0+t*0.05
 		var d := Vector2.from_angle(a)
-		draw_line(CORE_POS + d * (r + 35.0), CORE_POS + d * (r + 80.0 + 20.0 * float(k % 2)), C_HULL, 10.0)
-		var on := 0.5 + 0.5 * sin(t * 2.5 - k * 0.6)
-		draw_circle(CORE_POS + d * r, 6.0, Color(C_BARRIER_CORE, 0.2 + 0.6 * on))
-	draw_line(CORE_POS + Vector2(0, -r - 80.0), CORE_POS + Vector2(0, -r - 700.0), C_HULL_DARK, 30.0)   # 위로 뻗은 안테나 마스트
-	draw_line(CORE_POS + Vector2(-90, -r - 520.0), CORE_POS + Vector2(90, -r - 520.0), C_HULL_DARK, 16.0)
-	draw_circle(CORE_POS + Vector2(0, -r - 700.0), 18.0, Color(C_BARRIER_CORE, 0.4 + 0.4 * sin(t * 4.0)))
+		var length := 47.0+20.0*float(k%2)
+		Art.stamp(self,Art.FIN,CORE_POS+d*(radius+32.0+length*0.5),Vector2(25.0,length),a+PI*0.5)
+	Art.stamp(self,Art.SHELL,CORE_POS,Vector2.ONE*800)
+	for k in 24:
+		var a := k*TAU/24.0+t*0.05
+		var p := CORE_POS+Vector2.from_angle(a)*radius
+		var light := 0.5+0.5*sin(t*2.5-k*0.6)
+		Art.stamp(self,Art.BEARING,p,Vector2.ONE*13.0,0.0,Color(1,1,1,0.35+0.52*light))
+	draw_circle(CORE_POS+Vector2(0,-1060),12.0,Color(C_BARRIER_CORE,0.25+0.35*sin(t*4.0)))
 
 
-## 몸통: 결계 안쪽의 팔각 허브 + 고리를 잇는 지지대
+## 허브와 안쪽 궤도 사이의 지지대.
 func _draw_hub() -> void:
 	for k in 4:
-		var a := k * PI * 0.5 + 0.4
-		draw_line(CORE_POS, ring_point(0, a), C_HULL_DARK, 30.0)
-	var oct := PackedVector2Array()
-	for k in 8:
-		oct.append(CORE_POS + Vector2.from_angle(k * TAU / 8.0 + PI / 8.0) * 175.0)
-	draw_colored_polygon(oct, C_HULL)
-	var ol := oct.duplicate()
-	ol.append(oct[0])
-	draw_polyline(ol, Color(C_RIM, 0.5), 3.0)
-	for k in 8:
-		draw_circle(oct[k] * 0.85 + CORE_POS * 0.15, 6.0, Color(C_RIM, 0.5))
+		var a := k*PI*0.5+0.4
+		Art.link(self,Art.SPAR,CORE_POS,ring_point(0,a),34.0)
+	Art.stamp(self,Art.HUB,CORE_POS,Vector2.ONE*350)
 
 
 func _draw_core() -> void:
@@ -426,8 +409,8 @@ func _draw_core() -> void:
 	var beat := 0.5 + 0.5 * sin(t * (3.0 + 4.0 * f))
 	var lit := 0.35 + 0.65 * open_k
 	draw_circle(CORE_POS, CORE_R * 2.0, Color(C_CORE, (0.08 + 0.12 * beat) * lit))
-	draw_circle(CORE_POS, CORE_R, Color(C_CORE, 0.5 + 0.4 * lit).lerp(Color.WHITE, core.flash * 0.7))
-	draw_circle(CORE_POS, CORE_R * 0.45, Color(1, 1, 1, 0.6 + 0.4 * lit))
+	var core_tint := Color(0.74,0.81,0.87).lerp(Color.WHITE,lit)
+	Art.stamp(self,Art.CORE,CORE_POS,Vector2.ONE*CORE_R*2,0.0,core_tint.lerp(Color(1.25,1.25,1.25),core.flash*0.7))
 	if core.broken:
 		draw_arc(CORE_POS, CORE_R + 20.0 + 6.0 * beat, 0.0, TAU, 40, Color(1.0, 0.95, 0.7, 0.55 + 0.4 * beat), 3.0)
 
@@ -478,8 +461,8 @@ func _draw_nodes() -> void:
 	for i in NODES:
 		var p := node_pos(i)
 		var g: float = node_glow[i]
-		draw_circle(p, 34.0, C_HULL_DARK)
-		draw_arc(p, 34.0, 0.0, TAU, 16, Color(C_RIM, 0.7), 4.0)
-		draw_circle(p, 12.0 + 12.0 * g, Color(C_BARRIER_CORE, 0.35 + 0.6 * g))
+		Art.stamp(self,Art.NODE,p,Vector2.ONE*70)
+		if g > 0.0:
+			draw_circle(p,8.0+16.0*g,Color(C_BARRIER_CORE,g*0.92))
 		if g > 0.05:
 			draw_circle(p, 60.0 * g, Color(C_BARRIER, 0.25 * g))

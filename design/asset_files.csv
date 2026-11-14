@@ -363,4 +363,17 @@ original,player,art/original/player/wingman_0.png,24,24,1,2,3,20,18,24c9b7ae5c97
 original,player,art/original/player/wingman_1.png,24,24,1,2,3,20,18,1b8f66315118860c5efdbf84562ecc053daf20a38ca5aa172b37e9c31514114f
 original,player,art/original/player/wingman_2.png,24,24,1,2,3,20,18,fa791cdb49dc14fc10a7e76ddb3355405042767ae81705eace1e2c74f1c0667a
 original,player,art/original/player/wingman_3.png,24,24,1,2,3,20,18,bb6c2d28a98da5e50cf852d4d7010a7601b076b806fba354887a3d9ae5b7d0f9
+original,satellite,art/original/satellite/bearing.png,24,24,1,2,2,20,20,c5d7ea0f4993002346d7f8ffd64a48f91ca36ff6fb96c9e065ff5ab60280a2b5
+original,satellite,art/original/satellite/clamp.png,32,48,1,2,2,28,44,51a185012315ff0f021de8dc04d64ea44a5f84ce38d6f76cd87d9dc68d1a421a
+original,satellite,art/original/satellite/core.png,64,64,1,2,2,60,60,f0af7b6d94e7a95a8c72e09ff2d23333403cdeb298f49d2b7f5b721074e1b263
+original,satellite,art/original/satellite/fin.png,32,48,1,2,2,28,44,ba1b4db7a6f091c567b1a5582fad506682410dca5bda601b9b5efab197b1a21a
+original,satellite,art/original/satellite/hub.png,128,128,1,2,2,124,124,3c06df605d963d773df30a038887513961ab399ba6823b428162e171fc762ae0
+original,satellite,art/original/satellite/mast.png,80,304,1,2,2,76,300,6ea0769cfdfc4cc839eae9e92b46d98543c6c88729628be2a6c9aa224d96c593
+original,satellite,art/original/satellite/node.png,72,72,1,2,2,68,68,49f338612dbe03fedc0eaa60daedc5d5af73330926988a257f4fca90403f7332
+original,satellite,art/original/satellite/orbit.png,16,32,0,0,0,16,32,a2c39f188ac45fe4161e195d5c54b1147e04137c30c0a29e216c30155ba09a15
+original,satellite,art/original/satellite/shell.png,336,336,1,2,2,332,332,d7514e4997edc7ec6065b943b20e8329d75dafdfb759fce49f923492f2a31978
+original,satellite,art/original/satellite/solar_panel.png,96,192,1,2,2,92,188,25314f4aaf1d4c0c66aa32733579e700090dd585812a162dc95f04736608d2df
+original,satellite,art/original/satellite/spar.png,80,30,1,2,2,76,26,3b2d4234d51d1a9c2a1170d507db06b0f304b700aa6bf692e5641f5092b8d73d
+original,satellite,art/original/satellite/wing_collar.png,48,96,1,2,2,44,92,07dddda004f790cec8b3d88e0a5621890f06784177143f224781ecd4155ed1c7
+original,satellite,art/original/satellite/wing_connector.png,32,40,1,2,2,28,36,5e2690934d3e866c05ffc5398579b520911810f2a392a57802153e5b04ad826b
 original,ui,art/original/ui/logo.png,1152,208,2,16,16,1120,175,c5caa1415dbb9dfb31f178d4a4c0008ecc95586b0232566a87a17c07b6eabfdb
