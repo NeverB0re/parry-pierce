@@ -1,4 +1,5 @@
 kind,group,path,width,height,alpha,used_x,used_y,used_width,used_height,sha256
+source,carrier,art/source/carrier/master-v1.png,2172,724,2,0,9,2158,715,c90eb4fa4a50dbf11ffbdbad73f99bb64ec057fdd8394c472e48718c1e94f2eb
 source,combat,art/source/combat/combat-source.png,1402,1122,2,0,7,1394,1115,678c186eeb4a559f9782bd12b071a77beaf1c5f98d7f7a2345cbcde086d69741
 source,combat,art/source/combat/explosions-source.png,2079,756,2,21,0,2058,756,708f2ac868d41d30669a09205838d1c60f34863648dee99c3e41aae22f7a7a61
 source,combat,art/source/combat/homing-a-source.png,1484,1060,2,168,52,1260,967,527797b56ad4c4318e6e7e7579c8921ca6d2bab30941a9cfb467e5f8d4dd6438
