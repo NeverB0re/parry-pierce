@@ -30,7 +30,11 @@ source,observer,art/source/observer/body-source.png,1774,887,2,0,0,1773,887,2021
 source,observer,art/source/observer/detail-source.png,1536,1024,2,0,0,1530,1024,caca999ec443fde811002ff4618e6283de478568f1ab1d805885f03ff638a844
 source,observer,art/source/observer/environment-source.png,1536,1024,2,0,0,1520,1024,74f8710a9a20b34b6233c3d19db6bdda0fd6b13c1f70fbbb0290e826bb9fcc80
 source,observer,art/source/observer/hands-source.png,1774,887,2,0,19,1736,844,c35d2a061c545223d47810e36fe7de4e3b27d9cb96573605d0a93638c3334611
+source,observer,art/source/observer/master-v1.png,1208,1302,2,0,14,1192,1288,4965c1917ad351df8b1cc92768293bab0e37be28cf9ac16b5141c2f12a48b113
+source,observer,art/source/observer/master-v2-pixel.png,1254,1254,2,0,0,1162,1254,a40a251bad622a4937e4b2b7bf2b6168a598339a84d20613f6f5eb8a796122a5
+source,observer,art/source/observer/master-v3.png,1197,1314,2,31,2,1118,1312,f8a99c320bb09ca85686c2d2258581d8abac967830f94a592da5e9df0bb376c4
 source,observer,art/source/observer/upper-source.png,1774,887,2,0,0,1774,887,31dae352e98f89b5cafab83ab92744fc057302faa9efbf79f4b488169d4e70cf
+source,master-v3-derived,art/source/observer/master-v3-derived/sword.png,192,544,1,16,16,160,491,e907fd9865806cc493094cd9779072531502742d44164bb87d4b67f3f19fb501
 source,player,art/source/player/effects-source.png,1448,1086,2,0,0,1434,1086,6d512042fd02aed4596985ac09d0267eb7a74c865e95d8257ebdab7d6b19b1e8
 source,player,art/source/player/exhaust-source.png,1536,1024,2,33,9,1489,1015,3f3c82a5206213f3328c0f0a28c607c49a50458ee4e46070df1bb97b57e3e57e
 source,player,art/source/player/shield-source.png,1254,1254,2,0,21,1236,1233,c59112c4f648768c11e7f49c58b798820778f8c329ccb5a328a9743329099c70
