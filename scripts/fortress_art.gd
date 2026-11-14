@@ -79,7 +79,7 @@ static func hydraulic(ci: CanvasItem, side: int, opening: float, broken := false
 	var fixed := hydraulic_fixed(side)
 	var door := hydraulic_door(side,opening)
 	if broken: door=fixed-Vector2(side*400,0)
-	ci.draw_set_transform(fixed,PI if side>0 else 0)
+	ci.draw_set_transform(fixed,0,Vector2(-side,1))
 	var length := absf(door.x-fixed.x)
 	# 스트로크230을 수납할 실린더350. 양 끝/연결부는 고정하고 중간 강철 면만 길이를 맞춘다.
 	piston_piece(ci,Rect2(0.60,0.25,0.24,0.5),Rect2(HYDRAULIC_CYLINDER-10,-7,length-HYDRAULIC_CYLINDER-2,14))
@@ -90,9 +90,10 @@ static func hydraulic(ci: CanvasItem, side: int, opening: float, broken := false
 	ci.draw_set_transform(Vector2.ZERO,0)
 	ci.draw_rect(Rect2(fixed-Vector2(7,20),Vector2(14,40)),Color("385965"))
 	if not broken:
-		ci.draw_rect(Rect2(door-Vector2(8,2),Vector2(16,44)),Color("304954"))
-		ci.draw_line(door+Vector2(8,0),door+Vector2(8,40),Color("63858a"),3)
-		ci.draw_circle(door,4,Color("8b9994"))
+		ci.draw_rect(Rect2(door-Vector2(13,8),Vector2(26,35)),Color("0b1824"))
+		ci.draw_rect(Rect2(door-Vector2(8,5),Vector2(16,25)),Color("8b7758"))
+		ci.draw_rect(Rect2(door-Vector2(8,5),Vector2(6,21)),Color("cba981"))
+		ci.draw_rect(Rect2(door+Vector2(-9,16),Vector2(18,4)),Color("e4c69b"))
 
 ## 기존 코드 좌표를 사용하는 조립 검수용 상태. 적 판정·공격·시간은 소유하지 않는다.
 static func compose(ci: CanvasItem, state: Dictionary) -> void:

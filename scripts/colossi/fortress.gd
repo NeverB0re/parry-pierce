@@ -716,7 +716,6 @@ func _draw_casemate() -> void:
 	# 내부 헤더 레일의 고정 실린더가 문 상단 브래킷을 수평으로 당긴다.
 	draw_rect(Rect2(-760,rc.position.y-36,1520,48),Color("0b1824"))
 	draw_line(Vector2(-755,rc.position.y-30),Vector2(755,rc.position.y-30),Color("385965"),5)
-	for side in [-1,1]: FortressArt.hydraulic(self,side,op,not alive)
 	for side in [-1,1]:
 		var at := center+Vector2(side*(128+230*op),0)
 		var angle := 0.0
@@ -725,6 +724,7 @@ func _draw_casemate() -> void:
 			angle=0.35
 			at=pivot+Vector2(122,-200).rotated(angle)
 		FortressArt.fit(self,"shutter" if alive else "shutter_broken",at,Vector2(244,400),angle,side>0,Color.WHITE.lerp(Color(1.3,1.2,1.1),part_flash[BIG]*0.3))
+	for side in [-1,1]: FortressArt.hydraulic(self,side,op,not alive)
 	if alive and op<=0.01:
 		var heat := 0.5+0.5*sin(t*1.7)
 		draw_line(Vector2(0,rc.position.y+10),Vector2(0,rc.end.y-10),Color(1.0,0.55,0.2,0.3+0.3*heat),6)

@@ -49,10 +49,25 @@ godot --path . -s res://tests/capture/observer_master.gd -- --notutorial --from-
 
 비교 재현은 `godot --path . -s res://tests/capture/fortress_master.gd`를 실행한다. `-- --from-master`를 붙이면 해당 위치에서 전신 마스터로 대체한 정지 프리뷰를 캡처한다. 결과는 `logs/fortress-master/`에 저장한다.
 
+### v0.182 게임 적용
+
+마스터에서 기존 셀에 35개 에셋을 등록했다. 움직이는 셔터와 포대에 가려졌던 장갑 면은 판 이음새를 이어 그렸다. 포신과 포좌는 별도 프레임으로 추출했고, 궤도는 마스터에서 바퀴 모양을 한 번 추출해 기존의 6개 위치에서 개별 회전시킨다. 팔각 장갑의 8개 파괴면은 마스터의 구릿빛 소재를 기존 피해 다각형에 맞춰 추출했다. 셔터의 가려진 윗부분을 복원하고, 고정 헤더의 피스톤 로드와 문 상단 브래킷이 닫힘부터 완전히 열릴 때까지 만나는 순서로 렌더한다.
+
+기본 전투 줌 0.54배에서 적용 전후 각각 15개 상태를 렌더했다. 여기에는 닫힘·열림·반개방과 손상, 장갑 탈락·코어 노출, 탄막·주포 조준·발사, 포대 및 포드 파괴, 프레스가 포함된다. 동일한 포대 파괴·주포 손상을 넣어 재생한 2,000프레임 전투 기록과 RNG가 일치했다. Windows 시험판에서 파츠 117개·모션 87개·전투 46개 확인과 600프레임 스모크를 통과했다. 장면 캡처는 스크립트로 배치한 상태이며 수동 플레이 체감은 별도 확인한다. [게임 화면 비교](../docs/art/fortress-v0182-master-comparison.png)
+
+```text
+godot --headless --path . -s res://tools/art/extract_fortress_master.gd
+godot --path . -s res://tests/capture/fortress_assembly.gd -- --preview --tag=preview
+godot --headless --path . -s res://tools/art/extract_fortress_master.gd -- --install
+godot --path . -s res://tests/capture/fortress_assembly.gd -- --tag=v182
+```
+
+추출 명령은 원본 등록 기준 `art/source/fortress/master-registration.json`을 사용한다. `--install`을 붙인 경우에만 기본 에셋을 교체한다. 기존 파츠는 `87ddfea`에 보존돼 있다.
+
 ## 후속 제작 순서
 
 1. 관측자 전신 마스터 적용과 전투 근접 비교를 v0.181에서 완료했다.
-2. 탄막 요새는 기존 정면 시안과 검수 화면을 사용해 장갑층·주포 셔터·포대·후방 구조를 하나로 맞춘다. 피스톤 연결점과 포신 회전축, 주포 개방·손상·포대 파괴 상태를 우선 검수한다.
+2. 탄막 요새 전신 마스터 적용과 전투 근접 비교를 v0.182에서 완료했다.
 3. 크라켄은 승인 전신 시안의 맨틀, 외눈, 여섯 방어판과 연결선, 전투 촉수 여섯 개와 사냥 촉수 두 개를 기준으로 한다. 촉수는 기존 척추에 배치하며 굽힘·절단·외눈 노출과 v0.180 시인성을 유지한다.
 4. 결계 위성과 모함은 기존 코드 렌더의 조립·판정 기준을 먼저 정리한 뒤 각각 마스터를 제작한다. 반응로는 사용자가 보류를 해제할 때 이어간다.
 
