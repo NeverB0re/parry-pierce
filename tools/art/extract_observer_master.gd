@@ -1,12 +1,49 @@
 extends SceneTree
-## 관측자 마스터에서 대검을 추출해 기존 회전 셀로 등록한다.
+## 관측자 마스터의 보이는 파츠를 기존 회전 셀로 등록한다.
 const Contour := preload("res://tools/art/sprite_contour.gd")
 const SOURCE := "res://art/source/observer/master-v3.png"
-const OUT := "res://art/source/observer/master-v3-derived/sword.png"
-const PALETTE := ["101e2c", "172b3a", "233b49", "385965", "4b6b75", "63858a",
-	"8b806d", "a89c83", "c4b99f", "f1deb6", "9b652e", "ce842e"]
+const OUT := "res://art/source/observer/master-v3-derived/"
+const STEEL := ["101e2c", "172b3a", "233b49", "344350", "385965", "4b6b75", "63858a", "7b9ba1"]
+const BRASS := ["8b806d", "a89c83", "c4b99f", "f1deb6", "9b652e", "ce842e"]
+const DULLED_TRIM := ["8b806d", "a89c83", "c4b99f"]
+const RUBY := ["551f2b", "7e2832", "a53737", "ce503d", "e9794c", "f2b269", "fff0cf"]
 # 원본 1197×1314에서 검은 독립 실루엣이다. 손과 수평 투영이 겹치는 행은 분리한다.
 const CROP := Rect2i(986, 496, 154, 443)
+const HEAD := [Vector2(421, 151), Vector2(455, 139), Vector2(501, 155), Vector2(539, 209),
+	Vector2(564, 198), Vector2(634, 198), Vector2(663, 211), Vector2(696, 156),
+	Vector2(748, 140), Vector2(782, 151), Vector2(745, 177), Vector2(714, 240),
+	Vector2(700, 274), Vector2(711, 299), Vector2(713, 347), Vector2(705, 365),
+	Vector2(688, 380), Vector2(662, 399), Vector2(656, 405), Vector2(546, 405),
+	Vector2(524, 392), Vector2(497, 369), Vector2(483, 347), Vector2(483, 301),
+	Vector2(498, 282), Vector2(483, 253), Vector2(457, 192)]
+const SHOULDER := [Vector2(704, 404), Vector2(724, 386), Vector2(748, 375), Vector2(829, 375),
+	Vector2(853, 389), Vector2(873, 413), Vector2(873, 446), Vector2(846, 448),
+	Vector2(815, 425), Vector2(754, 425), Vector2(727, 448), Vector2(704, 443)]
+const GRIP := [Vector2(197, 574), Vector2(221, 546), Vector2(270, 523), Vector2(299, 501),
+	Vector2(323, 496), Vector2(351, 508), Vector2(372, 529), Vector2(369, 552),
+	Vector2(349, 567), Vector2(325, 568), Vector2(301, 594), Vector2(300, 642),
+	Vector2(279, 650), Vector2(195, 650), Vector2(188, 620)]
+const PALM := [Vector2(837, 653), Vector2(854, 621), Vector2(875, 604), Vector2(906, 607),
+	Vector2(916, 621), Vector2(956, 593), Vector2(978, 598), Vector2(984, 617),
+	Vector2(957, 646), Vector2(1008, 632), Vector2(1016, 646), Vector2(1019, 693),
+	Vector2(987, 715), Vector2(953, 722), Vector2(910, 717), Vector2(873, 697)]
+const TORSO := [Vector2(500, 416), Vector2(553, 398), Vector2(648, 398), Vector2(700, 412),
+	Vector2(712, 442), Vector2(751, 472), Vector2(765, 519), Vector2(758, 582),
+	Vector2(738, 640), Vector2(714, 700), Vector2(714, 752), Vector2(704, 784),
+	Vector2(714, 842), Vector2(647, 849), Vector2(552, 849), Vector2(490, 844),
+	Vector2(500, 795), Vector2(485, 758), Vector2(483, 700), Vector2(459, 642),
+	Vector2(443, 585), Vector2(435, 525), Vector2(451, 483), Vector2(480, 446)]
+const EXPOSED_UNDERARMOR := ["101e2c", "344350", "63858a"]
+const BEZEL := [Vector2(548, 522), Vector2(585, 506), Vector2(618, 507), Vector2(652, 520),
+	Vector2(681, 547), Vector2(691, 580), Vector2(677, 618), Vector2(650, 649),
+	Vector2(618, 677), Vector2(601, 687), Vector2(579, 674), Vector2(546, 645),
+	Vector2(520, 618), Vector2(510, 582), Vector2(519, 551)]
+const GEM_SOCKET := [Vector2(542, 550), Vector2(564, 533), Vector2(583, 532),
+	Vector2(601, 548), Vector2(617, 532), Vector2(640, 533), Vector2(658, 549),
+	Vector2(662, 578), Vector2(658, 600), Vector2(600, 653), Vector2(545, 604),
+	Vector2(539, 580)]
+var source: Image
+var failed := false
 
 func _initialize() -> void:
 	var master := Image.load_from_file(SOURCE)
@@ -14,6 +51,39 @@ func _initialize() -> void:
 		push_error("Master source missing or wrong size")
 		quit(1)
 		return
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT)) != OK:
+		push_error("Could not create output directory")
+		quit(1)
+		return
+	source = master
+	_sword(master)
+	_head()
+	_chest()
+	_heart()
+	_shield()
+	_piece("pauldron", SHOULDER, Vector2i(256, 128), Rect2i(18, 16, 220, 94), true)
+	_piece("hand_grip", GRIP, Vector2i(240, 216), Rect2i(0, 0, 240, 216))
+	_piece("hand_control", PALM, Vector2i(240, 156), Rect2i(0, 0, 240, 156))
+	_piece("boot", [Vector2(447, 1239), Vector2(455, 1208), Vector2(470, 1189),
+		Vector2(477, 1174), Vector2(541, 1174), Vector2(552, 1189), Vector2(565, 1205),
+		Vector2(573, 1268), Vector2(446, 1268)], Vector2i(224, 160), Rect2i(16, 16, 192, 128))
+	_piece("shin", [Vector2(477, 888), Vector2(555, 887), Vector2(577, 926), Vector2(584, 982),
+		Vector2(566, 1020), Vector2(545, 1114), Vector2(554, 1138), Vector2(552, 1151),
+		Vector2(474, 1151), Vector2(471, 1134), Vector2(482, 1116), Vector2(466, 1010),
+		Vector2(450, 979), Vector2(450, 932)], Vector2i(192, 384), Rect2i(20, 28, 152, 328))
+	_rotated_piece("upper_arm", [Vector2(746, 446), Vector2(781, 426), Vector2(818, 426),
+		Vector2(833, 446), Vector2(857, 527), Vector2(859, 546), Vector2(840, 559),
+		Vector2(804, 564), Vector2(785, 546), Vector2(762, 498)], -0.37,
+		Vector2i(192, 384), Rect2i(20, 32, 152, 320))
+	_rotated_piece("forearm", [Vector2(791, 582), Vector2(801, 566), Vector2(827, 553),
+		Vector2(852, 552), Vector2(873, 564), Vector2(890, 587), Vector2(905, 612),
+		Vector2(896, 625), Vector2(871, 643), Vector2(852, 658), Vector2(833, 641),
+		Vector2(805, 620)], -0.69, Vector2i(160, 384), Rect2i(20, 28, 120, 328))
+	_turret()
+	_lens()
+	quit(1 if failed else 0)
+
+func _sword(master: Image) -> void:
 	var selection := master.get_region(CROP)
 	for y in selection.get_height():
 		for x in selection.get_width():
@@ -23,7 +93,7 @@ func _initialize() -> void:
 			else:
 				selection.set_pixel(x, y, _nearest_color(color))
 	var region := selection.get_used_rect()
-	var sword := Contour.clean_faces(selection.get_region(region), 3)
+	var sword := Contour.clean_faces(selection.get_region(region), 6)
 	# 원래 게임의 세로 셀 544px, 날밑 y=96, 칼끝 y=506에 대응한다.
 	# 손잡이와 칼날을 따로 종방향 등록해 기존 검의 회전과 코어 가림을 보존한다.
 	var guard_y := 595 - CROP.position.y - region.position.y
@@ -33,16 +103,201 @@ func _initialize() -> void:
 		for x in range(16, 176):
 			var u := remap(x, 16, 175, 0, sword.get_width() - 1)
 			result.set_pixel(x, y, sword.get_pixel(roundi(u), roundi(v)))
-	var err := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT.get_base_dir()))
-	if err == OK:
-		err = result.save_png(OUT)
-	print("MASTER SWORD ", region, " -> ", result.get_used_rect(), " guard=", guard_y, " error=", err)
-	quit(0 if err == OK else 1)
+	_save("sword", result)
 
-func _nearest_color(color: Color) -> Color:
-	var best := Color(PALETTE[0])
+func _head() -> void:
+	var shape := _selection(HEAD)
+	var region := shape.get_used_rect()
+	for y in range(region.position.y, region.end.y):
+		for x in range(region.position.x, region.end.x):
+			# 지름이 고정된 두 안광은 기존 스크립트에서 그린다.
+			if Rect2i(561, 295, 32, 24).has_point(Vector2i(x, y)) or Rect2i(610, 295, 32, 24).has_point(Vector2i(x, y)):
+				shape.set_pixel(x, y, Color("101e2c"))
+	var result := Image.create(640, 448, false, Image.FORMAT_RGBA8)
+	for y in range(72, 432):
+		var sy := remap(y, 72, 278, region.position.y, 308) if y < 278 else remap(y, 278, 431, 308, region.end.y - 1)
+		for x in range(60, 572):
+			var sx := remap(x, 60, 571, region.position.x, region.end.x - 1)
+			result.set_pixel(x, y, shape.get_pixel(roundi(sx), roundi(sy)))
+	_save("head", result)
+
+func _chest() -> void:
+	var outline := PackedVector2Array(BEZEL)
+	var shape := _selection(TORSO)
+	var region := shape.get_used_rect()
+	var result := Image.create(640, 768, false, Image.FORMAT_RGBA8)
+	for y in range(56, 718):
+		var sy := remap(y, 56, 336, region.position.y, 590) if y < 336 else remap(y, 336, 717, 590, region.end.y - 1)
+		for x in range(88, 550):
+			var sx := remap(x, 88, 549, region.position.x, region.end.x - 1)
+			var pixel := Vector2i(roundi(sx), roundi(sy))
+			var color := shape.get_pixelv(pixel)
+			# 장갑 아래의 허리 프레임에는 넓은 저대비 면만 남긴다.
+			if color.a > 0.0 and pixel.y >= 724:
+				color = _match_palette(source.get_pixelv(pixel), EXPOSED_UNDERARMOR)
+			# 베젤 뒤에는 안쪽 프레임이 남는다. 보석을 흉갑에 굽지 않는다.
+			if Geometry2D.is_point_in_polygon(Vector2(pixel), outline):
+				color = Color("101e2c")
+			result.set_pixel(x, y, color)
+	_save("torso", result)
+	var bezel := _selection(BEZEL)
+	var use := bezel.get_used_rect()
+	var gem := PackedVector2Array(GEM_SOCKET)
+	for y in range(use.position.y, use.end.y):
+		for x in range(use.position.x, use.end.x):
+			if Geometry2D.is_point_in_polygon(Vector2(x, y), gem):
+				bezel.set_pixel(x, y, Color.TRANSPARENT)
+	_register("bezel", bezel.get_region(use), Vector2i(256, 256), Rect2i(12, 12, 232, 232))
+
+func _heart() -> void:
+	# 기존 픽셀 분할을 마스크로 사용해 12개 장갑과 노출된 심이 같은 위치를 공유한다.
+	var colors := Image.create(96, 96, false, Image.FORMAT_RGBA8)
+	for y in 96:
+		for x in 96:
+			var px := roundi(remap(x, 7, 88, 543, 657))
+			var py := roundi(remap(y, 9, 88, 535, 648))
+			var value := source.get_pixel(px, py)
+			var pigment := _match_palette(value, RUBY)
+			if value.r < value.b * 1.2:
+				pigment = Color("a53737")
+			colors.set_pixel(x, y, pigment)
+	colors = Contour.clean_faces(colors, 1)
+	var names := ["heart", "heart_inner"]
+	for i in 12:
+		names.append("heart_facet_%02d" % i)
+	const LIVE := "res://art/original/observer/"
+	for name: String in names:
+		var mask := Image.load_from_file(LIVE + name + ".png")
+		if mask == null or mask.get_size() != colors.get_size():
+			push_error("Invalid heart mask " + name)
+			failed = true
+			continue
+		for y in 96:
+			for x in 96:
+				if mask.get_pixel(x, y).a == 1.0:
+					mask.set_pixel(x, y, colors.get_pixel(x, y))
+		_save(name, mask)
+
+func _shield() -> void:
+	# 손에 가린 상단은 기존 프레임 안에서 정리하고, 그 아래 면은 마스터에서 추출한다.
+	var result := Image.load_from_file("res://art/original/observer/shield.png")
+	if result == null or result.get_size() != Vector2i(320, 640):
+		push_error("Invalid shield frame")
+		failed = true
+		return
+	for y in range(112, 620):
+		var sy := mini(1255, roundi(remap(y, 20, 619, 552, 1255)))
+		for x in range(20, 300):
+			if result.get_pixel(x, y).a == 0.0:
+				continue
+			var sx := roundi(remap(x, 20, 299, 123, 407))
+			if absf(sx - 268.0) / 54.0 + absf(sy - 882.0) / 80.0 < 1.0:
+				result.set_pixel(x, y, Color("172b3a"))
+				continue
+			var color := source.get_pixel(sx, sy)
+			if color.a < 0.72:
+				continue
+			var mapped := _nearest_color(color, true)
+			# 넓은 도장면의 미세한 밝기 차이는 하나의 색으로 등록한다.
+			if mapped in [Color("385965"), Color("4b6b75"), Color("63858a"), Color("7b9ba1")] or (x >= 75 and x <= 244 and mapped == Color("344350")):
+				mapped = Color("385965")
+			result.set_pixel(x, y, mapped)
+	_save("shield", Contour.clean_faces(result, 4))
+
+func _lens() -> void:
+	var shape := _selection([Vector2(579, 28), Vector2(590, 19), Vector2(611, 19),
+		Vector2(622, 30), Vector2(623, 48), Vector2(613, 57), Vector2(589, 57), Vector2(579, 47)])
+	for y in range(28, 51):
+		for x in range(588, 614):
+			var original := source.get_pixel(x, y)
+			if original.r > original.b * 1.2:
+				shape.set_pixel(x, y, Color("8b806d"))
+	_register("lens", shape.get_region(shape.get_used_rect()), Vector2i(32, 32), Rect2i(4, 4, 24, 24))
+
+func _turret() -> void:
+	_piece("pedestal", [Vector2(751, 352), Vector2(811, 352), Vector2(820, 365),
+		Vector2(821, 376), Vector2(746, 376), Vector2(746, 361)],
+		Vector2i(48, 16), Rect2i(4, 4, 40, 8), true)
+	_piece("cannon_housing", [Vector2(754, 348), Vector2(755, 326), Vector2(769, 310),
+		Vector2(795, 308), Vector2(806, 324), Vector2(814, 339), Vector2(814, 355),
+		Vector2(752, 355)], Vector2i(48, 40), Rect2i(8, 4, 32, 32))
+	_rotated_piece("barrel", [Vector2(796, 318), Vector2(826, 290), Vector2(838, 293),
+		Vector2(846, 305), Vector2(838, 315), Vector2(810, 339)], -0.69,
+		Vector2i(32, 24), Rect2i(4, 4, 24, 16))
+	var normal := Image.load_from_file(OUT + "cannon_housing.png")
+	if normal == null:
+		failed = true
+		return
+	var damaged := normal.duplicate() as Image
+	var crater := PackedVector2Array([Vector2(21, 6), Vector2(25, 11), Vector2(23, 16),
+		Vector2(28, 22), Vector2(24, 24), Vector2(19, 17), Vector2(20, 12)])
+	for y in range(4, 36):
+		for x in range(8, 40):
+			var color := normal.get_pixel(x, y)
+			if color.a > 0.0:
+				var burnt := Color("344350") if Geometry2D.is_point_in_polygon(Vector2(x, y), crater) else color.darkened(0.28)
+				damaged.set_pixel(x, y, burnt)
+	_save("cannon_housing_damaged", damaged)
+
+func _piece(name: String, points: Array, cell: Vector2i, used: Rect2i, muted := false) -> void:
+	var shape := _selection(points, muted)
+	_register(name, shape.get_region(shape.get_used_rect()), cell, used)
+
+func _rotated_piece(name: String, points: Array, angle: float, cell: Vector2i, used: Rect2i) -> void:
+	var shape := _selection(points)
+	var bounds := shape.get_used_rect()
+	var center := Vector2(bounds.get_center())
+	var extent := maxi(bounds.size.x, bounds.size.y) * 2
+	var aligned := Image.create(extent, extent, false, Image.FORMAT_RGBA8)
+	var middle := Vector2.ONE * (extent * 0.5)
+	for y in extent:
+		for x in extent:
+			var p := Vector2i((Vector2(x, y) - middle).rotated(angle) + center)
+			aligned.set_pixel(x, y, shape.get_pixelv(p))
+	_register(name, aligned.get_region(aligned.get_used_rect()), cell, used)
+
+func _register(name: String, part: Image, cell: Vector2i, used: Rect2i) -> void:
+	part.resize(used.size.x, used.size.y, Image.INTERPOLATE_NEAREST)
+	var result := Image.create(cell.x, cell.y, false, Image.FORMAT_RGBA8)
+	result.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), used.position)
+	_save(name, result)
+
+func _selection(points: Array, muted := false) -> Image:
+	var outline := PackedVector2Array(points)
+	var bounds := Rect2(points[0], Vector2.ZERO)
+	for point in points:
+		bounds = bounds.expand(point)
+	var result := Image.create(source.get_width(), source.get_height(), false, Image.FORMAT_RGBA8)
+	for y in range(floori(bounds.position.y), ceili(bounds.end.y)):
+		for x in range(floori(bounds.position.x), ceili(bounds.end.x)):
+			if not Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), outline):
+				continue
+			var color := source.get_pixel(x, y)
+			if color.a < 0.72:
+				continue
+			result.set_pixel(x, y, _nearest_color(color, muted))
+	return Contour.clean_faces(result, 5)
+
+func _save(name: String, part: Image) -> void:
+	var used := part.get_used_rect()
+	if not used.has_area() or part.save_png(OUT + name + ".png") != OK:
+		push_error("Could not save " + name)
+		failed = true
+	else:
+		print("MASTER ", name, " ", part.get_size(), " ", used)
+
+func _nearest_color(color: Color, muted := false) -> Color:
+	var palette := STEEL
+	if color.r > color.b * 1.06 and color.get_luminance() > 0.22:
+		palette = DULLED_TRIM if muted else BRASS
+		if muted:
+			color = color.darkened(0.17)
+	return _match_palette(color, palette)
+
+func _match_palette(color: Color, palette: Array) -> Color:
+	var best := Color(palette[0])
 	var distance := INF
-	for hex in PALETTE:
+	for hex in palette:
 		var candidate := Color(hex)
 		var d := Vector3(color.r - candidate.r, color.g - candidate.g, color.b - candidate.b).length_squared()
 		if d < distance:
