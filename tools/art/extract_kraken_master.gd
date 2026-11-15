@@ -44,19 +44,10 @@ func _body() -> void:
 			if not Geometry2D.is_point_in_polygon(p,contour):
 				continue
 			var color := _sample(p)
-			# Restore the broad face behind the eye, six moving plates, cables and sockets.
-			# Keep a restrained bevel at both sides so the outer steel reads at combat zoom.
+			# Restore the broad face behind the moving plates, cables and sockets.
 			if p.y >= 306:
 				var central := 786.0 + (p.y-306)*0.145
-				var left := lerpf(574.0,553.0,clampf((p.y-306)/164.0,0.0,1.0))
-				var right := 876.0 + (p.y-306)*0.39
-				if p.x < left + 5 or p.x > right - 4:
-					color = INK
-				elif p.x < left + 14.0:
-					color = Color("48646e")
-				elif p.x > right - 14.0:
-					color = Color("233b49")
-				elif absf(p.x-central)<3.8:
+				if absf(p.x-central)<3.8:
 					color = Color("233b49")
 				elif p.x < central:
 					color = Color("36525e")
@@ -99,14 +90,23 @@ func _mantle_edge(image: Image) -> Image:
 			left += 1
 		while right > left and result.get_pixel(right,y).a == 0:
 			right -= 1
-		if right <= left:
+		if result.get_pixel(left,y).a == 0:
 			continue
+		var inner := result.get_pixel(clampi(left+22,left,right),y)
+		var outer := result.get_pixel(clampi(right-22,left,right),y)
 		for x in range(left,right+1):
 			var offset := mini(x-left,right-x)
-			if offset <= 2:
+			var facing_light := x < (left+right)/2
+			if offset <= 3:
 				result.set_pixel(x,y,INK)
-			elif offset <= 6:
-				result.set_pixel(x,y,Color("48646e") if x < (left+right)/2 else Color("233b49"))
+			elif offset <= 10:
+				result.set_pixel(x,y,Color("48646e") if facing_light else Color("233b49"))
+			elif offset <= 19:
+				# Cover the outline left in the master when the rotating body is extracted.
+				var color := inner if facing_light else outer
+				if color.get_luminance() < 0.18 or color.a == 0:
+					color = Color("36525e") if facing_light else Color("2c4754")
+				result.set_pixel(x,y,color)
 	return result
 
 func _limbs() -> void:
