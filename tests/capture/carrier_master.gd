@@ -6,11 +6,21 @@ const MasterCarrier := preload("res://tests/capture/carrier_master_preview.gd")
 var hull: ImageTexture
 var fighters: Array[ImageTexture] = []
 var preview := false
+var boss_script: Script
 
 func _initialize() -> void:
 	super._initialize()
 	root.title = "Carrier master / auto-close"
-	cases = ["wide","deck","squad","cannon","split","core"]
+	cases = ["wide","deck","squad","cannon","cannon-fire","fling","split","core"]
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--states="):
+			cases = Array(arg.trim_prefix("--states=").split(","))
+		elif arg.begins_with("--baseline="):
+			boss_script = load(arg.trim_prefix("--baseline="))
+			if boss_script == null:
+				audit_failed = true
+				quit(1)
+				return
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT)) != OK:
 		audit_failed = true
 		quit(1)
@@ -37,7 +47,7 @@ func _initialize() -> void:
 
 func _setup(which: String) -> void:
 	seed(184)
-	main.start_stage(4,MasterCarrier if preview else null)
+	main.start_stage(4,MasterCarrier if preview else boss_script)
 	main.world.close()
 	main.hud.clear_banner()
 	main.hud.flash_a = 0.0
@@ -48,7 +58,7 @@ func _setup(which: String) -> void:
 		boss.fighters = fighters
 	boss.next_t = 999.0
 	match which:
-		"cannon":
+		"cannon","cannon-fire":
 			p = Vector2(820,-2170)
 		"squad":
 			p = Vector2(100,-1570)
@@ -58,14 +68,17 @@ func _setup(which: String) -> void:
 	for frame in 120:
 		boss.step(1.0/60.0,p)
 	match which:
-		"cannon":
+		"cannon","cannon-fire":
 			boss.start_attack(boss.CarrierCannon.new())
 		"squad":
 			boss.start_attack(boss.SquadGun.new(0,"fan"))
+		"fling":
+			boss.damage_part(0,999)
 		"split","core":
 			for i in boss.part_count():
 				boss.damage_part(i,999)
-	for frame in (240 if which=="core" else (90 if which=="split" else 48)):
+	var frames := {"core":240,"split":90,"cannon-fire":148,"fling":28}
+	for frame in int(frames.get(which,48)):
 		boss.step(1.0/60.0,p)
 	for frame in 120:
 		main._update_camera(1.0/60.0)
