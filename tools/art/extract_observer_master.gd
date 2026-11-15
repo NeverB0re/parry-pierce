@@ -23,7 +23,7 @@ const FABRIC := ["101e2c", "272b3d", "35384e", "42465c"]
 const ARMOR_DOTS := {
 	"head": Vector2i(4, 4), "torso": Vector2i(4, 4), "bezel": Vector2i(3, 3),
 	"pauldron": Vector2i(6, 6), "upper_arm": Vector2i(4, 5), "forearm": Vector2i(4, 6),
-	"hand_grip": Vector2i(3, 3), "hand_control": Vector2i(3, 3),
+	"hand_control": Vector2i(3, 3),
 	"shield": Vector2i(3, 3), "thigh": Vector2i(4, 4), "shin": Vector2i(4, 4),
 	"boot": Vector2i(4, 4), "sword": Vector2i(3, 3),
 }
@@ -44,10 +44,20 @@ const HEAD := [Vector2(421, 151), Vector2(455, 139), Vector2(501, 155), Vector2(
 const SHOULDER := [Vector2(704, 404), Vector2(724, 386), Vector2(748, 375), Vector2(829, 375),
 	Vector2(853, 389), Vector2(873, 413), Vector2(873, 446), Vector2(846, 448),
 	Vector2(815, 425), Vector2(754, 425), Vector2(727, 448), Vector2(704, 443)]
-const GRIP := [Vector2(197, 574), Vector2(221, 546), Vector2(270, 523), Vector2(299, 501),
-	Vector2(323, 496), Vector2(351, 508), Vector2(372, 529), Vector2(369, 552),
-	Vector2(349, 567), Vector2(325, 568), Vector2(301, 594), Vector2(300, 642),
-	Vector2(279, 650), Vector2(195, 650), Vector2(188, 620)]
+# Outer cutout only, relative to DESIGN_CROPS["hand_grip"] on master v1.
+const GRIP_MASK := [
+	Vector2(13,125), Vector2(14,117), Vector2(18,109), Vector2(22,99), Vector2(28,89),
+	Vector2(35,80), Vector2(43,71), Vector2(54,60), Vector2(67,57), Vector2(75,54),
+	Vector2(84,51), Vector2(98,50), Vector2(108,44), Vector2(118,40), Vector2(125,32),
+	Vector2(134,25), Vector2(142,23), Vector2(157,23), Vector2(168,27), Vector2(178,33),
+	Vector2(185,44), Vector2(190,53), Vector2(190,70), Vector2(187,79), Vector2(182,86),
+	Vector2(176,89), Vector2(164,88), Vector2(145,88), Vector2(143,97), Vector2(138,105),
+	Vector2(130,112), Vector2(120,118), Vector2(116,125), Vector2(113,133), Vector2(111,145),
+	Vector2(110,156), Vector2(107,162), Vector2(101,169), Vector2(87,169), Vector2(81,166),
+	Vector2(76,159), Vector2(72,165), Vector2(68,169), Vector2(52,169), Vector2(46,165),
+	Vector2(43,158), Vector2(39,164), Vector2(23,166), Vector2(17,162), Vector2(13,156),
+	Vector2(12,148), Vector2(12,132),
+]
 const PALM := [Vector2(837, 653), Vector2(854, 621), Vector2(875, 604), Vector2(906, 607),
 	Vector2(916, 621), Vector2(956, 593), Vector2(978, 598), Vector2(984, 617),
 	Vector2(957, 646), Vector2(1008, 632), Vector2(1016, 646), Vector2(1019, 693),
@@ -80,6 +90,11 @@ func _initialize() -> void:
 		push_error("Master source missing or wrong size")
 		quit(1)
 		return
+	var design := Image.load_from_file(DESIGN)
+	if design == null or design.get_size() != Vector2i(1208, 1302):
+		push_error("Observer design master missing or wrong size")
+		quit(1)
+		return
 	if OS.get_cmdline_user_args().has("--install"):
 		out = LIVE
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out)) != OK:
@@ -88,7 +103,7 @@ func _initialize() -> void:
 		return
 	source = master
 	if review:
-		_capture_design_crops()
+		_capture_design_crops(design)
 	_sword(master)
 	_head()
 	_chest()
@@ -97,7 +112,7 @@ func _initialize() -> void:
 	_cloak()
 	_halo()
 	_piece("pauldron", SHOULDER, Vector2i(256, 128), Rect2i(18, 16, 220, 94), true)
-	_piece("hand_grip", GRIP, Vector2i(240, 216), Rect2i(0, 0, 240, 216))
+	_grip_from_master(design)
 	_piece("hand_control", PALM, Vector2i(240, 156), Rect2i(0, 0, 240, 156))
 	_piece("boot", [Vector2(447, 1239), Vector2(455, 1208), Vector2(470, 1189),
 		Vector2(477, 1174), Vector2(541, 1174), Vector2(552, 1189), Vector2(565, 1205),
@@ -365,9 +380,32 @@ func _turret() -> void:
 
 func _piece(name: String, points: Array, cell: Vector2i, used: Rect2i, muted := false) -> void:
 	var shape := _selection(points, muted)
-	if review and name == "hand_grip":
-		_review_png("crop-" + name, source.get_region(shape.get_used_rect()))
 	_register(name, shape.get_region(shape.get_used_rect()), cell, used)
+
+func _grip_from_master(design: Image) -> void:
+	var source_crop := design.get_region(DESIGN_CROPS["hand_grip"])
+	var cutout := Image.create(source_crop.get_width(), source_crop.get_height(), false, Image.FORMAT_RGBA8)
+	var mask := PackedVector2Array(GRIP_MASK)
+	for y in cutout.get_height():
+		for x in cutout.get_width():
+			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), mask):
+				cutout.set_pixel(x, y, source_crop.get_pixel(x, y))
+	var cell := Image.create(240, 216, false, Image.FORMAT_RGBA8)
+	var crop_bounds := Rect2i(Vector2i.ZERO, cutout.get_size())
+	# The master wrist maps to the live cell pivot (0.80, 0.18). Both axes use the same scale.
+	var source_wrist := Vector2(157.0, 43.0)
+	var cell_wrist := Vector2(192.0, 38.88)
+	var scale := 1.32
+	for y in cell.get_height():
+		for x in cell.get_width():
+			var master_point := (Vector2(x + 0.5, y + 0.5) - cell_wrist) / scale + source_wrist
+			var pixel := Vector2i(master_point.floor())
+			if crop_bounds.has_point(pixel):
+				cell.set_pixel(x, y, cutout.get_pixelv(pixel))
+	if review:
+		_review_png("cutout-hand_grip", cutout)
+		_review_png("final-hand_grip", cell)
+	_save("hand_grip", cell)
 
 func _rotated_piece(name: String, points: Array, angle: float, cell: Vector2i, used: Rect2i, inset_joint := false) -> void:
 	var shape := _selection(points)
@@ -414,12 +452,11 @@ func _selection(points: Array, muted := false) -> Image:
 func _save(name: String, part: Image) -> void:
 	if ARMOR_DOTS.has(name):
 		part = _cluster_armor(part, ARMOR_DOTS[name], name.begins_with("hand_"))
-	if PlateFinish.BOUNDS.has(name) or name == "hand_grip":
-		var bounds: Rect2i = PlateFinish.BOUNDS.get(name, part.get_used_rect())
+	if PlateFinish.BOUNDS.has(name):
 		if review:
 			_review_png("auto-" + name, part)
 		PlateFinish.retouch(name, part)
-		if part.get_used_rect() != bounds:
+		if part.get_used_rect() != PlateFinish.BOUNDS[name]:
 			push_error("Retouch moved registered bounds: %s %s" % [name, part.get_used_rect()])
 			failed = true
 			return
@@ -436,9 +473,8 @@ func _save(name: String, part: Image) -> void:
 		parts[name] = part
 		print("MASTER ", name, " ", part.get_size(), " ", used)
 
-func _capture_design_crops() -> void:
-	var design := Image.load_from_file(DESIGN)
-	if design == null or design.get_size() != Vector2i(1208,1302) or DirAccess.make_dir_recursive_absolute(REVIEW) != OK:
+func _capture_design_crops(design: Image) -> void:
+	if DirAccess.make_dir_recursive_absolute(REVIEW) != OK:
 		push_error("Could not prepare Observer master review")
 		failed = true
 		return

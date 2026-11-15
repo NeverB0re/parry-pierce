@@ -14,6 +14,11 @@ func _run() -> void:
 	for name in Art.cache:
 		var image: Image = Art.tex(name).get_image()
 		check(image.get_used_rect().has_area(),name+" nonempty")
+		if name == "hand_grip":
+			# The master cutout retains its original alpha and cell margins.
+			check(image.get_size() == Vector2i(240,216) and image.get_used_rect() == Rect2i(1,12,235,193),
+				"master grip keeps its fixed cell and registration margins")
+			continue
 		var binary := true
 		for y in image.get_height():
 			for x in image.get_width():
@@ -111,7 +116,7 @@ func _run() -> void:
 	for grip in [false,true]:
 		var hand := Art.tex("hand_grip" if grip else "hand_control").get_image()
 		var pivot := Vector2i(Art.hand_pivot(grip)*Vector2(hand.get_size()))
-		check(hand.get_pixelv(pivot).a == 1,"registered wrist lies inside cuff")
+		check(hand.get_pixelv(pivot).a >= 0.98,"registered wrist lies inside cuff")
 		check(Art.hand_size(grip).x >= 400,"hand silhouette remains readable")
 	var sword = boss.Greatsword.new()
 	boss.start_attack(sword)

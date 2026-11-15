@@ -51,7 +51,11 @@ static func hand_pivot(grip: bool) -> Vector2:
 static func hand(ci: CanvasItem, wrist: Vector2, grip: bool, angle: float) -> void:
 	var extent := hand_size(grip)
 	var center := wrist+((Vector2.ONE*0.5-hand_pivot(grip))*extent).rotated(angle)
-	fit(ci,"hand_grip" if grip else "hand_control",center,extent,angle)
+	if grip:
+		# The master cutout already includes the transparent registration margins.
+		CombatArt.stamp_texture(ci,tex("hand_grip"),center,extent,Color.WHITE,angle)
+	else:
+		fit(ci,"hand_control",center,extent,angle)
 
 static func cannon(ci: CanvasItem, name: String, base: Vector2, muzzle: Vector2) -> void:
 	var direction := (muzzle-base).normalized()

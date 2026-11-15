@@ -53,7 +53,7 @@ source,master-v3-derived,art/source/observer/master-v3-derived/cloak_edge.png,76
 source,master-v3-derived,art/source/observer/master-v3-derived/forearm.png,160,384,1,20,28,120,328,54b2d436b81f3d2d5e74b667082f85c75c04fa7246f29c18ddf433cf0e1e8f3a
 source,master-v3-derived,art/source/observer/master-v3-derived/halo_segment.png,256,48,1,8,8,240,32,48163e1ef4e7e91c811f2ea19803c0840cf6893b8cac09bcaa7a2c194c292c6a
 source,master-v3-derived,art/source/observer/master-v3-derived/hand_control.png,240,156,1,0,0,240,156,c7f82bf21cf372757060b0b543cf1d20a82de53c2a34bc1f4da89c1a9a79bd80
-source,master-v3-derived,art/source/observer/master-v3-derived/hand_grip.png,240,216,1,0,0,240,216,e1e620bae1ff0b0cd603b763a0c38bfb09ff0e489155283bb212b08c5aeb4570
+source,master-v3-derived,art/source/observer/master-v3-derived/hand_grip.png,240,216,1,1,12,235,193,7150404503943a755b60b84d2aeb25c9c839d2a508ba8258fefcf2524bd764ea
 source,master-v3-derived,art/source/observer/master-v3-derived/head.png,640,448,1,60,72,512,360,a5a18220fa095d4b36fb09492401e4aa9d2d8376a41e11dc13b2eac23fb24cae
 source,master-v3-derived,art/source/observer/master-v3-derived/heart.png,96,96,1,7,9,82,80,1133cfc4267ecef79eec5d6a45a34022465b07f5c207bd802fd3d3bdccc2cbaa
 source,master-v3-derived,art/source/observer/master-v3-derived/heart_facet_00.png,96,96,1,48,10,15,24,b7fe52f79b3596a9f1c4291badb87d2c6073bb97058d6241201502936bf1fe16
@@ -301,7 +301,7 @@ original,observer,art/original/observer/forearm.png,160,384,1,20,28,120,328,54b2
 original,observer,art/original/observer/halo_segment.png,256,48,1,8,8,240,32,48163e1ef4e7e91c811f2ea19803c0840cf6893b8cac09bcaa7a2c194c292c6a
 original,observer,art/original/observer/hand_closed.png,192,192,1,16,16,160,160,d5eb5fb264d8203e9c6a12b2604273b8d1315ccc8c1ee340c127c221d7f19319
 original,observer,art/original/observer/hand_control.png,240,156,1,0,0,240,156,c7f82bf21cf372757060b0b543cf1d20a82de53c2a34bc1f4da89c1a9a79bd80
-original,observer,art/original/observer/hand_grip.png,240,216,1,0,0,240,216,e1e620bae1ff0b0cd603b763a0c38bfb09ff0e489155283bb212b08c5aeb4570
+original,observer,art/original/observer/hand_grip.png,240,216,1,1,12,235,193,7150404503943a755b60b84d2aeb25c9c839d2a508ba8258fefcf2524bd764ea
 original,observer,art/original/observer/hand_open.png,192,192,1,16,16,160,160,bd91b549b48d67f5892310f42bdf35102cf903f856ff17e1ebe6b8bb89d56ba4
 original,observer,art/original/observer/head.png,640,448,1,60,72,512,360,a5a18220fa095d4b36fb09492401e4aa9d2d8376a41e11dc13b2eac23fb24cae
 original,observer,art/original/observer/heart.png,96,96,1,7,9,82,80,1133cfc4267ecef79eec5d6a45a34022465b07f5c207bd802fd3d3bdccc2cbaa
