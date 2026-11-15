@@ -14,8 +14,8 @@ func _run() -> void:
 	for name in Art.cache:
 		var image: Image = Art.tex(name).get_image()
 		check(image.get_used_rect().has_area(),name+" nonempty")
-		if name == "sword":
-			# Like the hands, the sword keeps the master's edge alpha.
+		if name in ["sword", "shield"]:
+			# The weapon cutouts keep the master's edge alpha.
 			continue
 		if name in ["hand_grip", "hand_control"]:
 			# The master cutouts retain their original alpha and registration margins.
@@ -198,45 +198,16 @@ func _check_plate_edges() -> void:
 	var torso := Art.tex("torso").get_image()
 	check(sword.get_size() == Vector2i(192,544) and sword.get_used_rect() == Rect2i(9,8,170,513),
 		"master sword fits the registered canvas")
-	check(shield.get_size() == Vector2i(320,640) and shield.get_used_rect() == Rect2i(20,20,280,600),
-		"shield keeps its centering, size, and floor contact")
+	check(shield.get_size() == Vector2i(320,640) and shield.get_used_rect().end.y == 620,
+		"master shield keeps its registered canvas and floor contact")
 	check(torso.get_size() == Vector2i(640,768) and torso.get_used_rect() == Rect2i(88,56,462,662),
 		"cuirass keeps its registered canvas and extents")
-	check(_straight_ink(shield, 20, 299, 107, 587), "shield edges are continuous straight runs")
-	check(_uniform_outline(shield), "shield uses one four-pixel outer contour across sides and bevels")
+	var jewel := shield.get_pixel(160,320)
+	check(jewel.a >= 0.98 and jewel.r > jewel.g * 1.4,
+		"master jewel stays centered on the shield firing point")
 	var guard_row := roundi(Art.SWORD_GUARD_OFFSET * 0.5)
 	check(sword.get_pixel(96,guard_row).a >= 0.98 and sword.get_pixel(96,guard_row + 409).a >= 0.4,
 		"master guard and tip stay on the registered centerline")
-
-func _straight_ink(image: Image, left: int, right: int, start: int, end: int) -> bool:
-	var ink := Color("101e2c")
-	for y in range(start,end):
-		if image.get_pixel(left,y) != ink or image.get_pixel(right,y) != ink:
-			return false
-		if image.get_pixel(left-1,y).a > 0.0 or image.get_pixel(right+1,y).a > 0.0:
-			return false
-	return true
-
-func _uniform_outline(image: Image) -> bool:
-	var ink := Color("101e2c")
-	var used := image.get_used_rect()
-	for y in range(used.position.y,used.end.y):
-		for x in range(used.position.x,used.end.x):
-			var pixel := image.get_pixel(x,y)
-			if pixel.a == 0.0:
-				continue
-			var near_edge := false
-			for dy in range(-4,5):
-				var reach := floori(sqrt(float(16-dy*dy)))
-				for dx in range(-reach,reach+1):
-					if image.get_pixel(x+dx,y+dy).a == 0.0:
-						near_edge = true
-						break
-				if near_edge:
-					break
-			if (pixel == ink) != near_edge:
-				return false
-	return true
 
 func _brightest(image: Image) -> float:
 	var value := 0.0

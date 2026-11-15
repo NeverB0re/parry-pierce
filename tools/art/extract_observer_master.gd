@@ -24,7 +24,7 @@ const FABRIC := ["101e2c", "272b3d", "35384e", "42465c"]
 const ARMOR_DOTS := {
 	"head": Vector2i(4, 4), "torso": Vector2i(4, 4), "bezel": Vector2i(3, 3),
 	"pauldron": Vector2i(6, 6), "upper_arm": Vector2i(4, 5), "forearm": Vector2i(4, 6),
-	"shield": Vector2i(3, 3), "thigh": Vector2i(4, 4), "shin": Vector2i(4, 4),
+	"thigh": Vector2i(4, 4), "shin": Vector2i(4, 4),
 	"boot": Vector2i(4, 4),
 }
 const STEEL_PLANES := {
@@ -42,6 +42,20 @@ const SWORD_MASK := [
 	Vector2(57,393), Vector2(46,374), Vector2(43,366), Vector2(43,109), Vector2(37,106),
 	Vector2(16,105), Vector2(10,101), Vector2(8,94), Vector2(9,84), Vector2(15,77),
 	Vector2(24,74), Vector2(40,74), Vector2(50,70), Vector2(61,64), Vector2(61,28), Vector2(55,25),
+]
+const SHIELD_MASK := [
+	Vector2(10,106), Vector2(77,24), Vector2(226,24), Vector2(301,104),
+	Vector2(303,706), Vector2(298,723), Vector2(277,742),
+	Vector2(33,742), Vector2(11,725), Vector2(9,713),
+]
+const SHIELD_GRIP_MASK := [
+	Vector2(97,24), Vector2(246,24), Vector2(250,38), Vector2(222,41),
+	Vector2(218,55), Vector2(208,65), Vector2(193,74), Vector2(188,108),
+	Vector2(176,124), Vector2(90,124), Vector2(84,114), Vector2(82,85),
+	Vector2(84,67), Vector2(91,51), Vector2(99,37),
+]
+const SHIELD_MOUNT_MASK := [
+	Vector2(156,226), Vector2(213,363), Vector2(156,489), Vector2(99,363),
 ]
 const HEAD := [Vector2(421, 151), Vector2(455, 139), Vector2(501, 155), Vector2(539, 209),
 	Vector2(564, 198), Vector2(634, 198), Vector2(663, 211), Vector2(696, 156),
@@ -127,7 +141,7 @@ func _initialize() -> void:
 	_head()
 	_chest()
 	_heart()
-	_shield()
+	_shield(design)
 	_cloak()
 	_halo()
 	_piece("pauldron", SHOULDER, Vector2i(256, 128), Rect2i(18, 16, 220, 94), true)
@@ -234,33 +248,40 @@ func _heart() -> void:
 					mask.set_pixel(x, y, colors.get_pixel(x, y))
 		_save(name, mask)
 
-func _shield() -> void:
-	if review:
-		_review_png("crop-shield", source.get_region(Rect2i(120,550,290,710)))
-	# 손에 가린 상단은 기존 프레임 안에서 정리하고, 그 아래 면은 마스터에서 추출한다.
-	var result := Image.load_from_file(FRAMES + "shield.png")
-	if result == null or result.get_size() != Vector2i(320, 640):
-		push_error("Invalid shield frame")
-		failed = true
-		return
-	for y in range(112, 620):
-		var sy := mini(1255, roundi(remap(y, 20, 619, 552, 1255)))
-		for x in range(20, 300):
-			if result.get_pixel(x, y).a == 0.0:
+func _shield(design: Image) -> void:
+	var crop := design.get_region(DESIGN_CROPS["shield"])
+	var art := crop.duplicate() as Image
+	var occluded := PackedVector2Array(SHIELD_GRIP_MASK)
+	# The grip is rendered separately. Continue the rim and flat plate through its footprint.
+	for y in range(24, 124):
+		for x in range(82, 250):
+			if not Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), occluded):
 				continue
-			var sx := roundi(remap(x, 20, 299, 123, 407))
-			if absf(sx - 268.0) / 54.0 + absf(sy - 882.0) / 80.0 < 1.0:
-				result.set_pixel(x, y, Color("172b3a"))
-				continue
-			var color := source.get_pixel(sx, sy)
-			if color.a < 0.72:
-				continue
-			var mapped := _nearest_color(color, true)
-			# 넓은 도장면의 미세한 밝기 차이는 하나의 색으로 등록한다.
-			if mapped in [Color("385965"), Color("4b6b75"), Color("63858a"), Color("7b9ba1")] or (x >= 75 and x <= 244 and mapped == Color("344350")):
-				mapped = Color("385965")
-			result.set_pixel(x, y, mapped)
-	_save("shield", Contour.clean_faces(result, 4))
+			var sample := Vector2i(x, 145)
+			if y < 30:
+				sample = Vector2i(93, y)
+			elif y < 72:
+				sample = Vector2i(78, mini(y, 60))
+			elif y < 91:
+				sample = Vector2i(203, y)
+			art.set_pixel(x, y, crop.get_pixelv(sample))
+	# Register the master jewel at the live firing point without stretching the shield.
+	var mount := PackedVector2Array(SHIELD_MOUNT_MASK)
+	var mount_shift := Vector2(0, 17)
+	for y in range(226, 509):
+		for x in range(99, 213):
+			var point := Vector2(x + 0.5, y + 0.5)
+			if Geometry2D.is_point_in_polygon(point - mount_shift, mount):
+				art.set_pixel(x, y, crop.get_pixel(x, y - int(mount_shift.y)))
+			elif Geometry2D.is_point_in_polygon(point, mount):
+				art.set_pixel(x, y, crop.get_pixel(93, y))
+	var outline := PackedVector2Array(SHIELD_MASK)
+	for y in art.get_height():
+		for x in art.get_width():
+			if not Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), outline):
+				art.set_pixel(x, y, Color.TRANSPARENT)
+	_register_cutout(art, "shield", Vector2i(320,640), Vector2(156.0,382.0),
+		Vector2(160.0,320.0), 5.0/6.0)
 
 func _thigh() -> void:
 	var plate := Image.load_from_file(FRAMES + "thigh.png")
@@ -388,6 +409,10 @@ func _cutout_from_master(design: Image, name: String, outline: Array, cell_size:
 		for x in cutout.get_width():
 			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), mask):
 				cutout.set_pixel(x, y, source_crop.get_pixel(x, y))
+	_register_cutout(cutout, name, cell_size, source_anchor, cell_anchor, scale)
+
+func _register_cutout(cutout: Image, name: String, cell_size: Vector2i,
+		source_anchor: Vector2, cell_anchor: Vector2, scale: float) -> void:
 	var cell := Image.create(cell_size.x, cell_size.y, false, Image.FORMAT_RGBA8)
 	var crop_bounds := Rect2i(Vector2i.ZERO, cutout.get_size())
 	for y in cell.get_height():

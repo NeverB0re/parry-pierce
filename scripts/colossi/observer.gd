@@ -731,20 +731,17 @@ func sword_embedded() -> bool:
 ## 탑 방패 (왼손): 모서리를 깎은 직사각 판 + 안쪽 판 + 가로 띠 + 가운데 수정(동심원 발사점).
 ## 동심원을 모을 때(shield_glow) 수정과 테두리가 보라로 차오른다
 func _draw_shield() -> void:
-	var ax := Vector2.DOWN  # 바닥을 짚는 방패는 기울이거나 흔들지 않는다
-	var nx := ax.orthogonal()
 	var c := shield_center()
-	var hl := SHIELD_HALF.y
-	var hw := SHIELD_HALF.x
-	var ch := 110.0
-	var outer := PackedVector2Array([
-		c + ax * hl + nx * (hw - ch), c + ax * (hl - ch) + nx * hw, c - ax * (hl - ch) + nx * hw, c - ax * hl + nx * (hw - ch),
-		c - ax * hl - nx * (hw - ch), c - ax * (hl - ch) - nx * hw, c + ax * (hl - ch) - nx * hw, c + ax * hl - nx * (hw - ch)])
-	ObserverArt.fit(self,"shield",c,SHIELD_HALF*2.0,ax.angle()-PI*0.5)
-	var cr := PackedVector2Array([c + ax * 190.0, c + nx * 125.0, c - ax * 190.0, c - nx * 125.0])   # 가운데 수정
+	# Draw the complete registered shield cell at its master aspect ratio.
+	var cell := Vector2(320,640) * (SHIELD_HALF.y / 300.0)
+	ObserverArt.fixed(self,"shield",Rect2(c-cell*0.5,cell))
 	var g := shield_glow
 	if g > 0.0:                                                        # 모으는 중: 보라 빛이 수정으로 빨려 들고 테두리가 차오른다
 		draw_circle(c, 220.0 + 260.0 * g, Color(C_UNPARRY, 0.18 * g))
+		var outer := PackedVector2Array([
+			c+Vector2(-220,-991), c+Vector2(194,-991), c+Vector2(402,-775),
+			c+Vector2(405,920), c+Vector2(324,999), c+Vector2(-330,999),
+			c+Vector2(-404,937), c+Vector2(-404,-770)])
 		draw_polyline(_closed(outer), Color(C_UNPARRY_CORE, 0.6 * g), 6.0)
 		for k in 6:
 			var a := k * TAU / 6.0 + t * 0.5
@@ -753,9 +750,13 @@ func _draw_shield() -> void:
 	var eg := eye_glow                                                 # 탄막을 쏠 때 (어깨포가 다 부서진 뒤): 금빛으로 달아오른다
 	if eg > 0.0:
 		draw_circle(c, 160.0 + 140.0 * eg, Color(C_EYE, 0.2 * eg))
-	draw_colored_polygon(cr, C_UNPARRY.darkened(0.4).lerp(C_UNPARRY, g).lerp(C_EYE, eg))
-	draw_colored_polygon(PackedVector2Array([c + ax * 90.0, c + nx * 56.0, c - ax * 90.0, c - nx * 56.0]), Color(C_UNPARRY_CORE, 0.35 + 0.15 * sin(t * 1.6) + 0.5 * g))
-	draw_polyline(_closed(cr), Color(C_BONE, 0.6), 3.0)
+	if g > 0.0 or eg > 0.0:
+		var gem := PackedVector2Array([
+			c+Vector2(0,186), c+Vector2(-119,0), c+Vector2(0,-187), c+Vector2(119,0)])
+		draw_colored_polygon(gem,Color(C_UNPARRY.lerp(C_EYE,eg), 0.55*maxf(g,eg)))
+	var inner := PackedVector2Array([
+		c+Vector2(0,86), c+Vector2(-54,0), c+Vector2(0,-86), c+Vector2(54,0)])
+	draw_colored_polygon(inner,Color(C_UNPARRY_CORE, 0.06+0.05*sin(t*1.6)+0.3*g))
 
 
 ## 어깨포: 각진 포좌 상자 + 곧은 포신 + 포구 제퇴기 (직선). 부서지면 포좌만 남고 그을린다
