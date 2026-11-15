@@ -193,7 +193,7 @@ func _check_plate_edges() -> void:
 	check(torso.get_size() == Vector2i(640,768) and torso.get_used_rect() == Rect2i(88,56,462,662),
 		"cuirass keeps its registered canvas and extents")
 	check(_straight_ink(sword, 55, 138, 123, 432), "blade edges are continuous straight runs")
-	check(_matched_blade_rims(sword), "blade edges use matching ink widths along the straight runs and tip")
+	check(_uniform_sword_outline(sword), "sword uses one four-pixel outer contour across blade and hilt")
 	check(_straight_ink(shield, 20, 299, 107, 587), "shield edges are continuous straight runs")
 	check(sword.get_pixel(96,96).a == 1.0 and sword.get_pixel(96,506).a == 1.0,
 		"sword guard and final point intersect the original centerline")
@@ -207,21 +207,25 @@ func _straight_ink(image: Image, left: int, right: int, start: int, end: int) ->
 			return false
 	return true
 
-func _matched_blade_rims(image: Image) -> bool:
+func _uniform_sword_outline(image: Image) -> bool:
 	var ink := Color("101e2c")
-	for y in range(123,498):
-		var left := 55
-		var right := 138
-		while image.get_pixel(left,y).a == 0.0 and left < right:
-			left += 1
-		while image.get_pixel(right,y).a == 0.0 and right > left:
-			right -= 1
-		var width := 4 if y < 436 else 5
-		for x in width:
-			if image.get_pixel(left+x,y) != ink or image.get_pixel(right-x,y) != ink:
+	var used := image.get_used_rect()
+	for y in range(used.position.y,used.end.y):
+		for x in range(used.position.x,used.end.x):
+			var pixel := image.get_pixel(x,y)
+			if pixel.a == 0.0:
+				continue
+			var near_edge := false
+			for dy in range(-4,5):
+				var reach := floori(sqrt(float(16-dy*dy)))
+				for dx in range(-reach,reach+1):
+					if image.get_pixel(x+dx,y+dy).a == 0.0:
+						near_edge = true
+						break
+				if near_edge:
+					break
+			if (pixel == ink) != near_edge:
 				return false
-		if image.get_pixel(left+width,y) == ink or image.get_pixel(right-width,y) == ink:
-			return false
 	return true
 
 func _brightest(image: Image) -> float:

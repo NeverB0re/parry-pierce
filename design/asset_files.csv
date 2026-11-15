@@ -74,7 +74,7 @@ source,master-v3-derived,art/source/observer/master-v3-derived/pauldron.png,256,
 source,master-v3-derived,art/source/observer/master-v3-derived/pedestal.png,48,16,1,4,4,40,8,2d758a95b5d8d16693be8020333f37c11cad934fed29a4f8bf622cc719a8f80b
 source,master-v3-derived,art/source/observer/master-v3-derived/shield.png,320,640,1,20,20,280,600,48276f59e9107737af2fbaa3277b76673e7ba2dd0a4c07a673313335d043420b
 source,master-v3-derived,art/source/observer/master-v3-derived/shin.png,192,384,1,20,28,152,328,c8ec102ae0b3b8e1a38685f7ba5cc35b53c0e4d2dee2880865098977ca655f89
-source,master-v3-derived,art/source/observer/master-v3-derived/sword.png,192,544,1,16,16,160,491,92c2a951bd6786889b163b678cdb6af07222e04b6c2de0ff7c750d959ec4768c
+source,master-v3-derived,art/source/observer/master-v3-derived/sword.png,192,544,1,16,16,160,491,d3fc234c0fb79c07bea6789697a42cb66411d27c4d874e61935b94b6680d5f16
 source,master-v3-derived,art/source/observer/master-v3-derived/thigh.png,224,320,1,24,32,176,256,412d0dc0c235f09c3b4301bc85bbf4e07e4bcd58a0791b42d265d07aacb443c2
 source,master-v3-derived,art/source/observer/master-v3-derived/torso.png,640,768,1,88,56,462,662,eb0681f7d4f58205395b37fb4ff785e7dbfa10cf596826a90b560451a6c928d3
 source,master-v3-derived,art/source/observer/master-v3-derived/upper_arm.png,192,384,1,20,32,152,320,982b16db049ce514559fb45ce4d34bc3af0f7e30f4748218bdc7b717baf0497a
@@ -324,7 +324,7 @@ original,observer,art/original/observer/pauldron.png,256,128,1,18,16,220,94,b6d2
 original,observer,art/original/observer/pedestal.png,48,16,1,4,4,40,8,2d758a95b5d8d16693be8020333f37c11cad934fed29a4f8bf622cc719a8f80b
 original,observer,art/original/observer/shield.png,320,640,1,20,20,280,600,48276f59e9107737af2fbaa3277b76673e7ba2dd0a4c07a673313335d043420b
 original,observer,art/original/observer/shin.png,192,384,1,20,28,152,328,c8ec102ae0b3b8e1a38685f7ba5cc35b53c0e4d2dee2880865098977ca655f89
-original,observer,art/original/observer/sword.png,192,544,1,16,16,160,491,92c2a951bd6786889b163b678cdb6af07222e04b6c2de0ff7c750d959ec4768c
+original,observer,art/original/observer/sword.png,192,544,1,16,16,160,491,d3fc234c0fb79c07bea6789697a42cb66411d27c4d874e61935b94b6680d5f16
 original,observer,art/original/observer/thigh.png,224,320,1,24,32,176,256,412d0dc0c235f09c3b4301bc85bbf4e07e4bcd58a0791b42d265d07aacb443c2
 original,observer,art/original/observer/torso.png,640,768,1,88,56,462,662,eb0681f7d4f58205395b37fb4ff785e7dbfa10cf596826a90b560451a6c928d3
 original,observer,art/original/observer/upper_arm.png,192,384,1,20,32,152,320,982b16db049ce514559fb45ce4d34bc3af0f7e30f4748218bdc7b717baf0497a

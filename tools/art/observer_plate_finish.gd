@@ -10,6 +10,7 @@ const SIDE := Color("2c4755")
 const IVORY := Color("c4b99f")
 const BONE := Color("e8d6ad")
 const BRASS_SHADE := Color("92846c")
+const SWORD_OUTLINE := 4
 const BOUNDS := {
 	"sword": Rect2i(16,16,160,491),
 	"shield": Rect2i(20,20,280,600),
@@ -28,47 +29,46 @@ static func retouch(name: String, image: Image) -> void:
 
 static func _sword(image: Image, box: Rect2i) -> void:
 	# 192×544, guard center y=96 and tip y=506. Blade and fuller share straight runs.
-	_poly(image, box, [54,100, 138,100, 138,436, 98,507, 94,507, 54,436], INK, 3)
-	_poly(image, box, [59,102, 133,102, 133,434, 96,498, 59,434], BONE, 3)
-	_poly(image, box, [117,105, 133,105, 133,434, 96,498, 104,462, 119,432], IVORY, 3)
+	_poly(image, box, [54,100, 138,100, 138,436, 98,507, 94,507, 54,436], BONE, 3)
+	_poly(image, box, [117,100, 138,100, 138,436, 98,507, 96,507, 104,462, 119,432], IVORY, 3)
 	_poly(image, box, [78,103, 114,103, 114,426, 96,468, 78,426], FACE, 3)
 	_poly(image, box, [78,103, 86,103, 86,429, 96,468, 78,426], TOP, 3)
 	_poly(image, box, [107,104, 114,104, 114,426, 96,468, 107,426], SIDE, 3)
-	_match_blade_rims(image, box)
 	# Recessed grip, steel bands and pommel stay separate from the crossguard.
-	_poly(image, box, [78,26, 114,26, 114,81, 78,81], INK, 2)
-	_poly(image, box, [83,30, 109,30, 109,77, 83,77], RECESS, 2)
+	_poly(image, box, [78,26, 114,26, 114,81, 78,81], RECESS, 2)
 	for y in [36,48,60]:
 		image.fill_rect(Rect2i(84,y,23,6), FACE)
 		image.fill_rect(Rect2i(84,y,5,4), TOP)
-	_poly(image, box, [68,24, 78,16, 114,16, 124,24, 124,33, 115,40, 77,40, 68,33], INK, 2)
-	_poly(image, box, [73,26, 81,21, 111,21, 119,26, 119,31, 111,35, 81,35, 73,31], IVORY, 2)
+	_poly(image, box, [68,24, 78,16, 114,16, 124,24, 124,33, 115,40, 77,40, 68,33], IVORY, 2)
+	_poly(image, box, [72,33, 120,33, 114,40, 78,40], RECESS, 2)
 	_poly(image, box, [16,84, 35,75, 71,75, 82,68, 110,68, 121,75, 157,75, 176,84,
-		176,99, 161,111, 127,111, 113,122, 79,122, 65,111, 31,111, 16,99], INK, 2)
-	_poly(image, box, [22,87, 37,81, 74,81, 84,74, 108,74, 118,81, 155,81, 170,87,
-		170,95, 158,103, 122,103, 111,113, 81,113, 70,103, 34,103, 22,95], BRASS_SHADE, 2)
+		176,99, 161,111, 127,111, 113,122, 79,122, 65,111, 31,111, 16,99], BRASS_SHADE, 2)
+	_poly(image, box, [66,104, 126,104, 126,110, 113,122, 79,122, 66,110], RECESS, 2)
 	_poly(image, box, [22,87, 37,81, 74,81, 84,74, 108,74, 118,81, 155,81, 170,87,
 		165,94, 117,94, 106,102, 86,102, 75,94, 27,94], BONE, 2)
 	_poly(image, box, [83,86, 109,86, 119,97, 108,113, 84,113, 73,97], SEAM, 2)
 	_poly(image, box, [87,90, 105,90, 112,97, 103,107, 89,107, 80,97], Color("bd803f"), 2)
 	_poly(image, box, [87,90, 103,90, 98,96, 82,99, 80,97], Color("dcaa65"), 2)
+	_outline_sword(image, box)
 
-static func _match_blade_rims(image: Image, box: Rect2i) -> void:
-	# Finish both edges after rasterization, since rounding the inset polygon
-	# independently can leave one side a whole grid step thicker.
-	for y in range(100,498):
-		var left := box.position.x
-		var right := box.end.x-1
-		while left < right and image.get_pixel(left,y).a == 0.0:
-			left += 1
-		while right > left and image.get_pixel(right,y).a == 0.0:
-			right -= 1
-		var width := 4 if y < 436 else 5
-		for x in range(left,right+1):
-			if mini(x-left,right-x) < width:
-				image.set_pixel(x,y,INK)
-			elif image.get_pixel(x,y) == INK:
-				image.set_pixel(x,y,BONE if x <= (left+right)/2 else IVORY)
+static func _outline_sword(image: Image, box: Rect2i) -> void:
+	# Ink the assembled alpha once. A circular inset measures depth across
+	# the edge, so a diagonal does not get an arbitrary row-based width.
+	var offsets: Array[Vector2i] = []
+	for dy in range(-SWORD_OUTLINE,SWORD_OUTLINE+1):
+		for dx in range(-SWORD_OUTLINE,SWORD_OUTLINE+1):
+			var offset := Vector2i(dx,dy)
+			if offset.length_squared() <= SWORD_OUTLINE*SWORD_OUTLINE:
+				offsets.append(offset)
+	for y in range(box.position.y,box.end.y):
+		for x in range(box.position.x,box.end.x):
+			var pixel := Vector2i(x,y)
+			if image.get_pixelv(pixel).a == 0.0:
+				continue
+			for offset in offsets:
+				if image.get_pixelv(pixel+offset).a == 0.0:
+					image.set_pixelv(pixel,INK)
+					break
 
 
 static func _shield(image: Image, box: Rect2i) -> void:
