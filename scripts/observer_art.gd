@@ -2,6 +2,7 @@ extends RefCounted
 ## 관측자 부품의 그림만 담당한다. 관절·표적·발사점·공격 상태는 보스 코드가 소유한다.
 const BASE := "res://art/original/observer/"
 const CombatArt := preload("res://scripts/combat_art.gd")
+const SWORD_GUARD_OFFSET := 220.0 # Master cutout guard at cell row 110, two world units per pixel.
 const NAMES := ["head","torso","pauldron","pedestal","cannon_housing","cannon_housing_damaged","barrel","cannon_broken","bezel","upper_arm","forearm","thigh","shin","hand_open","boot","shield","sword","cloak","cloak_edge","joint","halo_segment","hand_closed","lens","heart","heart_inner","hand_grip","hand_control"]
 static var cache := {}
 static var bounds := {}
@@ -67,7 +68,7 @@ static func cannon(ci: CanvasItem, name: String, base: Vector2, muzzle: Vector2)
 static func sword(ci: CanvasItem, guard: Vector2, direction: Vector2, tint: Color, visible_length := 1088.0) -> void:
 	# 칼끝이 코어 안으로 들어갈 때 텍스처와 UV를 같은 비율로 자른다. 날 전체를 찌그러뜨리지 않는다.
 	var length := clampf(visible_length,0,1088)
-	var top := guard-direction*192.0
+	var top := guard-direction*SWORD_GUARD_OFFSET
 	var side := direction.orthogonal()*192.0
 	var bottom := top+direction*length
 	var uv := PackedVector2Array([Vector2(0,0),Vector2(1,0),Vector2(1,length/1088.0),Vector2(0,length/1088.0)])

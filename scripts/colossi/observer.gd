@@ -717,7 +717,7 @@ func _draw_sword(f: Vector2, d: Vector2, hot: float) -> void:
 	var blade := PackedVector2Array([g+n*BLADE_W,tip-d*120.0+n*BLADE_W*0.85,tip,tip-d*120.0-n*BLADE_W*0.85,g-n*BLADE_W])
 	if hot > 0.0: draw_polyline(_closed(blade),Color(MeleeWarn.C,0.25*hot),22.0)
 	var visible_length := 1088.0
-	if sword_embedded(): visible_length = (HEART_POS.y-95.0-(g.y-d.y*192.0))/d.y
+	if sword_embedded(): visible_length = (HEART_POS.y-95.0-(g.y-d.y*ObserverArt.SWORD_GUARD_OFFSET))/d.y
 	ObserverArt.sword(self,g,d,Color.WHITE.lerp(MeleeWarn.C,0.25*hot),visible_length)
 	if hot > 0.0: draw_polyline(_closed(blade),Color(MeleeWarn.C,0.5+0.5*hot),5.0)
 

@@ -25,15 +25,24 @@ const ARMOR_DOTS := {
 	"head": Vector2i(4, 4), "torso": Vector2i(4, 4), "bezel": Vector2i(3, 3),
 	"pauldron": Vector2i(6, 6), "upper_arm": Vector2i(4, 5), "forearm": Vector2i(4, 6),
 	"shield": Vector2i(3, 3), "thigh": Vector2i(4, 4), "shin": Vector2i(4, 4),
-	"boot": Vector2i(4, 4), "sword": Vector2i(3, 3),
+	"boot": Vector2i(4, 4),
 }
 const STEEL_PLANES := {
 	Color("344350"): Color("385965"),
 	Color("4b6b75"): Color("385965"),
 	Color("7b9ba1"): Color("63858a"),
 }
-# 원본 1197×1314에서 검은 독립 실루엣이다. 손과 수평 투영이 겹치는 행은 분리한다.
-const CROP := Rect2i(986, 496, 154, 443)
+# Outer cutout relative to the sword crop in master v1. The hand at its left is separate.
+const SWORD_MASK := [
+	Vector2(51,19), Vector2(57,11), Vector2(66,5), Vector2(90,5), Vector2(103,12),
+	Vector2(107,18), Vector2(103,25), Vector2(98,29), Vector2(98,60), Vector2(106,65),
+	Vector2(119,73), Vector2(137,73), Vector2(144,78), Vector2(149,85), Vector2(148,98),
+	Vector2(140,105), Vector2(128,106), Vector2(117,109), Vector2(117,365), Vector2(114,375),
+	Vector2(103,394), Vector2(89,419), Vector2(81,432), Vector2(77,432), Vector2(69,418),
+	Vector2(57,393), Vector2(46,374), Vector2(43,366), Vector2(43,109), Vector2(37,106),
+	Vector2(16,105), Vector2(10,101), Vector2(8,94), Vector2(9,84), Vector2(15,77),
+	Vector2(24,74), Vector2(40,74), Vector2(50,70), Vector2(61,64), Vector2(61,28), Vector2(55,25),
+]
 const HEAD := [Vector2(421, 151), Vector2(455, 139), Vector2(501, 155), Vector2(539, 209),
 	Vector2(564, 198), Vector2(634, 198), Vector2(663, 211), Vector2(696, 156),
 	Vector2(748, 140), Vector2(782, 151), Vector2(745, 177), Vector2(714, 240),
@@ -113,7 +122,8 @@ func _initialize() -> void:
 	source = master
 	if review:
 		_capture_design_crops(design)
-	_sword(master)
+	_cutout_from_master(design, "sword", SWORD_MASK, Vector2i(192,544),
+		Vector2(80.0,90.0), Vector2(96.0,110.0), 410.0/341.0)
 	_head()
 	_chest()
 	_heart()
@@ -121,10 +131,10 @@ func _initialize() -> void:
 	_cloak()
 	_halo()
 	_piece("pauldron", SHOULDER, Vector2i(256, 128), Rect2i(18, 16, 220, 94), true)
-	_hand_from_master(design, "hand_grip", GRIP_MASK, Vector2i(240,216),
-		Vector2(157.0,43.0), Vector2(0.80,0.18), 1.32)
-	_hand_from_master(design, "hand_control", CONTROL_MASK, Vector2i(240,156),
-		Vector2(22.0,73.0), Vector2(0.08,0.55), 1.29)
+	_cutout_from_master(design, "hand_grip", GRIP_MASK, Vector2i(240,216),
+		Vector2(157.0,43.0), Vector2(192.0,38.88), 1.32)
+	_cutout_from_master(design, "hand_control", CONTROL_MASK, Vector2i(240,156),
+		Vector2(22.0,73.0), Vector2(19.2,85.8), 1.29)
 	_piece("boot", [Vector2(447, 1239), Vector2(455, 1208), Vector2(470, 1189),
 		Vector2(477, 1174), Vector2(541, 1174), Vector2(552, 1189), Vector2(565, 1205),
 		Vector2(573, 1268), Vector2(446, 1268)], Vector2i(224, 160), Rect2i(16, 16, 192, 128))
@@ -146,30 +156,6 @@ func _initialize() -> void:
 	if not failed and out == LIVE:
 		_install()
 	quit(1 if failed else 0)
-
-func _sword(master: Image) -> void:
-	var selection := master.get_region(CROP)
-	if review:
-		_review_png("crop-sword", selection)
-	for y in selection.get_height():
-		for x in selection.get_width():
-			var color := selection.get_pixel(x, y)
-			if color.a < 0.72 or (y + CROP.position.y >= 609 and x + CROP.position.x < 1022):
-				selection.set_pixel(x, y, Color.TRANSPARENT)
-			else:
-				selection.set_pixel(x, y, _nearest_color(color))
-	var region := selection.get_used_rect()
-	var sword := Contour.clean_faces(selection.get_region(region), 6)
-	# 원래 게임의 세로 셀 544px, 날밑 y=96, 칼끝 y=506에 대응한다.
-	# 손잡이와 칼날을 따로 종방향 등록해 기존 검의 회전과 코어 가림을 보존한다.
-	var guard_y := 595 - CROP.position.y - region.position.y
-	var result := Image.create(192, 544, false, Image.FORMAT_RGBA8)
-	for y in range(16, 507):
-		var v := remap(y, 16, 96, 0, guard_y) if y < 96 else remap(y, 96, 506, guard_y, sword.get_height() - 1)
-		for x in range(16, 176):
-			var u := remap(x, 16, 175, 0, sword.get_width() - 1)
-			result.set_pixel(x, y, sword.get_pixel(roundi(u), roundi(v)))
-	_save("sword", result)
 
 func _head() -> void:
 	var shape := _selection(HEAD)
@@ -393,8 +379,8 @@ func _piece(name: String, points: Array, cell: Vector2i, used: Rect2i, muted := 
 	var shape := _selection(points, muted)
 	_register(name, shape.get_region(shape.get_used_rect()), cell, used)
 
-func _hand_from_master(design: Image, name: String, outline: Array, cell_size: Vector2i,
-		source_wrist: Vector2, pivot: Vector2, scale: float) -> void:
+func _cutout_from_master(design: Image, name: String, outline: Array, cell_size: Vector2i,
+		source_anchor: Vector2, cell_anchor: Vector2, scale: float) -> void:
 	var source_crop := design.get_region(DESIGN_CROPS[name])
 	var cutout := Image.create(source_crop.get_width(), source_crop.get_height(), false, Image.FORMAT_RGBA8)
 	var mask := PackedVector2Array(outline)
@@ -404,10 +390,9 @@ func _hand_from_master(design: Image, name: String, outline: Array, cell_size: V
 				cutout.set_pixel(x, y, source_crop.get_pixel(x, y))
 	var cell := Image.create(cell_size.x, cell_size.y, false, Image.FORMAT_RGBA8)
 	var crop_bounds := Rect2i(Vector2i.ZERO, cutout.get_size())
-	var cell_wrist := Vector2(cell_size) * pivot
 	for y in cell.get_height():
 		for x in cell.get_width():
-			var master_point := (Vector2(x + 0.5, y + 0.5) - cell_wrist) / scale + source_wrist
+			var master_point := (Vector2(x + 0.5, y + 0.5) - cell_anchor) / scale + source_anchor
 			var pixel := Vector2i(master_point.floor())
 			if crop_bounds.has_point(pixel):
 				cell.set_pixel(x, y, cutout.get_pixelv(pixel))

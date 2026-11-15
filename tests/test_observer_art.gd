@@ -14,6 +14,9 @@ func _run() -> void:
 	for name in Art.cache:
 		var image: Image = Art.tex(name).get_image()
 		check(image.get_used_rect().has_area(),name+" nonempty")
+		if name == "sword":
+			# Like the hands, the sword keeps the master's edge alpha.
+			continue
 		if name in ["hand_grip", "hand_control"]:
 			# The master cutouts retain their original alpha and registration margins.
 			var expected := Rect2i(1,12,235,193) if name == "hand_grip" else Rect2i(1,2,222,154)
@@ -193,18 +196,17 @@ func _check_plate_edges() -> void:
 	var sword := Art.tex("sword").get_image()
 	var shield := Art.tex("shield").get_image()
 	var torso := Art.tex("torso").get_image()
-	check(sword.get_size() == Vector2i(192,544) and sword.get_used_rect() == Rect2i(16,16,160,491),
-		"sword keeps the registered canvas and extents")
+	check(sword.get_size() == Vector2i(192,544) and sword.get_used_rect() == Rect2i(9,8,170,513),
+		"master sword fits the registered canvas")
 	check(shield.get_size() == Vector2i(320,640) and shield.get_used_rect() == Rect2i(20,20,280,600),
 		"shield keeps its centering, size, and floor contact")
 	check(torso.get_size() == Vector2i(640,768) and torso.get_used_rect() == Rect2i(88,56,462,662),
 		"cuirass keeps its registered canvas and extents")
-	check(_straight_ink(sword, 55, 138, 123, 432), "blade edges are continuous straight runs")
-	check(_uniform_outline(sword), "sword uses one four-pixel outer contour across blade and hilt")
 	check(_straight_ink(shield, 20, 299, 107, 587), "shield edges are continuous straight runs")
 	check(_uniform_outline(shield), "shield uses one four-pixel outer contour across sides and bevels")
-	check(sword.get_pixel(96,96).a == 1.0 and sword.get_pixel(96,506).a == 1.0,
-		"sword guard and final point intersect the original centerline")
+	var guard_row := roundi(Art.SWORD_GUARD_OFFSET * 0.5)
+	check(sword.get_pixel(96,guard_row).a >= 0.98 and sword.get_pixel(96,guard_row + 409).a >= 0.4,
+		"master guard and tip stay on the registered centerline")
 
 func _straight_ink(image: Image, left: int, right: int, start: int, end: int) -> bool:
 	var ink := Color("101e2c")

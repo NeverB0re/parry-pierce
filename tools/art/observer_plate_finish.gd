@@ -8,11 +8,9 @@ const FACE := Color("385965")
 const TOP := Color("577883")
 const SIDE := Color("2c4755")
 const IVORY := Color("c4b99f")
-const BONE := Color("e8d6ad")
 const BRASS_SHADE := Color("92846c")
 const OUTLINE_WIDTH := 4
 const BOUNDS := {
-	"sword": Rect2i(16,16,160,491),
 	"shield": Rect2i(20,20,280,600),
 	"torso": Rect2i(88,56,462,662),
 }
@@ -22,39 +20,9 @@ static func retouch(name: String, image: Image) -> void:
 	image.fill(Color.TRANSPARENT)
 	var box: Rect2i = BOUNDS[name]
 	match name:
-		"sword": _sword(image, box)
 		"shield": _shield(image, box)
 		"torso": _torso(image, box)
 
-
-static func _sword(image: Image, box: Rect2i) -> void:
-	# 192×544, guard center y=96 and tip y=506. Blade and fuller share straight runs.
-	_poly(image, box, [54,100, 138,100, 138,436, 98,507, 94,507, 54,436], BONE, 3)
-	_poly(image, box, [117,100, 138,100, 138,436, 98,507, 96,507, 104,462, 119,432], IVORY, 3)
-	_poly(image, box, [78,103, 114,103, 114,426, 96,468, 78,426], FACE, 3)
-	_poly(image, box, [78,103, 86,103, 86,429, 96,468, 78,426], TOP, 3)
-	_poly(image, box, [107,104, 114,104, 114,426, 96,468, 107,426], SIDE, 3)
-	# Recessed grip, steel bands and pommel stay separate from the crossguard.
-	_poly(image, box, [78,26, 114,26, 114,81, 78,81], RECESS, 2)
-	for y in [36,48,60]:
-		image.fill_rect(Rect2i(84,y,23,6), FACE)
-		image.fill_rect(Rect2i(84,y,5,4), TOP)
-	_poly(image, box, [68,24, 78,16, 114,16, 124,24, 124,33, 115,40, 77,40, 68,33], IVORY, 2)
-	_poly(image, box, [72,33, 120,33, 114,40, 78,40], RECESS, 2)
-	_poly(image, box, [16,84, 35,75, 71,75, 82,68, 110,68, 121,75, 157,75, 176,84,
-		176,99, 161,111, 127,111, 113,122, 79,122, 65,111, 31,111, 16,99], BRASS_SHADE, 2)
-	# Let the brass underside turn into a narrow seam where it meets the blade.
-	_poly(image, box, [56,105, 68,105, 80,116, 112,116, 124,105, 136,105,
-		127,111, 113,122, 79,122, 65,111], SEAM, 2)
-	_poly(image, box, [22,87, 37,81, 74,81, 84,74, 108,74, 118,81, 155,81, 170,87,
-		165,94, 117,94, 106,102, 86,102, 75,94, 27,94], BONE, 2)
-	# Small bevels carry the warm metal down both sides of the setting.
-	_poly(image, box, [73,97, 78,104, 88,116, 82,116, 70,104], IVORY, 2)
-	_poly(image, box, [119,97, 114,104, 104,116, 110,116, 122,104], IVORY, 2)
-	_poly(image, box, [83,86, 109,86, 119,97, 108,113, 84,113, 73,97], SEAM, 2)
-	_poly(image, box, [87,90, 105,90, 112,97, 103,107, 89,107, 80,97], Color("bd803f"), 2)
-	_poly(image, box, [87,90, 103,90, 98,96, 82,99, 80,97], Color("dcaa65"), 2)
-	_outline(image, box)
 
 static func _outline(image: Image, box: Rect2i) -> void:
 	# Ink the assembled alpha once. A circular inset measures depth across
