@@ -34,6 +34,7 @@ static func _sword(image: Image, box: Rect2i) -> void:
 	_poly(image, box, [78,103, 114,103, 114,426, 96,468, 78,426], FACE, 3)
 	_poly(image, box, [78,103, 86,103, 86,429, 96,468, 78,426], TOP, 3)
 	_poly(image, box, [107,104, 114,104, 114,426, 96,468, 107,426], SIDE, 3)
+	_match_blade_rims(image, box)
 	# Recessed grip, steel bands and pommel stay separate from the crossguard.
 	_poly(image, box, [78,26, 114,26, 114,81, 78,81], INK, 2)
 	_poly(image, box, [83,30, 109,30, 109,77, 83,77], RECESS, 2)
@@ -51,6 +52,23 @@ static func _sword(image: Image, box: Rect2i) -> void:
 	_poly(image, box, [83,86, 109,86, 119,97, 108,113, 84,113, 73,97], SEAM, 2)
 	_poly(image, box, [87,90, 105,90, 112,97, 103,107, 89,107, 80,97], Color("bd803f"), 2)
 	_poly(image, box, [87,90, 103,90, 98,96, 82,99, 80,97], Color("dcaa65"), 2)
+
+static func _match_blade_rims(image: Image, box: Rect2i) -> void:
+	# Finish both edges after rasterization, since rounding the inset polygon
+	# independently can leave one side a whole grid step thicker.
+	for y in range(100,498):
+		var left := box.position.x
+		var right := box.end.x-1
+		while left < right and image.get_pixel(left,y).a == 0.0:
+			left += 1
+		while right > left and image.get_pixel(right,y).a == 0.0:
+			right -= 1
+		var width := 4 if y < 436 else 5
+		for x in range(left,right+1):
+			if mini(x-left,right-x) < width:
+				image.set_pixel(x,y,INK)
+			elif image.get_pixel(x,y) == INK:
+				image.set_pixel(x,y,BONE if x <= (left+right)/2 else IVORY)
 
 
 static func _shield(image: Image, box: Rect2i) -> void:
