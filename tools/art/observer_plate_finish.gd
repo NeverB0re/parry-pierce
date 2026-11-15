@@ -10,7 +10,7 @@ const SIDE := Color("2c4755")
 const IVORY := Color("c4b99f")
 const BONE := Color("e8d6ad")
 const BRASS_SHADE := Color("92846c")
-const SWORD_OUTLINE := 4
+const OUTLINE_WIDTH := 4
 const BOUNDS := {
 	"sword": Rect2i(16,16,160,491),
 	"shield": Rect2i(20,20,280,600),
@@ -54,16 +54,16 @@ static func _sword(image: Image, box: Rect2i) -> void:
 	_poly(image, box, [83,86, 109,86, 119,97, 108,113, 84,113, 73,97], SEAM, 2)
 	_poly(image, box, [87,90, 105,90, 112,97, 103,107, 89,107, 80,97], Color("bd803f"), 2)
 	_poly(image, box, [87,90, 103,90, 98,96, 82,99, 80,97], Color("dcaa65"), 2)
-	_outline_sword(image, box)
+	_outline(image, box)
 
-static func _outline_sword(image: Image, box: Rect2i) -> void:
+static func _outline(image: Image, box: Rect2i) -> void:
 	# Ink the assembled alpha once. A circular inset measures depth across
 	# the edge, so a diagonal does not get an arbitrary row-based width.
 	var offsets: Array[Vector2i] = []
-	for dy in range(-SWORD_OUTLINE,SWORD_OUTLINE+1):
-		for dx in range(-SWORD_OUTLINE,SWORD_OUTLINE+1):
+	for dy in range(-OUTLINE_WIDTH,OUTLINE_WIDTH+1):
+		for dx in range(-OUTLINE_WIDTH,OUTLINE_WIDTH+1):
 			var offset := Vector2i(dx,dy)
-			if offset.length_squared() <= SWORD_OUTLINE*SWORD_OUTLINE:
+			if offset.length_squared() <= OUTLINE_WIDTH*OUTLINE_WIDTH:
 				offsets.append(offset)
 	for y in range(box.position.y,box.end.y):
 		for x in range(box.position.x,box.end.x):
@@ -79,11 +79,12 @@ static func _outline_sword(image: Image, box: Rect2i) -> void:
 static func _shield(image: Image, box: Rect2i) -> void:
 	# The grip overlaps the straight crown. The diamond stays centered under the live gem.
 	_poly(image, box, [78,20, 242,20, 300,84, 300,596, 277,620,
-		43,620, 20,596, 20,84], INK, 3)
-	_poly(image, box, [80,24, 240,24, 296,86, 296,593, 275,615,
-		45,615, 24,593, 24,86], IVORY, 3)
-	_poly(image, box, [240,24, 296,86, 296,593, 275,615, 45,615,
-		34,604, 272,604, 288,588, 288,92], BRASS_SHADE, 3)
+		43,620, 20,596, 20,84], IVORY, 3)
+	# Light catches the raised rim at the crown and along the outer left bevel.
+	_poly(image, box, [78,20, 242,20, 248,29, 83,29, 31,88,
+		31,597, 20,591, 20,84], Color("d6c6a2"), 3)
+	_poly(image, box, [242,20, 300,84, 300,596, 277,620, 43,620,
+		28,604, 272,609, 290,589, 290,88], BRASS_SHADE, 3)
 	# Slate bands cross the warm rim while its dark outside edge remains continuous.
 	for y in [152,345]:
 		_poly(image, box, [24,y+35, 59,y, 59,y+44, 24,y+79], FACE, 3)
@@ -96,8 +97,11 @@ static func _shield(image: Image, box: Rect2i) -> void:
 		60,584, 60,109], Color("4b6b75"), 3)
 	_poly(image, box, [252,102, 260,109, 260,584, 244,603, 76,603,
 		70,596, 241,596, 252,581], SIDE, 3)
-	_poly(image, box, [160,242, 215,320, 160,398, 105,320], SEAM, 3)
-	_poly(image, box, [160,252, 208,320, 160,387, 112,320], RECESS, 3)
+	# The live jewel sits over a tall, recessed setting with a shaded right facet.
+	_poly(image, box, [160,211, 218,320, 160,429, 102,320], SIDE, 3)
+	_poly(image, box, [160,211, 218,320, 160,429, 168,320], RECESS, 3)
+	_poly(image, box, [160,249, 213,320, 160,396, 107,320], SEAM, 3)
+	_outline(image, box)
 
 
 static func _torso(image: Image, box: Rect2i) -> void:
