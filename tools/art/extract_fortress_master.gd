@@ -74,8 +74,14 @@ func _body() -> void:
 				bridge.set_pixel(x, y, Color("19303c"))
 	_register("bridge", bridge)
 	_register("stack", _cut(Rect2i(310, 4, 79, 221)))
-	_register("rear_tower", _cut(Rect2i(876, 249, 139, 331), [Vector2(897,249),
-		Vector2(995,249), Vector2(1014,284), Vector2(1014,579), Vector2(877,579), Vector2(877,275)]), true)
+	var tower := _cut(Rect2i(876, 249, 139, 331), [Vector2(897,249),
+		Vector2(995,249), Vector2(1014,284), Vector2(1014,579), Vector2(877,579), Vector2(877,275)])
+	# Continue the steel face underneath the forward barrel visible in the master.
+	for y in range(57,112):
+		for x in range(0,64):
+			if tower.get_pixel(x,y).a > 0:
+				tower.set_pixel(x,y,tower.get_pixel(x,122))
+	_register("rear_tower",tower,true)
 
 	var track := _cut(Rect2i(610, 1157, 495, 189))
 	# Keep the belts and perimeter. All six rollers are separate moving layers.
@@ -139,7 +145,8 @@ func _mechanisms() -> void:
 		Vector2(119, 62), Vector2(113, 43), Vector2(101, 27)])
 	head.flip_x()
 	_register("rear_gun", head, true)
-	_register("rear_barrel", _barrel(Vector2(991, 168), Vector2(1043, 138), 35))
+	manifest.parts.rear_gun["joint_uv"] = [Art.REAR_JOINT_UV.x,Art.REAR_JOINT_UV.y]
+	_register("rear_barrel", _rear_barrel())
 
 	# v2 left assembly faces from the outside anchor toward the sliding bracket.
 	_register("piston", _cut(Rect2i(233, 609, 181, 40)))
@@ -216,6 +223,24 @@ func _barrel(base: Vector2, muzzle: Vector2, thickness: int) -> Image:
 	part.fill_rect(Rect2i(size.x-6, 3, 3, size.y-6), Color("b49268"))
 	part.fill_rect(Rect2i(size.x-5, size.y / 2-2, 5, 4), Color("142633"))
 	return part
+
+func _rear_barrel() -> Image:
+	var barrel := _barrel(Vector2(991,168),Vector2(1043,138),35)
+	# Use a clean run of both etched rails and a restrained terminal collar.
+	# Keep the center channel aligned to the launch axis.
+	var width := barrel.get_width()
+	var height := barrel.get_height()
+	for y in range(2,height-2):
+		var sample := barrel.get_pixel(18,y)
+		if sample.a == 0 or sample.r > sample.b*1.07:
+			sample = Color("19303c")
+		barrel.fill_rect(Rect2i(0,y,width,1),sample)
+	for x: int in [9,width-9]:
+		barrel.fill_rect(Rect2i(x,2,3,height-4),Color("2d4752"))
+	for y: int in [5,20]:
+		barrel.fill_rect(Rect2i(width-6,y,6,9),Color("8b7758"))
+		barrel.fill_rect(Rect2i(width-4,y+2,4,5),INK)
+	return barrel
 
 func _register(name: String, patch: Image, uniform := false) -> void:
 	var definition: Dictionary = manifest.parts[name]

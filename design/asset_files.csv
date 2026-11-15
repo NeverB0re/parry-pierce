@@ -239,9 +239,9 @@ original,fortress,art/original/fortress/piston.png,128,48,1,7,7,114,34,a1aae10c3
 original,fortress,art/original/fortress/pod.png,96,112,1,11,11,74,90,e023b40608942484d5b6a6f421ec761d81e967152d918a710b6673924d3a1ffc
 original,fortress,art/original/fortress/pod_broken.png,96,112,1,11,34,74,67,4f12d5423f5c0590af26a85673d8a83706ae6a3575a1122cef43dd653cb5d37e
 original,fortress,art/original/fortress/pod_damaged.png,96,112,1,11,11,74,90,df7e648d66f8c8cf1d7775b44584e8b86539b1978ebd91a40f377d2d452087eb
-original,fortress,art/original/fortress/rear_barrel.png,144,80,1,7,10,130,60,cf1a719e3b9fa05e455ea38b9245320518ec5c4f8fabd74edd469e00da3a1b13
+original,fortress,art/original/fortress/rear_barrel.png,144,80,1,7,10,130,60,b4302d02f3b0813f113886940110ac9e8db49762d00745ca63c2749122b98eb9
 original,fortress,art/original/fortress/rear_gun.png,160,128,1,20,11,119,106,c7eaacda16edddaefc4a94945d7e641a1dc8327080b33010b41f3dc8e70feeda
-original,fortress,art/original/fortress/rear_tower.png,96,256,1,7,25,82,204,d40b7c636a7a37123fffd21e2baf99fae03b922f6679e7c342424f23cc23c962
+original,fortress,art/original/fortress/rear_tower.png,96,256,1,7,25,82,204,9aafc4476c0f76ba79b26fe2dc3e7989f674ae0ea64ec787124aa675a54060aa
 original,fortress,art/original/fortress/shutter.png,80,128,1,7,7,66,114,6f79b782d33161419b14aba820ce0448e3148c88626320f0d79bade12e395d54
 original,fortress,art/original/fortress/shutter_broken.png,80,128,1,7,7,66,114,4a0656c0a220c487150c6f4b1763459d5d9fc44a0ab4d8c58a97ccaf41c54d2b
 original,fortress,art/original/fortress/stack.png,48,192,1,7,7,34,178,957c7d2d0684a167c329d7a59bd5795f3833ad104ddf645b5c0be915e860e3a4

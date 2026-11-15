@@ -64,6 +64,12 @@ godot --path . -s res://tests/capture/fortress_assembly.gd -- --tag=v182
 
 추출 명령은 원본 등록 기준 `art/source/fortress/master-registration.json`을 사용한다. `--install`을 붙인 경우에만 기본 에셋을 교체한다. 기존 파츠는 `87ddfea`에 보존돼 있다.
 
+### v0.187 후방 포탑 연결 보정
+
+전신 마스터에서 앞쪽 포신에 가려진 후방 기둥 색면을 복원했다. 후방 쌍열 포신의 표면과 제동부를 정돈하고, 포좌의 베어링 중심을 기존 회전축과 등록했다. 포좌 밑으로 기둥 상단을 겹쳐 받침이 이어지게 했다. 기본 전투 줌 0.54배에서 양옆·하향 조준과 부채꼴 발사를 Windows 시험판으로 렌더했다. 소스의 기존 2,000프레임 전투 기록과 RNG가 일치했다. 내장 팩의 모션 87개, 파츠 117개, 600프레임 실행 검사를 통과했다. [후방 포탑 전후 비교](../docs/art/fortress-v0187-rear-turret-comparison.png)
+
+렌더는 `godot --path . -s res://tests/capture/fortress_rear_turns.gd -- --notutorial --tag=v187`로 재현한다.
+
 ## 크라켄
 
 [전신 마스터 v1](../art/source/kraken/master-v1.png)은 승인 시안의 기울어진 외투막과 두 지느러미, 원형 외눈, 방어판 6장, 전투 촉수 6개와 사냥 촉수 2개를 한 그림에 담았다. [제작 입력](../art/source/kraken/MASTER_PROMPT.md)

@@ -6,7 +6,8 @@ const NAMES := ["tier_lower","tier_middle","tier_upper","bridge","track_frame","
 const REFERENCES := {"turret_damaged":"turret","turret_broken":"turret","pod_damaged":"pod","pod_broken":"pod","shutter_broken":"shutter","core_housing":"core_plate"}
 static var cache := {}
 static var bounds := {}
-const REAR_JOINT_UV := Vector2(0.74,0.49)
+# Bearing center measured inside the cropped v2 master housing.
+const REAR_JOINT_UV := Vector2(82.0/119.0,60.0/106.0)
 const REAR_WIDTH := 340.0
 const HYDRAULIC_CYLINDER := 350.0
 const HYDRAULIC_FIXED_X := 740.0
@@ -64,7 +65,8 @@ static func rear_head(ci: CanvasItem, side: int, angle := -PI*0.25) -> void:
 	fit(ci,"rear_gun",rear_head_center(side),rear_head_extent(),0,side<0,Color(0.68,0.73,0.77))
 	fit(ci,"rear_barrel",pivot+Vector2.from_angle(angle)*Layout.REAR_BARREL_LEN*0.5,extent,angle,false,Color(0.68,0.73,0.77))
 static func rear_mount(side: int) -> Vector2:
-	return rear_head_center(side)+Vector2(0,rear_head_extent().y*0.43)
+	# The tower's tapered crown sits inside the underside of the housing.
+	return rear_head_center(side)+Vector2(0,rear_head_extent().y*0.31)
 
 ## 원본의 실린더/로드 영역을 나눠 그린다. 실린더와 연결부는 고정, 금속 로드만 늘어난다.
 static func piston_piece(ci: CanvasItem, uv: Rect2, rect: Rect2) -> void:
