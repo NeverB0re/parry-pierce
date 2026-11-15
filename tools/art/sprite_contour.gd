@@ -98,3 +98,23 @@ static func clean_faces(image: Image, radius: int) -> Image:
 			if best != current:
 				result.set_pixel(x, y, palette[best])
 	return result
+
+
+## 같은 셀에서 색면만 계단으로 맞춘다. 투명 경계와 분리선은 새로 그리지 않는다.
+static func step_faces(image: Image, step: Vector2i, radius: int, outline: Color, keep_outline := false) -> Image:
+	var used := image.get_used_rect()
+	var cleaned := clean_faces(image, radius)
+	var result: Image = image.duplicate()
+	for y in range(used.position.y, used.end.y, step.y):
+		for x in range(used.position.x, used.end.x, step.x):
+			var tile := Rect2i(Vector2i(x, y), step).intersection(used)
+			var ink := cleaned.get_pixelv(tile.get_center())
+			for row in range(tile.position.y, tile.end.y):
+				for col in range(tile.position.x, tile.end.x):
+					var original := image.get_pixel(col, row)
+					if original.a == 0.0 or (keep_outline and original == outline):
+						continue
+					var color := cleaned.get_pixel(col, row)
+					var use_center := ink.a > 0.0 and ink != outline and color != outline
+					result.set_pixel(col, row, ink if use_center else color)
+	return result

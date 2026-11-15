@@ -2,6 +2,7 @@ extends SceneTree
 ## Cut visible panels and mechanisms from the assembled master. Keep existing cells and sockets.
 const Boss := preload("res://scripts/colossi/fortress.gd")
 const Art := preload("res://scripts/fortress_art.gd")
+const Contour := preload("res://tools/art/sprite_contour.gd")
 const LIVE := "res://art/original/fortress/"
 const PREVIEW := "res://logs/fortress-master/parts/"
 const SOURCE := "res://art/source/fortress/master-v2.png"
@@ -12,6 +13,22 @@ const PALETTE := ["09121d", "0b1824", "142633", "19303c", "213a47", "2d4752",
 	"355460", "48626b", "577175", "6a8384", "7e9290", "9eada7", "8b7758",
 	"b49268", "d0ae82", "e4c69b", "ffe1b4", "49352d", "704738", "8c5945",
 	"a67055", "b57b42", "d38649", "f5792c", "ffa642", "ffd781"]
+# Match the stepped surfaces at 0.54×. Keep the thin horizontal slats and vertical rail slots.
+const PANELS := {
+	"tier_upper": Vector2i(2,2), "tier_middle": Vector2i(2,2), "tier_lower": Vector2i(2,2),
+	"bridge": Vector2i(2,2), "rear_tower": Vector2i(2,1), "track_frame": Vector2i(2,2),
+	"grille": Vector2i(2,1), "conduit": Vector2i(2,1), "frame": Vector2i(2,2),
+	"core_housing": Vector2i(2,2),
+}
+# Warm fixed trim stays darker than the destructible launcher housings and their attack cues.
+const PANEL_COLORS := {
+	Color("355460"): Color("344f5a"), Color("48626b"): Color("48636d"),
+	Color("577175"): Color("48636d"), Color("6a8384"): Color("59747a"),
+	Color("7e9290"): Color("59747a"), Color("9eada7"): Color("59747a"),
+	Color("b49268"): Color("92785c"), Color("d0ae82"): Color("92785c"),
+	Color("e4c69b"): Color("a78b67"), Color("ffe1b4"): Color("a78b67"),
+	Color("a67055"): Color("865d4c"), Color("b57b42"): Color("865d4c"),
+}
 var sheet: Image
 var manifest: Dictionary
 var parts: Dictionary = {}
@@ -27,6 +44,9 @@ func _initialize() -> void:
 	_body()
 	_mechanisms()
 	_armor()
+	for name: String in PANELS:
+		parts[name] = _step_panel(parts[name], PANELS[name])
+	_finish_grille(parts.grille)
 	_emit(OS.get_cmdline_user_args().has("--install"))
 
 func _body() -> void:
@@ -278,6 +298,24 @@ func _clean_clusters(image: Image) -> void:
 				image.set_pixel(x,y,left)
 			elif up == down and up.a > 0 and (up == left or up == right):
 				image.set_pixel(x,y,up)
+
+func _step_panel(image: Image, step: Vector2i) -> Image:
+	var used := image.get_used_rect()
+	for y in range(used.position.y, used.end.y):
+		for x in range(used.position.x, used.end.x):
+			var color := image.get_pixel(x,y)
+			if PANEL_COLORS.has(color):
+				image.set_pixel(x,y,PANEL_COLORS[color])
+	return Contour.step_faces(image, step, 2, INK)
+
+func _finish_grille(image: Image) -> void:
+	# The nine master slats occupy this recess in the registered 128×144 cell.
+	# Repeat their bevel so a chip does not read as part of a clean slat.
+	image.fill_rect(Rect2i(17,24,93,102), Color("09121d"))
+	for y: int in [25,36,48,60,72,84,96,108,119]:
+		image.fill_rect(Rect2i(19,y,89,6), Color("704738"))
+		image.fill_rect(Rect2i(17,y+1,93,4), Color("8c5945"))
+		image.fill_rect(Rect2i(19,y,89,1), Color("95654f"))
 
 func _damage(name: String, turret: bool) -> void:
 	var original: Image = parts[name]
