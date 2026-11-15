@@ -10,6 +10,19 @@ const BRASS := ["8b806d", "a89c83", "c4b99f", "f1deb6", "9b652e", "ce842e"]
 const DULLED_TRIM := ["8b806d", "a89c83", "c4b99f"]
 const RUBY := ["551f2b", "7e2832", "a53737", "ce503d", "e9794c", "f2b269", "fff0cf"]
 const FABRIC := ["101e2c", "272b3d", "35384e", "42465c"]
+# 기존 셀의 확대 비율에 맞춰 색면을 기본 전투 줌에서 약 3px 단위로 정리한다.
+const ARMOR_DOTS := {
+	"head": Vector2i(4, 4), "torso": Vector2i(4, 4), "bezel": Vector2i(3, 3),
+	"pauldron": Vector2i(6, 6), "upper_arm": Vector2i(4, 5), "forearm": Vector2i(4, 6),
+	"hand_grip": Vector2i(3, 3), "hand_control": Vector2i(3, 3),
+	"shield": Vector2i(3, 3), "thigh": Vector2i(4, 4), "shin": Vector2i(4, 4),
+	"boot": Vector2i(4, 4), "sword": Vector2i(3, 3),
+}
+const STEEL_PLANES := {
+	Color("344350"): Color("385965"),
+	Color("4b6b75"): Color("385965"),
+	Color("7b9ba1"): Color("63858a"),
+}
 # 원본 1197×1314에서 검은 독립 실루엣이다. 손과 수평 투영이 겹치는 행은 분리한다.
 const CROP := Rect2i(986, 496, 154, 443)
 const HEAD := [Vector2(421, 151), Vector2(455, 139), Vector2(501, 155), Vector2(539, 209),
@@ -84,7 +97,7 @@ func _initialize() -> void:
 	_rotated_piece("upper_arm", [Vector2(746, 446), Vector2(781, 426), Vector2(818, 426),
 		Vector2(833, 446), Vector2(857, 527), Vector2(859, 546), Vector2(840, 559),
 		Vector2(804, 564), Vector2(785, 546), Vector2(762, 498)], -0.37,
-		Vector2i(192, 384), Rect2i(20, 32, 152, 320))
+		Vector2i(192, 384), Rect2i(20, 32, 152, 320), true)
 	_rotated_piece("forearm", [Vector2(791, 582), Vector2(801, 566), Vector2(827, 553),
 		Vector2(852, 552), Vector2(873, 564), Vector2(890, 587), Vector2(905, 612),
 		Vector2(896, 625), Vector2(871, 643), Vector2(852, 658), Vector2(833, 641),
@@ -144,6 +157,9 @@ func _chest() -> void:
 			var sx := remap(x, 88, 549, region.position.x, region.end.x - 1)
 			var pixel := Vector2i(roundi(sx), roundi(sy))
 			var color := shape.get_pixelv(pixel)
+			# 견갑과 맞물리는 쇄골 끝은 흉갑의 크림색 중앙 장식과 분리한다.
+			if color.a > 0.0 and pixel.y < 452 and absi(pixel.x - 600) > 50 and color.r > color.b * 1.15:
+				color = Color("233b49")
 			# 장갑 아래의 허리 프레임에는 넓은 저대비 면만 남긴다.
 			if color.a > 0.0 and pixel.y >= 724:
 				color = _match_palette(source.get_pixelv(pixel), EXPOSED_UNDERARMOR)
@@ -375,6 +391,8 @@ func _selection(points: Array, muted := false) -> Image:
 	return Contour.clean_faces(result, 5)
 
 func _save(name: String, part: Image) -> void:
+	if ARMOR_DOTS.has(name):
+		part = _cluster_armor(part, ARMOR_DOTS[name], name.begins_with("hand_"))
 	var used := part.get_used_rect()
 	if not used.has_area():
 		push_error("Empty part " + name)
@@ -385,6 +403,32 @@ func _save(name: String, part: Image) -> void:
 	else:
 		parts[name] = part
 		print("MASTER ", name, " ", part.get_size(), " ", used)
+
+func _cluster_armor(part: Image, step: Vector2i, keep_fingers: bool) -> Image:
+	var used := part.get_used_rect()
+	if not keep_fingers:
+		for y in range(used.position.y, used.end.y):
+			for x in range(used.position.x, used.end.x):
+				var color := part.get_pixel(x, y)
+				if STEEL_PLANES.has(color):
+					part.set_pixel(x, y, STEEL_PLANES[color])
+	var radius := 2 if keep_fingers else maxi(step.x, step.y) * 2
+	var cleaned := Contour.clean_faces(part, radius)
+	# 투명 경계와 어두운 윤곽을 남기고 장갑 표면의 색만 셀 격자에 맞춘다.
+	var outline := Color("101e2c")
+	for y in range(used.position.y, used.end.y, step.y):
+		for x in range(used.position.x, used.end.x, step.x):
+			var tile := Rect2i(Vector2i(x, y), step).intersection(used)
+			var ink := cleaned.get_pixelv(tile.get_center())
+			for row in range(tile.position.y, tile.end.y):
+				for col in range(tile.position.x, tile.end.x):
+					var original := part.get_pixel(col, row)
+					if original.a == 0.0 or (keep_fingers and original == outline):
+						continue
+					var color := cleaned.get_pixel(col, row)
+					var use_center := ink.a > 0.0 and ink != outline and color != outline
+					part.set_pixel(col, row, ink if use_center else color)
+	return part
 
 func _install() -> void:
 	var frame_path := LIVE + "frames.json"
