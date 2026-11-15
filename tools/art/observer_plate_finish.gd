@@ -132,22 +132,33 @@ static func _torso(image: Image, box: Rect2i) -> void:
 		432,687, 459,669, 465,622], Color("2c4452"))
 	_plate(image, box, [246,552, 394,552, 386,599, 369,611, 271,611, 254,599], Color("304a58"))
 	_plate(image, box, [264,629, 376,629, 389,645, 373,703, 267,703, 251,646], Color("2b4451"))
+	# Light grazes the outer face of the curved plates on either side of the core.
+	# Keep the opening clear for the separate conduits and bezel drawn in combat.
+	for facet in [
+		[126,246, 159,253, 146,281, 143,319, 118,309, 107,258],
+		[134,361, 161,369, 160,395, 183,444, 170,452, 151,434],
+	]:
+		_poly(image, box, facet, Color("42636f"), 3)
+		var mirrored: Array = facet.duplicate()
+		for i in range(0, mirrored.size(), 2):
+			mirrored[i] = 640 - mirrored[i]
+		_poly(image, box, mirrored, Color("3d5a67"), 3)
 
 
 static func _plate(image: Image, box: Rect2i, xy: Array, front: Color) -> void:
 	var outer := _points(xy)
 	var inset := Geometry2D.offset_polygon(outer, -9.0, Geometry2D.JOIN_MITER)
-	_raster(image, box, outer, SIDE, 3)
+	_raster(image, box, outer, front.darkened(0.24), 3)
 	if inset.is_empty():
 		return
 	var face: PackedVector2Array = inset[0]
 	for i in face.size():
-		face[i].y -= 2.0
+		face[i].y -= 3.0
 	# Bright metal shoulder above the front plane, shadow on the underside.
 	var lip := face.duplicate()
 	for i in lip.size():
-		lip[i].y -= 5.0
-	_raster(image, box, lip, front.lerp(TOP,0.64), 3)
+		lip[i] += Vector2(-3.0,-6.0)
+	_raster(image, box, lip, front.lerp(TOP,0.52), 3)
 	_raster(image, box, face, front, 3)
 
 
