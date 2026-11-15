@@ -43,7 +43,7 @@ static func joint(ci: CanvasItem, at: Vector2, diameter: float) -> void:
 
 ## 생성 원본의 손목 중심을 팔 끝에 등록한다. 이미지 중심과 손목은 다르다.
 static func hand_size(grip: bool) -> Vector2:
-	return Vector2(400,360) if grip else Vector2(460,300)
+	return Vector2(400,360) if grip else Vector2(460,299)
 
 static func hand_pivot(grip: bool) -> Vector2:
 	return Vector2(0.80,0.18) if grip else Vector2(0.08,0.55)
@@ -51,11 +51,8 @@ static func hand_pivot(grip: bool) -> Vector2:
 static func hand(ci: CanvasItem, wrist: Vector2, grip: bool, angle: float) -> void:
 	var extent := hand_size(grip)
 	var center := wrist+((Vector2.ONE*0.5-hand_pivot(grip))*extent).rotated(angle)
-	if grip:
-		# The master cutout already includes the transparent registration margins.
-		CombatArt.stamp_texture(ci,tex("hand_grip"),center,extent,Color.WHITE,angle)
-	else:
-		fit(ci,"hand_control",center,extent,angle)
+	# The master cutouts already include the transparent registration margins.
+	CombatArt.stamp_texture(ci,tex("hand_grip" if grip else "hand_control"),center,extent,Color.WHITE,angle)
 
 static func cannon(ci: CanvasItem, name: String, base: Vector2, muzzle: Vector2) -> void:
 	var direction := (muzzle-base).normalized()

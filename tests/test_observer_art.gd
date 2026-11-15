@@ -14,10 +14,12 @@ func _run() -> void:
 	for name in Art.cache:
 		var image: Image = Art.tex(name).get_image()
 		check(image.get_used_rect().has_area(),name+" nonempty")
-		if name == "hand_grip":
-			# The master cutout retains its original alpha and cell margins.
-			check(image.get_size() == Vector2i(240,216) and image.get_used_rect() == Rect2i(1,12,235,193),
-				"master grip keeps its fixed cell and registration margins")
+		if name in ["hand_grip", "hand_control"]:
+			# The master cutouts retain their original alpha and registration margins.
+			var expected := Rect2i(1,12,235,193) if name == "hand_grip" else Rect2i(1,2,222,154)
+			var cell := Vector2i(240,216) if name == "hand_grip" else Vector2i(240,156)
+			check(image.get_size() == cell and image.get_used_rect() == expected,
+				name+" master cutout keeps its fixed cell and registration margins")
 			continue
 		var binary := true
 		for y in image.get_height():

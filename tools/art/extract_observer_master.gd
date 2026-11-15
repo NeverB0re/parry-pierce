@@ -13,6 +13,7 @@ const DESIGN_CROPS := {
 	"shield": Rect2i(112,516,317,756),
 	"torso": Rect2i(415,396,387,350),
 	"hand_grip": Rect2i(185,468,190,174),
+	"hand_control": Rect2i(854,579,184,134),
 }
 const STEEL := ["101e2c", "172b3a", "233b49", "344350", "385965", "4b6b75", "63858a", "7b9ba1"]
 const BRASS := ["8b806d", "a89c83", "c4b99f", "f1deb6", "9b652e", "ce842e"]
@@ -23,7 +24,6 @@ const FABRIC := ["101e2c", "272b3d", "35384e", "42465c"]
 const ARMOR_DOTS := {
 	"head": Vector2i(4, 4), "torso": Vector2i(4, 4), "bezel": Vector2i(3, 3),
 	"pauldron": Vector2i(6, 6), "upper_arm": Vector2i(4, 5), "forearm": Vector2i(4, 6),
-	"hand_control": Vector2i(3, 3),
 	"shield": Vector2i(3, 3), "thigh": Vector2i(4, 4), "shin": Vector2i(4, 4),
 	"boot": Vector2i(4, 4), "sword": Vector2i(3, 3),
 }
@@ -58,10 +58,19 @@ const GRIP_MASK := [
 	Vector2(43,158), Vector2(39,164), Vector2(23,166), Vector2(17,162), Vector2(13,156),
 	Vector2(12,148), Vector2(12,132),
 ]
-const PALM := [Vector2(837, 653), Vector2(854, 621), Vector2(875, 604), Vector2(906, 607),
-	Vector2(916, 621), Vector2(956, 593), Vector2(978, 598), Vector2(984, 617),
-	Vector2(957, 646), Vector2(1008, 632), Vector2(1016, 646), Vector2(1019, 693),
-	Vector2(987, 715), Vector2(953, 722), Vector2(910, 717), Vector2(873, 697)]
+const CONTROL_MASK := [
+	Vector2(8,51), Vector2(10,39), Vector2(17,31), Vector2(24,25), Vector2(33,20),
+	Vector2(42,15), Vector2(54,16), Vector2(62,20), Vector2(70,27), Vector2(79,24),
+	Vector2(90,19), Vector2(101,19), Vector2(111,11), Vector2(118,8), Vector2(135,8),
+	Vector2(143,14), Vector2(147,21), Vector2(147,30), Vector2(142,37), Vector2(135,42),
+	Vector2(124,45), Vector2(110,49), Vector2(102,54), Vector2(117,60), Vector2(129,61),
+	Vector2(142,60), Vector2(153,55), Vector2(165,54), Vector2(175,55), Vector2(180,62),
+	Vector2(180,73), Vector2(173,81), Vector2(179,86), Vector2(180,94), Vector2(177,100),
+	Vector2(169,107), Vector2(156,111), Vector2(150,117), Vector2(141,123), Vector2(131,126),
+	Vector2(118,125), Vector2(108,128), Vector2(97,127), Vector2(86,124), Vector2(72,119),
+	Vector2(58,113), Vector2(47,107), Vector2(40,100), Vector2(34,91), Vector2(24,87),
+	Vector2(15,82), Vector2(9,75), Vector2(8,66),
+]
 const TORSO := [Vector2(500, 416), Vector2(553, 398), Vector2(648, 398), Vector2(700, 412),
 	Vector2(712, 442), Vector2(751, 472), Vector2(765, 519), Vector2(758, 582),
 	Vector2(738, 640), Vector2(714, 700), Vector2(714, 752), Vector2(704, 784),
@@ -112,8 +121,10 @@ func _initialize() -> void:
 	_cloak()
 	_halo()
 	_piece("pauldron", SHOULDER, Vector2i(256, 128), Rect2i(18, 16, 220, 94), true)
-	_grip_from_master(design)
-	_piece("hand_control", PALM, Vector2i(240, 156), Rect2i(0, 0, 240, 156))
+	_hand_from_master(design, "hand_grip", GRIP_MASK, Vector2i(240,216),
+		Vector2(157.0,43.0), Vector2(0.80,0.18), 1.32)
+	_hand_from_master(design, "hand_control", CONTROL_MASK, Vector2i(240,156),
+		Vector2(22.0,73.0), Vector2(0.08,0.55), 1.29)
 	_piece("boot", [Vector2(447, 1239), Vector2(455, 1208), Vector2(470, 1189),
 		Vector2(477, 1174), Vector2(541, 1174), Vector2(552, 1189), Vector2(565, 1205),
 		Vector2(573, 1268), Vector2(446, 1268)], Vector2i(224, 160), Rect2i(16, 16, 192, 128))
@@ -382,20 +393,18 @@ func _piece(name: String, points: Array, cell: Vector2i, used: Rect2i, muted := 
 	var shape := _selection(points, muted)
 	_register(name, shape.get_region(shape.get_used_rect()), cell, used)
 
-func _grip_from_master(design: Image) -> void:
-	var source_crop := design.get_region(DESIGN_CROPS["hand_grip"])
+func _hand_from_master(design: Image, name: String, outline: Array, cell_size: Vector2i,
+		source_wrist: Vector2, pivot: Vector2, scale: float) -> void:
+	var source_crop := design.get_region(DESIGN_CROPS[name])
 	var cutout := Image.create(source_crop.get_width(), source_crop.get_height(), false, Image.FORMAT_RGBA8)
-	var mask := PackedVector2Array(GRIP_MASK)
+	var mask := PackedVector2Array(outline)
 	for y in cutout.get_height():
 		for x in cutout.get_width():
 			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), mask):
 				cutout.set_pixel(x, y, source_crop.get_pixel(x, y))
-	var cell := Image.create(240, 216, false, Image.FORMAT_RGBA8)
+	var cell := Image.create(cell_size.x, cell_size.y, false, Image.FORMAT_RGBA8)
 	var crop_bounds := Rect2i(Vector2i.ZERO, cutout.get_size())
-	# The master wrist maps to the live cell pivot (0.80, 0.18). Both axes use the same scale.
-	var source_wrist := Vector2(157.0, 43.0)
-	var cell_wrist := Vector2(192.0, 38.88)
-	var scale := 1.32
+	var cell_wrist := Vector2(cell_size) * pivot
 	for y in cell.get_height():
 		for x in cell.get_width():
 			var master_point := (Vector2(x + 0.5, y + 0.5) - cell_wrist) / scale + source_wrist
@@ -403,9 +412,9 @@ func _grip_from_master(design: Image) -> void:
 			if crop_bounds.has_point(pixel):
 				cell.set_pixel(x, y, cutout.get_pixelv(pixel))
 	if review:
-		_review_png("cutout-hand_grip", cutout)
-		_review_png("final-hand_grip", cell)
-	_save("hand_grip", cell)
+		_review_png("cutout-" + name, cutout)
+		_review_png("final-" + name, cell)
+	_save(name, cell)
 
 func _rotated_piece(name: String, points: Array, angle: float, cell: Vector2i, used: Rect2i, inset_joint := false) -> void:
 	var shape := _selection(points)
