@@ -7,6 +7,16 @@ const INK := Color("101523")
 const PALETTE := ["101523","181e2b","212737","2a3243","343d50","424d60",
 	"525e71","687888","8492a0","a9afaa","6f5737","947441","ba9456","48303e",
 	"67363e","8d4c4e","b36859","44344c","654964","876483","a981a2","d2b292"]
+const FACE_STEPS := {
+	"hull":Vector2i(3,3), "deck":Vector2i(2,3), "bridge":Vector2i(3,3),
+	"mast":Vector2i(2,2), "deck_pivot":Vector2i(2,2),
+	"gun_socket":Vector2i(2,2), "mantlet":Vector2i(2,2), "gun_barrels":Vector2i(2,3),
+}
+const STEEL_PLANES := {
+	Color("2a3243"):Color("2c374a"), Color("343d50"):Color("354358"),
+	Color("424d60"):Color("46556b"), Color("525e71"):Color("46556b"),
+	Color("687888"):Color("647589"), Color("8492a0"):Color("647589"),
+}
 var master: Image
 var colors: Dictionary = {}
 var parts: Dictionary = {}
@@ -20,6 +30,11 @@ func _initialize() -> void:
 	_extract_hull()
 	_extract_hardware()
 	_extract_fighters()
+	_finish_hull(parts.hull)
+	_finish_bridge(parts.bridge)
+	_finish_hangar(parts.hangar)
+	for name: String in FACE_STEPS:
+		parts[name] = _finish_steel(parts[name],FACE_STEPS[name])
 	var output := OUTPUT if OS.get_cmdline_user_args().has("--install") else "res://logs/carrier-master/parts/"
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output)) != OK:
 		quit(1)
@@ -32,6 +47,52 @@ func _initialize() -> void:
 			return
 	print("CARRIER MASTER extracted ",parts.size()," parts to ",output)
 	quit()
+
+func _finish_hull(image: Image) -> void:
+	# Work in the registered cell. Continue the open plating across the two
+	# stray painted shapes at the center seam, underneath the animated split.
+	for y in range(2,162):
+		var face := image.get_pixel(655,y)
+		for x in range(614,648):
+			if image.get_pixel(x,y).a > 0.0 and face.a > 0.0:
+				image.set_pixel(x,y,face)
+	# Low-contrast bevels give the broadside one continuous set of plate edges.
+	for x in range(1,1298):
+		for y in [7,8,9,86,87,88]:
+			if image.get_pixel(x,y) == Color("2a3243"):
+				image.set_pixel(x,y,Color("354358"))
+
+func _finish_bridge(image: Image) -> void:
+	# The runtime lights a four-by-five grid. Register the metal recesses
+	# below those lights and keep the large control room window above them.
+	for y in range(54,140):
+		for x in range(40,154):
+			var color := image.get_pixel(x,y)
+			if color.a > 0.0 and color != INK:
+				image.set_pixel(x,y,Color("343d50") if y < 114 else Color("2a3243"))
+	for row in 4:
+		for col in 5:
+			var window := Rect2i(44+19*col,56+19*row,12,5)
+			for y in range(window.position.y,window.end.y):
+				for x in range(window.position.x,window.end.x):
+					if image.get_pixel(x,y).a > 0.0:
+						image.set_pixel(x,y,Color("212737"))
+
+func _finish_hangar(image: Image) -> void:
+	image.fill_rect(Rect2i(6,6,148,60),Color("101523"))
+	# Each shutter rail sits below the matching runtime squad marker.
+	for y: int in [11,25,38,52]:
+		image.fill_rect(Rect2i(12,y,136,10),Color("212737"))
+		image.fill_rect(Rect2i(12,y,136,2),Color("343d50"))
+
+func _finish_steel(image: Image, step: Vector2i) -> Image:
+	var used := image.get_used_rect()
+	for y in range(used.position.y,used.end.y):
+		for x in range(used.position.x,used.end.x):
+			var color := image.get_pixel(x,y)
+			if STEEL_PLANES.has(color):
+				image.set_pixel(x,y,STEEL_PLANES[color])
+	return Contour.step_faces(image,step,2,INK)
 
 func _extract_hull() -> void:
 	var rect := Rect2i(133,247,1940,197)
@@ -71,13 +132,6 @@ func _extract_hull() -> void:
 		Vector2(1585,179),Vector2(1605,141),Vector2(1623,140)])
 	_add("mast",Rect2i(1654,16,54,77),Vector2i(48,80))
 	_add("hangar",Rect2i(528,324,181,75),Vector2i(160,72))
-	var hangar: Image = parts.hangar
-	for y in hangar.get_height():
-		for x in hangar.get_width():
-			var color := hangar.get_pixel(x,y)
-			if color.a > 0 and color.r > color.b*1.16:
-				var shade := color.get_luminance()
-				hangar.set_pixel(x,y,Color(0.33*shade,0.35*shade,0.40*shade))
 
 func _extract_hardware() -> void:
 	_add("engine",Rect2i(76,250,50,43),Vector2i(52,52),[
@@ -117,9 +171,11 @@ func _extract_fighters() -> void:
 				var color := fighter.get_pixel(x,y)
 				if color.a == 0:
 					continue
-				if color.get_luminance() < 0.42 and color.r < color.b*1.13:
-					fighter.set_pixel(x,y,color.lightened(0.07))
-		_save("fighter_%d"%i,_connected(fighter),Vector2i(132,124) if i%2==0 else Vector2i(100,94),1)
+				if color.get_luminance() < 0.48 and color.r < color.b*1.13 and color != INK:
+					fighter.set_pixel(x,y,color.lightened(0.15))
+		var name := "fighter_%d"%i
+		_save(name,_connected(fighter),Vector2i(132,124) if i%2==0 else Vector2i(100,94),1)
+		parts[name] = Contour.step_faces(parts[name],Vector2i(3,3),2,INK,true)
 
 func _connected(image: Image) -> Image:
 	var center := image.get_size()/2
