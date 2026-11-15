@@ -421,7 +421,7 @@ const FLING_KNOCK_D := 240.0
 
 
 ## 날아가는 드론의 지금 위치와 크기 배율
-func fling_state(f: Dictionary, at := -1.0) -> Array:
+func fling_state(f: Dictionary, at := -1.0, spread := 0.0) -> Array:
 	var tt := float(f["t"]) if at < 0.0 else at
 	var from: Vector2 = f["from"]
 	var dir: Vector2 = f["dir"]
@@ -430,7 +430,9 @@ func fling_state(f: Dictionary, at := -1.0) -> Array:
 		var k := tt / FLING_KNOCK
 		return [from.lerp(knock, 1.0 - (1.0 - k) * (1.0 - k)), 1.0]
 	var u := clampf((tt - FLING_KNOCK) / FLING_FLY, 0.0, 1.0)
-	var to := ship_to_world(f["to"])
+	var landing: Vector2 = f["to"]
+	landing.x += signf(landing.x) * spread
+	var to := ship_to_world(landing)
 	var mid := knock.lerp(to, 0.5) + Vector2(0, -260.0)
 	var p := knock.lerp(mid, u).lerp(mid.lerp(to, u), u)
 	return [p, lerpf(1.0, SHIP_SCALE * 0.45, u)]
@@ -647,10 +649,11 @@ func _pick_mode(s: int) -> String:
 
 # ── 그리기 ─────────────────────────────────────────────
 func _draw() -> void:
-	_draw_ship()
+	var spread := 320.0 * clampf((split_k() - SPLIT_OPEN) / (1.0 - SPLIT_OPEN), 0.0, 1.0)
+	_draw_ship_at(spread)
 	for f in flung:
-		_draw_fling_trail(f)
-		var st := fling_state(f)
+		_draw_fling_trail(f, spread)
+		var st := fling_state(f, -1.0, spread)
 		_draw_drone(st[0], int(f["i"]), float(st[1]), 1.0, float(f["t"]) * 14.0)
 		_draw_burning(st[0], float(st[1]))
 	_draw_drones()
@@ -662,7 +665,7 @@ func _draw() -> void:
 
 
 ## 부서져 날아가는 드론의 불꽃 꼬리: 지나온 길을 따라 불덩이 → 검은 연기로 (모함에 꽂히는 길이 눈에 보이게)
-func _draw_fling_trail(f: Dictionary) -> void:
+func _draw_fling_trail(f: Dictionary, spread: float) -> void:
 	var tt := float(f["t"])
 	var n := 44
 	var pts: Array[Vector2] = []
@@ -671,7 +674,7 @@ func _draw_fling_trail(f: Dictionary) -> void:
 		var back := k * 0.018
 		if tt - back < 0.0:
 			break
-		var st := fling_state(f, tt - back)
+		var st := fling_state(f, tt - back, spread)
 		var u := float(k) / n
 		pts.append(Vector2(st[0]) + Vector2(sin(t * 23.0 + k * 0.9), cos(t * 19.0 + k * 1.3)) * 9.0 * u * float(st[1]))
 		scs.append(st[1])
@@ -700,14 +703,12 @@ func _draw_burning(p: Vector2, sc: float) -> void:
 
 ## 배경의 항공모함 (선체 기준 좌표로 그린 뒤 ship_to_world 로 옮긴다): 장갑 선체 + 비행갑판 + 함교 + 갑판 포탑 + 격납고 + 하부 포대 + 주포 + 엔진.
 ## 먼 거리의 옅은 안개를 덮는다
-func _draw_ship() -> void:
+func _draw_ship_at(spread: float) -> void:
 	var sh := Vector2(sin(t * 47.0), cos(t * 39.0)) * 10.0 * hull_shake * hull_shake
 	draw_set_transform(ship_to_world(Vector2.ZERO) + sh, 0.0, Vector2(SHIP_SCALE, SHIP_SCALE))
-	var opening := clampf((split_k()-SPLIT_OPEN)/(1.0-SPLIT_OPEN),0.0,1.0)
-	var spread := 320.0*opening
 	Art.panel(self,Art.HULL,Art.HULL_RECT,spread)
 	Art.panel(self,Art.DECK,Art.DECK_RECT,spread)
-	if opening>0.0:
+	if spread>0.0:
 		for side in [-1.0,1.0]:
 			var edge: float = side*spread
 			draw_rect(Rect2(edge-11,-228,22,484),Color("171220"))

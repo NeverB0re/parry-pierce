@@ -11,7 +11,7 @@ var boss_script: Script
 func _initialize() -> void:
 	super._initialize()
 	root.title = "Carrier master / auto-close"
-	cases = ["wide","deck","squad","cannon","cannon-fire","fling","split","core"]
+	cases = ["wide","deck","squad","cannon","cannon-fire","fling","split-flight","split","core"]
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--states="):
 			cases = Array(arg.trim_prefix("--states=").split(","))
@@ -62,7 +62,7 @@ func _setup(which: String) -> void:
 			p = Vector2(820,-2170)
 		"squad":
 			p = Vector2(100,-1570)
-		"split", "core":
+		"split-flight", "split", "core":
 			p = Vector2(230,-2080)
 	main.player.reset(p,false)
 	for frame in 120:
@@ -74,10 +74,10 @@ func _setup(which: String) -> void:
 			boss.start_attack(boss.SquadGun.new(0,"fan"))
 		"fling":
 			boss.damage_part(0,999)
-		"split","core":
+		"split-flight","split","core":
 			for i in boss.part_count():
 				boss.damage_part(i,999)
-	var frames := {"core":240,"split":90,"cannon-fire":148,"fling":28}
+	var frames := {"core":240,"split":90,"split-flight":72,"cannon-fire":148,"fling":28}
 	for frame in int(frames.get(which,48)):
 		boss.step(1.0/60.0,p)
 	for frame in 120:

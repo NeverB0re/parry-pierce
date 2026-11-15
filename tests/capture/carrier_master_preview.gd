@@ -3,9 +3,9 @@ extends "res://scripts/colossi/carrier.gd"
 var hull: ImageTexture
 var fighters: Array[ImageTexture] = []
 
-func _draw_ship() -> void:
+func _draw_ship_at(spread: float) -> void:
 	if hull == null or split_k() > 0.0:
-		super._draw_ship()
+		super._draw_ship_at(spread)
 		return
 	var shake := Vector2(sin(t*47.0),cos(t*39.0))*10.0*hull_shake*hull_shake
 	draw_set_transform(ship_to_world(Vector2.ZERO)+shake,0.0,Vector2.ONE*SHIP_SCALE)
