@@ -1,10 +1,18 @@
 extends SceneTree
 ## 관측자 마스터의 보이는 파츠를 기존 회전 셀로 등록한다.
 const Contour := preload("res://tools/art/sprite_contour.gd")
+const PlateFinish := preload("res://tools/art/observer_plate_finish.gd")
 const SOURCE := "res://art/source/observer/master-v3.png"
+const DESIGN := "res://art/source/observer/master-v1.png"
 const LIVE := "res://art/original/observer/"
 const PREVIEW := "res://art/source/observer/master-v3-derived/"
 const FRAMES := "res://art/source/observer/frame-reference/"
+const REVIEW := "res://logs/observer-plate-review/"
+const DESIGN_CROPS := {
+	"sword": Rect2i(997,488,158,445),
+	"shield": Rect2i(112,516,317,756),
+	"torso": Rect2i(415,396,387,350),
+}
 const STEEL := ["101e2c", "172b3a", "233b49", "344350", "385965", "4b6b75", "63858a", "7b9ba1"]
 const BRASS := ["8b806d", "a89c83", "c4b99f", "f1deb6", "9b652e", "ce842e"]
 const DULLED_TRIM := ["8b806d", "a89c83", "c4b99f"]
@@ -62,8 +70,10 @@ var source: Image
 var out := PREVIEW
 var failed := false
 var parts := {}
+var review := false
 
 func _initialize() -> void:
+	review = OS.get_cmdline_user_args().has("--plate-review")
 	var master := Image.load_from_file(SOURCE)
 	if master == null or master.get_size() != Vector2i(1197, 1314):
 		push_error("Master source missing or wrong size")
@@ -76,6 +86,8 @@ func _initialize() -> void:
 		quit(1)
 		return
 	source = master
+	if review:
+		_capture_design_crops()
 	_sword(master)
 	_head()
 	_chest()
@@ -110,6 +122,8 @@ func _initialize() -> void:
 
 func _sword(master: Image) -> void:
 	var selection := master.get_region(CROP)
+	if review:
+		_review_png("crop-sword", selection)
 	for y in selection.get_height():
 		for x in selection.get_width():
 			var color := selection.get_pixel(x, y)
@@ -147,6 +161,8 @@ func _head() -> void:
 	_save("head", result)
 
 func _chest() -> void:
+	if review:
+		_review_png("crop-torso", source.get_region(Rect2i(433,398,334,451)))
 	var outline := PackedVector2Array(BEZEL)
 	var shape := _selection(TORSO)
 	var region := shape.get_used_rect()
@@ -206,6 +222,8 @@ func _heart() -> void:
 		_save(name, mask)
 
 func _shield() -> void:
+	if review:
+		_review_png("crop-shield", source.get_region(Rect2i(120,550,290,710)))
 	# 손에 가린 상단은 기존 프레임 안에서 정리하고, 그 아래 면은 마스터에서 추출한다.
 	var result := Image.load_from_file(FRAMES + "shield.png")
 	if result == null or result.get_size() != Vector2i(320, 640):
@@ -393,6 +411,16 @@ func _selection(points: Array, muted := false) -> Image:
 func _save(name: String, part: Image) -> void:
 	if ARMOR_DOTS.has(name):
 		part = _cluster_armor(part, ARMOR_DOTS[name], name.begins_with("hand_"))
+	if PlateFinish.BOUNDS.has(name):
+		if review:
+			_review_png("auto-" + name, part)
+		PlateFinish.retouch(name, part)
+		if part.get_used_rect() != PlateFinish.BOUNDS[name]:
+			push_error("Retouch moved registered bounds: %s %s" % [name, part.get_used_rect()])
+			failed = true
+			return
+		if review:
+			_review_png("final-" + name, part)
 	var used := part.get_used_rect()
 	if not used.has_area():
 		push_error("Empty part " + name)
@@ -403,6 +431,20 @@ func _save(name: String, part: Image) -> void:
 	else:
 		parts[name] = part
 		print("MASTER ", name, " ", part.get_size(), " ", used)
+
+func _capture_design_crops() -> void:
+	var design := Image.load_from_file(DESIGN)
+	if design == null or design.get_size() != Vector2i(1208,1302) or DirAccess.make_dir_recursive_absolute(REVIEW) != OK:
+		push_error("Could not prepare Observer master review")
+		failed = true
+		return
+	for name: String in DESIGN_CROPS:
+		_review_png("master-" + name, design.get_region(DESIGN_CROPS[name]))
+
+func _review_png(name: String, part: Image) -> void:
+	if part.save_png(REVIEW + name + ".png") != OK:
+		push_error("Could not save review PNG " + name)
+		failed = true
 
 func _cluster_armor(part: Image, step: Vector2i, keep_fingers: bool) -> Image:
 	var used := part.get_used_rect()

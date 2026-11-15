@@ -20,6 +20,7 @@ func _run() -> void:
 				var a := image.get_pixel(x,y).a
 				if a != 0 and a != 1: binary = false
 		check(binary,name+" binary alpha")
+	_check_plate_edges()
 	var normal := Art.tex("cannon_housing").get_image()
 	var damaged := Art.tex("cannon_housing_damaged").get_image()
 	var same_alpha := true
@@ -180,6 +181,30 @@ func _run() -> void:
 		check(not FileAccess.file_exists("res://art/source/observer/body-sharp-source.png"),"new body source excluded")
 	print("OBSERVER ART checked ",checks," FAILS ",fails)
 	quit(0 if fails == 0 else 1)
+
+func _check_plate_edges() -> void:
+	var sword := Art.tex("sword").get_image()
+	var shield := Art.tex("shield").get_image()
+	var torso := Art.tex("torso").get_image()
+	check(sword.get_size() == Vector2i(192,544) and sword.get_used_rect() == Rect2i(16,16,160,491),
+		"sword keeps the registered canvas and extents")
+	check(shield.get_size() == Vector2i(320,640) and shield.get_used_rect() == Rect2i(20,20,280,600),
+		"shield keeps its centering, size, and floor contact")
+	check(torso.get_size() == Vector2i(640,768) and torso.get_used_rect() == Rect2i(88,56,462,662),
+		"cuirass keeps its registered canvas and extents")
+	check(_straight_ink(sword, 55, 138, 123, 432), "blade edges are continuous straight runs")
+	check(_straight_ink(shield, 20, 299, 107, 587), "shield edges are continuous straight runs")
+	check(sword.get_pixel(96,96).a == 1.0 and sword.get_pixel(96,506).a == 1.0,
+		"sword guard and final point intersect the original centerline")
+
+func _straight_ink(image: Image, left: int, right: int, start: int, end: int) -> bool:
+	var ink := Color("101e2c")
+	for y in range(start,end):
+		if image.get_pixel(left,y) != ink or image.get_pixel(right,y) != ink:
+			return false
+		if image.get_pixel(left-1,y).a > 0.0 or image.get_pixel(right+1,y).a > 0.0:
+			return false
+	return true
 
 func _brightest(image: Image) -> float:
 	var value := 0.0

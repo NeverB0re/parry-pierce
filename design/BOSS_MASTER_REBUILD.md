@@ -39,6 +39,20 @@ godot --path . -s res://tests/capture/observer_master.gd -- --notutorial --from-
 
 v0.187과 v0.188 Windows 내장 팩에서 각성·휴면·탄막 밀집·우측 저격·대검 삽입·손상·용암 근처의 7개 장면을 기본 전투 줌 0.54배로 렌더했다. 비교 컷은 탄막 화면에서 같은 영역을 잘라 원래 배율로 붙였다. 소스의 고정 입력 기록 4,200프레임과 내장 팩의 관측자 에셋·모션 검사, 600프레임 스모크를 확인했다. [탄막 장면 비교](../docs/art/observer-v0188-combat-pixels.png)
 
+### v0.193 대검·방패·흉갑의 최종 셀 보정
+
+대검의 손잡이와 날밑을 재질로 구분하고 평행한 날 양쪽에 연속 윤곽을 그렸다. 방패의 위아래 모따기와 양옆 직선은 어두운 외곽과 안쪽 청회색 테두리로 나뉜다. 흉갑은 심장 주위 방사형 판과 하단 V자 판에 앞면·측면·하단 그림자를 넣었다. 손, 베젤, 심장과 방패의 보라색 보석은 각자의 레이어에서 그린다.
+
+첨부 v1은 조형 기준이다. v3의 가공 전 크롭과 자동 가공 PNG를 보관해, 색 정리와 셀 등록을 거친 단계에서 어디가 깨졌는지 비교할 수 있다. `observer_plate_finish.gd`가 자동 가공 뒤 최종 셀 픽셀을 그린다. 세 장의 자동 가공 해시가 v0.192 PNG와 같고, 반복 추출한 최종 PNG는 설치 파일과 바이트 단위로 같다. 셀과 유효 영역은 모두 기존 등록과 일치한다. [마스터 크롭부터 최종 PNG까지](../docs/art/observer-v0193-plate-png-review.png)
+
+```text
+godot --headless --path . -s res://tools/art/extract_observer_master.gd -- --plate-review
+godot --headless --path . -s res://tools/art/extract_observer_master.gd -- --install
+godot --path . -s res://tests/capture/observer_plate_review.gd -- --tag=v193 --notutorial
+```
+
+첫 명령은 `logs/observer-plate-review/`에 첨부 마스터 크롭, 추출 원본 크롭, 자동 가공본, 최종 PNG를 저장한다. 캡처도 같은 폴더에 저장한다. 전후 Windows 내장 팩에서 기체와 탄을 같은 위치에 배치했다. 1280×720 기본 전투 줌 0.54배에서 방패를 짚은 손, 흉갑, 심장 삽입과 대검 횡베기를 확인했다. 두 버전의 검 각도와 삽입 상태가 38개 프레임에서 일치했다. 대검·방패 직선 검사 2개가 이전 팩에서 문제를 검출했고, 수정 팩은 관측자 에셋 637개와 모션 23개, 600프레임 스모크를 통과했다. 4,200프레임 전투 기록은 골든 파일과 일치했다. [같은 전투 프레임 비교](../docs/art/observer-v0193-plate-game-review.png)
+
 ## 탄막 요새
 
 [전신 마스터 v2](../art/source/fortress/master-v2.png)는 장갑층 3개, 중앙 그릴과 팔각 포실, 개폐 셔터, 파괴 가능한 외부 포대, 후방 포탑과 무한궤도를 한 그림에 담았다. v1에서 포실을 가로지르던 피스톤을 빼고 셔터 위로 옮겼다. 고정 실린더가 외장에 걸리고 로드가 셔터의 상단 브래킷과 맞물린다. [제작 입력](../art/source/fortress/MASTER_PROMPT.md)
