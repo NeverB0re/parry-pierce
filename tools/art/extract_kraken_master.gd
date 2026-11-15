@@ -10,6 +10,11 @@ const EYE := Vector2(767,453)
 const PALETTE := ["101e2c","172b3a","233b49","2c4754","36525e","48646e","597680","6b8588",
 	"8a928a","9c896e","b59c77","d5b58b","e7cba7","502933","7d3432","a84537","be5942",
 	"d47552","df9665","e7b87e","f7dbab"]
+const FACE_STEPS := {
+	"mantle":Vector2i(2,2), "fin":Vector2i(2,2), "collar":Vector2i(1,2),
+	"root_socket":Vector2i(3,3), "clamp":Vector2i(4,4), "hunter_tip":Vector2i(3,3),
+	"shield_plate":Vector2i(3,3),
+}
 var sheet: Image
 var parts: Dictionary = {}
 var palette_cache: Dictionary = {}
@@ -151,6 +156,8 @@ func _optics() -> void:
 				shell.set_pixel(x,y,Color("172b3a") if d < 35.0 else Color("233b49"))
 	_register("eye_shell",shell)
 	_register("eye_bezel",_disc(EYE,56,39),0.05)
+	_finish_lens_rim(parts.eye_shell)
+	_finish_lens_rim(parts.eye_bezel)
 	_register("iris",_disc(EYE,38,18))
 	_register("pupil",_disc(EYE,13,0),0.06)
 	var shield := _polygon(Rect2i(817,413,53,80),[
@@ -164,6 +171,28 @@ func _optics() -> void:
 				shield.set_pixel(x,y,Color("b59c77") if x < 48 else INK)
 	_register("shield_plate",shield)
 	_damage("shield_plate","shield_damaged")
+
+func _finish_lens_rim(image: Image) -> void:
+	var used := image.get_used_rect()
+	var center := Vector2(used.position) + Vector2.ONE * (used.size.x-1) * 0.5
+	var radius := used.size.x * 0.5
+	# The master housing and moving iris stay separate. Refinish only the metal rings.
+	for y in range(used.position.y,used.end.y):
+		for x in range(used.position.x,used.end.x):
+			if image.get_pixel(x,y).a == 0.0:
+				continue
+			var offset := (Vector2(x,y)-center).snapped(Vector2(3,3))
+			var r := offset.length() / radius
+			var color := INK
+			if r < 0.72:
+				color = Color("172b3a")
+			elif r < 0.80:
+				color = Color("233b49")
+			elif r < 0.91:
+				color = Color("36525e")
+			elif r < 0.97:
+				color = Color("48646e") if offset.x+offset.y < 0 else Color("2c4754")
+			image.set_pixel(x,y,color)
 
 func _damage(normal: String, name: String) -> void:
 	var image: Image = parts[normal].duplicate()
@@ -227,6 +256,9 @@ func _armor_axis(upper: Vector2, lower: Vector2, width: int) -> Image:
 			primary = Color("b59c77")
 		if shade.get_luminance() > 0.6:
 			shade = Color("9c896e")
+		var bevel := primary.lerp(shade,0.5)
+		if primary.r <= primary.b * 1.22:
+			bevel = primary.lightened(0.09)
 		for x in width:
 			var from_end := mini(y,image.get_height()-1-y)
 			var chamfer := 0
@@ -237,6 +269,8 @@ func _armor_axis(upper: Vector2, lower: Vector2, width: int) -> Image:
 				image.set_pixel(x,y,Color.TRANSPARENT)
 			elif side <= chamfer+1:
 				image.set_pixel(x,y,INK)
+			elif x < chamfer+width/6:
+				image.set_pixel(x,y,bevel)
 			else:
 				image.set_pixel(x,y,primary if x < width*3/5 else shade)
 	return image
@@ -291,7 +325,7 @@ func _register(name: String, source: Image, shade := 0.0) -> void:
 				var q: Vector2i = Vector2i(x,y) + offset
 				if not Rect2i(Vector2i.ZERO,patch.get_size()).has_point(q) or patch.get_pixelv(q).a == 0:
 					image.set_pixelv(p+offset,INK)
-	parts[name] = image
+	parts[name] = Contour.step_faces(image,FACE_STEPS[name],2,INK,true) if FACE_STEPS.has(name) else image
 
 func _blank(size: Vector2i) -> Image:
 	var image := Image.create(size.x,size.y,false,Image.FORMAT_RGBA8)
