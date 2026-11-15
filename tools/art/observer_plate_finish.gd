@@ -43,9 +43,14 @@ static func _sword(image: Image, box: Rect2i) -> void:
 	_poly(image, box, [72,33, 120,33, 114,40, 78,40], RECESS, 2)
 	_poly(image, box, [16,84, 35,75, 71,75, 82,68, 110,68, 121,75, 157,75, 176,84,
 		176,99, 161,111, 127,111, 113,122, 79,122, 65,111, 31,111, 16,99], BRASS_SHADE, 2)
-	_poly(image, box, [66,104, 126,104, 126,110, 113,122, 79,122, 66,110], RECESS, 2)
+	# Let the brass underside turn into a narrow seam where it meets the blade.
+	_poly(image, box, [56,105, 68,105, 80,116, 112,116, 124,105, 136,105,
+		127,111, 113,122, 79,122, 65,111], SEAM, 2)
 	_poly(image, box, [22,87, 37,81, 74,81, 84,74, 108,74, 118,81, 155,81, 170,87,
 		165,94, 117,94, 106,102, 86,102, 75,94, 27,94], BONE, 2)
+	# Small bevels carry the warm metal down both sides of the setting.
+	_poly(image, box, [73,97, 78,104, 88,116, 82,116, 70,104], IVORY, 2)
+	_poly(image, box, [119,97, 114,104, 104,116, 110,116, 122,104], IVORY, 2)
 	_poly(image, box, [83,86, 109,86, 119,97, 108,113, 84,113, 73,97], SEAM, 2)
 	_poly(image, box, [87,90, 105,90, 112,97, 103,107, 89,107, 80,97], Color("bd803f"), 2)
 	_poly(image, box, [87,90, 103,90, 98,96, 82,99, 80,97], Color("dcaa65"), 2)
