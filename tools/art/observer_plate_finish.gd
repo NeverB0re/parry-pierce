@@ -59,15 +59,15 @@ static func _sword(image: Image, box: Rect2i) -> void:
 	_poly(image, box, [87,90, 103,90, 98,96, 82,99, 80,97], Color("dcaa65"), 2)
 	_outline(image, box)
 
-static func _outline(image: Image, box: Rect2i) -> void:
+static func _outline(image: Image, box: Rect2i, width := OUTLINE_WIDTH) -> void:
 	# Ink the assembled alpha once. A circular inset measures depth across
 	# the edge, so a diagonal does not get an arbitrary row-based width.
 	var offsets: Array[Vector2i] = []
 	var canvas := Rect2i(Vector2i.ZERO, image.get_size())
-	for dy in range(-OUTLINE_WIDTH,OUTLINE_WIDTH+1):
-		for dx in range(-OUTLINE_WIDTH,OUTLINE_WIDTH+1):
+	for dy in range(-width,width+1):
+		for dx in range(-width,width+1):
 			var offset := Vector2i(dx,dy)
-			if offset.length_squared() <= OUTLINE_WIDTH*OUTLINE_WIDTH:
+			if offset.length_squared() <= width*width:
 				offsets.append(offset)
 	for y in range(box.position.y,box.end.y):
 		for x in range(box.position.x,box.end.x):
@@ -82,47 +82,66 @@ static func _outline(image: Image, box: Rect2i) -> void:
 
 
 static func _grip(image: Image) -> void:
-	var box := image.get_used_rect()
-	var highlights := Image.create(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
-	# Follow the three bent fingers over the knuckles and down the front of the shield.
-	for facet in [
-		[31,104, 47,105, 48,116, 36,138, 23,138, 24,121],
-		[68,104, 85,107, 84,121, 72,141, 61,138, 63,118],
-		[112,102, 133,105, 129,120, 110,142, 101,138, 103,117],
-		[24,145, 37,143, 43,155, 37,177, 34,189, 22,183, 20,166],
-		[59,147, 74,143, 82,155, 76,175, 71,193, 58,186, 54,165],
-		[101,145, 117,141, 125,152, 118,173, 112,194, 99,187, 94,164],
-	]:
-		_poly(highlights, box, facet, Color("709099"), 3)
-	for y in range(box.position.y, box.end.y):
-		for x in range(box.position.x, box.end.x):
-			var color := image.get_pixel(x,y)
-			if color.a == 0.0:
-				continue
-			# The left crop also catches the shield's brass rim. The cuff is above it.
-			if x < 48 and y >= 80 and color.r > color.b:
-				image.set_pixel(x,y,SEAM)
-			elif y >= 101 and color.b > 0.44 and color.r < color.b:
-				var light := highlights.get_pixel(x,y)
-				var face := Color("597883") if color.b >= 0.55 else Color("3d606d")
-				image.set_pixel(x,y,light if light.a > 0.0 else face)
-	_outline(image, box)
-	# Preserve the cell's contact area while separating the individual fingertips from it.
-	var tips := Image.create(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
-	for tip in [
-		[12,180, 55,180, 52,199, 47,209, 40,214, 26,214, 18,207],
-		[52,180, 95,180, 92,201, 86,212, 80,216, 67,216, 58,209],
-		[92,180, 140,180, 137,199, 131,209, 122,215, 107,215, 98,209],
-	]:
-		_poly(tips, box, tip, SEAM, 2)
-	_outline(tips, tips.get_used_rect())
-	for y in range(191, box.end.y):
-		for x in range(box.position.x, box.end.x):
-			if image.get_pixel(x,y).a == 0.0:
-				continue
-			var tip := tips.get_pixel(x,y)
-			if tip.a == 0.0 or tip == INK:
-				image.set_pixel(x,y,FACE if tip.a == 0.0 else INK)
+	# Trace the cuff and plates in master-hand_grip crop coordinates.
+	image.fill(Color.TRANSPARENT)
+	# The hinge behind the knuckles closes the gaps between the overlapping plates.
+	var cell := Rect2i(Vector2i.ZERO, image.get_size())
+	_raster(image, cell, _grip_points([35,88, 110,88, 113,99, 29,99], Vector2.ZERO), SEAM, 2)
+	_grip_section(image, IVORY,
+		[137,24, 158,24, 173,29, 183,39, 190,53, 190,70, 185,81, 177,88,
+		161,87, 163,72, 159,59, 150,50, 139,44, 118,43, 122,35, 130,29], [
+		[BONE, [132,27, 161,26, 179,38, 185,51, 166,62, 154,51, 141,43, 118,42]],
+		[BRASS_SHADE, [185,49, 191,54, 191,72, 182,86, 163,87, 165,69]],
+	])
+	_grip_section(image, SIDE,
+		[123,41, 139,41, 150,46, 160,55, 165,65, 165,80, 157,87, 140,89,
+		130,80, 118,66, 104,55, 106,48], [
+		[FACE, [115,43, 139,43, 151,51, 145,66, 130,68, 112,56, 104,50]],
+		[TOP, [118,45, 138,44, 148,49, 143,53, 120,52, 109,52]],
+	])
+	_grip_section(image, FACE,
+		[24,91, 41,72, 51,60, 75,54, 88,49, 108,49, 124,54, 136,63, 143,74,
+		145,86, 141,98, 132,110, 119,117, 99,114, 78,103, 56,97, 36,99], [
+		[TOP, [36,82, 54,63, 77,58, 90,54, 109,54, 125,59, 132,65, 125,84, 105,93, 65,88, 37,91]],
+		[Color("719099"), [56,63, 77,56, 90,52, 109,52, 124,58, 118,61, 83,61, 63,68, 50,70]],
+	])
+	# All three fingers share the same knuckle and shaft. The shallower left
+	# fingertip and the slight slant follow the master.
+	for shift in [Vector2(0,-2), Vector2(29.5,0), Vector2(59,0)]:
+		_grip_section(image, FACE,
+			[33,87, 46,87, 52,91, 54,98, 51,108, 47,119, 47,151, 43,162, 37,170,
+			24,170, 17,165, 13,156, 13,125, 15,116, 22,102, 27,93], [
+			[TOP, [25,97, 34,90, 48,90, 49,96, 42,110, 40,119, 17,119, 21,105]],
+			[Color("719099"), [27,96, 34,91, 46,91, 44,95, 31,98, 22,112, 19,112]],
+			[INK, [12,118, 18,117, 47,117, 51,121, 47,122, 13,122]],
+			[TOP, [17,125, 24,123, 38,123, 43,128, 43,140, 37,144, 17,144]],
+			[Color("719099"), [17,125, 24,123, 38,123, 42,126, 39,131, 16,131]],
+		], shift)
+
+
+static func _grip_section(image: Image, base: Color, border: Array, planes: Array,
+		shift := Vector2.ZERO) -> void:
+	var cell := Rect2i(Vector2i.ZERO, image.get_size())
+	var section := Image.create(cell.size.x, cell.size.y, false, Image.FORMAT_RGBA8)
+	_raster(section, cell, _grip_points(border, shift), base, 2)
+	var bounds := section.get_used_rect()
+	var facets := section.duplicate() as Image
+	for plane in planes:
+		_raster(facets, cell, _grip_points(plane[1], shift), plane[0], 2)
+	# Six cell pixels reproduce the master line weight at the hand's scale.
+	_outline(section, bounds, 6)
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			var edge := section.get_pixel(x,y)
+			if edge.a > 0.0:
+				image.set_pixel(x,y,edge if edge == INK else facets.get_pixel(x,y))
+
+
+static func _grip_points(xy: Array, shift: Vector2) -> PackedVector2Array:
+	var points := _points(xy)
+	for i in points.size():
+		points[i] = (points[i]+shift-Vector2(13,24))*Vector2(240.0/177.0,216.0/146.0)
+	return points
 
 
 static func _shield(image: Image, box: Rect2i) -> void:
