@@ -19,6 +19,9 @@ const BOUNDS := {
 
 
 static func retouch(name: String, image: Image) -> void:
+	if name == "hand_grip":
+		_grip(image)
+		return
 	image.fill(Color.TRANSPARENT)
 	var box: Rect2i = BOUNDS[name]
 	match name:
@@ -60,6 +63,7 @@ static func _outline(image: Image, box: Rect2i) -> void:
 	# Ink the assembled alpha once. A circular inset measures depth across
 	# the edge, so a diagonal does not get an arbitrary row-based width.
 	var offsets: Array[Vector2i] = []
+	var canvas := Rect2i(Vector2i.ZERO, image.get_size())
 	for dy in range(-OUTLINE_WIDTH,OUTLINE_WIDTH+1):
 		for dx in range(-OUTLINE_WIDTH,OUTLINE_WIDTH+1):
 			var offset := Vector2i(dx,dy)
@@ -71,9 +75,54 @@ static func _outline(image: Image, box: Rect2i) -> void:
 			if image.get_pixelv(pixel).a == 0.0:
 				continue
 			for offset in offsets:
-				if image.get_pixelv(pixel+offset).a == 0.0:
+				var neighbor := pixel + offset
+				if not canvas.has_point(neighbor) or image.get_pixelv(neighbor).a == 0.0:
 					image.set_pixelv(pixel,INK)
 					break
+
+
+static func _grip(image: Image) -> void:
+	var box := image.get_used_rect()
+	var highlights := Image.create(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
+	# Follow the three bent fingers over the knuckles and down the front of the shield.
+	for facet in [
+		[31,104, 47,105, 48,116, 36,138, 23,138, 24,121],
+		[68,104, 85,107, 84,121, 72,141, 61,138, 63,118],
+		[112,102, 133,105, 129,120, 110,142, 101,138, 103,117],
+		[24,145, 37,143, 43,155, 37,177, 34,189, 22,183, 20,166],
+		[59,147, 74,143, 82,155, 76,175, 71,193, 58,186, 54,165],
+		[101,145, 117,141, 125,152, 118,173, 112,194, 99,187, 94,164],
+	]:
+		_poly(highlights, box, facet, Color("709099"), 3)
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			var color := image.get_pixel(x,y)
+			if color.a == 0.0:
+				continue
+			# The left crop also catches the shield's brass rim. The cuff is above it.
+			if x < 48 and y >= 80 and color.r > color.b:
+				image.set_pixel(x,y,SEAM)
+			elif y >= 101 and color.b > 0.44 and color.r < color.b:
+				var light := highlights.get_pixel(x,y)
+				var face := Color("597883") if color.b >= 0.55 else Color("3d606d")
+				image.set_pixel(x,y,light if light.a > 0.0 else face)
+	_outline(image, box)
+	# Preserve the cell's contact area while separating the individual fingertips from it.
+	var tips := Image.create(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
+	for tip in [
+		[12,180, 55,180, 52,199, 47,209, 40,214, 26,214, 18,207],
+		[52,180, 95,180, 92,201, 86,212, 80,216, 67,216, 58,209],
+		[92,180, 140,180, 137,199, 131,209, 122,215, 107,215, 98,209],
+	]:
+		_poly(tips, box, tip, SEAM, 2)
+	_outline(tips, tips.get_used_rect())
+	for y in range(191, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			if image.get_pixel(x,y).a == 0.0:
+				continue
+			var tip := tips.get_pixel(x,y)
+			if tip.a == 0.0 or tip == INK:
+				image.set_pixel(x,y,FACE if tip.a == 0.0 else INK)
 
 
 static func _shield(image: Image, box: Rect2i) -> void:

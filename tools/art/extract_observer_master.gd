@@ -12,6 +12,7 @@ const DESIGN_CROPS := {
 	"sword": Rect2i(997,488,158,445),
 	"shield": Rect2i(112,516,317,756),
 	"torso": Rect2i(415,396,387,350),
+	"hand_grip": Rect2i(185,468,190,174),
 }
 const STEEL := ["101e2c", "172b3a", "233b49", "344350", "385965", "4b6b75", "63858a", "7b9ba1"]
 const BRASS := ["8b806d", "a89c83", "c4b99f", "f1deb6", "9b652e", "ce842e"]
@@ -364,6 +365,8 @@ func _turret() -> void:
 
 func _piece(name: String, points: Array, cell: Vector2i, used: Rect2i, muted := false) -> void:
 	var shape := _selection(points, muted)
+	if review and name == "hand_grip":
+		_review_png("crop-" + name, source.get_region(shape.get_used_rect()))
 	_register(name, shape.get_region(shape.get_used_rect()), cell, used)
 
 func _rotated_piece(name: String, points: Array, angle: float, cell: Vector2i, used: Rect2i, inset_joint := false) -> void:
@@ -411,11 +414,12 @@ func _selection(points: Array, muted := false) -> Image:
 func _save(name: String, part: Image) -> void:
 	if ARMOR_DOTS.has(name):
 		part = _cluster_armor(part, ARMOR_DOTS[name], name.begins_with("hand_"))
-	if PlateFinish.BOUNDS.has(name):
+	if PlateFinish.BOUNDS.has(name) or name == "hand_grip":
+		var bounds: Rect2i = PlateFinish.BOUNDS.get(name, part.get_used_rect())
 		if review:
 			_review_png("auto-" + name, part)
 		PlateFinish.retouch(name, part)
-		if part.get_used_rect() != PlateFinish.BOUNDS[name]:
+		if part.get_used_rect() != bounds:
 			push_error("Retouch moved registered bounds: %s %s" % [name, part.get_used_rect()])
 			failed = true
 			return
