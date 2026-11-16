@@ -2659,7 +2659,7 @@ func _zone_test() -> void:
 	var arrivals: Array[int] = []
 	for distance in [550.0, 1400.0]:
 		var cannon: int = 1 - sniper_part
-		var target: Vector2 = o.cannon_pivot(cannon) + Vector2.DOWN * (distance + o.cannon_pivot(cannon).distance_to(o.MUZZLES[cannon]))
+		var target: Vector2 = o.cannon_origin(cannon) + Vector2.DOWN * distance
 		var attack = o.Snipe.new(cannon)
 		o.start_attack(attack)
 		attack.start(target)

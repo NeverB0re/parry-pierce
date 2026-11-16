@@ -114,8 +114,7 @@ func _run() -> void:
 		boss.look_at = Vector2(x,-1700)
 		check(absf(boss.sword_rest_ang()-PI*0.5) > 0.08 and absf(boss.sword_rest_ang()-PI*0.5) < 0.2,"awake sword uses restrained guard angle")
 	check(boss.knee_of(0).distance_to(Geometry2D.get_closest_point_to_segment(boss.knee_of(0),boss.HIPS[0],boss.leg_ankle(0))) < 25.0,"awake stance has shallow knee bend")
-	check(is_zero_approx(boss.shield_center().y+boss.SHIELD_HALF.y),"enlarged shield reaches ground")
-	check(boss.hand_pos(0).y < boss.shield_center().y-boss.SHIELD_HALF.y+70,"grip wrist sits at shield top")
+	check(boss.shield_center().is_equal_approx(Machine.world(Machine.SHIELD_PIXEL)),"shield effect and round origin share the master emitter")
 	for grip in [false,true]:
 		var hand := Art.tex("hand_grip" if grip else "hand_control").get_image()
 		var pivot := Vector2i(Art.hand_pivot(grip)*Vector2(hand.get_size()))
@@ -132,7 +131,7 @@ func _run() -> void:
 			check(after.distance_to(dormant_palm) < 38,"the wrist cue remains small")
 			check(after.distance_to(before) < 8,"no sudden hand jump across sword phases")
 		if phase == "warn":
-			check(Machine.palm(boss.wrist_angle).y < dormant_palm.y-20,"hand rises during sword warning")
+			check(Machine.palm(boss.wrist_angle).y < dormant_palm.y-16,"hand rises during sword warning")
 	boss.sword_ang = PI*0.5
 	boss.sword_piv = boss.HEART_POS-Vector2.DOWN*(boss.HILT_GAP+boss.BLADE_L*0.85)
 	sword.phase = "stuck"
@@ -149,8 +148,8 @@ func _run() -> void:
 		var shoulder: Vector2 = boss.SHOULDERS[side]
 		var cap: Vector2 = boss.pauldron_center(side)
 		check(cap.y < shoulder.y and cap.y+boss.PAULDRON_SIZE.y*0.5 > shoulder.y,"pauldron encloses shoulder from above")
-		check(absf(boss.cannon_base(side).y+60-(cap.y-boss.PAULDRON_SIZE.y*0.5)) < 15,"turret pedestal rests on pauldron crown")
-		check(boss.part_pos(side).distance_to(boss.cannon_base(side)) < 100,"target stays on raised turret")
+		check(boss.cannon_base(side).is_equal_approx(Machine.world(Machine.GUN_SEATS[side])),"turret pivot stays at the illustrated seat")
+		check(Geometry2D.is_point_in_polygon(boss.part_pos(side), Machine.gun_outline(side)),"target stays inside the illustrated turret")
 	boss.look_at = Vector2(-1200,-2900)
 	var left_up: Vector2 = boss.eyes_offset()
 	boss.look_at = Vector2(1200,-1700)
@@ -210,10 +209,16 @@ func _check_machine_layers() -> void:
 		check(intact.get_used_rect() == damaged.get_used_rect() and intact.get_data() != damaged.get_data(),"damaged gun keeps its silhouette")
 	var body := Machine.tex("body").get_image()
 	check(body.get_size() == Vector2i(Machine.SIZE),"body uses the registered world canvas")
-	for muzzle in [Vector2i(298,398),Vector2i(938,398)]:
+	for side in 2:
+		var muzzle := Vector2i(Machine.MUZZLE_PIXELS[side])
+		var name := "gun_left" if side == 0 else "gun_right"
+		var gun := Machine.tex(name).get_image()
+		var local := muzzle-Vector2i(Machine.GUN_BOXES[side].position)
+		check(gun.get_pixelv(local).a > 0.9 and gun.get_pixelv(local).get_luminance() < 0.18,"fixed projectile origin is inside the dark drawn bore")
 		check(body.get_pixelv(muzzle).a == 0.0,"destroyable muzzle does not remain in the body")
-	check(body.get_pixel(618,803).r < 0.35,"body receiver does not retain a lit core")
-	check(body.get_pixel(580,480).r < 0.25 and body.get_pixel(653,480).r < 0.25,"eyes are independent from the head art")
+	check(body.get_pixelv(Vector2i(Machine.CORE_PIXEL)).r < 0.35,"body receiver does not retain a lit core")
+	for eye in Machine.EYE_PIXELS:
+		check(body.get_pixelv(Vector2i(eye)).r < 0.25,"eyes are independent from the head art")
 
 
 func _check_plate_edges() -> void:

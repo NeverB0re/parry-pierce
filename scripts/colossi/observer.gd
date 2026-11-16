@@ -47,10 +47,11 @@ const BLADE_AT := 70.0               # 그림: 손잡이 끝 ~ 날밑
 const BLADE_L := 820.0               # 몸 높이에 맞먹는 대검
 const BLADE_W := 58.0
 # 방패 (왼손, 휘두르지 않는다): 가운데 수정에서 동심원
-const SHIELD_OFF := Vector2(-120, 1020)     # 상단을 짚는 손목에서 수정 중심까지
 const SHIELD_HALF := Vector2(390.0, 1000.0)  # 방패 반폭 · 반길이: 몸 옆을 다 가리는 거대한 탑 방패
-const MUZZLES := [Vector2(-640, -2600), Vector2(640, -2600)]   # 견갑 위 포대와 함께 올라간 실제 포구
-const EYES := [Vector2(-76, -2436), Vector2(72, -2436)]
+const MUZZLES := [(MachineArt.MUZZLE_PIXELS[0]-MachineArt.ORIGIN)*2.0,
+	(MachineArt.MUZZLE_PIXELS[1]-MachineArt.ORIGIN)*2.0]
+const EYES := [(MachineArt.EYE_PIXELS[0]-MachineArt.ORIGIN)*2.0,
+	(MachineArt.EYE_PIXELS[1]-MachineArt.ORIGIN)*2.0]
 
 # ── 외부 시스템 ────────────────────────────────────────
 const PART_HP := 30                         # 0 왼쪽 어깨포, 1 오른쪽 어깨포
@@ -158,8 +159,7 @@ func part_radius(i: int) -> float:
 
 
 func cannon_base(c: int) -> Vector2:
-	var s := 1.0 if c == 1 else -1.0
-	return SHOULDERS[c] + Vector2(s * 55.0, -250.0)
+	return MachineArt.world(MachineArt.GUN_SEATS[c])
 
 func pauldron_center(c: int) -> Vector2:
 	return SHOULDERS[c]+Vector2(-40.0 if c == 0 else 40.0,-75.0)
@@ -186,7 +186,7 @@ func homing_launch_dir(i: int) -> Vector2:
 	return Vector2.from_angle(cannon_aim[i])
 
 func part_pos(i: int) -> Vector2:
-	return cannon_base(i).lerp(MUZZLES[i], 0.55)
+	return MachineArt.world(MachineArt.GUN_TARGETS[i])
 
 
 ## 어깨포의 표적 표시. 피격 판정은 part_pos와 part_radius를 사용한다.
@@ -285,7 +285,7 @@ func sword_tip() -> Vector2:
 
 
 func shield_center() -> Vector2:
-	return fists[0] + SHIELD_OFF
+	return MachineArt.world(MachineArt.SHIELD_PIXEL)
 
 
 func _sword_busy() -> bool:
@@ -425,8 +425,7 @@ func _sniper_cannon(ppos: Vector2) -> int:
 	for cannon in 2:
 		if not part_alive(cannon):
 			continue
-		var pivot := cannon_base(cannon)
-		var reach := pivot.distance_to(ppos) - pivot.distance_to(MUZZLES[cannon])
+		var reach := cannon_origin(cannon).distance_to(ppos)
 		if reach >= farthest:
 			selected = cannon
 			farthest = reach
@@ -513,7 +512,7 @@ func _step_debris(dt: float) -> void:
 func _draw() -> void:
 	_draw_halo()
 	_draw_vents()
-	var breath := (0.5+0.5*sin(t*1.9))*7.0*wake_k if not dead else 0.0
+	var breath := (0.5+0.5*sin(t*1.9))*4.5*wake_k if not dead else 0.0
 	MachineArt.body(self,breath)
 	if not sword_embedded(): _draw_core()
 	_draw_arms()
@@ -541,15 +540,15 @@ func _draw_core() -> void:
 	var beat := pow(maxf(0.0, sin(t * (3.2 + f * 3.0))), 6.0)          # 심장 박동 (짧게 쿵)
 	if core.broken:                                                    # 껍질이 다 깨짐: 한 대면 터지는 심만
 		_draw_exposed_core(hc, CORE_R, C_HEART)
-		var exposed_size := Vector2.ONE*CORE_R*4.35
+		var exposed_size := Vector2.ONE*CORE_R*5.2
 		MachineArt.core_piece(self,"heart_inner",Rect2(hc-exposed_size*0.5,exposed_size),Color(1,1,1,0.8+0.2*beat))
 	else:
-		MachineArt.core_piece(self,"heart_inner",Rect2(hc-Vector2.ONE*192.0,Vector2.ONE*384.0),Color.WHITE.darkened(0.15-0.15*beat).lerp(Color.WHITE,core.flash*0.5))
+		MachineArt.core_piece(self,"heart_inner",Rect2(hc-Vector2.ONE*256.0,Vector2.ONE*512.0),Color.WHITE.darkened(0.15-0.15*beat).lerp(Color.WHITE,core.flash*0.5))
 		_soft_glow(hc, 260.0 + 60.0 * beat, C_HEART, 0.12 + 0.12 * beat)
 	var left := plates_left()
 	for n in range(PLATE_N - left, PLATE_N):                           # 남은 바깥 면 (장갑): 어두운 붉은 결정 + 빛 받는 모서리
 		var k: int = PLATE_ORDER[n]
-		MachineArt.core_piece(self,"heart_facet_%02d" % k,Rect2(hc-Vector2.ONE*192.0,Vector2.ONE*384.0),Color.WHITE.lerp(Color(1.3,1.3,1.3),core.flash*0.3))
+		MachineArt.core_piece(self,"heart_facet_%02d" % k,Rect2(hc-Vector2.ONE*256.0,Vector2.ONE*512.0),Color.WHITE.lerp(Color(1.3,1.3,1.3),core.flash*0.3))
 	var smoke := int(f * 6.0)                                          # 연기: 손상이 클수록 많이
 	for k in smoke:
 		var life := fmod(t * 0.5 + k * 0.17, 1.0)
@@ -688,15 +687,15 @@ func _draw_cannon(a: int) -> void:
 		draw_circle(mz,18.0+22.0*g,Color(C_EYE,(0.12+0.5*g)*on))
 		draw_circle(mz,8.0+6.0*g,Color(C_EYE,(0.55+0.45*g)*on))
 	else:
-		_draw_stump(b+(mz-b).normalized()*28.0,(mz-b).normalized(),32.0)
+		_draw_stump(b+Vector2(0,8))
 
 
-## 부서진 단면: 들쭉날쭉한 끝 + 꺼져가는 불씨
-func _draw_stump(p: Vector2, dir: Vector2, r: float) -> void:
-	var o := dir.orthogonal()
-	var pts := PackedVector2Array([p + o * r, p + dir * r * 0.5 + o * r * 0.5, p + dir * r * 0.2, p + dir * r * 0.7 - o * r * 0.3, p - o * r])
-	draw_colored_polygon(pts, C_BODY_DARK)
-	draw_circle(p + dir * r * 0.2, r * 0.35, Color(C_HEART, 0.25 + 0.15 * sin(t * 4.0)))
+## 파괴된 포대의 단면은 견갑 받침에 붙어 있다.
+func _draw_stump(p: Vector2) -> void:
+	var pts := PackedVector2Array([p+Vector2(-44,5),p+Vector2(-34,-13),p+Vector2(26,-13),
+		p+Vector2(44,5),p+Vector2(24,13),p+Vector2(-28,13)])
+	draw_colored_polygon(pts,Color("1c1a21"))
+	draw_line(p+Vector2(-20,-3),p+Vector2(20,-3),Color(C_HEART,0.20+0.10*sin(t*4.0)),4.0)
 
 
 func _draw_debris() -> void:
