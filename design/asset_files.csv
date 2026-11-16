@@ -76,7 +76,7 @@ source,master-v3-derived,art/source/observer/master-v3-derived/shield.png,320,64
 source,master-v3-derived,art/source/observer/master-v3-derived/shin.png,192,384,1,20,28,152,328,c8ec102ae0b3b8e1a38685f7ba5cc35b53c0e4d2dee2880865098977ca655f89
 source,master-v3-derived,art/source/observer/master-v3-derived/sword.png,192,544,1,9,8,170,513,c2a6312ba21ca98442687498fa051549b8d1920b1ffe32c462a18b9ee4d4f460
 source,master-v3-derived,art/source/observer/master-v3-derived/thigh.png,224,320,1,24,32,176,256,412d0dc0c235f09c3b4301bc85bbf4e07e4bcd58a0791b42d265d07aacb443c2
-source,master-v3-derived,art/source/observer/master-v3-derived/torso.png,640,768,1,88,56,462,662,ef9f7f192d88b801cca3bbcdc969835be0ddaa397355a11ab6624c2ef22171d3
+source,master-v3-derived,art/source/observer/master-v3-derived/torso.png,640,768,1,88,56,462,662,fea04785b21808883e1a41683e7d446ed6e3d8d2b52f8a9eb92a33049dd3bc1b
 source,master-v3-derived,art/source/observer/master-v3-derived/upper_arm.png,192,384,1,20,32,152,320,982b16db049ce514559fb45ce4d34bc3af0f7e30f4748218bdc7b717baf0497a
 source,player,art/source/player/effects-source.png,1448,1086,2,0,0,1434,1086,6d512042fd02aed4596985ac09d0267eb7a74c865e95d8257ebdab7d6b19b1e8
 source,player,art/source/player/exhaust-source.png,1536,1024,2,33,9,1489,1015,3f3c82a5206213f3328c0f0a28c607c49a50458ee4e46070df1bb97b57e3e57e
@@ -326,7 +326,7 @@ original,observer,art/original/observer/shield.png,320,640,1,37,22,245,598,d03c5
 original,observer,art/original/observer/shin.png,192,384,1,20,28,152,328,c8ec102ae0b3b8e1a38685f7ba5cc35b53c0e4d2dee2880865098977ca655f89
 original,observer,art/original/observer/sword.png,192,544,1,9,8,170,513,c2a6312ba21ca98442687498fa051549b8d1920b1ffe32c462a18b9ee4d4f460
 original,observer,art/original/observer/thigh.png,224,320,1,24,32,176,256,412d0dc0c235f09c3b4301bc85bbf4e07e4bcd58a0791b42d265d07aacb443c2
-original,observer,art/original/observer/torso.png,640,768,1,88,56,462,662,ef9f7f192d88b801cca3bbcdc969835be0ddaa397355a11ab6624c2ef22171d3
+original,observer,art/original/observer/torso.png,640,768,1,88,56,462,662,fea04785b21808883e1a41683e7d446ed6e3d8d2b52f8a9eb92a33049dd3bc1b
 original,observer,art/original/observer/upper_arm.png,192,384,1,20,32,152,320,982b16db049ce514559fb45ce4d34bc3af0f7e30f4748218bdc7b717baf0497a
 original,observer_stage,art/original/observer_stage/arch.png,192,320,1,4,4,184,312,4e8c1daf93d6bd17c3ec1e1379ca98db56407665121d77c9e73689005996b8e7
 original,observer_stage,art/original/observer_stage/ceiling.png,256,64,1,4,5,248,55,2d8926dd99c06df8e78eeb0609ba9a80572333af4ffcc2dee9afd945acf5a9b7

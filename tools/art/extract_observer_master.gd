@@ -11,7 +11,7 @@ const REVIEW := "res://logs/observer-plate-review/"
 const DESIGN_CROPS := {
 	"sword": Rect2i(997,488,158,445),
 	"shield": Rect2i(112,516,317,756),
-	"torso": Rect2i(415,396,387,350),
+	"torso": Rect2i(410,397,395,455),
 	"hand_grip": Rect2i(185,468,190,174),
 	"hand_control": Rect2i(854,579,184,134),
 }
@@ -22,7 +22,7 @@ const RUBY := ["551f2b", "7e2832", "a53737", "ce503d", "e9794c", "f2b269", "fff0
 const FABRIC := ["101e2c", "272b3d", "35384e", "42465c"]
 # 기존 셀의 확대 비율에 맞춰 색면을 기본 전투 줌에서 약 3px 단위로 정리한다.
 const ARMOR_DOTS := {
-	"head": Vector2i(4, 4), "torso": Vector2i(4, 4), "bezel": Vector2i(3, 3),
+	"head": Vector2i(4, 4), "bezel": Vector2i(3, 3),
 	"pauldron": Vector2i(6, 6), "upper_arm": Vector2i(4, 5), "forearm": Vector2i(4, 6),
 	"thigh": Vector2i(4, 4), "shin": Vector2i(4, 4),
 	"boot": Vector2i(4, 4),
@@ -56,6 +56,22 @@ const SHIELD_GRIP_MASK := [
 ]
 const SHIELD_MOUNT_MASK := [
 	Vector2(156,226), Vector2(213,363), Vector2(156,489), Vector2(99,363),
+]
+const CUIRASS_MASK := [
+	Vector2(80,21), Vector2(96,12), Vector2(287,12), Vector2(302,23),
+	Vector2(335,47), Vector2(339,70), Vector2(360,104), Vector2(357,134),
+	Vector2(350,167), Vector2(340,208), Vector2(337,229), Vector2(326,258),
+	Vector2(306,300), Vector2(306,330), Vector2(83,330), Vector2(76,299),
+	Vector2(62,263), Vector2(54,227), Vector2(45,211), Vector2(37,177),
+	Vector2(31,145), Vector2(27,122), Vector2(38,98), Vector2(50,75), Vector2(60,49),
+]
+const CUIRASS_CORE_MASK := [
+	Vector2(143,110), Vector2(182,108), Vector2(208,108), Vector2(245,110),
+	Vector2(272,137), Vector2(274,166), Vector2(280,174), Vector2(280,194),
+	Vector2(273,198), Vector2(270,219), Vector2(249,239), Vector2(226,259),
+	Vector2(201,286), Vector2(189,286), Vector2(161,266), Vector2(140,243),
+	Vector2(117,217), Vector2(115,196), Vector2(110,190), Vector2(110,172),
+	Vector2(115,166), Vector2(116,139),
 ]
 const HEAD := [Vector2(421, 151), Vector2(455, 139), Vector2(501, 155), Vector2(539, 209),
 	Vector2(564, 198), Vector2(634, 198), Vector2(663, 211), Vector2(696, 156),
@@ -94,13 +110,6 @@ const CONTROL_MASK := [
 	Vector2(58,113), Vector2(47,107), Vector2(40,100), Vector2(34,91), Vector2(24,87),
 	Vector2(15,82), Vector2(9,75), Vector2(8,66),
 ]
-const TORSO := [Vector2(500, 416), Vector2(553, 398), Vector2(648, 398), Vector2(700, 412),
-	Vector2(712, 442), Vector2(751, 472), Vector2(765, 519), Vector2(758, 582),
-	Vector2(738, 640), Vector2(714, 700), Vector2(714, 752), Vector2(704, 784),
-	Vector2(714, 842), Vector2(647, 849), Vector2(552, 849), Vector2(490, 844),
-	Vector2(500, 795), Vector2(485, 758), Vector2(483, 700), Vector2(459, 642),
-	Vector2(443, 585), Vector2(435, 525), Vector2(451, 483), Vector2(480, 446)]
-const EXPOSED_UNDERARMOR := ["101e2c", "344350", "63858a"]
 const BEZEL := [Vector2(548, 522), Vector2(585, 506), Vector2(618, 507), Vector2(652, 520),
 	Vector2(681, 547), Vector2(691, 580), Vector2(677, 618), Vector2(650, 649),
 	Vector2(618, 677), Vector2(601, 687), Vector2(579, 674), Vector2(546, 645),
@@ -139,7 +148,7 @@ func _initialize() -> void:
 	_cutout_from_master(design, "sword", SWORD_MASK, Vector2i(192,544),
 		Vector2(80.0,90.0), Vector2(96.0,110.0), 410.0/341.0)
 	_head()
-	_chest()
+	_chest(design)
 	_heart()
 	_shield(design)
 	_cloak()
@@ -187,29 +196,29 @@ func _head() -> void:
 			result.set_pixel(x, y, shape.get_pixel(roundi(sx), roundi(sy)))
 	_save("head", result)
 
-func _chest() -> void:
-	if review:
-		_review_png("crop-torso", source.get_region(Rect2i(433,398,334,451)))
-	var outline := PackedVector2Array(BEZEL)
-	var shape := _selection(TORSO)
-	var region := shape.get_used_rect()
+func _chest(design: Image) -> void:
 	var result := Image.create(640, 768, false, Image.FORMAT_RGBA8)
-	for y in range(56, 718):
-		var sy := remap(y, 56, 336, region.position.y, 590) if y < 336 else remap(y, 336, 717, 590, region.end.y - 1)
-		for x in range(88, 550):
-			var sx := remap(x, 88, 549, region.position.x, region.end.x - 1)
-			var pixel := Vector2i(roundi(sx), roundi(sy))
-			var color := shape.get_pixelv(pixel)
-			# 견갑과 맞물리는 쇄골 끝은 흉갑의 크림색 중앙 장식과 분리한다.
-			if color.a > 0.0 and pixel.y < 452 and absi(pixel.x - 600) > 50 and color.r > color.b * 1.15:
-				color = Color("233b49")
-			# 장갑 아래의 허리 프레임에는 넓은 저대비 면만 남긴다.
-			if color.a > 0.0 and pixel.y >= 724:
-				color = _match_palette(source.get_pixelv(pixel), EXPOSED_UNDERARMOR)
-			# 베젤 뒤에는 안쪽 프레임이 남는다. 보석을 흉갑에 굽지 않는다.
-			if Geometry2D.is_point_in_polygon(Vector2(pixel), outline):
-				color = Color("101e2c")
-			result.set_pixel(x, y, color)
+	PlateFinish.retouch("torso", result)
+	var crop := design.get_region(DESIGN_CROPS["torso"])
+	var silhouette := PackedVector2Array(CUIRASS_MASK)
+	var core := PackedVector2Array(CUIRASS_CORE_MASK)
+	var ink := Color("101e2c")
+	var box := result.get_used_rect()
+	# Keep the registered torso and abdominal frame. Transfer the visible
+	# breastplate at one scale around the live core, which is drawn separately.
+	for y in range(88, 542):
+		for x in range(box.position.x, box.end.x):
+			if result.get_pixel(x,y).a == 0.0:
+				continue
+			var source_point := (Vector2(x + 0.5, y + 0.5) - Vector2(320,336)) / 1.45 + Vector2(194,182)
+			var color := ink
+			if Geometry2D.is_point_in_polygon(source_point, silhouette) and not Geometry2D.is_point_in_polygon(source_point, core):
+				color = crop.get_pixelv(Vector2i(source_point.floor()))
+				color.a = 1.0
+			result.set_pixel(x,y,color)
+	PlateFinish.outline_torso(result, box)
+	if review:
+		_review_png("final-torso", result)
 	_save("torso", result)
 	var bezel := _selection(BEZEL)
 	var use := bezel.get_used_rect()
@@ -492,16 +501,6 @@ func _selection(points: Array, muted := false) -> Image:
 func _save(name: String, part: Image) -> void:
 	if ARMOR_DOTS.has(name):
 		part = _cluster_armor(part, ARMOR_DOTS[name], name.begins_with("hand_"))
-	if PlateFinish.BOUNDS.has(name):
-		if review:
-			_review_png("auto-" + name, part)
-		PlateFinish.retouch(name, part)
-		if part.get_used_rect() != PlateFinish.BOUNDS[name]:
-			push_error("Retouch moved registered bounds: %s %s" % [name, part.get_used_rect()])
-			failed = true
-			return
-		if review:
-			_review_png("final-" + name, part)
 	var used := part.get_used_rect()
 	if not used.has_area():
 		push_error("Empty part " + name)

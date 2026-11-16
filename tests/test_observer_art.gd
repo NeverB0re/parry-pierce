@@ -214,6 +214,18 @@ func _check_plate_edges() -> void:
 		"shield crown has an unbroken outline and a clean brass inset")
 	check(torso.get_size() == Vector2i(640,768) and torso.get_used_rect() == Rect2i(88,56,462,662),
 		"cuirass keeps its registered canvas and extents")
+	var torso_rim := Color("101e2c")
+	var torso_edges := true
+	for y in [160, 240, 310, 380, 460]:
+		var left := 88
+		var right := 549
+		while left < 320 and torso.get_pixel(left,y).a == 0.0:
+			left += 1
+		while right > 320 and torso.get_pixel(right,y).a == 0.0:
+			right -= 1
+		torso_edges = torso_edges and torso.get_pixel(left,y) == torso_rim and torso.get_pixel(right,y) == torso_rim
+	check(torso_edges and torso.get_pixel(320,336) == torso_rim,
+		"master cuirass keeps its exposed rim and an empty frame behind the core")
 	var jewel := shield.get_pixel(160,320)
 	check(jewel.a >= 0.98 and jewel.r > jewel.g * 1.4,
 		"master jewel stays centered on the shield firing point")

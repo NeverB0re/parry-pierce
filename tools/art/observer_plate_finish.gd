@@ -4,7 +4,6 @@ extends RefCounted
 const INK := Color("101e2c")
 const FACE := Color("385965")
 const TOP := Color("577883")
-const IVORY := Color("c4b99f")
 const BOUNDS := {
 	"torso": Rect2i(88,56,462,662),
 }
@@ -16,46 +15,41 @@ static func retouch(name: String, image: Image) -> void:
 	match name:
 		"torso": _torso(image, box)
 
+static func outline_torso(image: Image, box: Rect2i) -> void:
+	# The master meets the arms and cape at these edges. Restore the exposed rim
+	# from the registered silhouette after transferring the original armor faces.
+	const DEPTH := 5
+	var offsets: Array[Vector2i] = []
+	for y in range(-DEPTH, DEPTH + 1):
+		for x in range(-DEPTH, DEPTH + 1):
+			var offset := Vector2i(x,y)
+			if offset.length_squared() <= DEPTH * DEPTH:
+				offsets.append(offset)
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			var pixel := Vector2i(x,y)
+			if image.get_pixelv(pixel).a == 0.0:
+				continue
+			for offset in offsets:
+				if image.get_pixelv(pixel + offset).a == 0.0:
+					image.set_pixelv(pixel,INK)
+					break
+
 
 static func _torso(image: Image, box: Rect2i) -> void:
 	_poly(image, box, [248,56, 392,56, 454,75, 478,125, 520,165, 550,238,
 		539,320, 515,400, 479,489, 480,578, 463,641, 478,710, 412,718,
 		224,718, 165,709, 176,640, 157,578, 156,490, 120,399, 94,320,
 		88,238, 118,166, 161,123, 179,82], INK, 3)
-	# Upper collar and centered ivory mark from the master.
+	# Upper collar bridge and abdominal plates surround the master breastplate.
 	_plate(image, box, [177,95, 249,67, 390,67, 460,93, 385,113, 341,214,
 		300,214, 253,113], FACE)
-	_poly(image, box, [292,91, 348,91, 320,147], IVORY, 3)
-	# Radial armor. Keep the socket negative space between mirrored facets.
-	for pair in [
-		[161,135, 243,118, 285,218, 267,241, 122,203, 118,178],
-		[109,222, 223,247, 245,273, 218,321, 186,344, 107,315, 97,252],
-		[116,337, 181,357, 212,347, 243,389, 252,419, 179,471, 149,446],
-	]:
-		_plate(image, box, pair, FACE)
-		var mirrored: Array = pair.duplicate()
-		for i in range(0, mirrored.size(), 2):
-			mirrored[i] = 640 - mirrored[i]
-		_plate(image, box, mirrored, Color("355462"))
-	_plate(image, box, [192,483, 268,436, 320,482, 372,436, 448,483,
-		425,514, 402,533, 236,533, 214,515], FACE)
 	_plate(image, box, [174,539, 195,529, 222,549, 246,598, 237,680,
 		208,687, 181,669, 175,622], Color("314c59"))
 	_plate(image, box, [466,539, 445,529, 418,549, 394,598, 403,680,
 		432,687, 459,669, 465,622], Color("2c4452"))
 	_plate(image, box, [246,552, 394,552, 386,599, 369,611, 271,611, 254,599], Color("304a58"))
 	_plate(image, box, [264,629, 376,629, 389,645, 373,703, 267,703, 251,646], Color("2b4451"))
-	# Light grazes the outer face of the curved plates on either side of the core.
-	# Keep the opening clear for the separate conduits and bezel drawn in combat.
-	for facet in [
-		[126,246, 159,253, 146,281, 143,319, 118,309, 107,258],
-		[134,361, 161,369, 160,395, 183,444, 170,452, 151,434],
-	]:
-		_poly(image, box, facet, Color("42636f"), 3)
-		var mirrored: Array = facet.duplicate()
-		for i in range(0, mirrored.size(), 2):
-			mirrored[i] = 640 - mirrored[i]
-		_poly(image, box, mirrored, Color("3d5a67"), 3)
 
 
 static func _plate(image: Image, box: Rect2i, xy: Array, front: Color) -> void:
