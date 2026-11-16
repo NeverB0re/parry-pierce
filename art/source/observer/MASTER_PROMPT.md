@@ -24,6 +24,16 @@ Refine this same Observer robot knight as a complete transparent game sprite. Ma
 
 ## 전신 단일 스프라이트
 
+### 관측자 장갑 재디자인
+
+[observer-full-sprite-v3-redesign.png](observer-full-sprite-v3-redesign.png)는 내장 ImageGen으로 각진 관측 관모, 겹견갑, 남청색 갑옷과 비대칭 망토를 그린 전신 원화다. 입력으로 아래의 v2 정합본을 사용했다. 이전 전신과 같은 1320×2006 RGBA 캔버스에서 주요 기준점에 최근접 샘플링으로 다시 등록했다. 검은 가드·칼끝 좌표에 맞춰 별도로 배치했다.
+
+전투에서 읽혀야 하는 하트 코어와 탑 방패, 포구, 대검의 실루엣을 유지했다. 두 그림을 같은 위치에 겹쳐 코어·방패 수정·포구·검받이·칼끝을 확인했다. 후광은 기존 고리 크기에 맞췄으며, 회전 렌즈와 발사점은 파츠 조립 시 기존 런타임 좌표에 등록한다. 이 파일은 정지 원화다.
+
+```text
+IMAGE EDIT, production game sprite. Use the supplied tall transparent full-knight image as the exact registration reference. Return a single transparent RGBA full-body portrait sprite (same proportions, same camera, all parts visible). The design brief is "the Astral Gate Warden", a stoic clockwork knight with strong silhouette, elaborate in the shape language but clean at arcade size. Make a visibly NEW armor design, while preserving the exact pixel-space position and outline of all gameplay geometry from the input: the entire left tower shield including its ends and single diamond center; the isolated floating sword at right with EXACTLY the same blade line, angle, tip and guard location, may recolor details only; the small hard ruby HEART symbol at EXACT same chest location and size, with pale amber center; left and right tiny shoulder cannons at exactly the same muzzle and mount centers and firing angle; the mechanical halo stays in the EXACT same circle at the same radius, with small lenses in same place because they shoot. Keep those pieces precisely registered in the frame. The right-side open palm still visibly controls the sword and the other hand meets the shield. Freely redesign the NON-mechanical armor surfaces: replace curled bull horns with an angular segmented royal crown-helm with two swept asymmetric stepped brass fins above a compact dark cobalt helmet, thin visor with two small warm lamp eyes. Use imposing layered overlapping angular midnight-blue and blue-teal chest plates with a clean radial architecture around the unchanged heart. Tall chiselled blue steel knee plates, dark thick gauntlets with segmented fingers, deep slate cape with a visible asymmetrical split and one subdued muted blue stripe, wide brass upper shoulder edging like stacked plates under the kept gun bases. Add a few engraved geometric edge accents only at bends, use broad blue-gray and antique warm brass facets and dark navy contact shadows. Read as a stylish arcade boss, commanding, handsome, crisp. Match existing high-resolution pixel painting, visible step clusters, even bold ink outlines, bright layers with sharp boundaries and clean large color planes. Controlled light and dark, no grain, no scratches, no glow clouds, no motion trails, no background, no floor, no text. Preserve the vertical dimension, layout anchors and transparency.
+```
+
 ### 인게임 좌표 정합본
 
 [observer-full-sprite-v2-registered.png](observer-full-sprite-v2-registered.png)는 현재 활성 대기 자세를 배치 기준으로, 앞서 생성한 전신 아트를 그림체 기준으로 사용한 내장 ImageGen 결과다. 기존 파츠는 새 PNG의 픽셀로 사용하지 않았다. 1320×2006 RGBA 캔버스에는 기존 비교용 전신 캡처의 8픽셀 여백이 포함돼 있다. PNG 왼쪽 위가 (0, 0)이고, 월드 원점은 (618, 1698)이다. 월드 좌표를 텍스처 좌표로 옮길 때는 월드 변위를 2로 나눈다.
