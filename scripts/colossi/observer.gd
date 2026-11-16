@@ -671,7 +671,7 @@ func _draw_arms() -> void:
 		ObserverArt.joint(self,el,126.0)
 		ObserverArt.limb(self,"upper_arm",sh,el,264.0)
 		ObserverArt.limb(self,"forearm",el,wrist,232.0)
-		ObserverArt.fit(self,"pauldron",pauldron_center(a),PAULDRON_SIZE)
+		ObserverArt.pauldron(self,pauldron_center(a),PAULDRON_SIZE)
 		_draw_cannon(a)
 	_draw_shield()
 	# 방패와 어깨 뒤에 손가락이 숨지 않게 손은 마지막에 그린다.

@@ -38,6 +38,14 @@ static func fit(ci: CanvasItem, name: String, at: Vector2, extent: Vector2, angl
 static func limb(ci: CanvasItem, name: String, a: Vector2, b: Vector2, width: float) -> void:
 	fit(ci,name,(a+b)*0.5,Vector2(width,a.distance_to(b)+width*0.35),(b-a).angle()-PI*0.5)
 
+static func pauldron(ci: CanvasItem, at: Vector2, extent: Vector2) -> void:
+	# Draw the registered cell uniformly and keep row 16 under the cannon pedestal.
+	var texture := tex("pauldron")
+	var scale := extent.x / 220.0
+	var size := texture.get_size() * scale
+	var origin := at - Vector2(size.x * 0.5, extent.y * 0.5 + 16.0 * scale)
+	ci.draw_texture_rect(texture, Rect2(origin, size), false)
+
 ## 관절은 장갑 안에 들어간 무광 연결부다. 밝은 고리로 표적처럼 강조하지 않는다.
 static func joint(ci: CanvasItem, at: Vector2, diameter: float) -> void:
 	fit(ci,"joint",at,Vector2.ONE*diameter,0.0,Color(0.76,0.79,0.77))

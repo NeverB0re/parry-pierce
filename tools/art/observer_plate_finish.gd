@@ -15,15 +15,13 @@ static func retouch(name: String, image: Image) -> void:
 	match name:
 		"torso": _torso(image, box)
 
-static func outline_torso(image: Image, box: Rect2i) -> void:
-	# The master meets the arms and cape at these edges. Restore the exposed rim
-	# from the registered silhouette after transferring the original armor faces.
-	const DEPTH := 5
+static func outline(image: Image, box: Rect2i, depth := 5) -> void:
+	# Measure the rim inward from the silhouette so diagonal steps keep their weight.
 	var offsets: Array[Vector2i] = []
-	for y in range(-DEPTH, DEPTH + 1):
-		for x in range(-DEPTH, DEPTH + 1):
+	for y in range(-depth, depth + 1):
+		for x in range(-depth, depth + 1):
 			var offset := Vector2i(x,y)
-			if offset.length_squared() <= DEPTH * DEPTH:
+			if offset.length_squared() <= depth * depth:
 				offsets.append(offset)
 	for y in range(box.position.y, box.end.y):
 		for x in range(box.position.x, box.end.x):

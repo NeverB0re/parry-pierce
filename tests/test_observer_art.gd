@@ -196,6 +196,7 @@ func _check_plate_edges() -> void:
 	var sword := Art.tex("sword").get_image()
 	var shield := Art.tex("shield").get_image()
 	var torso := Art.tex("torso").get_image()
+	var pauldron := Art.tex("pauldron").get_image()
 	check(sword.get_size() == Vector2i(192,544) and sword.get_used_rect() == Rect2i(9,8,170,513),
 		"master sword fits the registered canvas")
 	check(shield.get_size() == Vector2i(320,640) and shield.get_used_rect().end.y == 620,
@@ -214,6 +215,10 @@ func _check_plate_edges() -> void:
 		"shield crown has an unbroken outline and a clean brass inset")
 	check(torso.get_size() == Vector2i(640,768) and torso.get_used_rect() == Rect2i(88,56,462,662),
 		"cuirass keeps its registered canvas and extents")
+	check(pauldron.get_size() == Vector2i(256,128) and pauldron.get_used_rect() == Rect2i(18,16,220,95),
+		"master pauldron keeps its registered width and cannon seat")
+	check(pauldron.get_pixel(128,16) == Color("101e2c") and pauldron.get_pixel(18,74) == Color("101e2c")
+		and pauldron.get_pixel(237,74) == Color("101e2c"), "pauldron crown and sides keep their dark rim")
 	var torso_rim := Color("101e2c")
 	var torso_edges := true
 	for y in [160, 240, 310, 380, 460]:

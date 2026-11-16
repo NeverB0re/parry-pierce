@@ -12,6 +12,7 @@ const DESIGN_CROPS := {
 	"sword": Rect2i(997,488,158,445),
 	"shield": Rect2i(112,516,317,756),
 	"torso": Rect2i(410,397,395,455),
+	"pauldron": Rect2i(696,340,192,114),
 	"hand_grip": Rect2i(185,468,190,174),
 	"hand_control": Rect2i(854,579,184,134),
 }
@@ -23,7 +24,7 @@ const FABRIC := ["101e2c", "272b3d", "35384e", "42465c"]
 # 기존 셀의 확대 비율에 맞춰 색면을 기본 전투 줌에서 약 3px 단위로 정리한다.
 const ARMOR_DOTS := {
 	"head": Vector2i(4, 4), "bezel": Vector2i(3, 3),
-	"pauldron": Vector2i(6, 6), "upper_arm": Vector2i(4, 5), "forearm": Vector2i(4, 6),
+	"upper_arm": Vector2i(4, 5), "forearm": Vector2i(4, 6),
 	"thigh": Vector2i(4, 4), "shin": Vector2i(4, 4),
 	"boot": Vector2i(4, 4),
 }
@@ -80,9 +81,15 @@ const HEAD := [Vector2(421, 151), Vector2(455, 139), Vector2(501, 155), Vector2(
 	Vector2(688, 380), Vector2(662, 399), Vector2(656, 405), Vector2(546, 405),
 	Vector2(524, 392), Vector2(497, 369), Vector2(483, 347), Vector2(483, 301),
 	Vector2(498, 282), Vector2(483, 253), Vector2(457, 192)]
-const SHOULDER := [Vector2(704, 404), Vector2(724, 386), Vector2(748, 375), Vector2(829, 375),
-	Vector2(853, 389), Vector2(873, 413), Vector2(873, 446), Vector2(846, 448),
-	Vector2(815, 425), Vector2(754, 425), Vector2(727, 448), Vector2(704, 443)]
+const PAULDRON_MASK := [
+	Vector2(10,56), Vector2(22,43), Vector2(35,34), Vector2(50,29), Vector2(60,27),
+	Vector2(123,27), Vector2(134,30), Vector2(147,34), Vector2(162,44),
+	Vector2(173,55), Vector2(180,64), Vector2(180,96), Vector2(175,101),
+	Vector2(163,101), Vector2(153,95), Vector2(142,89), Vector2(132,85),
+	Vector2(120,82), Vector2(109,78), Vector2(67,78), Vector2(56,81),
+	Vector2(45,87), Vector2(38,94), Vector2(35,100), Vector2(29,101),
+	Vector2(23,96), Vector2(16,88), Vector2(10,81),
+]
 # Outer cutout only, relative to DESIGN_CROPS["hand_grip"] on master v1.
 const GRIP_MASK := [
 	Vector2(13,125), Vector2(14,117), Vector2(18,109), Vector2(22,99), Vector2(28,89),
@@ -153,7 +160,8 @@ func _initialize() -> void:
 	_shield(design)
 	_cloak()
 	_halo()
-	_piece("pauldron", SHOULDER, Vector2i(256, 128), Rect2i(18, 16, 220, 94), true)
+	_cutout_from_master(design, "pauldron", PAULDRON_MASK, Vector2i(256,128),
+		Vector2(95.0,27.0), Vector2(128.0,16.0), 1.29)
 	_cutout_from_master(design, "hand_grip", GRIP_MASK, Vector2i(240,216),
 		Vector2(157.0,43.0), Vector2(192.0,38.88), 1.32)
 	_cutout_from_master(design, "hand_control", CONTROL_MASK, Vector2i(240,156),
@@ -216,7 +224,7 @@ func _chest(design: Image) -> void:
 				color = crop.get_pixelv(Vector2i(source_point.floor()))
 				color.a = 1.0
 			result.set_pixel(x,y,color)
-	PlateFinish.outline_torso(result, box)
+	PlateFinish.outline(result, box)
 	if review:
 		_review_png("final-torso", result)
 	_save("torso", result)
@@ -451,10 +459,32 @@ func _register_cutout(cutout: Image, name: String, cell_size: Vector2i,
 				cell.set_pixel(x, y, cutout.get_pixelv(pixel))
 	if name == "shield":
 		_finish_shield_crown(cell)
+	elif name == "pauldron":
+		_finish_pauldron(cell)
 	if review:
 		_review_png("cutout-" + name, cutout)
 		_review_png("final-" + name, cell)
 	_save(name, cell)
+
+func _finish_pauldron(cell: Image) -> void:
+	var box := cell.get_used_rect()
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			var face := cell.get_pixel(x,y)
+			if face.a == 0.0:
+				continue
+			# Keep the destructible turret brighter. Replace any arm or turret rim
+			# left inside the cut line with the darker brass from the lower face.
+			if face.r > face.b * 1.08 and face.get_luminance() > 0.5:
+				face = face.darkened(0.17)
+				var light := face.get_luminance()
+				if light > 0.74:
+					face = face.darkened(1.0 - 0.74 / light)
+			else:
+				face = Color("8b806d")
+			face.a = 1.0
+			cell.set_pixel(x,y,face)
+	PlateFinish.outline(cell, box, 4)
 
 func _rotated_piece(name: String, points: Array, angle: float, cell: Vector2i, used: Rect2i, inset_joint := false) -> void:
 	var shape := _selection(points)
