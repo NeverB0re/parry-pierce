@@ -13,6 +13,7 @@ const DESIGN_CROPS := {
 	"shield": Rect2i(112,516,317,756),
 	"torso": Rect2i(410,397,395,455),
 	"pauldron": Rect2i(696,340,192,114),
+	"arm": Rect2i(697,346,353,364),
 	"hand_grip": Rect2i(185,468,190,174),
 	"hand_control": Rect2i(854,579,184,134),
 }
@@ -24,7 +25,6 @@ const FABRIC := ["101e2c", "272b3d", "35384e", "42465c"]
 # 기존 셀의 확대 비율에 맞춰 색면을 기본 전투 줌에서 약 3px 단위로 정리한다.
 const ARMOR_DOTS := {
 	"head": Vector2i(4, 4), "bezel": Vector2i(3, 3),
-	"upper_arm": Vector2i(4, 5), "forearm": Vector2i(4, 6),
 	"thigh": Vector2i(4, 4), "shin": Vector2i(4, 4),
 	"boot": Vector2i(4, 4),
 }
@@ -89,6 +89,23 @@ const PAULDRON_MASK := [
 	Vector2(120,82), Vector2(109,78), Vector2(67,78), Vector2(56,81),
 	Vector2(45,87), Vector2(38,94), Vector2(35,100), Vector2(29,101),
 	Vector2(23,96), Vector2(16,88), Vector2(10,81),
+]
+# The two plate masks share one master crop, meeting at the elbow above the forearm cap.
+const ARM_CROP := Rect2i(700,390,350,320)
+const UPPER_ARM_MASK := [
+	Vector2(50,76), Vector2(61,55), Vector2(83,44), Vector2(103,35),
+	Vector2(120,33), Vector2(132,38), Vector2(144,56), Vector2(152,83),
+	Vector2(160,111), Vector2(165,136), Vector2(166,144), Vector2(174,152),
+	Vector2(167,156), Vector2(151,156), Vector2(137,163), Vector2(123,174),
+	Vector2(111,181), Vector2(103,172), Vector2(92,156), Vector2(83,139),
+	Vector2(75,119), Vector2(64,107), Vector2(57,94),
+]
+const FOREARM_MASK := [
+	Vector2(110,185), Vector2(121,169), Vector2(134,158), Vector2(148,154),
+	Vector2(169,153), Vector2(181,157), Vector2(191,168), Vector2(200,185),
+	Vector2(205,197), Vector2(204,205), Vector2(192,209), Vector2(180,214),
+	Vector2(169,225), Vector2(163,234), Vector2(159,241), Vector2(153,243), Vector2(146,240),
+	Vector2(134,237), Vector2(119,224), Vector2(108,212), Vector2(107,201),
 ]
 # Outer cutout only, relative to DESIGN_CROPS["hand_grip"] on master v1.
 const GRIP_MASK := [
@@ -174,14 +191,11 @@ func _initialize() -> void:
 		Vector2(474, 1151), Vector2(471, 1134), Vector2(482, 1116), Vector2(466, 1010),
 		Vector2(450, 979), Vector2(450, 932)], Vector2i(192, 384), Rect2i(20, 28, 152, 328))
 	_thigh()
-	_rotated_piece("upper_arm", [Vector2(746, 446), Vector2(781, 426), Vector2(818, 426),
-		Vector2(833, 446), Vector2(857, 527), Vector2(859, 546), Vector2(840, 559),
-		Vector2(804, 564), Vector2(785, 546), Vector2(762, 498)], -0.37,
-		Vector2i(192, 384), Rect2i(20, 32, 152, 320), true)
-	_rotated_piece("forearm", [Vector2(791, 582), Vector2(801, 566), Vector2(827, 553),
-		Vector2(852, 552), Vector2(873, 564), Vector2(890, 587), Vector2(905, 612),
-		Vector2(896, 625), Vector2(871, 643), Vector2(852, 658), Vector2(833, 641),
-		Vector2(805, 620)], -0.69, Vector2i(160, 384), Rect2i(20, 28, 120, 328), true)
+	var arm := design.get_region(ARM_CROP)
+	_arm_plate(arm, "upper_arm", UPPER_ARM_MASK, Vector2(37,112),
+		Vector2i(192,384), Rect2i(20,32,152,320))
+	_arm_plate(arm, "forearm", FOREARM_MASK, Vector2(47,71),
+		Vector2i(160,384), Rect2i(20,28,120,328))
 	_turret()
 	_lens()
 	if not failed and out == LIVE:
@@ -486,7 +500,32 @@ func _finish_pauldron(cell: Image) -> void:
 			cell.set_pixel(x,y,face)
 	PlateFinish.outline(cell, box, 4)
 
-func _rotated_piece(name: String, points: Array, angle: float, cell: Vector2i, used: Rect2i, inset_joint := false) -> void:
+func _arm_plate(arm: Image, name: String, outline: Array, direction: Vector2,
+		cell_size: Vector2i, used: Rect2i) -> void:
+	var along := direction.normalized()
+	var across := Vector2(along.y, -along.x)
+	var mask := PackedVector2Array(outline)
+	var span := Rect2(Vector2(mask[0].dot(across), mask[0].dot(along)), Vector2.ZERO)
+	for point in mask:
+		span = span.expand(Vector2(point.dot(across), point.dot(along)))
+	var cell := Image.create(cell_size.x, cell_size.y, false, Image.FORMAT_RGBA8)
+	for y in range(used.position.y, used.end.y):
+		for x in range(used.position.x, used.end.x):
+			var uv := (Vector2(x + 0.5, y + 0.5) - Vector2(used.position)) / Vector2(used.size)
+			var axis_point := span.position + span.size * uv
+			var master_point := across * axis_point.x + along * axis_point.y
+			if not Geometry2D.is_point_in_polygon(master_point, mask):
+				continue
+			var face := arm.get_pixelv(Vector2i(master_point.floor()))
+			# Carry the elbow trim in shaded steel so it reads as a joint on both arms.
+			if face.r >= face.b * 0.98 and face.r >= face.g * 0.98:
+				face = Color("334955").lerp(Color("577883"), clampf((face.get_luminance()-0.4)*0.7, 0.0, 0.3))
+			face.a = 1.0
+			cell.set_pixel(x, y, face)
+	PlateFinish.outline(cell, cell.get_used_rect())
+	_save(name, cell)
+
+func _rotated_piece(name: String, points: Array, angle: float, cell: Vector2i, used: Rect2i) -> void:
 	var shape := _selection(points)
 	var bounds := shape.get_used_rect()
 	var center := Vector2(bounds.get_center())
@@ -498,12 +537,6 @@ func _rotated_piece(name: String, points: Array, angle: float, cell: Vector2i, u
 			var p := Vector2i((Vector2(x, y) - middle).rotated(angle) + center)
 			aligned.set_pixel(x, y, shape.get_pixelv(p))
 	var part := aligned.get_region(aligned.get_used_rect())
-	if inset_joint:
-		for y in part.get_height():
-			for x in part.get_width():
-				var color := part.get_pixel(x, y)
-				if color.a > 0.0 and color.r > color.b * 1.15:
-					part.set_pixel(x, y, Color("233b49") if y < part.get_height() / 2 else Color("4b6b75"))
 	_register(name, part, cell, used)
 
 func _register(name: String, part: Image, cell: Vector2i, used: Rect2i) -> void:
