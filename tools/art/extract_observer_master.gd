@@ -258,10 +258,8 @@ func _shield(design: Image) -> void:
 			if not Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), occluded):
 				continue
 			var sample := Vector2i(x, 145)
-			if y < 30:
-				sample = Vector2i(93, y)
-			elif y < 72:
-				sample = Vector2i(78, mini(y, 60))
+			if y < 72:
+				sample = Vector2i(78, clampi(y, 38, 60))
 			elif y < 91:
 				sample = Vector2i(203, y)
 			art.set_pixel(x, y, crop.get_pixelv(sample))
@@ -282,6 +280,27 @@ func _shield(design: Image) -> void:
 				art.set_pixel(x, y, Color.TRANSPARENT)
 	_register_cutout(art, "shield", Vector2i(320,640), Vector2(156.0,382.0),
 		Vector2(160.0,320.0), 5.0/6.0)
+
+func _finish_shield_crown(cell: Image) -> void:
+	# The master's crown meets the wrist and arm. Draw one continuous rim at final size.
+	var ink := Color8(22, 36, 49)
+	var brass := Color8(236, 216, 188)
+	var left_normal := Vector2(68, 54).normalized()
+	var right_normal := Vector2(-66, 62).normalized()
+	for y in range(20, 94):
+		for x in range(35, 285):
+			var pixel := Vector2(x + 0.5, y + 0.5)
+			var depth := minf(pixel.y - 22.0, minf(pixel.x - 40.0, 281.0 - pixel.x))
+			depth = minf(depth, (pixel - Vector2(94, 22)).dot(left_normal))
+			depth = minf(depth, (pixel - Vector2(219, 22)).dot(right_normal))
+			if depth < 0.0:
+				cell.set_pixel(x, y, Color.TRANSPARENT)
+			elif depth < 5.0:
+				cell.set_pixel(x, y, ink)
+			elif depth < 11.0:
+				var tone := cell.get_pixel(x, y)
+				if tone.a < 0.98 or tone.r < 0.65:
+					cell.set_pixel(x, y, brass)
 
 func _thigh() -> void:
 	var plate := Image.load_from_file(FRAMES + "thigh.png")
@@ -421,6 +440,8 @@ func _register_cutout(cutout: Image, name: String, cell_size: Vector2i,
 			var pixel := Vector2i(master_point.floor())
 			if crop_bounds.has_point(pixel):
 				cell.set_pixel(x, y, cutout.get_pixelv(pixel))
+	if name == "shield":
+		_finish_shield_crown(cell)
 	if review:
 		_review_png("cutout-" + name, cutout)
 		_review_png("final-" + name, cell)

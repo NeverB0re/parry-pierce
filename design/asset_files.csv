@@ -72,7 +72,7 @@ source,master-v3-derived,art/source/observer/master-v3-derived/heart_inner.png,9
 source,master-v3-derived,art/source/observer/master-v3-derived/lens.png,32,32,1,4,4,24,24,916420763102501ba7ba98356ed037b0dc990945a9f9d31b6b5905a6b6e8804f
 source,master-v3-derived,art/source/observer/master-v3-derived/pauldron.png,256,128,1,18,16,220,94,b6d2d1b55cf1a5816ba66d5e590f0b70e8ec43fd34625bbfbce7486ce1ba7af5
 source,master-v3-derived,art/source/observer/master-v3-derived/pedestal.png,48,16,1,4,4,40,8,2d758a95b5d8d16693be8020333f37c11cad934fed29a4f8bf622cc719a8f80b
-source,master-v3-derived,art/source/observer/master-v3-derived/shield.png,320,640,1,37,22,245,598,9898ca9cfa7298516e4b34174d207c1d2c8a34e99c59a27c6d8ca89ce6e0c035
+source,master-v3-derived,art/source/observer/master-v3-derived/shield.png,320,640,1,37,22,245,598,d03c5da438b8464bd197dca53913abafdc10e45025e1694e98ae147ffae076ed
 source,master-v3-derived,art/source/observer/master-v3-derived/shin.png,192,384,1,20,28,152,328,c8ec102ae0b3b8e1a38685f7ba5cc35b53c0e4d2dee2880865098977ca655f89
 source,master-v3-derived,art/source/observer/master-v3-derived/sword.png,192,544,1,9,8,170,513,c2a6312ba21ca98442687498fa051549b8d1920b1ffe32c462a18b9ee4d4f460
 source,master-v3-derived,art/source/observer/master-v3-derived/thigh.png,224,320,1,24,32,176,256,412d0dc0c235f09c3b4301bc85bbf4e07e4bcd58a0791b42d265d07aacb443c2
@@ -322,7 +322,7 @@ original,observer,art/original/observer/joint.png,128,128,1,16,16,96,96,f7f151d7
 original,observer,art/original/observer/lens.png,32,32,1,4,4,24,24,916420763102501ba7ba98356ed037b0dc990945a9f9d31b6b5905a6b6e8804f
 original,observer,art/original/observer/pauldron.png,256,128,1,18,16,220,94,b6d2d1b55cf1a5816ba66d5e590f0b70e8ec43fd34625bbfbce7486ce1ba7af5
 original,observer,art/original/observer/pedestal.png,48,16,1,4,4,40,8,2d758a95b5d8d16693be8020333f37c11cad934fed29a4f8bf622cc719a8f80b
-original,observer,art/original/observer/shield.png,320,640,1,37,22,245,598,9898ca9cfa7298516e4b34174d207c1d2c8a34e99c59a27c6d8ca89ce6e0c035
+original,observer,art/original/observer/shield.png,320,640,1,37,22,245,598,d03c5da438b8464bd197dca53913abafdc10e45025e1694e98ae147ffae076ed
 original,observer,art/original/observer/shin.png,192,384,1,20,28,152,328,c8ec102ae0b3b8e1a38685f7ba5cc35b53c0e4d2dee2880865098977ca655f89
 original,observer,art/original/observer/sword.png,192,544,1,9,8,170,513,c2a6312ba21ca98442687498fa051549b8d1920b1ffe32c462a18b9ee4d4f460
 original,observer,art/original/observer/thigh.png,224,320,1,24,32,176,256,412d0dc0c235f09c3b4301bc85bbf4e07e4bcd58a0791b42d265d07aacb443c2

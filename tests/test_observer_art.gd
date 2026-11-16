@@ -200,6 +200,18 @@ func _check_plate_edges() -> void:
 		"master sword fits the registered canvas")
 	check(shield.get_size() == Vector2i(320,640) and shield.get_used_rect().end.y == 620,
 		"master shield keeps its registered canvas and floor contact")
+	var crown_ink := Color8(22,36,49)
+	var crown_continuous := true
+	for y in range(22,94):
+		var left := 35
+		var right := 284
+		while left < 160 and shield.get_pixel(left,y).a == 0.0:
+			left += 1
+		while right > 160 and shield.get_pixel(right,y).a == 0.0:
+			right -= 1
+		crown_continuous = crown_continuous and shield.get_pixel(left,y) == crown_ink and shield.get_pixel(right,y) == crown_ink
+	check(crown_continuous and shield.get_pixel(160,31).r > 0.65,
+		"shield crown has an unbroken outline and a clean brass inset")
 	check(torso.get_size() == Vector2i(640,768) and torso.get_used_rect() == Rect2i(88,56,462,662),
 		"cuirass keeps its registered canvas and extents")
 	var jewel := shield.get_pixel(160,320)
