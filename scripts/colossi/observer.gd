@@ -11,6 +11,7 @@ extends "res://scripts/colossus_base.gd"
 ## 바닥 y=0, 위쪽이 음수. 몸 중심 x=0.
 
 const ObserverArt := preload("res://scripts/observer_art.gd")
+const MachineArt := preload("res://scripts/observer_machine_art.gd")
 const ArmoredCore := preload("res://scripts/armored_core.gd")
 const MeleeWarn := preload("res://scripts/melee_warn.gd")
 const HaloShot := preload("res://scripts/attacks/halo_shot.gd")
@@ -39,12 +40,9 @@ const SHOULDERS := [Vector2(-470, -2260), Vector2(470, -2260)]
 const PAULDRON_SIZE := Vector2(440,220)
 const FIST_IDLE := [Vector2(-700, -2020), Vector2(720, -1630)]
 const HAND_GUARD := Vector2(760, -1780)
-const ELBOW_GUARD := Vector2(650, -1900)
 # 떠다니는 대검: 회전축(sword_piv)에서 HILT_GAP 떨어진 날밑부터 칼끝까지가 날 (판정 반폭 BLADE_W)
 const SWORD_REST := Vector2(1180, -2050)
 const HILT_GAP := 150.0
-const HAND_UP := Vector2(800, -1830)         # 손목만 조금 들어 원격 조종한다
-const HAND_DOWN := Vector2(770, -1740)       # 긋는 순간에도 어깨 아래의 작은 동작
 const BLADE_AT := 70.0               # 그림: 손잡이 끝 ~ 날밑
 const BLADE_L := 820.0               # 몸 높이에 맞먹는 대검
 const BLADE_W := 58.0
@@ -52,7 +50,7 @@ const BLADE_W := 58.0
 const SHIELD_OFF := Vector2(-120, 1020)     # 상단을 짚는 손목에서 수정 중심까지
 const SHIELD_HALF := Vector2(390.0, 1000.0)  # 방패 반폭 · 반길이: 몸 옆을 다 가리는 거대한 탑 방패
 const MUZZLES := [Vector2(-640, -2600), Vector2(640, -2600)]   # 견갑 위 포대와 함께 올라간 실제 포구
-const EYES := [Vector2(-62, -2605), Vector2(62, -2605)]
+const EYES := [Vector2(-76, -2436), Vector2(72, -2436)]
 
 # ── 외부 시스템 ────────────────────────────────────────
 const PART_HP := 30                         # 0 왼쪽 어깨포, 1 오른쪽 어깨포
@@ -78,11 +76,8 @@ const WAKE_TIME := 1.4               # 깨어나는 연출 (눈·헤일로가 �
 const C_BODY := Color("233b49")
 const C_BODY_DARK := Color("172b3a")
 const C_RIM := Color("63858a")
-const C_CLOAK := Color(0.05, 0.045, 0.07)
 const C_BONE := Color(0.78, 0.75, 0.68)
 const C_EYE := Color(1.0, 0.78, 0.42)
-const C_UNPARRY := Color(0.6, 0.08, 0.36)       # 패리 불가 = 검붉은 보라 (회피 돌진으로만 피한다)
-const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
 const EYE_GOLD := Color("ffe05a")
 const EYE_PURPLE := Color("cf94ff")
 
@@ -104,6 +99,7 @@ var wake_k := 0.0                    # 깨어난 정도 (그림: 눈·헤일로 
 var sleep_t := 0.0
 var intro: Array[String] = []
 var cannon_aim: Array[float] = [0.0,0.0]
+var wrist_angle := 0.0
 
 
 func _init() -> void:
@@ -112,7 +108,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	ObserverArt.warm()
+	MachineArt.warm()
 	var outline := []                                  # 판정 = 보석 테 바깥
 	for q in HEART_SHAPE:
 		outline.append(q * HEART_S * 1.1)
@@ -130,6 +126,7 @@ func reset() -> void:
 	fists.append(FIST_IDLE[0])
 	fists.append(FIST_IDLE[1])
 	debris.clear()
+	wrist_angle = 0.0
 	eye_glow = 0.0
 	shield_glow = 0.0
 	cannon_glow = [0.0, 0.0]
@@ -168,9 +165,9 @@ func pauldron_center(c: int) -> Vector2:
 	return SHOULDERS[c]+Vector2(-40.0 if c == 0 else 40.0,-75.0)
 
 
-## 받침은 고정하고 포신·실제 발사점·조준 외곽만 같은 축으로 회전한다.
+## 고정 포대는 포구에서 조준선과 탄을 내보낸다.
 func cannon_origin(i: int) -> Vector2:
-	return cannon_base(i)+Vector2.from_angle(cannon_aim[i])*cannon_base(i).distance_to(MUZZLES[i])
+	return MUZZLES[i]
 
 func cannon_pivot(cannon: int) -> Vector2:
 	return cannon_base(cannon)
@@ -183,7 +180,7 @@ func aim_cannon(cannon: int, angle: float, weight := 1.0) -> Vector2:
 
 func aim_homing(target: Vector2, weight: float) -> void:
 	for i in 2:
-		if part_alive(i): cannon_aim[i]=lerp_angle(cannon_aim[i],(target-cannon_base(i)).angle(),weight)
+		if part_alive(i): cannon_aim[i]=lerp_angle(cannon_aim[i],(target-cannon_origin(i)).angle(),weight)
 
 func homing_launch_dir(i: int) -> Vector2:
 	return Vector2.from_angle(cannon_aim[i])
@@ -192,13 +189,9 @@ func part_pos(i: int) -> Vector2:
 	return cannon_base(i).lerp(MUZZLES[i], 0.55)
 
 
-## 어깨포 그림 외곽: 수평 포가와 조향 포신을 감싸는 시각적 윤곽. 판정에는 쓰지 않는다.
+## 어깨포의 표적 표시. 피격 판정은 part_pos와 part_radius를 사용한다.
 func part_outline(i: int) -> PackedVector2Array:
-	var b := cannon_base(i)
-	var mz: Vector2 = cannon_origin(i)
-	var d := (mz - b).normalized()
-	var n := d.orthogonal()
-	return Geometry2D.convex_hull(PackedVector2Array([b+Vector2(-64,-52),b+Vector2(64,-52),b+Vector2(64,44),b+Vector2(-64,44),b+d*30+n*24,b+d*30-n*24,mz+d*20+n*24,mz+d*20-n*24]))
+	return MachineArt.gun_outline(i)
 
 
 func _rim_part(_i: int) -> bool:
@@ -315,22 +308,8 @@ func leg_ankle(i: int) -> Vector2:
 	return feet[i]+Vector2((-35.0 if i == 0 else 35.0)*wake_k,LEG_SUBMERGE-100.0)
 
 
-func elbow_of(a: int) -> Vector2:
-	return _arm_bent(a)
-
-## 화면 오른쪽의 조종 손은 어깨 아래에 둔다. 미세 움직임도 팔·손에 같은 점을 쓴다.
 func hand_pos(a: int) -> Vector2:
-	if a == 0: return fists[0]
-	var bob := Vector2(sin(t*1.3)*8.0,cos(t*1.1)*10.0)*wake_k if not dead else Vector2.ZERO
-	return fists[1]+bob
-
-func hand_angle(a: int) -> float:
-	if a == 0: return 0.0
-	return clampf((hand_pos(1)-elbow_of(1)).angle(),-0.12,0.35)
-
-func _arm_bent(a: int) -> Vector2:
-	if a == 0: return Vector2(-570,-2070)+Vector2(0,sin(t*0.8)*5.0*wake_k)
-	return Vector2(610,-1840).lerp(ELBOW_GUARD,wake_k)+(hand_pos(1)-HAND_GUARD)*0.20
+	return fists[0] if a == 0 else MachineArt.world(MachineArt.WRIST)
 
 
 # ── 진행 ───────────────────────────────────────────────
@@ -367,17 +346,14 @@ func _step_phase(dt: float) -> void:
 	if not _sword_busy():                                # 쉬는 대검: 제자리에서 천천히 오르내린다 (잠든 동안은 낮게 가라앉아 있다)
 		sword_piv = SWORD_REST + Vector2(sin(t * 0.7) * 14.0, sin(t * 1.1) * 26.0 * wake_k + 420.0 * (1.0 - wake_k))
 		sword_ang = lerp_angle(sword_ang, sword_rest_ang(), 1.0 - exp(-2.0 * dt))
-	var reach: Vector2 = FIST_IDLE[1].lerp(HAND_GUARD,wake_k) # 원격 조종: 손을 조금만 든다
-	var rate := 4.0
+	var target_angle := (-0.025+sin(t*2.2)*0.026)*wake_k
 	if _sword_busy():
 		match atk.phase:
 			"rise", "set", "warn":
-				reach = HAND_UP
-				rate = 5.0
+				target_angle = -0.14
 			"swing", "hold":
-				reach = HAND_DOWN
-				rate = 16.0
-	fists[1] = fists[1].lerp(reach, 1.0 - exp(-rate * dt))
+				target_angle = 0.05
+	wrist_angle = lerpf(wrist_angle,target_angle,1.0-exp(-8.0*dt))
 
 
 func step(dt: float, ppos: Vector2) -> void:
@@ -537,10 +513,8 @@ func _step_debris(dt: float) -> void:
 func _draw() -> void:
 	_draw_halo()
 	_draw_vents()
-	_draw_cloak()
-	_draw_legs()
-	_draw_torso()
-	_draw_seams()
+	var breath := (0.5+0.5*sin(t*1.9))*7.0*wake_k if not dead else 0.0
+	MachineArt.body(self,breath)
 	if not sword_embedded(): _draw_core()
 	_draw_arms()
 	_draw_head()
@@ -555,32 +529,7 @@ func _draw() -> void:
 	shots.draw(self)
 
 
-func _draw_cloak() -> void:
-	var sw := sin(t * 0.9) * 18.0
-	# 기존 실밥의 맥동을 새 망토의 실제 끝단에 연결한다.
-	ObserverArt.cloak(self,sw,Color(C_EYE,0.22+0.12*sin(t*2.0)))
 
-
-func _draw_legs() -> void:
-	for i in 2:
-		var hip: Vector2 = HIPS[i]
-		var knee := knee_of(i)
-		var ankle := leg_ankle(i)
-		ObserverArt.joint(self,knee,144.0)
-		ObserverArt.limb(self,"thigh",hip,knee,340.0)
-		ObserverArt.limb(self,"shin",knee,ankle,280.0)
-		var rect := foot_rect(i)
-		ObserverArt.fit(self,"boot",rect.get_center(),rect.size)
-
-
-func _draw_torso() -> void:
-	ObserverArt.torso(self,(-16.0+sin(t*0.8)*8.0)*wake_k)
-
-
-## 동력 코어: 가슴 갑옷 한가운데 박힌 하트 컷 보석 (직선 면만). 강철 테(베젤)와 고정 발톱이 붙들고,
-## 위로 굵은 동력관 둘(대동맥처럼)이 몸속으로 이어져 맥박마다 빛이 흘러 들어간다.
-## 보석 바깥 12면이 장갑 — 깎일수록 정해진 순서로 한 장씩 깨져 떨어지고, 그 자리로 안쪽의 붉게 뛰는 심이 드러난다.
-## 장갑이 다 떨어지면 심만 남아 깜빡인다 (한 대면 터진다)
 func _draw_core() -> void:
 	var hc := HEART_POS
 	if dead:
@@ -590,27 +539,17 @@ func _draw_core() -> void:
 		return
 	var f: float = core.frac()
 	var beat := pow(maxf(0.0, sin(t * (3.2 + f * 3.0))), 6.0)          # 심장 박동 (짧게 쿵)
-	for sd in [-1.0, 1.0]:                                             # 동력관 (대동맥): 보석 위에서 몸속으로
-		var a := hc + Vector2(sd * 75.0, -150.0)
-		var b := hc + Vector2(sd * 150.0, -330.0)
-		var c := hc + Vector2(sd * 330.0, -390.0)
-		draw_polyline(PackedVector2Array([a, b, c]), C_BODY_DARK, 58.0)
-		draw_polyline(PackedVector2Array([a, b, c]), C_BODY, 38.0)
-		draw_polyline(PackedVector2Array([a + Vector2(-8, 0), b + Vector2(-8, 0), c + Vector2(0, -10)]), Color(C_RIM, 0.35), 3.0)
-		var u := fmod(t * (0.9 + f), 1.0)                              # 흘러가는 빛
-		var p := a.lerp(b, u * 2.0) if u < 0.5 else b.lerp(c, u * 2.0 - 1.0)
-		draw_circle(p, 12.0, Color(C_HEART, 0.5 + 0.4 * beat))
-	ObserverArt.fit(self,"bezel",hc,Vector2.ONE*460.0)
 	if core.broken:                                                    # 껍질이 다 깨짐: 한 대면 터지는 심만
 		_draw_exposed_core(hc, CORE_R, C_HEART)
-		ObserverArt.fit(self,"heart_inner",hc,Vector2.ONE*(CORE_R*2.4),0.0,Color(1,1,1,0.8+0.2*beat))
+		var exposed_size := Vector2.ONE*CORE_R*4.35
+		MachineArt.core_piece(self,"heart_inner",Rect2(hc-exposed_size*0.5,exposed_size),Color(1,1,1,0.8+0.2*beat))
 	else:
-		ObserverArt.fixed(self,"heart_inner",Rect2(hc-Vector2.ONE*192.0,Vector2.ONE*384.0),Color.WHITE.darkened(0.15-0.15*beat).lerp(Color.WHITE,core.flash*0.5))
+		MachineArt.core_piece(self,"heart_inner",Rect2(hc-Vector2.ONE*192.0,Vector2.ONE*384.0),Color.WHITE.darkened(0.15-0.15*beat).lerp(Color.WHITE,core.flash*0.5))
 		_soft_glow(hc, 260.0 + 60.0 * beat, C_HEART, 0.12 + 0.12 * beat)
 	var left := plates_left()
 	for n in range(PLATE_N - left, PLATE_N):                           # 남은 바깥 면 (장갑): 어두운 붉은 결정 + 빛 받는 모서리
 		var k: int = PLATE_ORDER[n]
-		ObserverArt.fixed(self,"heart_facet_%02d" % k,Rect2(hc-Vector2.ONE*192.0,Vector2.ONE*384.0),Color.WHITE.lerp(Color(1.3,1.3,1.3),core.flash*0.3))
+		MachineArt.core_piece(self,"heart_facet_%02d" % k,Rect2(hc-Vector2.ONE*192.0,Vector2.ONE*384.0),Color.WHITE.lerp(Color(1.3,1.3,1.3),core.flash*0.3))
 	var smoke := int(f * 6.0)                                          # 연기: 손상이 클수록 많이
 	for k in smoke:
 		var life := fmod(t * 0.5 + k * 0.17, 1.0)
@@ -664,23 +603,15 @@ func damage_core(dmg: int) -> bool:
 
 
 func _draw_arms() -> void:
-	for a in 2:
-		var sh: Vector2 = SHOULDERS[a]
-		var el := elbow_of(a)
-		var wrist := hand_pos(a)
-		ObserverArt.joint(self,el,126.0)
-		ObserverArt.limb(self,"upper_arm",sh,el,264.0)
-		ObserverArt.limb(self,"forearm",el,wrist,232.0)
-		ObserverArt.pauldron(self,pauldron_center(a),PAULDRON_SIZE)
-		_draw_cannon(a)
+	for side in 2:
+		_draw_cannon(side)
 	_draw_shield()
-	# 방패와 어깨 뒤에 손가락이 숨지 않게 손은 마지막에 그린다.
-	for a in 2: ObserverArt.hand(self,hand_pos(a),a == 0,hand_angle(a))
+	MachineArt.hand(self,wrist_angle)
 	if awake and not dead:
-		var palm := hand_pos(1)+Vector2(230,-35).rotated(hand_angle(1))
-		var glow := 0.65+0.15*sin(t*5.0)
-		draw_circle(palm,45.0,Color(C_EYE,0.15*glow))
-		draw_arc(palm,24.0,0.0,TAU,16,Color(C_EYE,0.75*glow),4.0)
+		var palm := MachineArt.palm(wrist_angle)
+		var glow := 0.55+0.2*sin(t*5.0)
+		draw_circle(palm,37.0,Color(C_EYE,0.12*glow))
+		draw_arc(palm,19.0,0.0,TAU,16,Color(C_EYE,0.65*glow),3.0)
 
 
 ## 떠다니는 대검: 오른손에서 손잡이로 옅은 빛 줄기(조종). 긋기를 예고·긋는 동안 날이 진홍으로 달아오른다
@@ -698,8 +629,8 @@ func _draw_floating_sword() -> void:
 	if not dead:
 		var grip := sword_piv + d * (HILT_GAP - BLADE_AT - 60.0)
 		var flick := 0.6 + 0.4 * sin(t * 7.0)
-		draw_line(hand_pos(1)+Vector2(230,-35).rotated(hand_angle(1)), grip, Color(C_EYE, 0.07 * flick * wake_k), 26.0)
-		draw_line(hand_pos(1)+Vector2(230,-35).rotated(hand_angle(1)), grip, Color(C_EYE, 0.25 * flick * wake_k), 3.0)
+		draw_line(MachineArt.palm(wrist_angle), grip, Color(C_EYE, 0.07 * flick * wake_k), 26.0)
+		draw_line(MachineArt.palm(wrist_angle), grip, Color(C_EYE, 0.25 * flick * wake_k), 3.0)
 	_draw_sword(sword_piv + d * (HILT_GAP - BLADE_AT), d, hot)
 
 
@@ -718,7 +649,7 @@ func _draw_sword(f: Vector2, d: Vector2, hot: float) -> void:
 	if hot > 0.0: draw_polyline(_closed(blade),Color(MeleeWarn.C,0.25*hot),22.0)
 	var visible_length := 1088.0
 	if sword_embedded(): visible_length = (HEART_POS.y-95.0-(g.y-d.y*ObserverArt.SWORD_GUARD_OFFSET))/d.y
-	ObserverArt.sword(self,g,d,Color.WHITE.lerp(MeleeWarn.C,0.25*hot),visible_length)
+	ObserverArt.sword(self,g,d,Color.WHITE.lerp(MeleeWarn.C,0.25*hot),visible_length,MachineArt.tex("sword"))
 	if hot > 0.0: draw_polyline(_closed(blade),Color(MeleeWarn.C,0.5+0.5*hot),5.0)
 
 ## 낙하 후 박힌 칼끝과 빠져나오는 첫 구간만 코어 뒤에 가린다.
@@ -732,50 +663,32 @@ func sword_embedded() -> bool:
 ## 동심원을 모을 때(shield_glow) 수정과 테두리가 보라로 차오른다
 func _draw_shield() -> void:
 	var c := shield_center()
-	# Draw the complete registered shield cell at its master aspect ratio.
-	var cell := Vector2(320,640) * (SHIELD_HALF.y / 300.0)
-	ObserverArt.fixed(self,"shield",Rect2(c-cell*0.5,cell))
 	var g := shield_glow
-	if g > 0.0:                                                        # 모으는 중: 보라 빛이 수정으로 빨려 들고 테두리가 차오른다
-		draw_circle(c, 220.0 + 260.0 * g, Color(C_UNPARRY, 0.18 * g))
-		var outer := PackedVector2Array([
-			c+Vector2(-220,-991), c+Vector2(194,-991), c+Vector2(402,-775),
-			c+Vector2(405,920), c+Vector2(324,999), c+Vector2(-330,999),
-			c+Vector2(-404,937), c+Vector2(-404,-770)])
-		draw_polyline(_closed(outer), Color(C_UNPARRY_CORE, 0.6 * g), 6.0)
-		for k in 6:
-			var a := k * TAU / 6.0 + t * 0.5
-			var u := fmod(t * 1.6 + k * 0.17, 1.0)
-			draw_line(c + Vector2.from_angle(a) * lerpf(560.0, 170.0, u), c + Vector2.from_angle(a) * lerpf(500.0, 120.0, u), Color(C_UNPARRY_CORE, g * u), 4.0)
-	var eg := eye_glow                                                 # 탄막을 쏠 때 (어깨포가 다 부서진 뒤): 금빛으로 달아오른다
-	if eg > 0.0:
-		draw_circle(c, 160.0 + 140.0 * eg, Color(C_EYE, 0.2 * eg))
-	if g > 0.0 or eg > 0.0:
-		var gem := PackedVector2Array([
-			c+Vector2(0,186), c+Vector2(-119,0), c+Vector2(0,-187), c+Vector2(119,0)])
-		draw_colored_polygon(gem,Color(C_UNPARRY.lerp(C_EYE,eg), 0.55*maxf(g,eg)))
-	var inner := PackedVector2Array([
-		c+Vector2(0,86), c+Vector2(-54,0), c+Vector2(0,-86), c+Vector2(54,0)])
-	draw_colored_polygon(inner,Color(C_UNPARRY_CORE, 0.06+0.05*sin(t*1.6)+0.3*g))
+	var eg := eye_glow if g <= 0.0 and not part_alive(0) and not part_alive(1) else 0.0
+	if maxf(g,eg) <= 0.0:
+		return
+	var tint := EYE_PURPLE.lerp(C_EYE,eg)
+	draw_circle(c,96.0,Color(tint,0.15*g+0.18*eg))
+	draw_circle(c,35.0,Color(tint,0.56*maxf(g,eg)))
+	for i in 3:
+		var strength := clampf(g*1.65-float(i)*0.33,0.0,1.0)
+		draw_arc(c,45.0+float(i)*21.0,0.0,TAU,32,Color(tint,strength*0.78),5.0)
 
 
-## 어깨포: 각진 포좌 상자 + 곧은 포신 + 포구 제퇴기 (직선). 부서지면 포좌만 남고 그을린다
+## 포대의 받침은 몸체에 남고, 포신과 하우징은 상태에 따라 사라진다.
 func _draw_cannon(a: int) -> void:
 	var b := cannon_base(a)
-	var mz: Vector2 = cannon_origin(a)
-	var d := (mz-b).normalized()
-	# 어깨 장갑과 별개인 고정 받침. 포구만 회전하고 표적 판정 중심은 유지한다.
-	ObserverArt.fit(self,"pedestal",b+Vector2(0,60),Vector2(160,32))
+	var mz := cannon_origin(a)
 	if part_alive(a):
-		ObserverArt.cannon(self,"cannon_damaged" if part_hp[a]*2 <= PART_HP else "cannon",b,mz)
-		if awake and not dead: rim_poly(part_outline(a),rim_color(a),5.0)
+		MachineArt.gun(self,a,part_hp[a]*2 <= PART_HP)
+		if awake and not dead:
+			rim_poly(part_outline(a),rim_color(a),5.0)
 		var g := cannon_glow[a]
 		var on := 0.1+0.9*wake_k
 		draw_circle(mz,18.0+22.0*g,Color(C_EYE,(0.12+0.5*g)*on))
 		draw_circle(mz,8.0+6.0*g,Color(C_EYE,(0.55+0.45*g)*on))
 	else:
-		ObserverArt.cannon(self,"cannon_broken",b,mz)
-		_draw_stump(b+d*40.0,d,30.0)
+		_draw_stump(b+(mz-b).normalized()*28.0,(mz-b).normalized(),32.0)
 
 
 ## 부서진 단면: 들쭉날쭉한 끝 + 꺼져가는 불씨
@@ -805,15 +718,14 @@ func _draw_halo() -> void:
 	var dim := 1.0 if not dead else maxf(0.0, 1.0 - death_t * 0.6)
 	_soft_glow(c, 1450.0, C_EYE, 0.12 * dim)
 	var r := HALO_R
-	draw_arc(c, r, 0.0, TAU, 96, C_BODY_DARK, 46.0)                    # 고리 몸통
-	draw_arc(c, r + 23.0, 0.0, TAU, 96, Color(C_RIM, 0.35), 3.0)
-	draw_arc(c, r - 23.0, 0.0, TAU, 96, Color(C_RIM, 0.2), 2.0)
-	for k in LENSES:
-		var angle := (k+0.5)*TAU/LENSES+t*0.06
-		ObserverArt.fit(self,"halo_segment",c+Vector2.from_angle(angle)*r,Vector2(2*r*sin(PI/LENSES)+12,70),angle+PI*0.5)
-	for k in 6:                                                         # 고리를 받치는 지지대 (몸 뒤로 사라진다)
-		var a := k * TAU / 6.0 + PI / 6.0
-		draw_line(c + Vector2.from_angle(a) * 380.0, c + Vector2.from_angle(a) * (r - 20.0), Color(C_BODY_DARK, 0.9), 22.0)
+	draw_arc(c,r,0.0,TAU,96,Color("171921"),116.0)
+	draw_arc(c,r,0.0,TAU,96,Color("333641"),87.0)
+	draw_arc(c,r-35.0,0.0,TAU,96,Color("4f515a"),9.0)
+	for side in [-1.0,1.0]:
+		var rim := c+Vector2(side*0.62,-0.7846)*r
+		var mount := c+Vector2(side*230.0,405.0)
+		draw_line(rim,mount,Color("181b23"),100.0)
+		draw_line(rim,mount,Color("3c404b"),67.0)
 	var to_p := (look_at - c).angle()
 	for k in LENSES:                                                    # 렌즈 16개: 천천히 돌며 차례로 깜빡, 플레이어 쪽이 가장 밝다
 		var a := k * TAU / LENSES + t * 0.06
@@ -821,7 +733,7 @@ func _draw_halo() -> void:
 		var seq := 0.5 + 0.5 * sin(t * 2.2 - k * 0.8)
 		var watch := maxf(0.0, cos(angle_difference(a, to_p))) ** 6
 		var g := (0.25 + 0.45 * seq + 0.6 * watch) * dim * (0.12 + 0.88 * wake_k)   # 잠든 동안은 렌즈도 어둡다
-		ObserverArt.fit(self,"lens",p,Vector2.ONE*68.0,a)
+		draw_texture_rect(MachineArt.tex("lens"),Rect2(p-Vector2.ONE*46.0,Vector2.ONE*92.0),false)
 		draw_circle(p, 14.0 + 8.0 * watch, Color(C_EYE, minf(1.0, g)))
 		if watch > 0.3:
 			draw_circle(p, 48.0 + 30.0 * watch, Color(C_EYE, 0.12 * watch * dim))
@@ -866,17 +778,9 @@ func _draw_vents() -> void:
 			CombatArt.stamp(self, "smoke", p, Vector2.ONE * (36.0 + life * 92.0), Color(1, 1, 1, 0.22 * (1.0 - life)))
 
 
-## 머리·시선은 같은 변환을 쓴다. 고개가 기울어도 두 눈이 같은 플레이어를 바라본다.
-func head_pose() -> Transform2D:
-	var tilt := 0.0
-	if not dead:
-		tilt = clampf((look_at.x - 0.0) / 1200.0, -1.0, 1.0) * 0.07 + sin(t * 0.6) * 0.02
-	var neck := Vector2(0, -2380)
-	return Transform2D(tilt,neck+Vector2(0,sin(t*1.2)*4.0))*Transform2D(0.0,-neck)
-
+## 고정 센서 창 안에서 조준점을 따라간다.
 func eyes_offset() -> Vector2:
-	var local_target := head_pose().affine_inverse()*look_at
-	var direction := local_target-EYES[0].lerp(EYES[1],0.5)
+	var direction := look_at-EYES[0].lerp(EYES[1],0.5)
 	return Vector2(clampf(direction.x/900.0,-1,1)*26.0,clampf(direction.y/850.0,-1,1)*15.0)
 
 ## 현재 패턴이 우선이며, 끝난 뒤에도 남은 적 탄·흡수하지 않은 고리는 같은 색을 유지한다.
@@ -896,8 +800,6 @@ func eye_color() -> Color:
 	return Color.WHITE
 
 func _draw_head() -> void:
-	draw_set_transform_matrix(head_pose())
-	ObserverArt.fixed(self,"head",Rect2(-640,-3160,1280,896))
 	var glow := (0.92+0.08*eye_glow)*lerpf(0.025,1.0,wake_k)
 	if dead:
 		glow = maxf(0.0,0.9-death_t*0.6)
@@ -909,4 +811,3 @@ func _draw_head() -> void:
 		draw_circle(center,30.0+eye_glow*6.0,Color(tint,0.065*glow))
 		draw_circle(center,16.0+eye_glow*3.0,Color(tint,glow))
 		draw_circle(center+Vector2(-3,-3),5.0,Color(tint.lightened(0.65),glow))
-	draw_set_transform(Vector2.ZERO)

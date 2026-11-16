@@ -35,11 +35,10 @@ func start(target: Vector2) -> void:
 
 
 func _track(target: Vector2) -> void:
-	var pivot: Vector2 = boss.cannon_pivot(part)
-	direction = pivot.direction_to(target)
+	origin = boss.cannon_origin(part)
+	direction = origin.direction_to(target)
 	if direction == Vector2.ZERO:
 		direction = Vector2.DOWN
-	origin = aim_source(part, direction.angle(), pivot)
 
 
 func step(dt: float, ppos: Vector2) -> void:

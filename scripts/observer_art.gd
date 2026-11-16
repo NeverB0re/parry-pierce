@@ -73,14 +73,14 @@ static func cannon(ci: CanvasItem, name: String, base: Vector2, muzzle: Vector2)
 	fit(ci,"barrel",(start+end)*0.5,Vector2(start.distance_to(end),48),direction.angle())
 	fit(ci,"cannon_housing_damaged" if name == "cannon_damaged" else "cannon_housing",base+Vector2(0,-4),Vector2(128,96))
 
-static func sword(ci: CanvasItem, guard: Vector2, direction: Vector2, tint: Color, visible_length := 1088.0) -> void:
+static func sword(ci: CanvasItem, guard: Vector2, direction: Vector2, tint: Color, visible_length := 1088.0, texture: Texture2D = null) -> void:
 	# 칼끝이 코어 안으로 들어갈 때 텍스처와 UV를 같은 비율로 자른다. 날 전체를 찌그러뜨리지 않는다.
 	var length := clampf(visible_length,0,1088)
 	var top := guard-direction*SWORD_GUARD_OFFSET
 	var side := direction.orthogonal()*192.0
 	var bottom := top+direction*length
 	var uv := PackedVector2Array([Vector2(0,0),Vector2(1,0),Vector2(1,length/1088.0),Vector2(0,length/1088.0)])
-	ci.draw_primitive(PackedVector2Array([top-side,top+side,bottom+side,bottom-side]),PackedColorArray([tint]),uv,tex("sword"))
+	ci.draw_primitive(PackedVector2Array([top-side,top+side,bottom+side,bottom-side]),PackedColorArray([tint]),uv,texture if texture != null else tex("sword"))
 
 static func cloak(ci: CanvasItem, sway: float, edge_tint: Color) -> void:
 	var points := PackedVector2Array([Vector2(-768,-2452),Vector2(768,-2452),Vector2(768+sway,-788),Vector2(-768-sway,-788)])

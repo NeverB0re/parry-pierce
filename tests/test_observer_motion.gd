@@ -25,12 +25,18 @@ func _run() -> void:
 			check(absf(attack.t-(0.9 if before==0 else 1.25))<0.02,"original two volley timing")
 			for i in 2:
 				var n:=before+i
-				check(boss.shots.pos[n].distance_to(boss.cannon_origin(i))<6,"shot starts at moving muzzle")
-				check(boss.shots.vel[n].normalized().dot(boss.homing_launch_dir(i))>0.999,"barrel and shot direction agree")
-				check(absf(boss.cannon_origin(i).distance_to(boss.cannon_base(i))-boss.MUZZLES[i].distance_to(boss.cannon_base(i)))<0.01,"barrel length preserved")
+				check(boss.shots.pos[n].distance_to(boss.MUZZLES[i])<6,"shot starts at fixed muzzle")
+				check(boss.shots.vel[n].normalized().dot(boss.homing_launch_dir(i))>0.999,"aim and shot direction agree")
+				check(boss.cannon_origin(i)==boss.MUZZLES[i],"tracking does not move muzzle")
 				check(absf(boss.shots.vel[n].length()-attack.speed)<0.1,"launch speed preserved")
 			target=Vector2(-500,-1900)
 	check(boss.shots.size()==4,"two paired volleys")
+	var sniper = boss.Snipe.new(1)
+	boss.start_attack(sniper)
+	sniper.start(target)
+	var warning_direction: Vector2 = sniper.direction
+	sniper._track(target+Vector2(600,-100))
+	check(sniper.origin==boss.MUZZLES[1] and not sniper.direction.is_equal_approx(warning_direction),"fixed muzzle still tracks with warning")
 	boss.part_hp[0]=0
 	check(boss.homing_origins().size()==1 and boss.homing_origins()[0][0]==1,"destroyed cannon excluded")
 	boss.part_hp[1]=0

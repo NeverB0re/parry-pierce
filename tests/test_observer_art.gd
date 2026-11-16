@@ -1,6 +1,7 @@
 extends SceneTree
 ## 부품 누락·상태별 외곽·장갑 분할·재질 대비를 실제 PNG로 확인한다.
 const Art := preload("res://scripts/observer_art.gd")
+const Machine := preload("res://scripts/observer_machine_art.gd")
 const StageArt := preload("res://scripts/observer_stage_art.gd")
 var checks := 0
 var fails := 0
@@ -31,6 +32,7 @@ func _run() -> void:
 				if a != 0 and a != 1: binary = false
 		check(binary,name+" binary alpha")
 	_check_plate_edges()
+	_check_machine_layers()
 	var normal := Art.tex("cannon_housing").get_image()
 	var damaged := Art.tex("cannon_housing_damaged").get_image()
 	var same_alpha := true
@@ -104,18 +106,14 @@ func _run() -> void:
 		check(knee.distance_to(Geometry2D.get_closest_point_to_segment(knee,hip,ankle)) < 1.0,"neutral knee stays on upright leg axis")
 		check(boss.foot_rect(side).position.y > 0,"visual lower legs extend beneath lava")
 	check(is_equal_approx(boss.sword_rest_ang(),PI*0.5),"dormant sword rests vertically")
-	var dormant_elbow: Vector2 = boss.elbow_of(0)
 	var dormant_emitter: Vector2 = boss.shield_center()
-	var dormant_hand: Vector2 = boss.hand_pos(1)
+	var dormant_palm := Machine.palm(boss.wrist_angle)
 	boss.awake = true
 	boss.wake_k = 1.0
 	for x in [-1100.0,1100.0]:
 		boss.look_at = Vector2(x,-1700)
 		check(absf(boss.sword_rest_ang()-PI*0.5) > 0.08 and absf(boss.sword_rest_ang()-PI*0.5) < 0.2,"awake sword uses restrained guard angle")
 	check(boss.knee_of(0).distance_to(Geometry2D.get_closest_point_to_segment(boss.knee_of(0),boss.HIPS[0],boss.leg_ankle(0))) < 25.0,"awake stance has shallow knee bend")
-	check(boss.elbow_of(0).distance_to(dormant_elbow) < 10,"shield arm stays planted")
-	boss.fists[1] = boss.HAND_GUARD
-	check(boss.hand_pos(1).y < dormant_hand.y-100 and boss.hand_pos(1).y > dormant_hand.y-220,"awake control hand lifts modestly")
 	check(is_zero_approx(boss.shield_center().y+boss.SHIELD_HALF.y),"enlarged shield reaches ground")
 	check(boss.hand_pos(0).y < boss.shield_center().y-boss.SHIELD_HALF.y+70,"grip wrist sits at shield top")
 	for grip in [false,true]:
@@ -128,10 +126,13 @@ func _run() -> void:
 	for phase in ["rise","set","warn","swing","hold","fling","stuck","return"]:
 		sword.phase = phase
 		for k in 30:
-			var before: Vector2 = boss.hand_pos(1)
+			var before := Machine.palm(boss.wrist_angle)
 			boss._step_phase(1.0/60.0)
-			check(boss.hand_pos(1).y > boss.SHOULDERS[1].y+350,"control wrist stays below pauldron")
-			check(boss.hand_pos(1).distance_to(before) < 35,"no sudden hand jump across sword phases")
+			var after := Machine.palm(boss.wrist_angle)
+			check(after.distance_to(dormant_palm) < 38,"the wrist cue remains small")
+			check(after.distance_to(before) < 8,"no sudden hand jump across sword phases")
+		if phase == "warn":
+			check(Machine.palm(boss.wrist_angle).y < dormant_palm.y-20,"hand rises during sword warning")
 	boss.sword_ang = PI*0.5
 	boss.sword_piv = boss.HEART_POS-Vector2.DOWN*(boss.HILT_GAP+boss.BLADE_L*0.85)
 	sword.phase = "stuck"
@@ -191,6 +192,29 @@ func _run() -> void:
 		check(not FileAccess.file_exists("res://art/source/observer/body-sharp-source.png"),"new body source excluded")
 	print("OBSERVER ART checked ",checks," FAILS ",fails)
 	quit(0 if fails == 0 else 1)
+
+func _check_machine_layers() -> void:
+	Machine.warm()
+	check(Machine.textures.size() == 21,"all machine giant layers cached")
+	for texture in Machine.textures.values():
+		check(texture != null and texture.get_image().get_used_rect().has_area(),"machine layer is nonempty")
+	var sword := Machine.tex("sword").get_image()
+	var symmetrical := sword.get_size() == Vector2i(192,544)
+	for y in sword.get_height():
+		for x in sword.get_width()/2:
+			symmetrical = symmetrical and sword.get_pixel(x,y) == sword.get_pixel(191-x,y)
+	check(symmetrical and sword.get_used_rect().end.y == 521,"machine sword is mirrored and fits the existing blade tip")
+	for side in ["left","right"]:
+		var intact := Machine.tex("gun_"+side).get_image()
+		var damaged := Machine.tex("gun_"+side+"_damaged").get_image()
+		check(intact.get_used_rect() == damaged.get_used_rect() and intact.get_data() != damaged.get_data(),"damaged gun keeps its silhouette")
+	var body := Machine.tex("body").get_image()
+	check(body.get_size() == Vector2i(Machine.SIZE),"body uses the registered world canvas")
+	for muzzle in [Vector2i(298,398),Vector2i(938,398)]:
+		check(body.get_pixelv(muzzle).a == 0.0,"destroyable muzzle does not remain in the body")
+	check(body.get_pixel(618,803).r < 0.35,"body receiver does not retain a lit core")
+	check(body.get_pixel(580,480).r < 0.25 and body.get_pixel(653,480).r < 0.25,"eyes are independent from the head art")
+
 
 func _check_plate_edges() -> void:
 	var sword := Art.tex("sword").get_image()
