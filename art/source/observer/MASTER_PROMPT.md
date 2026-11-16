@@ -24,6 +24,26 @@ Refine this same Observer robot knight as a complete transparent game sprite. Ma
 
 ## 전신 단일 스프라이트
 
+### 인게임 좌표 정합본
+
+[observer-full-sprite-v2-registered.png](observer-full-sprite-v2-registered.png)는 현재 활성 대기 자세를 배치 기준으로, 앞서 생성한 전신 아트를 그림체 기준으로 사용한 내장 ImageGen 결과다. 기존 파츠는 새 PNG의 픽셀로 사용하지 않았다. 1320×2006 RGBA 캔버스에는 기존 비교용 전신 캡처의 8픽셀 여백이 포함돼 있다. PNG 왼쪽 위가 (0, 0)이고, 월드 원점은 (618, 1698)이다. 월드 좌표를 텍스처 좌표로 옮길 때는 월드 변위를 2로 나눈다.
+
+| 부위 | 정합 기준 좌표 (px) |
+|---|---|
+| 코어 중심 | (618, 803) |
+| 방패 수정 중심 | (208, 1198) |
+| 화면 왼쪽 포구 / 회전축 / 피격 중심 | (298, 398) / (355.5, 443) / (323.875, 418.25) |
+| 화면 오른쪽 포구 / 회전축 / 피격 중심 | (938, 398) / (880.5, 443) / (912.125, 418.25) |
+| 대검 검받이 / 칼끝 / 회전축 | (1219.208, 747.158) / (1280.478, 1152.554) / (1208, 673) |
+
+위 좌표는 Godot의 활성 대기 상태에서 측정한 목표점이다. 생성본의 몸체를 최근접 샘플링으로 등록하고, 대검은 독립적으로 회전·크기 조정해 날의 직선을 유지했다. 전신 실루엣은 같은 위치의 기존 렌더와 겹쳐 확인했다. 파츠화할 때는 겹침에 가려진 픽셀을 채우고 각 회전 셀과 손목을 실제 모션에서 확인한다.
+
+```text
+Generate one 1024x1536 portrait transparent full-body 2D game boss sprite. INPUT A (the older, comparatively flatter assembled knight) is an EXACT GEOMETRY BLUEPRINT. INPUT B (the bright crisply outlined rich newly drawn full knight with tall bottom-reaching shield) is ONLY the painting STYLE and panel design reference. Draw EVERY pixel anew in the visual finish of B, but faithfully register it to A. Work like a texture artist repainting while respecting an existing mechanical rig: fill the same screen-space footprint as A and align important landmarks at the same normalized x/y coordinates. The final combined silhouette is almost exactly A. In particular, its shield is SHORTER and farther left than B; the top begins at about 35.6% of the full height, the bronze-bordered bottom ends at about 84.6% of full height, with the centered purple gem at x=15%, y=60%. It does NOT reach the boots, the existing shield ends near the lower knee/shin. The shield hand grips its upper edge. The heart's gold center is x=47%, y=39%, the red heart sits on the breastplate with the same size as A, bright ruby and amber. Cannons are visibly small atop the shoulder caps like A, muzzle openings at x=22%/71.5%, y=19.5%, aimed diagonally up and outward, fully distinct from the pauldrons. The floating sword at screen right is SHORT in this registered pose: pommel at x=92%, y=32.9%, crossguard centered at x=93%, y=37.2%, tip at x=98%, y=57.2%. It leans clockwise/right as it descends, at the modest angle of A (about 8 degrees away from vertical), and remains completely separate. Keep symmetric light cutting edges on the sword. Helmet eye line y=19%, two ivory horns point up/out. Halo upper arc stays in the same place as A. Keep the open palm closer to original wrist and slightly lower than the shield hand. Legs preserve the lower knee position of A, high-contrast shin plates and armored feet all fully visible. The cape and decorative metal panel shape may be a little more interesting like B, but do not let the cape run to the bottom of the frame. Match B's bold even deep navy edge, beautifully clear pixel stairs, striking warm pale brass, blue steel planes, and vivid heart, with no wear or clutter. Orthographic front, no cast shadow, no ground, no text, no annotation, no glow or environment behind the sprite. Genuine isolated transparent RGBA with transparent gaps between all objects and a tiny safety margin outside the entire silhouette.
+```
+
+### 최초 생성본
+
 [observer-full-sprite-v1.png](observer-full-sprite-v1.png)는 내장 ImageGen에서 `master-v1.png`를 디자인 참조로 새로 그린 전신 그림이다. 생성본은 1024×1536 RGBA였다. 활성 대기 상태를 기본 파츠 밀도인 2월드 유닛/픽셀로 렌더링해 불투명 실루엣 범위 1304×1990을 측정했다. 생성본을 비율 유지 및 최근접 보간으로 해당 투명 캔버스에 맞췄다. 리소스는 Godot에서 2배 월드 스케일로 쓸 수 있는 정지 스프라이트다.
 
 ```text
