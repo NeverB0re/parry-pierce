@@ -56,7 +56,7 @@ func _pages() -> Dictionary:
 		"parry": {
 			"title": Loc.t("패리"),
 			"lines": [
-				Loc.t("노란 선이 점멸하면 곧 쏩니다. %s(을)를 눌러 유지하면 저격탄을 막을 수 있습니다.") % par,
+				Loc.t("저격은 같은 간격으로 두 번 신호를 줍니다. 다음 세 번째 박자, 조준경이 맞물려 멈출 때 %s(을)를 누르면 막습니다.") % par,
 				Loc.t("막으면 시간이 느려집니다. 방향을 정하고 버튼을 떼면 리버스 드라이브 — 받아낸 힘으로 돌진하는 강력한 일격입니다."),
 			],
 		},
@@ -527,13 +527,15 @@ class Stage extends Control:
 		var tgt := Vector2(540, 90)
 		var muzzle := Vector2(650, 119)
 		var aim_point := sp + Vector2(18, -4)
-		var flash_at := 1.84 - Snipe.FLASH
-		var fire_at := 1.84
-		var hit_at := 2.06
+		var hit_at := 2.06                            # 게임과 같은 세 박자: 1박 → 2박(번쩍) → 3박에 누른다
+		var first_at := hit_at - Snipe.CONTACT_AT
+		var flash_at := first_at + Snipe.BEAT
+		var fire_at := first_at + Snipe.FIRE_AT
+		var press_at := hit_at - Snipe.LAG
 		var flashing := tt >= flash_at and tt < fire_at
 		var bolt_k := clampf((tt - fire_at) / (hit_at - fire_at), 0.0, 1.0)
 		var parried := tt >= hit_at
-		var holding := tt >= flash_at and tt < 4.0
+		var holding := tt >= press_at and tt < 4.0
 		var ship_pos := sp
 		var heading := -PI * 0.5
 		var dashing := tt >= 4.0 and tt < 4.25
@@ -555,8 +557,9 @@ class Stage extends Control:
 			_flame(ship_pos, heading, 14.0)
 		if tt < fire_at:
 			var end := aim_point + Vector2(0, 42.0 * (1.0 - tt / fire_at))
-			var charge := minf(tt / flash_at, 1.0)
-			draw_line(muzzle, end, Color(GOLD, lerpf(0.22, 0.82, charge)), lerpf(1.0, 3.0, charge))
+			var charge := minf(tt / first_at, 1.0)
+			var tick := Snipe.warning_pulse((tt - first_at) / Snipe.TICK_FLASH) if tt >= first_at else 0.0
+			draw_line(muzzle, end, Color(GOLD, lerpf(0.22, 0.82, charge)), lerpf(1.0, 3.0, charge) + 2.0 * tick)
 			draw_circle(muzzle, 6.0, GOLD)
 			if flashing:
 				var pulse := Snipe.warning_pulse((tt - flash_at) / Snipe.FLASH)
@@ -572,6 +575,9 @@ class Stage extends Control:
 			var bullet := muzzle.lerp(aim_point, bolt_k)
 			CombatArt.tail(self, bullet, dir, 43.2, 11.8, Color(GOLD, 0.82))
 			CombatArt.stamp(self, "homing_round_contrast", bullet, Vector2.ONE * 36.0)
+		if tt >= first_at and tt <= hit_at:                         # 락온 조준경
+			var k := clampf((tt - first_at) / (press_at - first_at), 0.0, 1.0)
+			Snipe.draw_lock(self, sp, k, 96.0, 36.0, Color(GOLD.lerp(Color.WHITE, 1.0 if flashing or k >= 1.0 else 0.0), 0.65 + 0.35 * k), 2.0)
 		if holding:
 			var pr := 40.0 + (4.0 if int(t * 10.0) % 2 == 0 else 0.0)
 			_ring(sp, pr, Color(1.0, 0.95, 0.75, 0.9), 2.5)

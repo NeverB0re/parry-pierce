@@ -449,6 +449,8 @@ func _step_placement(dt: float, ppos: Vector2) -> void:
 	if not intro.is_empty() and atk != null and atk.kind == "snipe":
 		return  # 첫 저격은 배치탄 없이 보여 준다.
 	placement_t = maxf(0.0, placement_t - dt)
+	if atk != null and atk.kind == "snipe" and atk.in_beats():
+		return  # 저격의 박자를 다른 금탄이 빼앗지 않게, 1박부터 닿을 때까지는 새 배치탄을 미룬다.
 	if placement_t > 0.0 or is_lingering("halo") or is_lingering("homing"):
 		return
 	var placed := 0

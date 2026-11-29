@@ -18,6 +18,7 @@ const C_CAVITY := Color(0.10, 0.03, 0.04)
 
 var phase := 1
 var t := 0.0
+var frame_dt := 0.0                  # 이번 갱신의 월드 시간 (pattern_scale 을 곱하기 전)
 var dead := false
 var death_t := 0.0
 var open_t := 0.0
@@ -214,6 +215,7 @@ func active_attacks() -> Array:
 # ── 진행 ───────────────────────────────────────────────
 func step(dt: float, ppos: Vector2) -> void:
 	t += dt
+	frame_dt = dt                              # 패턴 속도를 따르지 않아야 하는 박자(저격)가 읽는다
 	look_at = look_at.lerp(IDLE_LOOK if hold_attacks else ppos, 1.0 - exp(-2.0 * dt))   # 발판 위에서 대기 중인 플레이어는 아직 알아채지 못한다
 	if core != null:
 		core.step(dt)

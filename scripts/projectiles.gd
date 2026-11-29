@@ -23,12 +23,11 @@ const SHELL_HOME := 9.0               # 대구경 포탄: 이 시간 동안 플�
 const SHELL_TURN := 1.1
 const STRAY := -1                     # 묶음 번호 대신: 견제 사격 같은 외톨이 탄 — 근접공격 시작을 막지 않는다 (shots_clear 가 건너뛴다)
 const SNIPE := -2                    # 저격 전용 이동과 연속 충돌 판정
-const SNIPE_STEER_TIME := 0.43        # 먼 거리에서도 도착 직전까지 자연 낙하를 추적한다
+const SNIPE_MARGIN := 66.0            # 저격탄이 정해진 시각에 이르는 거리 = 기본 패리 반경 42 + 유도탄 반경 24
+const SNIPE_FOLLOW := 0.1             # 닿을 시각이 지난 뒤에도 이만큼은 더 따라간다 (그 뒤로는 직진)
+const SNIPE_PUSH := 2400.0            # 패리 범위에서 몸까지 파고드는 최소 속도
 const SNIPE_WAKE_LENGTH := 148.0
 const SNIPE_DRAW_SCALE := 1.15        # 저격탄 그림과 꼬리 폭만 키운다
-const SNIPE_CONE := 0.45
-const SNIPE_MAX_BEND := 0.27          # 발사 축에서 벗어나는 각도 상한. 옆 돌진을 따라 크게 휘지 않는다
-const SNIPE_TRACK_WIDTH := 245.0      # 옆 돌진으로 궤도에서 멀어지면 다시 따라붙지 않는다
 const ORBIT_SPIN := 1.3               # 호위탄이 포탄 둘레를 도는 속도 (rad/s)
 const REFLECT_SPEED := 1500.0         # 반사된 탄 속도
 const REFLECT_DMG := [1.0, 1.0, 0.5, 3.0, 3.0]   # 반사된 탄의 피해: 주탄 1 · 용융물 1 · 잔탄 0.5 · 유도탄 3 · 대구경 3 (main.gd 가 소수점을 모은다)
@@ -95,7 +94,7 @@ func spawn(p: Vector2, v: Vector2, lf: float, a := 0.0, g := 0.0, k := Kind.BOLT
 	mine.append(0)
 	dodged.append(0)
 	grp.append(group)
-	orb.append(v.angle() if group == SNIPE else orbit_a)
+	orb.append(orbit_a)                     # 저격탄(SNIPE)은 패리 범위에 닿을 나이를 담는다
 	orb_r.append(orbit_r)
 	steer.append(turn)
 	wake.append(PackedVector2Array([p]) if k == Kind.HOMING else PackedVector2Array())
@@ -137,13 +136,12 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 		v.y += grav[i] * dt
 		var a := age[i] + dt
 		var sniping := grp[i] == SNIPE
-		if sniping and a < SNIPE_STEER_TIME:
+		if sniping and dodged[i] == 0 and a < orb[i] + SNIPE_FOLLOW:   # 저격: 늘 기체를 향해, 정해진 나이(orb)에 패리 범위에 닿는 속도로. 돌진 무적으로 통과하면 직진
 			var to_player := player - pos[i]
-			var da := angle_difference(v.angle(), to_player.angle())
-			if absf(da) < SNIPE_CONE and absf(to_player.cross(v.normalized())) < SNIPE_TRACK_WIDTH:
-				var bend := angle_difference(orb[i], v.angle())
-				var turn := clampf(da, -steer[i] * dt, steer[i] * dt)
-				v = v.rotated(clampf(bend + turn, -SNIPE_MAX_BEND, SNIPE_MAX_BEND) - bend)
+			var left := orb[i] - age[i]
+			var gap := maxf(0.0, to_player.length() - SNIPE_MARGIN)
+			var speed := gap / left if left > dt * 0.5 else maxf(v.length(), SNIPE_PUSH)
+			v = to_player.normalized() * speed
 		elif not sniping and kind[i] == Kind.HOMING and a < HOMING_TIME:
 			var want := (boss_target if mine[i] == 1 else player) - pos[i]
 			var da := wrapf(want.angle() - v.angle(), -PI, PI)

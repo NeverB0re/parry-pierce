@@ -2656,120 +2656,158 @@ func _zone_test() -> void:
 	_check("observer: a lingering purple ring blocks another signature", o.atk == null)
 	o.lingering.clear()
 	o.shots.clear()
-	var arrivals: Array[int] = []
-	for distance in [550.0, 1400.0]:
-		var cannon: int = 1 - sniper_part
-		var target: Vector2 = o.cannon_origin(cannon) + Vector2.DOWN * distance
-		var attack = o.Snipe.new(cannon)
-		o.start_attack(attack)
-		attack.start(target)
-		attack.t = attack.WIND - attack.FLASH + DT
-		attack.step(DT, target)
-		var warning_direction: Vector2 = attack.direction
-		var shows_warning: bool = attack.prefire_warning()
-		attack.t = attack.WIND - DT
-		attack.step(DT, target + Vector2(200, 0))
-		_check("observer: aim tracks during the bright prefire warning", shows_warning and not attack.direction.is_equal_approx(warning_direction))
-		# 탄속을 재는 두 표적은 정지 상태에서 별도로 시작한다.
-		attack = o.Snipe.new(cannon)
-		o.start_attack(attack)
-		attack.start(target)
-		attack.t = attack.WIND
-		attack.step(DT, target)
-		var launch: Vector2 = attack.direction
-		_check("observer: sniper projectile starts along the muzzle and the warning ends",
-			launch.is_equal_approx(o.shots.vel[0].normalized()) and not attack.prefire_warning())
-		attack.t += DT
-		attack.step(DT, target + Vector2(-200, 0))
-		_check("observer: shot no longer steers the muzzle after firing", attack.direction.is_equal_approx(launch))
-		var arrival := -1
-		for frame in range(1, 28):
-			o.shots.step(DT, target, o.HEART_POS)
-			for hb in o.hitboxes(target):
-				if hb["id"] == "bolt" and o.overlaps(hb, target, 42.0):
-					arrival = frame
-					break
-			if arrival > 0:
-				break
-		arrivals.append(arrival)
-		o.atk = null
-		o.shots.clear()
-	_check("observer: near and far sniper shots reach parry range within two frames (%s)" % str(arrivals),
-		arrivals[0] >= 12 and arrivals[1] >= 12 and absi(arrivals[0] - arrivals[1]) <= 2)
-	# 한 틱에 기체를 통째로 건너는 속도에서도 지나간 구간이 판정에 들어온다.
-	o.shots.spawn(pp + Vector2(-130, 0), Vector2(15600, 0), 1.0, 0.0, 0.0,
-		o.shots.Kind.HOMING, o.shots.SNIPE)
-	o.shots.step(DT, pp, o.HEART_POS)
-	var swept := false
-	for hb in o.hitboxes(pp):
-		swept = swept or (hb["id"] == "bolt" and o.overlaps(hb, pp, 12.0))
-	_check("observer: fast sniper crossing still hits the ship", swept)
-	var results: Array[bool] = []
-	for dodge_speed in [300.0, 2000.0]:
-		o.shots.clear()
-		var target: Vector2 = o.cannon_origin(1 - sniper_part) + Vector2.DOWN * 780.0
-		var attack = o.Snipe.new(1 - sniper_part)
-		o.start_attack(attack)
-		attack.start(target)
-		var hit := false
-		var lateral := -signf(target.x)
-		for frame in range(1, 125):
-			attack.t = frame * DT
-			var dodge_now: bool = attack.fired and attack.t < attack.WIND + 0.28
-			var speed: float = dodge_speed if dodge_now else 300.0
-			target.x += lateral * speed * DT
-			attack.step(DT, target)
-			o.shots.step(DT, target, o.HEART_POS)
-			for hb in o.hitboxes(target):
-				if hb["id"] == "bolt" and o.overlaps(hb, target, 12.0):
-					hit = true
-					break
-			if hit:
-				break
-		results.append(hit)
-	_check("observer: ordinary lateral flight is threatened but a lateral dash escapes (%s)" % str(results), results == [true, false])
-	# 발사 전후 기체를 실제 무입력 물리로 움직인다. 포구와 비슷한 높이부터
-	# 먼 아래쪽까지, 막 낙하하기 시작할 때와 자연 낙하 상한 모두 확인한다.
-	o.reset()
-	var misses: Array[Vector2] = []
-	var cases := 0
-	var ship = main.player
-	var saved_stick = main.touch_ui
-	main.touch_ui = FakeStick.new()
-	main.plat_on = false
-	for x in [-1000.0, -390.0, 0.0, 390.0, 1000.0]:
-		for y in [-2780.0, -2550.0, -2050.0, -1200.0, -460.0]:
-			for speed in [0.0, ship.BASE_FALL]:
-				o.shots.clear()
-				var start := Vector2(x, y)
-				ship.reset(start, false)
-				ship.vel = Vector2.DOWN * speed
-				var cannon: int = o._sniper_cannon(start)
-				if cannon < 0:
-					continue
-				cases += 1
-				var attack = o.Snipe.new(cannon)
-				o.start_attack(attack)
-				attack.start(ship.position)
-				var hit := false
-				for frame in 48:
-					if not attack.fired:
-						attack.t = attack.WIND + (frame - 12) * DT
-						attack.step(DT, ship.position)
-					o.shots.step(DT, ship.position, o.HEART_POS)
-					ship.step(DT)
-					for hb in o.hitboxes(ship.position):
-						hit = hit or (hb["id"] == "bolt" and o.overlaps(hb, ship.position, ship.RADIUS))
-					if hit or ship.position.y > -32.0:
-						break
-				if not hit:
-					misses.append(start)
-	main.touch_ui = saved_stick
-	_check("observer: unsteered gravity fall stays in the sniper's path (%d cases, misses %s)" % [cases, str(misses)],
-		cases == 50 and misses.is_empty())
+	_snipe_beat_test(o, 1 - sniper_part)
 	o.shots.clear()
 	o.atk = null
 	main.reset_run()
+
+
+## 저격 하나를 실제 보스 갱신으로 돌리도록 준비한다 (배치탄·다음 패턴 없이)
+func _snipe_start(o, cannon: int, target: Vector2):
+	o.atk = null
+	o.lingering.clear()
+	o.shots.clear()
+	o.flinch_t = 0.0
+	o.next_t = 99.0
+	o.placement_t = 99.0
+	var attack = o.Snipe.new(cannon)
+	o.start_attack(attack)
+	attack.start(target)
+	return attack
+
+
+## 1박이 시작될 때까지 따라오는 조준을 돌린다
+func _snipe_to_beat(o, attack, target: Vector2) -> void:
+	for frame in 400:
+		if attack.beat_t >= 0.0:
+			return
+		o.step(DT, target)
+
+
+## 저격탄이 패리 범위에 닿는 틱 (1박부터 센 프레임 수, 없으면 -1)
+func _snipe_contact(o, target: Vector2) -> int:
+	for frame in range(1, 90):
+		o.step(DT, target)
+		for hb in o.hitboxes(target):
+			if hb["id"] == "bolt" and hb["homing"] and o.overlaps(hb, target, 42.0):
+				return frame
+	return -1
+
+
+## 실제 판정 경로(main._check_attacks)로 저격을 맞는다. press = 누를 시각(1박 기준 초, 음수 = 안 누름), dash = 돌진할 시각.
+## 돌려주는 값: "perfect" / "parry" / "hit" / "pass"
+func _snipe_play(o, cannon: int, press: float, dash := -1.0) -> String:
+	var p = main.player
+	var target := Vector2(0, -1200)
+	_air(target)
+	main.hitstop = 0.0
+	var attack = _snipe_start(o, cannon, target)
+	_snipe_to_beat(o, attack, target)
+	var clock := 0.0
+	var pressed := false
+	var dashed := false
+	for frame in 90:
+		clock += DT
+		if press >= 0.0 and not pressed and clock >= press - DT * 0.5:
+			p.parry_press()
+			pressed = true
+		if dash >= 0.0 and not dashed and clock >= dash - DT * 0.5:
+			_dash_dir("dash", Vector2.RIGHT)
+			dashed = true
+		p.position = target                                   # 판정 시각만 본다: 기체는 제자리
+		p.step(DT)
+		p.position = target
+		o.step(DT, target)
+		main._check_attacks()
+		if p.aim_phase:
+			return "perfect" if p.aim_perfect else "parry"
+		if p.stun > 0.0:
+			return "hit"
+	return "pass"
+
+
+func _snipe_beat_test(o, cannon: int) -> void:
+	var god: bool = main.debug.god
+	main.debug.god = false
+	var muzzle: Vector2 = o.cannon_origin(cannon)
+	# 조준: 선은 항상 기체를 가리키고, 두 번째 박자에서 번쩍인 뒤 쏜다
+	var spot := Vector2(100, -900)
+	var attack = _snipe_start(o, cannon, spot)
+	o.step(DT, spot + Vector2(200, 0))
+	_check("snipe: the aim line points straight at the ship", attack.direction.is_equal_approx(muzzle.direction_to(spot + Vector2(200, 0))))
+	_snipe_to_beat(o, attack, spot)
+	var flashes_early: bool = attack.prefire_warning()
+	while attack.beat_t < attack.BEAT:
+		o.step(DT, spot)
+	var flashes: bool = attack.prefire_warning()
+	_check("snipe: the bright warning comes on the second beat", not flashes_early and flashes and not attack.fired)
+	# 거리가 달라도 같은 박자에 닿는다
+	var arrivals: Array[int] = []
+	for distance in [380.0, 550.0, 1400.0, 2600.0]:
+		var target: Vector2 = muzzle + Vector2(-signf(muzzle.x) * 0.35, 1.0).normalized() * distance
+		var shot = _snipe_start(o, cannon, target)
+		_snipe_to_beat(o, shot, target)
+		arrivals.append(_snipe_contact(o, target))
+	var want: int = roundi((2.0 * attack.BEAT + attack.LAG) / DT)
+	_check("snipe: every distance reaches parry range on the beat (%s, want %d)" % [str(arrivals), want],
+		arrivals.all(func(v): return absi(v - want) <= 2) and arrivals.max() - arrivals.min() <= 1)
+	# 보스가 사나워지거나 움찔해도 박자 간격은 같다
+	var paced: Array[int] = []
+	var armor: int = o.core.armor_hp
+	for case in ["calm", "fury", "flinch"]:
+		o.core.armor_hp = 1 if case == "fury" else armor
+		var target := Vector2(0, -900)
+		var shot = _snipe_start(o, cannon, target)
+		_snipe_to_beat(o, shot, target)
+		if case == "flinch":
+			o.flinch_t = o.FLINCH_TIME
+		paced.append(_snipe_contact(o, target))
+	o.core.armor_hp = armor
+	_check("snipe: fury and flinch keep the same beat (%s)" % str(paced), paced.max() - paced.min() <= 1)
+	# 기본 이동으로는 빗나가지 않는다: 낙하, 활공, 발사 전후의 옆 이동과 방향 전환
+	var misses: Array[String] = []
+	var moves := {"still": Vector2.ZERO, "fall": Vector2(0, 620), "glide": Vector2(500, 140),
+		"side": Vector2(-900, 0), "climb": Vector2(0, -900), "turn": Vector2(900, 0)}
+	for name in moves:
+		for start in [Vector2(-700, -1500), Vector2(500, -1100)]:
+			var pos: Vector2 = start
+			var shot = _snipe_start(o, cannon, pos)
+			var hit := false
+			var after := 0.0
+			for frame in 200:
+				var v: Vector2 = moves[name]
+				if shot.fired:
+					after += DT
+					if name == "turn" and after > 0.1:
+						v = -v
+				pos = (pos + v * DT).clamp(Vector2(-1130, -2600), Vector2(1130, -60))   # 경기장 안에서만
+				o.step(DT, pos)
+				for hb in o.hitboxes(pos):
+					hit = hit or (hb["id"] == "bolt" and hb["homing"] and o.overlaps(hb, pos, 12.0))
+				if hit:
+					break
+			if not hit:
+				misses.append("%s %s" % [name, start])
+	_check("snipe: ordinary movement never makes it miss (misses %s)" % str(misses), misses.is_empty())
+	# 박자에 맞춘 패리 판정
+	var beat: float = 2.0 * attack.BEAT
+	var on_beat := _snipe_play(o, cannon, beat)
+	var early := _snipe_play(o, cannon, beat - 0.08)
+	var too_early := _snipe_play(o, cannon, beat - 0.24)
+	var late := _snipe_play(o, cannon, beat + 0.09)
+	_check("snipe: pressing on the beat is PERFECT (%s)" % on_beat, on_beat == "perfect")
+	_check("snipe: a little early is a normal parry (%s)" % early, early == "parry")
+	_check("snipe: far too early or late gets hit (%s, %s)" % [too_early, late], too_early == "hit" and late == "hit")
+	var dodge := _snipe_play(o, cannon, -1.0, beat - 0.02)
+	_check("snipe: only a timed dash gets through, and the passed shot never returns (%s)" % dodge, dodge == "pass")
+	# 1박부터 도착까지는 새 배치탄을 쏘지 않는다
+	var calm_spot := Vector2(0, -900)
+	var quiet = _snipe_start(o, cannon, calm_spot)
+	_snipe_to_beat(o, quiet, calm_spot)
+	o.placement_t = 0.0
+	o._step_placement(DT, calm_spot)
+	_check("snipe: no new placement volley during the beats", not o.is_lingering("halo") and not o.is_lingering("homing"))
+	main.debug.god = god
 
 
 ## 결계 위성 (4스테이지): 결계는 완전 동조 차지·PERFECT 리버스 드라이브만 열고, 열리면 금색 탄막, OPEN_TIME 뒤 닫힌다. 보라 공격은 퍼펙트 회피로 완전 동조
