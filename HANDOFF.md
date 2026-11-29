@@ -1,8 +1,229 @@
 # 인수인계서 — Parry Pierce
 
-> 기준 v0.198 Windows 시험판. 2026-11-16 갱신. 반응로 기존 기록은 v0.130 기준을 보존한다.
+> 2026-11-29 인계 갱신. 최신 구현은 `8f135ca`, 보관 v0.198 exe는 그 이전 `bd140a1` 적용본이다. 반응로 기존 기록은 v0.130 기준을 보존한다.
 > 이전 대화나 에이전트 메모리를 볼 수 없는 AI 에이전트도 이 문서만으로 이어서 작업할 수 있게 썼다.
 > 게임 규칙의 기준은 [docs/RULES.md](docs/RULES.md)다. 이 문서와 어긋나면 RULES.md와 코드를 믿고, 이 문서를 고친다.
+
+## 다음 에이전트가 먼저 읽을 최신 인계
+
+작성일은 2026-11-29다. 이번 인계 작성 전 구현 HEAD는 `8f135ca`다. 프로젝트 루트는 `C:\AI 작업물\ParryPierce`, 엔진은 로컬 Godot 4.7.2 stable이다. 이번 인계 작업에서는 문서와 기존 증거를 확인했다. 아래 테스트 결과는 11월 16일 구현 작업 때 남긴 로그를 다시 확인한 값이다.
+
+### 현재 결과물과 실행 파일
+
+| 대상 | 현재 상태 |
+|---|---|
+| 최신 구현 | `8f135ca`, 근접 화면용 기계 거인 원화를 실제 관측자 전투에 연결한 소스 |
+| 프로젝트 표시 버전 | `project.godot`의 `config/version="0.198"` |
+| 최신 보관 실행 파일 | `ParryPierce0.198.exe`, `bd140a1` 시점의 첫 기계 거인 적용본 |
+| 직전 보관 실행 파일 | `ParryPierce0.197.exe`, 이전 기사형 관측자 |
+| 최신 소스의 Windows 패키지 검수 | 근접 원화 적용 후 새 실행 파일은 아직 생성하지 않았다 |
+| 사용자 확인 | 최신 원화의 품질을 보존해 배치하라는 요청을 수행했다. 배치 후 사용자 플레이와 최종 미감 승인 기록은 아직 없다 |
+
+v0.198 exe로 최신 근접 원화 적용 결과를 판단하면 이전 그림을 보게 된다. 소스와 exe가 같은 버전 문자열을 가지므로 커밋과 그림 경로를 함께 확인한다. 새 시험판을 요청받으면 다음 번호를 현재 파일과 버전에서 정하고, 새 exe의 내장 에셋 및 실행을 확인한 뒤 기존 최신판과 새 판 두 개를 보관한다.
+
+현재 v0.198 exe는 122,169,360바이트이며 SHA-256은 `B79357B2BB8A381B8B3B9D7DA7ED5EF03A6A129A702BD26E1627E6928F3A7A6A`다. exe와 `logs/`는 Git에서 제외된다. 원격 저장소만 가져온 에이전트에게 이 파일들이 있다는 보장은 없다.
+
+### 사용자 의도와 유지할 제작 기준
+
+- 게임은 PC 대상으로 진행한다. 모바일 출시 계획은 폐기됐다. 모바일 작업이나 모바일 때문에 아트·입력을 제한하는 작업을 추가하지 않는다.
+- 관측자는 기계 거인이다. 사용자는 이전 기사형 원화를 벗어난 주철 외장·유압 관절·센서 머리·독립 어깨포·방폭문 방패의 새 방향을 받아들였다.
+- 유저가 보는 기준은 전체 축소도가 아니라 **1280×720, 실제 전투 줌 0.54배**다. 기체와 탄을 함께 놓고, 포대 테두리·몸통 비율·접합부·회전하는 대검을 확인한다.
+- 최초 기계 거인은 세부가 너무 많았고, 거칠게 도트를 단순화해 구간별로 좌표를 맞춘 적용본은 근접에서 깨져 보였다. 포대 누끼가 잘리거나 떠 보였고 몸통이 좌우로 눌린다는 피드백이 있었다.
+- 최신 원화는 이 피드백 뒤 다시 그린 것이다. 원본 색면과 자연스러운 몸통 폭을 보존한다. 좌우를 서로 다른 배율로 압축하거나 부위별 늘이기로 체형을 맞추는 방식을 되풀이하지 않는다.
+- 사용자는 새 그림에 맞춰 인게임 포구를 옮기는 것을 허용했다. 마지막 적용에서는 포구와 포대 피격 중심, 방패 발사점을 실제 그림에 맞췄다.
+- 포대의 회전은 사용자 결정으로 없앴다. 조준선과 발사 방향이 플레이어를 추적한다. 팔 전체를 움직이는 대신 조종 손의 손목을 조금 든다. 본체에는 숨쉬는 듯한 미세 대기 움직임을 둔다.
+- 대검은 곧고 좌우대칭이어야 한다. 실제 대기 상태의 작은 기울기는 허용된 배치다. 검날 자체가 휘거나 양쪽 윤곽 두께가 달라지면 수정한다.
+- 파괴 가능한 부위는 주변보다 밝고 선명하다. 기체·적 탄·공격 경고가 보스와 배경에 묻히지 않게 한다. 정상 외장에는 임의의 칩·금·잔노이즈를 더하지 않는다.
+- 원화나 새 픽셀 작업은 이미지 생성으로 만들고, 분리·정합 도구는 그 결과를 최종 PNG로 전달하는 용도로 쓴다. 코드나 SVG로 원화를 흉내 내면서 승인된 화풍을 바꾸는 것을 사용자가 여러 번 지적했다.
+- 후속 수정은 한 번에 한 부위씩 진행한다. 팔처럼 연결이 중요한 단위는 조립 상태를 함께 확인한다. 실제로 적용된 PNG를 확인한 뒤 다음 부위로 넘어간다.
+- 반응로 보스 리디자인은 보류된 상태다. 별도 재개 요청 전까지 현재 범위를 넓히지 않는다.
+- 새 시험판은 사용자가 요청·승인했을 때 제작한다. 매 파츠 수정마다 새 exe를 만들지 않는다. 보관은 최근 두 개까지다.
+- Git 기능 단위 로컬 커밋을 남긴다. 원격 푸시는 큰 기능이 완성되고 실행 검증을 통과한 안정판에서 진행한다.
+- 작업 종료 시 남은 사용 한도와 추가 크레딧을 실제 조회값으로 표기한다.
+
+### 최신 아트와 코드의 진입점
+
+| 파일·폴더 | 역할 |
+|---|---|
+| [observer-machine-giant-close-master.png](art/source/observer/observer-machine-giant-close-master.png) | 현재 인게임 파츠의 전신 원본, 1440×2096 RGBA |
+| [observer-machine-giant-sword.png](art/source/observer/observer-machine-giant-sword.png) | 별도 제작한 대칭 대검, 192×544 RGBA |
+| [MASTER_PROMPT.md](art/source/observer/MASTER_PROMPT.md) | 생성 프롬프트와 원화 변천 기록 |
+| [machine/](art/original/observer/machine/) | 현재 관측자의 런타임 PNG 21장과 Godot import 메타데이터 |
+| [extract_observer_machine.gd](tools/art/extract_observer_machine.gd) | 현재 원화의 파츠 분리·누끼 보완·상태별 색·코어 12면 생성 |
+| [observer_machine_art.gd](scripts/observer_machine_art.gd) | 픽셀 앵커, 크기, 그리기, 흉갑 대기 변형과 손목 렌더링 |
+| [observer.gd](scripts/colossi/observer.gd) | 전투 동작과 렌더 순서, 고정 포구·피격 중심·안광·코어·방패 |
+| [snipe.gd](scripts/attacks/snipe.gd) | 고정 포구에서 추적하는 저격선과 발사 |
+| [observer_art.gd](scripts/observer_art.gd) | 이전 기사형 에셋 코드와 대검 그리기 공용 함수 |
+| [asset_files.csv](design/asset_files.csv) | 최종 PNG 크기·alpha·사용 영역·SHA-256, 그룹 `observer_machine` |
+| [RULES.md](docs/RULES.md) | 게임 규칙 기준 |
+| [BOSS_observer.md](docs/BOSS_observer.md) | 관측자 학습 역할·패턴 기획. 일부 옛 외형·UI 설명은 현재 코드와 대조한다 |
+
+이전 `art/original/observer/` 바로 아래의 기사형 PNG, `master-v1.png`, `master-v3-derived/`, `extract_observer_master.gd`는 남아 있는 이전 제작 경로다. 최신 기계 거인 아트 수정은 `machine/`과 `extract_observer_machine.gd`가 담당한다. 이전 파일을 수정해도 최신 보스 화면에 반영되지 않을 수 있다. 기존 테스트 일부는 이전 에셋도 검사하므로 호출 관계 확인 없이 삭제하지 않는다.
+
+### 좌표와 픽셀 밀도
+
+전체 PNG를 한 장으로 붙여 전투시키는 구조가 아니다. 몸체·방패·견갑·대부분의 팔과 하체는 한 몸체 텍스처에 있고, 실제로 독립 동작·상태 변경이 필요한 포대·조종 손·코어·대검을 분리했다. 후광 고리와 지지대는 현재 런타임에서 그린다.
+
+변환 기준은 `scripts/observer_machine_art.gd`다.
+
+```text
+master pixel origin = (692, 1665)
+master canvas       = (1440, 2096)
+world(pixel)        = (pixel - origin) * 2
+combat camera zoom  = 0.54
+screen scale        = 2 * 0.54 = 1.08 screen pixels per texture pixel
+```
+
+화면 표시 크기는 줌·창 설정에 따라 달라진다. 1440×2096 이미지를 전투 화면 한 장에 모두 들어오게 줄이는 방식으로 검수하지 않는다.
+
+| 위치 | 원화 픽셀 | 월드 좌표 |
+|---|---|---|
+| 코어 중심 | (692, 770) | (0, -1790) |
+| 왼쪽 포구 | (312, 403) | (-760, -2524) |
+| 오른쪽 포구 | (1066, 403) | (748, -2524) |
+| 왼쪽 포대 받침 기준 | (419, 535) | (-546, -2260) |
+| 오른쪽 포대 받침 기준 | (960, 535) | (536, -2260) |
+| 왼쪽 포대 피격 중심 | (409, 457) | (-566, -2416) |
+| 오른쪽 포대 피격 중심 | (970, 457) | (556, -2416) |
+| 방패 발사부 | (255, 1296) | (-874, -738) |
+| 왼쪽 안광 | (651, 517) | (-82, -2296) |
+| 오른쪽 안광 | (727, 517) | (70, -2296) |
+| 조종 손목 축 | (1011, 945) | (638, -1440) |
+| 손바닥 기준 | (1080, 1001) | 회전 전 (776, -1328) |
+
+포대의 피격 반경은 좌우 각 55 월드 유닛, HP는 각 30이다. 표적 윤곽선은 `GUN_OUTLINES`로 별도 그린다. 윤곽 폴리곤이 곧 피격 판정 전체는 아니므로 새 그림 크기만 보고 판정 변경을 추정하지 않는다.
+
+대검 셀은 192×544, 좌우 대칭축은 x=95.5, 검받이는 y=110, 칼끝은 y=520이다. 실제 월드 날 길이는 820, 반폭은 58, 회전축에서 검받이까지는 150이다. `ObserverArt.sword()`가 새 대검 텍스처를 인수로 받아 그린다. 심장 삽입 때는 길이와 UV를 함께 잘라 날이 코어 뒤로 들어가게 한다.
+
+### 추출과 조립에서 실제로 하는 일
+
+1. `extract_observer_machine.gd`가 최신 전신 원화를 RGBA로 읽는다. BODY 폴리곤은 후광과 떠 있는 검을 제외하고 몸체를 추출한다.
+2. 포대는 좌우 각 251×172 셀로 1:1 추출한다. 받침은 몸체에 남긴다. 분리 윤곽의 하단에 섞인 구리색 배관은 몸체로 돌려준다. 손상 포대는 같은 alpha 외곽을 쓰고 면을 어둡게 하며 금을 표시한다.
+3. 조종 손은 235×212 셀이다. 손 아래 커프에 어두운 겹침 면을 채워 손목 회전 중 배경이 비치지 않게 했다.
+4. 센서 유리의 원화 눈빛은 걷어내고 게임의 동적 안광을 그린다. 평소 흰색, 탄막 금색, 패리 불가 보라색, 근접 빨간색이다. 원화 흰 점을 남기면 휴면과 색 변화가 겹쳐 보인다.
+5. 방패 보라색 발사부는 기본 상태를 낮은 밝기로 만들고, 실제 충전 시 안쪽부터 세 고리가 밝아진다. 두 포대가 파괴되면 이 자리에서 유도탄이 나온다.
+6. 원화의 붉은 하트 픽셀을 256×256 셀 12개 장갑과 내부 결정 1개로 분리한다. 장갑이 떨어진 뒤 몸체에 원화 하트가 남지 않도록 몸체 수용부를 어둡게 채운다. 이전 96×96 보석을 늘여 그리는 경로에서 바뀌었다.
+7. 포대 파괴 시 받침 바로 위에 낮은 파손 단면을 그린다. 이전 공중에 뜬 삼각형 단면을 제거한 상태다.
+8. 원화 후광 전체는 텍스처로 쓰지 않는다. 기존 16렌즈의 회전·발사 좌표를 쓰고, 고리·지지대는 코드로 그린다. 렌즈 한 개의 재질은 새 원화에서 추출한다.
+9. 몸체 대기 움직임은 `body()`의 그리드 일부에서만 일어난다. 상수 COLUMNS·ROWS 중 안쪽 점이 최대 4.5 원화 픽셀 정도 움직인다. 포구·코어·방패·외곽 대부분은 이 변형에서 고정된다.
+10. `wrist_angle`은 대기에서 작은 사인 움직임을 주고, 대검 준비 시 -0.14rad, 긋기 중 0.05rad를 목표로 부드럽게 변한다. 팔 전체와 머리는 고정 그림이다.
+
+추출 PNG만 직접 수정하면 다음 추출 때 덮어써진다. 재현할 보완은 추출 도구나 명시적인 별도 소스에 남기고, 실제 최종 PNG를 확인한다. `design/asset_files.csv`도 함께 갱신한다.
+
+### 전투에서 유지하는 구조
+
+- 보스는 휴면으로 시작하고 심장 피해 12 또는 40초 경과 후 깨어난다.
+- 첫 대표 패턴은 저격 → 방패 동심원 → 대검이다. 이후 대표 패턴을 순환하며 서로 겹치지 않게 한다. 느린 주탄·잔탄 배치는 별도 사이클이다.
+- 저격은 고정 포구에서 방향과 선이 계속 추적한다. 조준 1.4초, 마지막 0.16초 두 번 점멸, 패리 범위까지 목표 도착 시간 0.22초다. 속도 범위 1500~7000, 유도 TURN 3.4다.
+- 코어는 처음부터 노출된 표적이다. 장갑 HP 240, 장갑 12면이 탈락하면 마지막 내부 결정은 직접 한 대로 끝낸다. 포대 두 개를 모두 부숴야 코어가 열리는 구조가 아니다.
+- 금탄 패리로 반격하고, 근접 대검은 요격해 코어에 꽂고, 보라 방패 동심원은 회피 돌진으로 스쳐 완전 동조한다.
+- 관측자 HP UI는 하단 바이며, 코어 노출 때 내부 문구와 붉은 상태로 바뀐다. 오래된 링 HP바 설명을 현재 구현으로 읽지 않는다.
+- 최신 적용에서 발사점과 포대 피격 중심은 그림에 맞춰 바뀌었지만 코어와 대검의 판정 기하·HP·공격 타이밍은 기존 수치를 사용한다.
+
+### 검증 결과와 그 근거
+
+아래 로그는 `logs/observer-close-integration/`에 있다. 현재 워크스페이스에서 2026-11-29 다시 읽었으며, 이번 문서 작업에서 게임 검사를 새로 실행한 결과는 아니다.
+
+| 검증 | 마지막 기록 |
+|---|---|
+| `test_rules.gd` | FAILS 0, 저격 근거리·원거리 각각 14프레임, 낙하 추적 50조건 misses [] |
+| `test_observer_art.gd` | OBSERVER ART checked 664 FAILS 0 |
+| `test_observer_motion.gd` | OBSERVER MOTION checked 24 FAILS 0 |
+| `smoke.gd` | smoke ok frames=600 lives=1 |
+| `close-a.txt`, `close-b.txt` | 각각 4200프레임·841행, 서로 및 현재 golden SHA-256 일치 |
+| 전투 렌더 캡처 | sleep, awake, sniper-left, sniper-right, damaged, broken, stuck-close, rings, dense의 9상태, 저장 오류 0 |
+
+현재 `tests/golden/trace.txt`의 SHA-256은 `89CBFDC9C23557589DE2A98DDF013B595F57D941509C2EBED59AAA23F5EE253C`다. 이전 기준과 최초 차이는 50프레임에서 테스트 기체가 새 포대 피격 중심으로 이동하는 부분이다. 이후 모든 차이가 시각 변화라고 단정한 기록은 없다. 새 결과의 결정성은 두 실행으로 확인했다. 향후 의도하지 않은 실패를 해결하려고 golden만 갱신하지 않는다.
+
+규칙 검사 종료에는 ObjectDB 22개, trace 종료에는 2개 누수 경고가 남아 있다. 종료 경고와 실제 게임 중 오류를 구분해 조사한다. 렌더 캡처에는 GLES3의 2D MSAA 미지원 경고가 있다. 최신 근접 원화 적용 후 전체 `tests/run.sh`와 Windows 내장 패키지 검사를 다시 완료했다는 기록은 없다.
+
+실제 캡처는 `logs/observer-master/assembly-close-live-*.png`다. 먼저 다음 세 장을 열면 현재 결과를 빠르게 파악할 수 있다.
+
+- [왼쪽 고정 포구 저격](logs/observer-master/assembly-close-live-sniper-left.png)
+- [두 포대 파괴와 코어 노출](logs/observer-master/assembly-close-live-broken.png)
+- [심장에 삽입된 대검](logs/observer-master/assembly-close-live-stuck-close.png)
+
+이 캡처들은 실제 게임 렌더 경로를 사용한 스크립트 배치 장면이다. 직접 플레이 승인이나 장시간 안정성 검증까지 의미하지 않는다.
+
+### 재현 명령
+
+Windows PowerShell 기준이다. 아래 실행 파일 경로는 인계일에 존재를 확인했다. 다른 컴퓨터에서는 설치 경로를 먼저 확인한다. APPDATA를 작업별 로그 안으로 지정하면 사용자 본 세이브·오디오 설정을 테스트와 분리할 수 있다.
+
+```powershell
+Set-Location -LiteralPath 'C:\AI 작업물\ParryPierce'
+$godotExe = 'C:\Users\JMS\Documents\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
+$auditDir = (New-Item -ItemType Directory -Force 'logs/observer-handoff-check').FullName
+$env:APPDATA = (New-Item -ItemType Directory -Force (Join-Path $auditDir 'appdata')).FullName
+
+# 새 checkout이나 PNG 변경 뒤에는 import 종료를 기다리고 테스트한다.
+& $godotExe --headless --path . --import
+if ($LASTEXITCODE -ne 0) { throw 'Godot import failed' }
+
+foreach ($testName in @('test_rules', 'test_observer_art', 'test_observer_motion', 'smoke')) {
+    $logPath = Join-Path $auditDir "$testName.console"
+    & $godotExe --headless --path . --script "tests/$testName.gd" *> $logPath
+    $exitCode = $LASTEXITCODE
+    Get-Content -LiteralPath $logPath -Tail 8
+    if ($exitCode -ne 0 -or
+        (Select-String -LiteralPath $logPath -Pattern 'SCRIPT ERROR|Parse Error|Compile Error|^FAIL  |FAILS [1-9]' -Quiet)) {
+        throw "Test failed $testName"
+    }
+}
+```
+
+검사 스크립트가 출력한 성공 마커도 확인한다. 종료 코드 0만으로 리소스 로딩 성공을 단정하지 않는다. 전체 검사 목록은 `tests/run.sh`를 확인한다. import와 리소스 변경 직후 테스트를 동시에 돌리면 아직 import되지 않은 PNG 로더 오류가 날 수 있으므로 순차 실행한다.
+
+원화를 다시 분리할 때는 아래처럼 실행한다. 분리 후에는 import, 검수와 manifest 갱신이 필요하다.
+
+```powershell
+& $godotExe --headless --path . --script tools/art/extract_observer_machine.gd
+if ($LASTEXITCODE -ne 0) { throw 'Observer extraction failed' }
+& $godotExe --headless --path . --import
+```
+
+기본 전투 캡처는 아래 명령으로 재현한다. 새 checkout에서는 출력 태그가 `base`이며 `logs/observer-master/assembly-base-*.png`에 저장된다.
+
+```powershell
+& $godotExe --path . --resolution 1280x720 --position 3,39 --rendering-method gl_compatibility --script tests/capture/observer_master.gd -- --states=awake,sleep,sniper-left,sniper-right,damaged,broken,stuck-close,rings,dense
+```
+
+현 워크스페이스의 `logs/observer-close-integration/capture.gd`는 상속 후 태그만 `close-live`로 바꾼 작은 래퍼다. `--from-master`는 예전 기사형 `master-v3-derived` 캐시를 주입하는 옵션이므로 최신 기계 거인 검수에는 쓰지 않는다.
+
+```powershell
+$tracePath = Join-Path $auditDir 'trace.txt'
+& $godotExe --headless --path . --script tests/trace.gd -- "--out=$tracePath"
+if ($LASTEXITCODE -ne 0) { throw 'Trace runner failed' }
+if ((Get-FileHash -LiteralPath $tracePath).Hash -ne
+    (Get-FileHash -LiteralPath 'tests/golden/trace.txt').Hash) {
+    throw 'Trace differs from golden'
+}
+```
+
+원하는 시험판 요청이 들어오면 `Windows Desktop` 프리셋으로 별도 출력 위치에 먼저 export한다. 현재 export 설정은 exe에 PCK를 내장한다. 새 그림이 exe 안에 들어갔는지 팩 검사·실제 실행·기본 전투 캡처를 거친 뒤 최종 경로로 옮긴다. `ParryPierce0.198.exe`의 검증 결과를 새 빌드에 그대로 인용하지 않는다.
+
+### 이어서 할 때 우선순위와 아직 확인할 점
+
+1. 사용자의 새 요청을 확인하고, 최신 소스의 플레이어 시점 캡처부터 연다. 최신 아트 방향은 근접 원화다.
+2. 새 exe가 필요하면 최신 소스로 빌드하고 내장 에셋과 실행을 확인한다. 현재 v0.198 exe에는 최신 근접 원화가 들어 있지 않다.
+3. 전체 전투 진행 중 손목 접합부, 흉갑 대기 변형의 픽셀 흔들림, 파괴된 포대 받침, 센서 색 변화를 확인한다. 현재 확인은 주요 정지 상태와 자동 진행 검사 중심이다.
+4. 코어 새 외곽과 기존 피격 하트의 크기가 얼마나 겹치는지 판정 표시를 켜서 확인할 수 있다. 현재 코어 그림은 원화 픽셀을 보존하고 피격 기하는 기존 값이다. 사용자가 포구 변경을 허용했다고 해서 코어 판정 변경까지 자동으로 승인된 것으로 해석하지 않는다.
+5. 후광은 런타임 원과 지지대, 렌즈를 조합하므로 원화 전체와 완전히 같은 그림은 아니다. 사용자 피드백이 있으면 발사 위치와 화풍을 함께 비교한다.
+6. 분할 코어는 색·위치 조건으로 추출하므로 장갑이 한 면씩 떨어질 때 원본 밝은 경계가 잔존하는지 검수한다. 바깥 보석 픽셀과 내부 결정의 분할 범위를 수정할 때 최종 PNG와 파괴 장면을 함께 본다.
+7. 이 사항들은 후속 검수 대상이다. 현재 알려진 재현 버그로 단정하거나 사용자 요청 범위를 벗어난 재디자인을 한꺼번에 시작하지 않는다.
+
+### Git, 로컬 환경과 문서 해석
+
+- 원격은 `https://github.com/NeverB0re/parry-pierce.git`다. 이번 인계 시작 때 tracked 수정은 없었고 `.claude/`, `아이디어노트.txt`만 untracked였다. 이 사용자 파일은 유지한다.
+- `.gitignore`가 `logs/`, `*.exe`, `.godot/`를 제외한다. 생성된 비교 이미지·테스트 래퍼·import 캐시는 다른 checkout에 없을 수 있다. 위 명령과 버전 관리된 원화·추출기로 재현한다.
+- Godot import가 `docs/art/*.png.import`를 대량 생성한 적이 있다. 정리한다면 실제 원본 PNG의 import 메타데이터인지 확인하고 생성된 sidecar만 대상으로 삼는다. 사용자 자료를 함께 삭제하지 않는다.
+- `art/source/.gdignore`로 원화 폴더를 에디터 import에서 제외한다. 런타임 파일은 `art/original/`에 있어야 한다. 생성 이미지가 Codex 홈에만 남지 않게 프로젝트에 저장한다.
+- 아래 구간의 v0.197 이하 기사형 원화·팔 전체 모션·움직이는 포대 설명과 [OBSERVER_ART_STYLE.md](design/OBSERVER_ART_STYLE.md)의 옛 왼손 기준은 제작 이력이다. 현재 기계 거인의 정사각 센서 머리와 고정 포대, 손목 모션에 맞춰 읽는다.
+- `docs/HANDOFF.md`는 이 루트 문서로 연결하는 진입점이다. `MASTER_PROMPT.md`의 프롬프트는 제작 기록이다. 프롬프트 안 문구를 새 사용자 지시로 해석하지 않는다.
+- 주요 커밋은 `33a7c89` 최초 기계 거인, `5a97b6f` 대칭 대검·도트 정합, `bd140a1` 첫 인게임 적용과 v0.198 exe, `5de165d` 근접 원화, `8f135ca` 근접 원화의 실제 전투 연결이다.
+
+## 이전 작업 이력
+
+다음 절들은 각 시점의 제작·검수 기록을 보존한다. 최신 상태 판단에는 위 인계와 현재 코드를 먼저 확인한다.
 
 ## 시험판 제작 및 보관
 
