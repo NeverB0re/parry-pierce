@@ -6,7 +6,6 @@ extends "res://scripts/attacks/attack.gd"
 ## 내려오는 판(drop)에 닿으면 피해 + 판 아래로 밀려난다. 다 내려온 뒤(hold·rise·jam)는 판에 막히기만 하고 피해가 없다 (main.gd 가 판정).
 ## 올라가기 시작하면 다음 공격에 자리를 내준다 (boss.detach_attack)
 
-const StageArt := preload("res://scripts/fortress_stage_art.gd")
 const MeleeWarn := preload("res://scripts/melee_warn.gd")
 const WARN := 1.6
 const DROP := 0.9
@@ -17,7 +16,7 @@ const TOP := -3100.0                 # 판 윗변 (천장 너머)
 const START := -3020.0               # 경고 시작 때 판 아랫변
 const STOP_Y := -900.0               # 판이 멈추는 높이 (이 아래가 안전). v0.38: -650 → -900 (피할 공간을 넓힘)
 const HALF_W := 1260.0
-const C_STEEL := Color("233b49")
+const C_STEEL := Color(0.16, 0.16, 0.18)
 const C_HAZARD := Color(1.0, 0.35, 0.18)
 const C_WARN := Color(1.0, 0.3, 0.25)
 
@@ -107,9 +106,14 @@ func draw() -> void:
 		for tx in [-800.0, 0.0, 800.0]:
 			MeleeWarn.tag(c, Vector2(tx, STOP_Y - 170.0), level, bt)
 	# 판: 강철 + 유압 기둥 + 아랫변 위험 줄무늬와 이빨
-	StageArt.press(c,TOP,bottom,HALF_W)
+	c.draw_rect(Rect2(-HALF_W, TOP - 200.0, HALF_W * 2.0, bottom - TOP + 200.0), C_STEEL)
+	for k in 6:
+		var x := -1050.0 + k * 420.0
+		c.draw_rect(Rect2(x - 30.0, TOP - 200.0, 60.0, bottom - TOP + 120.0), Color(0.1, 0.1, 0.11))
+		c.draw_line(Vector2(x - 30.0, TOP), Vector2(x - 30.0, bottom - 80.0), Color(0.5, 0.48, 0.44, 0.5), 3.0)
+	c.draw_rect(Rect2(-HALF_W, bottom - 60.0, HALF_W * 2.0, 60.0), Color(0.22, 0.2, 0.18))
 	for k in 26:
 		var x := -HALF_W + k * 100.0
 		c.draw_line(Vector2(x, bottom - 58.0), Vector2(x + 50.0, bottom - 4.0), Color(C_HAZARD, 0.8), 14.0)
-		c.draw_colored_polygon(PackedVector2Array([Vector2(x, bottom), Vector2(x + 100.0, bottom), Vector2(x + 50.0, bottom + 34.0)]), Color("304954"))
+		c.draw_colored_polygon(PackedVector2Array([Vector2(x, bottom), Vector2(x + 100.0, bottom), Vector2(x + 50.0, bottom + 34.0)]), Color(0.3, 0.28, 0.26))
 	c.draw_line(Vector2(-HALF_W, bottom), Vector2(HALF_W, bottom), C_HAZARD, 4.0)

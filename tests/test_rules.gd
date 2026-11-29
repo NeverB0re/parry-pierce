@@ -2707,7 +2707,7 @@ func _zone_test() -> void:
 	var results: Array[bool] = []
 	for dodge_speed in [300.0, 2000.0]:
 		o.shots.clear()
-		var target: Vector2 = o.cannon_pivot(1 - sniper_part) + Vector2.DOWN * 780.0
+		var target: Vector2 = o.cannon_origin(1 - sniper_part) + Vector2.DOWN * 780.0
 		var attack = o.Snipe.new(1 - sniper_part)
 		o.start_attack(attack)
 		attack.start(target)

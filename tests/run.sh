@@ -49,13 +49,6 @@ run test_profile_save.gd
 run test_player_art.gd
 run test_combat_art.gd
 run test_observer_motion.gd
-run test_kraken_art.gd
-run test_observer_art.gd
-run test_fortress_parts.gd
-run test_fortress_art.gd
-run test_fortress_motion.gd
-run test_fortress_stage.gd
-run test_kraken_stage.gd
 run test_boss_hp_bar.gd
 run test_ui.gd
 run test_ui_input.gd

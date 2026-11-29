@@ -1,7 +1,4 @@
 extends Node2D
-const FortressStageArt := preload("res://scripts/fortress_stage_art.gd")
-const ObserverStageArt := preload("res://scripts/observer_stage_art.gd")
-const KrakenStageArt := preload("res://scripts/kraken_stage_art.gd")
 ## 실크송풍 원경. 패럴랙스 층마다 한 번만 그려 두고, 매 프레임에는 위치만 옮긴다 (모바일 성능).
 ## 카메라 중심(cam)에 패럴랙스 계수를 곱해 이동. 떠다니는 먼지만 매 프레임 그린다.
 
@@ -12,9 +9,6 @@ var chains: Array[Vector2] = []     # x, 길이
 var arches: Array[Vector2] = []     # x, 폭
 var motes: Array[Vector3] = []      # x, y, 속도
 var orbit := false                  # 궤도 무대 (결계 위성): 폐허 대신 우주·별·행성
-var fortress := false
-var kraken := false
-var observer := false               # 1스테이지 전용 도트 폐허. 패럴랙스·오브젝트 수는 유지한다.
 var stars: Array[Vector3] = []      # x, y, 밝기 (궤도)
 
 var sky_low: Node2D
@@ -66,34 +60,6 @@ func set_orbit(v: bool) -> void:
 	for n in [sky_low, sky_high, far, mid, near]:
 		n.queue_redraw()
 
-func set_observer(v: bool) -> void:
-	if observer == v: return
-	observer = v
-	if v: ObserverStageArt.warm()
-	for n in [sky_low,sky_high,far,mid,near]:
-		n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		n.queue_redraw()
-
-
-func set_fortress(v: bool) -> void:
-	if fortress==v: return
-	fortress=v
-	if v: FortressStageArt.warm()
-	for n in [sky_low,sky_high,far,mid,near]:
-		n.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-		n.queue_redraw()
-
-
-func set_kraken(enabled: bool) -> void:
-	if kraken == enabled:
-		return
-	kraken = enabled
-	if kraken:
-		KrakenStageArt.warm()
-	for layer in [sky_low, sky_high, far, mid, near]:
-		layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		layer.queue_redraw()
-
 
 func _layer_node() -> Node2D:
 	var n := Node2D.new()
@@ -125,18 +91,9 @@ func _draw_sky(n: Node2D, high: bool) -> void:
 		return
 	var top := Color(0.24, 0.29, 0.35) if high else Color(0.17, 0.21, 0.27)
 	var bot := Color(0.14, 0.17, 0.22) if high else Color(0.08, 0.10, 0.13)
-	if observer:
-		top = Color("1b303c") if high else Color("102330")
-		bot = Color("102330") if high else Color("0b1923")
-	if fortress:
-		top=Color("172f3a") if high else Color("10232d")
-		bot=Color("10232d") if high else Color("0b1824")
-	if kraken:
-		top = Color("2a3944") if high else Color("202e39")
-		bot = Color("34434e") if high else Color("293843")
 	n.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]),
 		PackedColorArray([top, top, bot, bot]))
-	if high or kraken:
+	if high:
 		return
 	for i in 5:
 		var bx := fmod(i * 410.0 + 4000.0, s.x + 600.0) - 300.0
@@ -150,22 +107,6 @@ func _draw_far(n: Node2D) -> void:
 	if orbit:                                          # 먼 별 (천천히 흐른다)
 		for st in stars:
 			n.draw_rect(Rect2(st.x, st.y, 3, 3), Color(0.85, 0.9, 1.0, 0.25 + 0.6 * st.z))
-		return
-	if kraken:
-		KrakenStageArt.draw(n, "recess", Rect2(-930, -950, 1860, 1270), Color(1.0, 1.0, 1.0, 0.68))
-		for x in [-790.0, 395.0]:
-			KrakenStageArt.draw(n, "bridge", Rect2(x, -470, 395, 65))
-		return
-	if fortress:
-		for sp in spires:
-			var size := FortressStageArt.size_at_width("factory",sp.y*4)
-			FortressStageArt.draw(n,"factory",Rect2(Vector2(sp.x-size.x*0.5,350-sp.z*0.6),size),Color(0.62,0.67,0.7))
-		return
-	if observer:
-		for sp in spires:
-			var w := sp.y*0.5
-			var h := sp.z*0.6
-			ObserverStageArt.draw(n,"spire",Rect2(sp.x-w,350-h-110-w,w*2,h+510+w),Color(0.7,0.7,0.7))
 		return
 	var far_c := Color(0.2, 0.24, 0.3)
 	for sp in spires:
@@ -184,19 +125,6 @@ func _draw_far(n: Node2D) -> void:
 func _draw_mid(n: Node2D) -> void:
 	if orbit:
 		return
-	if kraken:
-		for x in [-760.0, -435.0, 395.0, 720.0]:
-			KrakenStageArt.draw(n, "rib", Rect2(x, -1520, 52, 2120), Color(0.77, 0.81, 0.84))
-		return
-	if fortress:
-		for ar in arches:
-			var size := FortressStageArt.size_at_width("gantry",ar.y*3.5)
-			FortressStageArt.draw(n,"gantry",Rect2(Vector2(ar.x-size.x*0.5,-900-ar.y*0.1),size),Color(0.72,0.76,0.78))
-		return
-	if observer:
-		for ar in arches:
-			ObserverStageArt.draw(n,"arch",Rect2(ar.x-ar.y*0.75,-900-ar.y*0.45,ar.y*1.5,2000))
-		return
 	var mid_c := Color(0.13, 0.16, 0.2)
 	for ar in arches:
 		var base := Vector2(ar.x, 500)
@@ -213,17 +141,11 @@ func _draw_mid(n: Node2D) -> void:
 
 
 func _draw_near(n: Node2D) -> void:
-	if orbit or kraken:
+	if orbit:
 		return
 	for ch in chains:
 		var top_p := Vector2(ch.x, -1900)
 		var end_p := top_p + Vector2(0, ch.y)
-		if fortress:
-			FortressStageArt.pipe(n,Vector2(ch.x,-1900),ch.y)
-			continue
-		if observer:
-			ObserverStageArt.draw(n,"chain",Rect2(ch.x-8,-1900,16,ch.y),Color(0.65,0.65,0.65))
-			continue
 		n.draw_line(top_p, end_p, Color(0.1, 0.12, 0.15), 3.0)
 		n.draw_circle(end_p, 10.0, Color(0.1, 0.12, 0.15))
 
@@ -252,5 +174,4 @@ func _draw_dust(n: Node2D) -> void:
 		var px := fposmod(m.x * (s.x + 100) - cam.x * 0.7 * m.z + sin(t * 0.5 + m.y * 9.0) * 20.0, s.x + 100) - 50
 		var py := fposmod(m.y * (s.y + 100) - cam.y * 0.7 * m.z - t * 14.0 * m.z, s.y + 100) - 50
 		var d := 2.0 + m.z * 2.6
-		var color := Color(0.46,0.54,0.56,0.06+0.12*m.z) if (observer or fortress) and not orbit else Color(0.85,0.9,0.95,0.12+0.25*m.z)
-		n.draw_rect(Rect2(px - d * 0.5, py - d * 0.5, d, d), color)
+		n.draw_rect(Rect2(px - d * 0.5, py - d * 0.5, d, d), Color(0.85, 0.9, 0.95, 0.12 + 0.25 * m.z))

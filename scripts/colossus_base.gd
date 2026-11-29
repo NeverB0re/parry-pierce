@@ -703,7 +703,9 @@ func _draw_exposed_core(c: Vector2, r: float, col: Color) -> void:
 	var rr := r * (0.78 + 0.08 * beat)
 	draw_circle(p, rr * 1.25, Color(col, 0.9))
 	draw_circle(p, rr, Color(1.0, 0.93, 0.8))
-	CombatArt.stamp(self, "crack_high", p, Vector2.ONE * r * 1.5, Color(1, 1, 1, 0.65 + 0.35 * beat))
+	for k in 5:                                                      # 표면 균열 (안쪽 빛보다 어둡게)
+		var a := k * TAU / 5.0 + 0.4
+		draw_polyline(PackedVector2Array([p + Vector2.from_angle(a) * rr * 0.15, p + Vector2.from_angle(a + 0.35) * rr * 0.55, p + Vector2.from_angle(a + 0.1) * rr * 0.98]), Color(col.darkened(0.3), 0.9), 3.0)
 	draw_circle(p + Vector2(-rr * 0.3, -rr * 0.3), rr * 0.25, Color(1, 1, 1))
 
 

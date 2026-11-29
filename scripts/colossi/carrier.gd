@@ -18,7 +18,6 @@ extends "res://scripts/colossus_base.gd"
 ## 이때 코어는 리버스 드라이브 한 방이면 터지고, 돌진·차지는 튕겨 나온다 (반사탄도 안 들어간다).
 ## 바닥 y=0 (궤도 무대: 대기권 경계), 위쪽이 음수.
 
-const Art := preload("res://scripts/carrier_art.gd")
 const ArmoredCore := preload("res://scripts/armored_core.gd")
 const SquadGun := preload("res://scripts/attacks/squad_gun.gd")
 const SquadRush := preload("res://scripts/attacks/squad_rush.gd")
@@ -63,6 +62,8 @@ const HANGARS := [Vector2(-760, 70), Vector2(0, 100), Vector2(760, 70)]   # 편�
 const CANNON_BASE := Vector2(1240, 250)      # 뱃머리 아래 주포 포탑 (선체 기준)
 const CANNON_LEN := 486.0                    # 포가 중심 → 포구 제동기 끝 (GUN_LEN + 제동기)
 const GUN_LEN := 430.0                       # 포신 길이 (탄막 요새 v0.72 의 거대 포와 같은 생김새: 각진 포가 + 네모 포신 셋 + 슬롯 제동기)
+const C_GUN_FACE := Color(0.13, 0.125, 0.13)
+const C_GUN_SIDE := Color(0.07, 0.068, 0.075)
 const BARRIER_R := 120.0                     # (open_barrage) 코어 둘레에서 탄이 나오는 반지름의 두 배
 
 # ── 공격 고르기 ────────────────────────────────────────
@@ -77,11 +78,16 @@ const HARASS_SPEED := 290.0
 const RUSH_WAIT := 2.5                       # 돌격 차례에 탄이 걷히길 기다리는 최대 시간 (넘으면 다른 편대)
 
 # ── 색 ─────────────────────────────────────────────────
+const C_HULL := Color(0.17, 0.19, 0.24)
+const C_HULL_DARK := Color(0.09, 0.1, 0.13)
+const C_HULL_LIT := Color(0.26, 0.29, 0.35)
 const C_RIM := Color(0.5, 0.56, 0.66)
 const C_HAZE := Color(0.03, 0.04, 0.08)
 const C_LIGHT := Color(1.0, 0.75, 0.4)
 const C_WINDOW := Color(0.6, 0.8, 1.0)
 const C_CORE := Color(1.0, 0.5, 0.25)
+const C_DRONE := Color(0.22, 0.24, 0.3)
+const C_DRONE_DARK := Color(0.1, 0.11, 0.15)
 
 var deployed := false                        # 편대가 격납고에서 출격했는가 (스테이지 시작: 플레이어가 날아오르면 출격. 부활 땐 이미 나와 있다)
 var deploy_t := 0.0
@@ -421,7 +427,7 @@ const FLING_KNOCK_D := 240.0
 
 
 ## 날아가는 드론의 지금 위치와 크기 배율
-func fling_state(f: Dictionary, at := -1.0, spread := 0.0) -> Array:
+func fling_state(f: Dictionary, at := -1.0) -> Array:
 	var tt := float(f["t"]) if at < 0.0 else at
 	var from: Vector2 = f["from"]
 	var dir: Vector2 = f["dir"]
@@ -430,9 +436,7 @@ func fling_state(f: Dictionary, at := -1.0, spread := 0.0) -> Array:
 		var k := tt / FLING_KNOCK
 		return [from.lerp(knock, 1.0 - (1.0 - k) * (1.0 - k)), 1.0]
 	var u := clampf((tt - FLING_KNOCK) / FLING_FLY, 0.0, 1.0)
-	var landing: Vector2 = f["to"]
-	landing.x += signf(landing.x) * spread
-	var to := ship_to_world(landing)
+	var to := ship_to_world(f["to"])
 	var mid := knock.lerp(to, 0.5) + Vector2(0, -260.0)
 	var p := knock.lerp(mid, u).lerp(mid.lerp(to, u), u)
 	return [p, lerpf(1.0, SHIP_SCALE * 0.45, u)]
@@ -649,11 +653,10 @@ func _pick_mode(s: int) -> String:
 
 # ── 그리기 ─────────────────────────────────────────────
 func _draw() -> void:
-	var spread := 320.0 * clampf((split_k() - SPLIT_OPEN) / (1.0 - SPLIT_OPEN), 0.0, 1.0)
-	_draw_ship_at(spread)
+	_draw_ship()
 	for f in flung:
-		_draw_fling_trail(f, spread)
-		var st := fling_state(f, -1.0, spread)
+		_draw_fling_trail(f)
+		var st := fling_state(f)
 		_draw_drone(st[0], int(f["i"]), float(st[1]), 1.0, float(f["t"]) * 14.0)
 		_draw_burning(st[0], float(st[1]))
 	_draw_drones()
@@ -665,7 +668,7 @@ func _draw() -> void:
 
 
 ## 부서져 날아가는 드론의 불꽃 꼬리: 지나온 길을 따라 불덩이 → 검은 연기로 (모함에 꽂히는 길이 눈에 보이게)
-func _draw_fling_trail(f: Dictionary, spread: float) -> void:
+func _draw_fling_trail(f: Dictionary) -> void:
 	var tt := float(f["t"])
 	var n := 44
 	var pts: Array[Vector2] = []
@@ -674,7 +677,7 @@ func _draw_fling_trail(f: Dictionary, spread: float) -> void:
 		var back := k * 0.018
 		if tt - back < 0.0:
 			break
-		var st := fling_state(f, tt - back, spread)
+		var st := fling_state(f, tt - back)
 		var u := float(k) / n
 		pts.append(Vector2(st[0]) + Vector2(sin(t * 23.0 + k * 0.9), cos(t * 19.0 + k * 1.3)) * 9.0 * u * float(st[1]))
 		scs.append(st[1])
@@ -698,87 +701,109 @@ func _draw_burning(p: Vector2, sc: float) -> void:
 	draw_circle(p, 46.0 * sc * fl, Color(1.0, 0.5, 0.12, 0.35))
 	for k in 3:
 		var q := p + Vector2.from_angle(t * 9.0 + k * TAU / 3.0) * 22.0 * sc
-		draw_texture_rect(CombatArt.explosion(1, 3 + (int(t * 12.0) + k) % 3), Rect2(q - Vector2.ONE * 22.0 * sc * fl, Vector2.ONE * 44.0 * sc * fl), false, Color(1, 1, 1, 0.8))
+		draw_circle(q, 16.0 * sc * fl, Color(1.0, 0.75, 0.3, 0.8))
 
 
 ## 배경의 항공모함 (선체 기준 좌표로 그린 뒤 ship_to_world 로 옮긴다): 장갑 선체 + 비행갑판 + 함교 + 갑판 포탑 + 격납고 + 하부 포대 + 주포 + 엔진.
 ## 먼 거리의 옅은 안개를 덮는다
-func _draw_ship_at(spread: float) -> void:
+func _draw_ship() -> void:
 	var sh := Vector2(sin(t * 47.0), cos(t * 39.0)) * 10.0 * hull_shake * hull_shake
 	draw_set_transform(ship_to_world(Vector2.ZERO) + sh, 0.0, Vector2(SHIP_SCALE, SHIP_SCALE))
-	Art.panel(self,Art.HULL,Art.HULL_RECT,spread)
-	Art.panel(self,Art.DECK,Art.DECK_RECT,spread)
-	if spread>0.0:
-		for side in [-1.0,1.0]:
-			var edge: float = side*spread
-			draw_rect(Rect2(edge-11,-228,22,484),Color("171220"))
-			for y in range(-167,221,64):
-				draw_rect(Rect2(edge-16,y,32,21),Color("4d3433"))
-				draw_line(Vector2(edge-9,y+1),Vector2(edge+9,y+1),Color("8f593c"),4.0)
-	for k in 30:
-		var x := -1800+k*120.0
-		var lamp := Vector2(x+signf(x)*spread,-226)
-		var on := 0.5+0.5*sin(t*3.0-k*0.5)
-		draw_rect(Rect2(lamp-Vector2(3,2),Vector2(6,4)),Color(C_LIGHT,0.21+0.55*on))
-	for k in 5:
-		var x := -1500+k*520.0
-		var pivot := Vector2(x+signf(x)*spread,-240)
-		var aim := -PI*0.5+sin(t*0.6+k)*0.7
-		draw_texture_rect(Art.DECK_PIVOT,Rect2(pivot-Vector2(46,44),Vector2(92,88)),false)
-		CombatArt.stamp_texture(self,Art.DECK_BARRELS,pivot+Vector2.from_angle(aim)*46.0,Vector2(110,47),Color.WHITE,aim)
-	draw_texture_rect(Art.BRIDGE,Rect2(690+spread,-705,458,478),false)
-	draw_texture_rect(Art.MAST,Rect2(850+spread,-918,140,217),false)
-	var radar := Vector2(920+spread,-877)
-	var radar_arm := Vector2.from_angle(t*1.6)*Vector2(102,17)
-	draw_line(radar-radar_arm,radar+radar_arm,Color(C_RIM,0.65),6.0)
-	for row in 4:
-		for col in 5:
-			var light := 0.5+0.5*sin(t*1.1+row+col*1.7)
-			draw_rect(Rect2(800+spread+col*48.0,-520+row*62.0,26,9),Color(C_WINDOW,0.06+0.23*light))
+	# 선체
+	var hull := PackedVector2Array([Vector2(-1820, -190), Vector2(1600, -190), Vector2(1860, -150), Vector2(1700, 40), Vector2(1450, 230),
+		Vector2(-1350, 260), Vector2(-1640, 140), Vector2(-1820, -20)])
+	draw_colored_polygon(hull, C_HULL)
+	draw_colored_polygon(PackedVector2Array([Vector2(-1640, 140), Vector2(1580, 140), Vector2(1450, 230), Vector2(-1350, 260)]), C_HULL_DARK)   # 아래쪽 그늘
+	for row in [-80.0, 30.0]:                                          # 장갑판 줄 + 리벳
+		draw_line(Vector2(-1800, row), Vector2(1780, row), Color(C_HULL_DARK, 0.9), 5.0)
+		for k in 36:
+			draw_circle(Vector2(-1760 + k * 100.0, row - 14.0), 3.0, Color(C_RIM, 0.35))
+	for k in 12:                                                       # 세로 이음매
+		var x := -1650.0 + k * 280.0
+		draw_line(Vector2(x, -180), Vector2(x - 30, 250), Color(C_HULL_DARK, 0.8), 4.0)
+	for k in 8:                                                        # 선체 창 줄
+		for j in 6:
+			var on := 0.5 + 0.5 * sin(t * 0.7 + k * 1.3 + j * 2.1)
+			draw_rect(Rect2(-1500 + k * 360.0 + j * 34.0, -50, 20, 10), Color(C_WINDOW, 0.15 + 0.35 * on))
+	for k in 5:                                                        # 뱃머리 경고 줄무늬
+		var x := 1500.0 + k * 60.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x, -150), Vector2(x + 30, -150), Vector2(x - 10, -60), Vector2(x - 40, -60)]), Color(1.0, 0.7, 0.2, 0.35))
+	var ol := hull.duplicate()
+	ol.append(hull[0])
+	draw_polyline(ol, Color(C_RIM, 0.55), 5.0)
+	# 비행갑판
+	draw_rect(Rect2(-1900, -232, 3800, 46), C_HULL_DARK)
+	draw_line(Vector2(-1900, -232), Vector2(1880, -232), Color(C_RIM, 0.6), 4.0)
+	for k in 30:                                                       # 활주로 표시 + 유도등
+		draw_line(Vector2(-1800 + k * 120.0, -209), Vector2(-1750 + k * 120.0, -209), Color(1, 1, 1, 0.25), 3.0)
+		var on := 0.5 + 0.5 * sin(t * 3.0 - k * 0.5)
+		draw_circle(Vector2(-1800 + k * 120.0, -226), 5.0, Color(C_LIGHT, 0.25 + 0.55 * on))
+	for k in 5:                                                        # 갑판 포탑 (쌍열 포신이 천천히 돈다)
+		var b := Vector2(-1500 + k * 520.0, -240)
+		var a := -PI * 0.5 + sin(t * 0.6 + k) * 0.7
+		draw_circle(b, 46.0, C_HULL)
+		draw_arc(b, 46.0, PI, TAU, 16, Color(C_RIM, 0.5), 3.0)
+		for sd in [-12.0, 12.0]:
+			var o: Vector2 = b + Vector2.from_angle(a).orthogonal() * sd
+			draw_line(o, o + Vector2.from_angle(a) * 110.0, C_HULL_DARK, 12.0)
+	# 함교
+	var isl := PackedVector2Array([Vector2(700, -232), Vector2(1120, -232), Vector2(1060, -560), Vector2(780, -560)])
+	draw_colored_polygon(isl, C_HULL)
+	draw_colored_polygon(PackedVector2Array([Vector2(820, -560), Vector2(1020, -560), Vector2(990, -700), Vector2(850, -700)]), C_HULL_LIT)
+	draw_polyline(PackedVector2Array([isl[0], isl[3], isl[2], isl[1]]), Color(C_RIM, 0.5), 4.0)
+	for k in 4:
+		for j in 5:
+			var on := 0.5 + 0.5 * sin(t * 1.1 + k + j * 1.7)
+			draw_rect(Rect2(800 + j * 48.0, -520 + k * 62.0, 30, 16), Color(C_WINDOW, 0.25 + 0.4 * on))
+	draw_rect(Rect2(870, -680, 100, 22), Color(C_WINDOW, 0.6))       # 함교 창
+	draw_line(Vector2(920, -700), Vector2(920, -900), C_HULL_DARK, 14.0)   # 마스트
+	draw_line(Vector2(860, -820), Vector2(980, -820), C_HULL_DARK, 8.0)
+	var ra := t * 1.6
+	draw_line(Vector2(920, -880) - Vector2.from_angle(ra) * Vector2(110, 18), Vector2(920, -880) + Vector2.from_angle(ra) * Vector2(110, 18), C_RIM, 8.0)
+	draw_circle(Vector2(920, -910), 10.0, Color(1.0, 0.3, 0.25, 0.4 + 0.5 * float(int(t * 2.0) % 2)))
+	draw_rect(Rect2(1070, -400, 60, 168), C_HULL_DARK)              # 굴뚝
 	for k in 3:
-		var life := fmod(t*0.4+k*0.33,1.0)
-		CombatArt.stamp(self,"smoke",Vector2(1100+spread+life*60.0,-420-life*220.0),Vector2.ONE*(52.0+life*100.0),Color(1,1,1,0.3*(1.0-life)))
+		var life := fmod(t * 0.4 + k * 0.33, 1.0)
+		draw_circle(Vector2(1100 + life * 60.0, -420 - life * 220.0), 26.0 + life * 50.0, Color(0.3, 0.32, 0.36, 0.3 * (1.0 - life)))
+	# 격납고: 남은 편대가 있으면 안쪽이 그 편대 색으로 밝다
 	for s in HANGARS.size():
 		var h: Vector2 = HANGARS[s]
 		var alive := not squad_alive(s).is_empty()
-		var bay := Rect2(h-Vector2(190,80),Vector2(380,160))
-		if s==1:
-			Art.panel(self,Art.HANGAR,bay,spread)
-		else:
-			bay.position.x+=signf(h.x)*spread
-			draw_texture_rect(Art.HANGAR,bay,false)
-		for side in [-1.0,1.0]:
-			var on := 0.5+0.5*sin(t*6.0+s+side)
-			var x: float = side*spread if s==1 else signf(h.x)*spread
-			draw_circle(h+Vector2(side*210+x,-60),8.0,Color(SQUAD_COL[s],0.22+0.48*on if alive else 0.09))
-		if alive:
-			for row in 4:
-				draw_rect(Rect2(bay.position+Vector2(29,25+row*30),Vector2(322,22)),Color(SQUAD_COL[s],0.24))
+		draw_rect(Rect2(h + Vector2(-190, -80), Vector2(380, 160)), C_HULL_DARK)
+		draw_rect(Rect2(h + Vector2(-170, -62), Vector2(340, 124)), Color(SQUAD_COL[s], 0.4 if alive else 0.04))
+		for g in 5:
+			draw_line(h + Vector2(-170, -62 + g * 31.0), h + Vector2(170, -62 + g * 31.0), Color(C_HULL_DARK, 0.85), 4.0)
+		draw_rect(Rect2(h + Vector2(-190, -80), Vector2(380, 160)), Color(C_RIM, 0.5), false, 4.0)
+		for sd in [-1.0, 1.0]:                                          # 유도등
+			var on := 0.5 + 0.5 * sin(t * 6.0 + s + sd)
+			draw_circle(h + Vector2(sd * 210.0, -60), 9.0, Color(SQUAD_COL[s], (0.3 + 0.6 * on) if alive else 0.1))
+	# 하부 포대
 	for k in 9:
-		var x := -1250+k*300.0
-		var at := Vector2(x+signf(x)*spread,274)
-		CombatArt.stamp_texture(self,Art.KEEL,at,Vector2(61,110),Color.WHITE,sin(t*0.8+k)*0.23)
-	_draw_main_gun(sh,spread)
+		var b := Vector2(-1250 + k * 300.0, 245)
+		draw_circle(b, 40.0, C_HULL_DARK)
+		draw_line(b, b + Vector2(sin(t * 0.8 + k) * 30.0, 90), C_HULL, 16.0)
+	# 주포 (뱃머리 아래): 포신이 겨누는 쪽을 향하고, 모을수록 포구가 달아오른다
+	_draw_main_gun(sh)
 	_draw_traffic()
+	# 고물 엔진
 	for k in 4:
-		var e := Vector2(-1830-spread,-130+k*80.0)
-		CombatArt.stamp_texture(self,Art.ENGINE,e,Vector2(94,84),Color.WHITE,0.0)
-		var pulse := 0.5+0.5*sin(t*9.0+k)
-		draw_circle(e,18.0,Color(0.69,0.83,0.95,0.32+0.54*pulse))
+		var e := Vector2(-1830, -130 + k * 80.0)
+		draw_rect(Rect2(e + Vector2(-60, -30), Vector2(70, 60)), C_HULL_DARK)
+		draw_circle(e + Vector2(-70, 0), 40.0 + 8.0 * sin(t * 9.0 + k), Color(0.45, 0.7, 1.0, 0.3))
+		draw_circle(e + Vector2(-70, 0), 20.0, Color(0.85, 0.95, 1.0, 0.75))
 	for sd in [-1.0, 1.0]:                                             # 항해등 (양 끝)
 		var on := float(int(t * 1.5 + (0.5 if sd > 0 else 0.0)) % 2)
-		draw_circle(Vector2(sd * (1820.0 + spread), -250), 12.0, Color(1.0, 0.25, 0.2, 0.3 + 0.6 * on) if sd < 0 else Color(0.3, 1.0, 0.45, 0.3 + 0.6 * on))
+		draw_circle(Vector2(sd * 1820.0, -250), 12.0, Color(1.0, 0.25, 0.2, 0.3 + 0.6 * on) if sd < 0 else Color(0.3, 1.0, 0.45, 0.3 + 0.6 * on))
 	# 꽂힌 드론이 타는 자리
 	for b in burns:
 		var p: Vector2 = b["pos"]
-		p.x += signf(p.x)*spread
 		var fl := 0.6 + 0.4 * sin(t * 13.0 + p.x)
 		draw_circle(p, 60.0, Color(0.05, 0.03, 0.02, 0.9))
 		draw_circle(p, 34.0 * fl, Color(1.0, 0.5, 0.15, 0.85))
 		draw_circle(p, 15.0 * fl, Color(1.0, 0.9, 0.5))
 		for k in 3:
 			var life := fmod(t * 0.5 + k * 0.33 + p.x * 0.001, 1.0)
-			CombatArt.stamp(self, "smoke", p + Vector2(sin(t + k) * 24.0, -50.0 - life * 260.0), Vector2.ONE * (48.0 + life * 100.0), Color(0.7, 0.7, 0.7, 0.4 * (1.0 - life)))
+			draw_circle(p + Vector2(sin(t + k) * 24.0, -50.0 - life * 260.0), 24.0 + life * 50.0, Color(0.2, 0.2, 0.24, 0.4 * (1.0 - life)))
 	draw_colored_polygon(PackedVector2Array([Vector2(-2000, -950), Vector2(2000, -950), Vector2(2000, 300), Vector2(-2000, 300)]), Color(C_HAZE, 0.38))   # 거리의 안개 (배경으로 물러나 보이게)
 	if split_k() > 0.0:                                                # 마지막 편대가 부서졌다: 금이 번지고 선체가 갈라진다 (안개 위에 또렷하게)
 		_draw_hull_split(split_k())
@@ -839,23 +864,40 @@ func _draw_tiny_craft(p: Vector2, d: Vector2, seed_i: int) -> void:
 
 ## 주포 (뱃머리 아래, 선체 기준 좌표계 안에서): 선체에 박힌 장갑 포탑 + 겨누는 쪽으로 도는 각진 포가 + 네모난 포신 셋 + 슬롯 달린 포구 제동기.
 ## 탄막 요새 v0.72 의 거대 포 생김새를 다시 쓴다. 모을수록 포구가 달아오르고, 쏘면 포신이 뒤로 밀린다
-func _draw_main_gun(sh: Vector2, spread := 0.0) -> void:
-	var cb := CANNON_BASE+Vector2(spread,0)
-	draw_texture_rect(Art.GUN_SOCKET,Rect2(cb+Vector2(-190,-150),Vector2(380,160)),false)
-	var ship_x := Transform2D(0.0,Vector2.ONE*SHIP_SCALE,0.0,ship_to_world(Vector2.ZERO)+sh)
-	draw_set_transform_matrix(ship_x*Transform2D(cannon_aim,cb))
-	var recoil := 70.0*cannon_recoil
-	var nose := CANNON_LEN-recoil
-	draw_texture_rect(Art.GUN_BARRELS,Rect2(44.0-recoil,-109.0,CANNON_LEN-44.0,218.0),false)
-	draw_texture_rect(Art.MANTLET,Rect2(-150,-150,224,300),false)
-	if cannon_glow>0.0:
-		for y in [-64.0,0.0,64.0]:
-			draw_rect(Rect2(nose-13,y-14,13,28),Color(1.0,0.75,0.85,0.4+0.6*cannon_glow))
-		_soft_glow(Vector2(nose,0),140.0*cannon_glow+30.0,Color(1.0,0.62,0.86),0.5*cannon_glow)
+func _draw_main_gun(sh: Vector2) -> void:
+	var cb := CANNON_BASE
+	draw_rect(Rect2(cb + Vector2(-190, -150), Vector2(380, 150)), C_HULL_DARK)          # 선체에 박힌 포탑 받침
+	draw_rect(Rect2(cb + Vector2(-190, -150), Vector2(380, 150)), Color(C_RIM, 0.5), false, 4.0)
+	for k in 4:
+		draw_line(cb + Vector2(-170 + k * 110.0, -140), cb + Vector2(-170 + k * 110.0, -10), C_HULL, 8.0)
+	var ship_x := Transform2D(0.0, Vector2(SHIP_SCALE, SHIP_SCALE), 0.0, ship_to_world(Vector2.ZERO) + sh)
+	draw_set_transform_matrix(ship_x * Transform2D(cannon_aim, cb))
+	var L := GUN_LEN - 70.0 * cannon_recoil
+	var mantlet := PackedVector2Array([Vector2(-150, -150), Vector2(10, -150), Vector2(70, -100), Vector2(70, 100), Vector2(10, 150), Vector2(-150, 150)])
+	draw_colored_polygon(mantlet, C_GUN_SIDE)
+	draw_colored_polygon(PackedVector2Array([Vector2(-130, -128), Vector2(0, -128), Vector2(48, -88), Vector2(48, 88), Vector2(0, 128), Vector2(-130, 128)]), C_GUN_FACE)
+	for q in 3:                                                        # 포가 장갑 띠
+		draw_line(Vector2(-110 + q * 45, -120), Vector2(-110 + q * 45, 120), C_HULL_DARK, 6.0)
+	for y in [-64.0, 0.0, 64.0]:                                       # 네모난 포신 셋
+		draw_rect(Rect2(60.0, y - 24.0, L - 60.0, 48.0), C_GUN_SIDE)
+		draw_rect(Rect2(60.0, y - 16.0, L - 60.0, 32.0), C_GUN_FACE)
+		draw_line(Vector2(60.0, y - 16.0), Vector2(L, y - 16.0), Color(C_RIM, 0.4), 3.0)
+		for q in 2:                                                    # 포신 고정 띠
+			var x := 60.0 + (L - 60.0) * (0.3 + q * 0.35)
+			draw_rect(Rect2(x - 10.0, y - 30.0, 20.0, 60.0), C_HULL_DARK)
+		draw_rect(Rect2(L, y - 32.0, 56.0, 64.0), C_HULL_DARK)           # 포구 제동기 (네모, 옆으로 슬롯)
+		for q in 2:
+			draw_rect(Rect2(L + 10.0 + q * 22.0, y - 32.0, 10.0, 14.0), Color(0.02, 0.02, 0.02))
+			draw_rect(Rect2(L + 10.0 + q * 22.0, y + 18.0, 10.0, 14.0), Color(0.02, 0.02, 0.02))
+		if cannon_glow > 0.0:                                          # 모을수록 포구가 달아오른다
+			draw_rect(Rect2(L + 46.0, y - 14.0, 14.0, 28.0), Color(1.0, 0.75, 0.85, 0.4 + 0.6 * cannon_glow))
+	if cannon_glow > 0.0:
+		_soft_glow(Vector2(L + 70.0, 0.0), 140.0 * cannon_glow + 30.0, Color(1.0, 0.62, 0.86), 0.5 * cannon_glow)
 	draw_set_transform_matrix(ship_x)
 
 
-## 마지막 편대가 파괴되면 선체가 벌어지며 안쪽에서 빛이 샌다.
+## 선체가 갈라진다 (선체 기준 좌표계 안에서, k = 0~1): 가운데에서 금이 번개처럼 선체 끝까지 번지고(빛나는 균열),
+## 가운데가 들쭉날쭉하게 벌어지며 안에서 붉은 빛이 새고, 그 틈에서 코어가 나온다 (core_draw_pos)
 func _draw_hull_split(k: float) -> void:
 	var crack := clampf(k / SPLIT_CRACK, 0.0, 1.0)
 	var open := clampf((k - SPLIT_OPEN) / (1.0 - SPLIT_OPEN), 0.0, 1.0)
@@ -865,32 +907,38 @@ func _draw_hull_split(k: float) -> void:
 	for c in dirs.size():                                              # 번지는 금
 		var d := Vector2.from_angle(float(dirs[c]))
 		var n := d.orthogonal()
-		var offset := Vector2((1.0 if d.x >= 0.0 else -1.0)*320.0*open,0)
-		var pts := PackedVector2Array([o+offset])
+		var pts := PackedVector2Array([o])
 		var segs := 14
 		var reach: float = float(lens[c]) * crack
 		for q in range(1, segs + 1):
 			var u := float(q) / segs
 			var p := o + d * reach * u + n * sin(q * 2.7 + c * 1.9) * 38.0 * u
 			p.y = clampf(p.y, -225.0, 255.0)
-			p.x = maxf(p.x,o.x) if d.x>=0.0 else minf(p.x,o.x)
-			pts.append(p+offset)
-		var glow := 1.0-0.55*open
-		draw_polyline(pts, Color(1.0, 0.45, 0.12, 0.35*glow), 26.0)
-		draw_polyline(pts, Color(1.0, 0.75, 0.4, 0.9*glow), 9.0)
-		draw_polyline(pts, Color(1.0, 0.97, 0.85,glow), 3.0)
+			pts.append(p)
+		draw_polyline(pts, Color(1.0, 0.45, 0.12, 0.35), 26.0)
+		draw_polyline(pts, Color(1.0, 0.75, 0.4, 0.9), 9.0)
+		draw_polyline(pts, Color(1.0, 0.97, 0.85), 3.0)
 	if open <= 0.0:
 		return
-	var w := 320.0*open
-	for side in [-1.0,1.0]:
-		var edge := PackedVector2Array()
-		for q in 9:
-			var y := lerpf(-230.0,257.0,q/8.0)
-			var jag: float = side*(8.0+absf(sin(q*3.1))*12.0)*open
-			edge.append(Vector2(o.x+side*w+jag,y))
-		draw_polyline(edge,Color(1.0,0.48,0.19,0.72),8.0)
-		draw_polyline(edge,Color(1.0,0.91,0.66,0.8),3.0)
-	_soft_glow(o,260.0+260.0*open,C_CORE,0.38*open)
+	var w := 30.0 + 320.0 * open                                       # 벌어진 틈 (들쭉날쭉)
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for q in 9:
+		var y := lerpf(-240.0, 270.0, q / 8.0)
+		var jag := sin(q * 3.1) * 40.0 * open
+		left.append(Vector2(o.x - w + jag, y))
+		right.append(Vector2(o.x + w + jag * 0.6, y))
+	var gap := left.duplicate()
+	for q in range(right.size() - 1, -1, -1):
+		gap.append(right[q])
+	draw_colored_polygon(gap, Color(0.05, 0.015, 0.01))
+	_soft_glow(o, 260.0 + 260.0 * open, C_CORE, 0.45 * open)          # 안에서 새는 빛
+	draw_polyline(left, Color(1.0, 0.6, 0.25, 0.9), 10.0)              # 찢어진 가장자리가 달아오른다
+	draw_polyline(right, Color(1.0, 0.6, 0.25, 0.9), 10.0)
+	draw_polyline(left, Color(1.0, 0.95, 0.75), 3.0)
+	draw_polyline(right, Color(1.0, 0.95, 0.75), 3.0)
+
+
 ## 드론들: 차례인 편대는 밝게, 나머지는 조금 어둡게 포위망을 지킨다
 func _draw_drones() -> void:
 	for i in part_count():
@@ -906,30 +954,103 @@ func _draw_drones() -> void:
 ## target = 살아 있는 드론: 차지·조준 중이거나 막 맞았으면 기체 외곽이 붉게 빛난다 (평소엔 강철색 테두리).
 ## 편대 색은 조종석 창(편대장은 감지 눈)과 추진기 불꽃에만 — 윤곽선으로 편대를 칠하지 않는다 (v0.113)
 func _draw_drone(p: Vector2, i: int, scale_k: float, lit: float, spin: float, target := false) -> void:
-	var squad := squad_of(i)
-	var col: Color = SQUAD_COL[squad]
-	var leader := is_leader(i)
-	var g: float = dglow[i] if i<dglow.size() else 0.0
-	var aim: float = (daim[i] if i<daim.size() else 0.0)+spin
-	var extent := (LEADER_SIZE if leader else WING_SIZE)*scale_k
-	var body: Texture2D = Art.FIGHTERS[squad*2+int(not leader)]
-	var area := Rect2(Vector2(-1.04,-1.06),Vector2(2.13,2.12))
-	draw_set_transform(p,aim,Vector2.ONE*extent)
+	var col: Color = SQUAD_COL[squad_of(i)]
+	var rim := Color(C_RIM, 0.35 + 0.3 * lit)                      # 강철색 테두리
+	var hot := false
 	if target:
-		var rim := rim_color(i)
-		if rim.a>0.01:
-			var outline := Color(rim,0.66*rim.a)
-			for offset in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
-				draw_texture_rect(body,Rect2(area.position+offset*0.032,area.size),false,outline)
-	draw_texture_rect(body,area,false,Color.WHITE.darkened(0.3*(1.0-lit)))
-	draw_circle(Vector2(0.30,0),0.056+0.033*g,Color(col.lightened(0.25),0.59+0.35*g))
-	var jet := Vector2(-0.99,0.76 if leader else 0.11)
-	for side in [-1.0,1.0]:
-		var flame := 0.5+0.5*sin(t*29.0+side)
-		var anchor := Vector2(jet.x,jet.y*side)
-		draw_line(anchor,anchor-Vector2(0.11+0.16*flame,0),Color(col,0.57*lit),0.055)
-		draw_circle(anchor,0.035,Color(1.0,0.95,0.86,0.72*lit))
-		if g>0.0:
-			var port := Vector2(1.03,side*0.14) if leader else Vector2(0.24,side*0.88)
-			draw_circle(port,0.046,Color(col,0.86*g))
-	draw_set_transform(Vector2.ZERO)
+		var rc := rim_color(i)
+		rim = rim.lerp(Color(rc, 1.0), rc.a)
+		hot = rc.a > 0.3
+	var g: float = dglow[i] if i < dglow.size() else 0.0
+	var a: float = (daim[i] if i < daim.size() else 0.0) + spin
+	if is_leader(i):
+		draw_set_transform(p, a, Vector2.ONE * LEADER_SIZE * scale_k)
+		_leader_body(col, lit, g, rim, hot)
+	else:
+		draw_set_transform(p, a, Vector2.ONE * WING_SIZE * scale_k)
+		_wing_body(col, lit, g, rim, hot)
+	draw_set_transform(Vector2.ZERO, 0.0)
+
+
+static func _mirror(pts: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q in pts:
+		out.append(Vector2(q.x, -q.y))
+	return out
+
+
+func _poly(pts: Array, fill: Color, edge: Color, w: float, glow := false) -> void:
+	var pa := PackedVector2Array(pts)
+	draw_colored_polygon(pa, fill)
+	var ol := pa.duplicate()
+	ol.append(pa[0])
+	if glow:                                                           # 표적 윤곽선: 바깥으로 번진다
+		draw_polyline(ol, Color(edge, edge.a * 0.3), w * 3.5)
+	draw_polyline(ol, edge, w)
+
+
+## 편대원: 날렵한 요격기 (단위 크기, 앞 = +x). 앞으로 젖힌 날개 + 쌍 꼬리날개 + 날개 끝 기관포 + 편대 색 조종석 + 편대 색 불꽃의 쌍 엔진
+func _wing_body(col: Color, lit: float, g: float, rim: Color, hot: bool) -> void:
+	var body := C_DRONE.lightened(0.12 * lit)
+	var dark := C_DRONE_DARK
+	var edge := rim
+	var wing := [Vector2(0.2, 0.14), Vector2(-0.05, 0.92), Vector2(-0.38, 0.95), Vector2(-0.42, 0.16)]
+	for side in [wing, _mirror(wing)]:
+		_poly(side, dark, edge, 0.04, hot)
+	for sd in [1.0, -1.0]:                                             # 날개 판 이음 + 날개 끝 기관포 (쏠 때만 포구가 달아오른다)
+		draw_line(Vector2(0.05, 0.55 * sd), Vector2(-0.28, 0.6 * sd), Color(C_RIM, 0.25), 0.03)
+		draw_line(Vector2(-0.2, 0.93 * sd), Vector2(0.28, 0.93 * sd), dark, 0.07)
+		if g > 0.0:
+			draw_circle(Vector2(0.3, 0.93 * sd), 0.035, Color(col, g))
+	var fin := [Vector2(-0.55, 0.12), Vector2(-0.95, 0.45), Vector2(-0.9, 0.12)]
+	for side in [fin, _mirror(fin)]:
+		_poly(side, dark, edge, 0.035, hot)
+	var hull := [Vector2(1.05, 0.0), Vector2(0.6, 0.12), Vector2(-0.2, 0.19), Vector2(-0.8, 0.15), Vector2(-0.9, 0.0),
+		Vector2(-0.8, -0.15), Vector2(-0.2, -0.19), Vector2(0.6, -0.12)]
+	_poly(hull, body, edge, 0.035, hot)
+	draw_line(Vector2(0.55, 0), Vector2(-0.75, 0), Color(dark, 0.9), 0.025)   # 등줄기
+	draw_line(Vector2(-0.1, 0.12), Vector2(-0.1, -0.12), Color(dark, 0.9), 0.02)
+	_poly([Vector2(0.62, 0.0), Vector2(0.42, 0.08), Vector2(0.18, 0.07), Vector2(0.18, -0.07), Vector2(0.42, -0.08)],
+		Color(col.lightened(0.2), 0.55 + 0.35 * g), Color(1, 1, 1, 0.4), 0.015)   # 조종석
+	for sd in [0.08, -0.08]:                                           # 쌍 엔진 (편대 색 불꽃)
+		draw_circle(Vector2(-0.9, sd), 0.07, dark)
+		var fl := 0.12 + 0.05 * sin(t * 30.0 + sd * 40.0)
+		draw_circle(Vector2(-1.02 - fl, sd), 0.09, Color(col, 0.35 * lit))
+		draw_circle(Vector2(-0.98 - fl, sd), 0.07, Color(col.lightened(0.2), 0.7 * lit))
+		draw_circle(Vector2(-0.95, sd), 0.04, Color(1, 0.97, 0.9, 0.85 * lit))
+
+
+## 편대장: 육중한 지휘 포격기 (단위 크기, 앞 = +x). 두꺼운 장갑 몸통 + 넓은 날개 끝 엔진 포드(편대 색 불꽃) + 쌍 주포 + 편대 색 감지 눈 + 계급 갈매기 문장
+func _leader_body(col: Color, lit: float, g: float, rim: Color, hot: bool) -> void:
+	var body := C_DRONE.lightened(0.14 * lit)
+	var dark := C_DRONE_DARK
+	var edge := rim
+	var wing := [Vector2(0.3, 0.28), Vector2(-0.15, 1.02), Vector2(-0.62, 1.0), Vector2(-0.55, 0.32)]
+	for side in [wing, _mirror(wing)]:
+		_poly(side, dark, edge, 0.03, hot)
+	for sd in [1.0, -1.0]:                                             # 날개 끝 엔진 포드
+		_poly([Vector2(-0.05, 0.9 * sd), Vector2(-0.75, 0.9 * sd), Vector2(-0.8, 1.12 * sd), Vector2(-0.05, 1.12 * sd)], body, edge, 0.03, hot)
+		var fl := 0.1 + 0.04 * sin(t * 26.0 + sd * 3.0)
+		draw_circle(Vector2(-0.9 - fl, 1.01 * sd), 0.1, Color(col, 0.35 * lit))
+		draw_circle(Vector2(-0.85 - fl, 1.01 * sd), 0.08, Color(col.lightened(0.2), 0.7 * lit))
+		draw_circle(Vector2(-0.82, 1.01 * sd), 0.05, Color(1, 0.97, 0.9, 0.85 * lit))
+		draw_line(Vector2(-0.1, 0.62 * sd), Vector2(-0.45, 0.66 * sd), Color(C_RIM, 0.25), 0.03)   # 날개 판 이음
+	for sd in [0.15, -0.15]:                                           # 쌍 주포
+		draw_line(Vector2(0.35, sd), Vector2(1.2, sd), dark, 0.11)
+		draw_line(Vector2(0.4, sd), Vector2(1.18, sd), Color(C_RIM, 0.5), 0.03)
+		if g > 0.0:                                                    # 쏠 때만 포구가 달아오른다
+			draw_circle(Vector2(1.2, sd), 0.06, Color(col, g))
+	var hull := [Vector2(0.85, 0.0), Vector2(0.55, 0.34), Vector2(-0.45, 0.4), Vector2(-0.82, 0.22), Vector2(-0.82, -0.22),
+		Vector2(-0.45, -0.4), Vector2(0.55, -0.34)]
+	_poly(hull, body, edge, 0.035, hot)
+	_poly([Vector2(0.45, 0.0), Vector2(0.2, 0.24), Vector2(-0.35, 0.26), Vector2(-0.35, -0.26), Vector2(0.2, -0.24)],
+		C_HULL_LIT.darkened(0.2 * (1.0 - lit)), Color(dark, 0.9), 0.025)   # 등 장갑판
+	for k in 3:                                                        # 계급 갈매기 문장 (도장, 강철색)
+		var x := -0.15 - k * 0.14
+		draw_polyline(PackedVector2Array([Vector2(x - 0.08, 0.16), Vector2(x, 0.0), Vector2(x - 0.08, -0.16)]), Color(C_RIM, 0.45 + 0.2 * lit), 0.04)
+	draw_circle(Vector2(0.28, 0.0), 0.12, dark)                         # 감지 눈 (곧 쏘면 커진다)
+	draw_circle(Vector2(0.28, 0.0), 0.08 + 0.04 * g, Color(col.lightened(0.3), 0.7 + 0.3 * g))
+	draw_circle(Vector2(0.3, -0.03), 0.025, Color(1, 1, 1, 0.8))
+	for sd in [0.2, 0.0, -0.2]:                                        # 꼬리 엔진 셋
+		draw_circle(Vector2(-0.86, sd), 0.06, dark)
+		draw_circle(Vector2(-0.94, sd), 0.045, Color(col.lightened(0.3), 0.75 * lit))

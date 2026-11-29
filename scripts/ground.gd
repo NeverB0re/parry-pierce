@@ -3,12 +3,6 @@ extends Node2D
 ## 용암 표면 y=0. 빠지면 목숨 하나를 잃는다.
 
 const Quality := preload("res://scripts/quality.gd")
-const FortressStageArt := preload("res://scripts/fortress_stage_art.gd")
-const ObserverStageArt := preload("res://scripts/observer_stage_art.gd")
-const KrakenStageArt := preload("res://scripts/kraken_stage_art.gd")
-var fortress := false
-var kraken := false
-var observer := false
 
 const C_LAVA_DEEP := Color(0.35, 0.05, 0.02)
 const C_LAVA := Color(1.0, 0.38, 0.1)
@@ -54,31 +48,6 @@ func set_orbit(v: bool) -> void:
 		orbit = v
 		queue_redraw()
 
-func set_observer(v: bool) -> void:
-	if observer == v: return
-	observer = v
-	if v: ObserverStageArt.warm()
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	queue_redraw()
-
-
-func set_fortress(v: bool) -> void:
-	if fortress==v: return
-	fortress=v
-	if v: FortressStageArt.warm()
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-	queue_redraw()
-
-
-func set_kraken(enabled: bool) -> void:
-	if kraken == enabled:
-		return
-	kraken = enabled
-	if kraken:
-		KrakenStageArt.warm()
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	queue_redraw()
-
 
 func _surface_y(x: float) -> float:
 	return sin(x * 0.012 + t * 1.6) * 6.0 + sin(x * 0.031 - t * 2.3) * 3.0
@@ -104,17 +73,6 @@ func _draw() -> void:
 		var edge: float = -1150.0 if side < 0 else 1150.0
 		var r := Rect2(edge - 500, -4000, 500, 4000) if side < 0 else Rect2(edge, -4000, 500, 4000)
 		draw_rect(r, Color(0.035, 0.04, 0.05))
-		if fortress:
-			for k in 4: FortressStageArt.draw(self,"wall",Rect2(r.position+Vector2(0,k*1000),Vector2(500,1000)))
-		if observer:
-			for k in 4: ObserverStageArt.draw(self,"wall",Rect2(r.position+Vector2(0,k*1000),Vector2(500,1000)))
-		if kraken:
-			draw_rect(r, Color("101a23"))
-			if side > 0.0:
-				draw_set_transform(Vector2(r.position.x + r.end.x, 0), 0.0, Vector2(-1, 1))
-			for k in 2:
-				KrakenStageArt.draw(self, "wall", Rect2(r.position + Vector2(0, k * 2000), Vector2(500, 2000)))
-			draw_set_transform(Vector2.ZERO)
 		draw_line(Vector2(edge, -4000), Vector2(edge, 0), Color(0.2, 0.22, 0.26), 3.0)
 		draw_line(Vector2(edge, -300), Vector2(edge, 0), Color(C_LAVA, 0.35), 3.0)
 		var y := -200.0
@@ -129,16 +87,8 @@ func _draw() -> void:
 func _draw_ceiling() -> void:
 	var y := -3080.0
 	draw_rect(Rect2(-1650, y - 600, 3300, 600), Color(0.035, 0.04, 0.05))
-	if fortress:
-		for k in 3: FortressStageArt.draw(self,"ceiling",Rect2(-1230+k*820,y-220,820,210))
-	if observer:
-		for k in 3: ObserverStageArt.draw(self,"ceiling",Rect2(-1230+k*820,y-220,820,210))
-	if kraken:
-		KrakenStageArt.draw(self, "ceiling", Rect2(-1150, y - 165, 2300, 165))
 	draw_line(Vector2(-1150, y), Vector2(1150, y), Color(0.32, 0.35, 0.42), 4.0)
 	draw_rect(Rect2(-1150, y - 14, 2300, 10), Color(0.1, 0.11, 0.14))
-	if kraken:
-		return
 	var x := -1100.0
 	var i := 0
 	while x < 1150.0:                  # 아래로 늘어진 돌 이빨 + 이음새
@@ -158,12 +108,6 @@ func _draw_platform() -> void:
 	var col := Color(0.16, 0.15, 0.17).lerp(Color(0.5, 0.15, 0.05), plat_sink)
 	var slab := PackedVector2Array([rc.position, Vector2(rc.end.x, rc.position.y), Vector2(rc.end.x - 20, rc.end.y), Vector2(rc.position.x + 20, rc.end.y)])
 	draw_colored_polygon(slab, col)
-	if fortress and not orbit:
-		FortressStageArt.draw(self,"platform",rc,Color.WHITE.lerp(Color(0.8,0.5,0.3),plat_sink))
-	if observer and not orbit:
-		ObserverStageArt.draw(self,"platform",rc,Color.WHITE.lerp(Color(0.8,0.5,0.3),plat_sink))
-	if kraken and not orbit:
-		KrakenStageArt.draw(self, "platform", rc, Color.WHITE.lerp(Color(0.8, 0.5, 0.3), plat_sink))
 	draw_line(rc.position, Vector2(rc.end.x, rc.position.y), Color(0.45, 0.47, 0.52), 3.0)
 	if plat_crack > 0.0:
 		var cx := plat_center.x

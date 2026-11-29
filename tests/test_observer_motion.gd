@@ -26,8 +26,6 @@ func _run() -> void:
 			for i in 2:
 				var n:=before+i
 				check(boss.shots.pos[n].distance_to(boss.MUZZLES[i])<6,"shot starts at fixed muzzle")
-				check(boss.shots.vel[n].normalized().dot(boss.homing_launch_dir(i))>0.999,"aim and shot direction agree")
-				check(boss.cannon_origin(i)==boss.MUZZLES[i],"tracking does not move muzzle")
 				check(absf(boss.shots.vel[n].length()-attack.speed)<0.1,"launch speed preserved")
 			target=Vector2(-500,-1900)
 	check(boss.shots.size()==4,"two paired volleys")
