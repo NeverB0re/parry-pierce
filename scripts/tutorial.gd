@@ -577,7 +577,7 @@ class Stage extends Control:
 			CombatArt.stamp(self, "homing_round_contrast", bullet, Vector2.ONE * 36.0)
 		if tt >= first_at and tt <= hit_at:                         # 락온 조준경
 			var k := clampf((tt - first_at) / (press_at - first_at), 0.0, 1.0)
-			Snipe.draw_lock(self, sp, k, 96.0, 36.0, Color(GOLD.lerp(Color.WHITE, 1.0 if flashing or k >= 1.0 else 0.0), 0.65 + 0.35 * k), 2.0)
+			Snipe.draw_lock(self, sp, k, 72.0, 34.0, Color(Snipe.LOCK_COLOR.lerp(Snipe.LOCK_FLASH, 1.0 if flashing or k >= 1.0 else 0.0), 0.75 + 0.25 * k), 2.0)
 		if holding:
 			var pr := 40.0 + (4.0 if int(t * 10.0) % 2 == 0 else 0.0)
 			_ring(sp, pr, Color(1.0, 0.95, 0.75, 0.9), 2.5)

@@ -10,8 +10,10 @@ const FIRE_AT := BEAT + FLASH        # 1박부터 발사까지
 const CONTACT_AT := 2.0 * BEAT + LAG # 1박부터 패리 범위에 닿기까지
 const MIN_RANGE := 360.0
 const AFTER := 0.1                   # 닿을 시각이 지난 뒤 다음 공격까지
-const RING_FROM := 190.0             # 기체를 향해 돌며 조여 드는 락온 조준경: 3박에 패리 범위에서 맞물려 멈춘다
-const RING_TO := 42.0
+const RING_FROM := 130.0             # 기체를 향해 돌며 조여 드는 락온 조준경: 3박에 패리 범위에서 맞물려 멈춘다
+const RING_TO := 38.0
+const LOCK_COLOR := Color(1.0, 0.12, 0.08)  # 저격 락온 (색 규칙의 예외: 탄·조준선은 금색 그대로)
+const LOCK_FLASH := Color(1.0, 0.55, 0.46)  # 박자마다 번쩍임
 const LOCK_SPIN := PI * 1.5          # 조준경이 1박부터 3박까지 도는 각도 (점점 느려진다)
 const TICK_FLASH := 0.14             # 1박의 점멸
 const MUZZLE_FLASH := 0.12
@@ -121,7 +123,7 @@ func _draw_ring(canvas: CanvasItem) -> void:
 	var lit := maxf(warning_pulse(beat_t / TICK_FLASH), warning_pulse((beat_t - BEAT) / FLASH))
 	if k >= 1.0:
 		lit = 1.0                                           # 맞물린 순간
-	draw_lock(canvas, at, k, RING_FROM, RING_TO, Color(Projectiles.C_BOLT.lerp(FLASH_CORE, lit), 0.65 + 0.35 * k), 3.5 + 2.5 * lit)
+	draw_lock(canvas, at, k, RING_FROM, RING_TO, Color(LOCK_COLOR.lerp(LOCK_FLASH, lit), 0.75 + 0.25 * k), 3.8 + 2.2 * lit)
 
 
 ## 조준경 그림 (튜토리얼도 쓴다). k: 0 = 1박, 1 = 누를 박자. 직각 꺾쇠 네 개 + 안쪽을 가리키는 눈금 네 개
@@ -140,7 +142,7 @@ static func draw_lock(canvas: CanvasItem, at: Vector2, k: float, from: float, to
 		canvas.draw_polyline(bracket, shade, width + 4.0)
 		canvas.draw_polyline(bracket, color, width)
 		var dir := Vector2.from_angle(turn)
-		var outer := at + dir * (half + 14.0 * scale)
-		var inner := at + dir * (half - 10.0 * scale)
+		var outer := at + dir * (half + 10.0 * scale)
+		var inner := at + dir * (half - 7.0 * scale)
 		canvas.draw_line(outer, inner, shade, width + 3.0)
 		canvas.draw_line(outer, inner, color, width * 0.8)
