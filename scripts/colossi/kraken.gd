@@ -31,6 +31,7 @@ const Constrict := preload("res://scripts/attacks/constrict.gd")
 const Combo := preload("res://scripts/attacks/combo.gd")
 const Fan := preload("res://scripts/attacks/fan.gd")
 const Barrage := preload("res://scripts/attacks/barrage.gd")
+const Snipe := preload("res://scripts/attacks/snipe.gd")
 const Rings := preload("res://scripts/attacks/rings.gd")
 const EyeSweep := preload("res://scripts/attacks/eye_sweep.gd")
 
@@ -85,6 +86,8 @@ const CROWD_CAP := 30                        # 적 탄이 이보다 많으면 �
 const SPECIAL_EVERY := 4                    # 눈알 쓸기(패리 불가)는 공격 이만큼마다 (드물게)
 const COMBO_HITS := 3                        # 연타 타수
 const SWEEPERS := [6, 7]                     # 휩쓸기는 사냥 촉수 둘이 맡는다, 항상 바깥 → 안쪽으로 (방향을 가늠하기 쉽게)
+const SNIPER_PAIRS := [[0, 1], [6, 7]]       # 저격 발사점: 치켜든 두 촉수, 못 쓰면 사냥 촉수
+const SNIPER_EVERY := 2                      # 저격은 탄막 이만큼에 한 번
 
 # ── 색 ─────────────────────────────────────────────────
 const C_BODY := Color(0.06, 0.08, 0.09)
@@ -109,6 +112,8 @@ var eye_charge := 0.0                         # 코어 단계: 눈알이 패리 
 var emit_glow: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # 발사점 발광 (0~5 촉수 끝, 6·7 배경 다리)
 var _ppos := Vector2(0, -400)
 var since_special := 0
+var barrage_n := 0                           # 지금까지 쓴 탄막 수 (저격 차례를 센다)
+var snipe_turn := 0                          # 저격 발사점을 번갈아
 var zaps: Array[Dictionary] = []             # 코어로 흐르는 전류 줄기 {from, t}
 var shield_flash := 0.0                      # 방어막에 무언가 부딪힘 (번쩍)
 var shield_hit_n := Vector2.UP               # 부딪힌 쪽
@@ -169,6 +174,8 @@ func reset() -> void:
 	for k in 8:
 		emit_glow[k] = 0.0
 	since_special = 0
+	barrage_n = 0
+	snipe_turn = 0
 	zaps.clear()
 	shield_flash = 0.0
 	for j in PANELS:
@@ -602,7 +609,7 @@ func _choose(ppos: Vector2) -> void:
 		rot_k += 1
 		kind = "eye_beam"
 	else:
-		var fire: Array[String] = ["ink", "tips", "ring"]     # 탄막마다 저격 유도탄이 함께 날아온다 (_start)
+		var fire: Array[String] = ["ink", "tips", "ring"]     # 탄막 두 번에 한 번 저격이 함께 날아온다 (_start)
 		var melee: Array[String] = []
 		for m in ["pound", "pound", "chase", "sweep", "constrict", "constrict"]:   # 시그니처: 연속 내려치기 · 조이기
 			if _melee_ok(m, ready):
@@ -639,7 +646,7 @@ func _melee_ok(m: String, ready: Array[int]) -> bool:
 	return ready.size() >= 2
 
 
-## 플레이어 가까이(CLEAR_R) 날아오는 적 탄이 없고, 유도탄도 더 쏠 게 없는가
+## 플레이어 가까이(CLEAR_R) 날아오는 적 탄이 없고, 저격도 끝났는가
 func _shots_clear(ppos: Vector2) -> bool:
 	return shots_clear(ppos) and not is_lingering("snipe")
 
@@ -688,10 +695,42 @@ func _start(kind: String, ready: Array[int], ppos: Vector2, hard: bool) -> void:
 		"constrict":
 			var lr := _outer_pair(ready)
 			_grab_start("constrict", Constrict.new(lr[0], lr[1]))
-		_:                                                   # 고정 탄막 + 그 사이로 저격 유도탄 (탄막을 피하는 동안 압박)
+		_:                                                   # 고정 탄막. 두 번에 한 번은 그 사이로 저격 (탄막을 피하는 동안 압박)
 			_pick(kind, _fire(kind, ppos, hard))
-			if not is_lingering("snipe"):
-				start_side(Barrage.new("snipe", emitters(), ppos, hard))
+			if barrage_n % SNIPER_EVERY == 0 and not is_lingering("snipe"):
+				_start_sniper(ppos)
+			barrage_n += 1
+
+
+## 저격 (유일하게 겨누는 사격, snipe.gd): 치켜든 두 촉수가 번갈아 한 발
+func _start_sniper(ppos: Vector2) -> void:
+	var muzzles := sniper_muzzles()
+	var shot := Snipe.new(muzzles[snipe_turn % muzzles.size()])
+	snipe_turn += 1
+	start_side(shot)
+	shot.start(ppos)
+
+
+## 지금 저격할 수 있는 발사점: 치켜든 두 촉수 → 사냥 촉수 → 분사구
+func sniper_muzzles() -> Array[int]:
+	var out: Array[int] = []
+	for pair in SNIPER_PAIRS:
+		for id in pair:
+			if emitter_pos(id) != Vector2.INF:
+				out.append(id)
+		if not out.is_empty():
+			return out
+	out.append(-1)
+	return out
+
+
+## 쓰던 발사점이 그대로면 그 번호, 못 쓰게 됐으면 이어받을 번호 (snipe.gd)
+func sniper_muzzle(id: int) -> int:
+	return id if emitter_pos(id) != Vector2.INF else sniper_muzzles()[0]
+
+
+func cannon_origin(id: int) -> Vector2:
+	return emitter_pos(id)
 
 
 ## 탄막 모듈

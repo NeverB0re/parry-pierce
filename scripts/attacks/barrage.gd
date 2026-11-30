@@ -1,12 +1,9 @@
 extends "res://scripts/attacks/attack.gd"
 ## 크라켄 탄막 (사방에서 쏜다): 촉수 끝·배경 다리·분사구가 모두 발사점이다.
-## 원칙: 탄막은 플레이어를 겨누지 않고 정해진 공간을 채운다 (빠져나갈 길을 미리 정해 두고 쏜다). 겨누는 것은 snipe 하나뿐.
+## 원칙: 탄막은 플레이어를 겨누지 않고 정해진 공간을 채운다 (빠져나갈 길을 미리 정해 두고 쏜다). 겨누는 사격은 저격(snipe.gd) 하나뿐이고 kraken.gd 가 곁들인다.
 ##  tips  = 촉수 끝 물결 — 발사점이 왼쪽 → 오른쪽(다음 바퀴는 반대) 차례로 경기장 가운데 쪽으로 넓은 부채를 쏜다. 바퀴마다 반 칸 어긋난다.
 ##          한 바퀴에 발사점을 하나 걸러 쏜다 (다음 바퀴는 나머지) — 화면이 탄으로 꽉 차지 않게
 ##  ring  = 분사구에서 동심 고리 — 한 줄 걸러 반 칸씩 어긋난다 (고리 사이로 빠져나간다)
-##  snipe = 저격 (시그니처, 유일하게 겨눈다) — 치켜든 두 촉수가 번갈아 조준선을 띄우고 빠른 유도탄을 한 발씩 쏜다.
-##          따로 쓰지 않고 다른 탄막과 함께 보조 공격으로 돈다 (탄막을 피하는 동안 압박).
-##          한 발씩이고 주탄(유도탄)이라 패리 → 리버스 드라이브의 기회 (되돌리면 피해가 크다)
 ## 탄은 모두 패리할 수 있다 (주탄 = 리버스 드라이브).
 ## 스테이지(boss.level)가 뒤일수록 탄 수가 조금씩 는다.
 ## boss 에 필요한 것: emitters() → [[번호, 위치], ...], emitter_pos(번호) (못 쓰면 Vector2.INF), set_glow(c, v), bolt_mult()
@@ -16,7 +13,6 @@ const WIND := 0.8
 const SMALL_SPEED := 290.0
 const MAIN_SPEED := 350.0
 const C_WARN := Color(1.0, 0.3, 0.25)
-const C_AIM := Color(1.0, 0.88, 0.35)   # 저격 조준선 (주탄 = 금색, 패리할 수 있다)
 
 # tips
 const TIPS_GAP := 0.2                # 발사점 사이 간격
@@ -29,13 +25,6 @@ const RING_N := 16                   # + 스테이지 순번 × 2
 const RING_COUNT := 3                # + 1 (2스테이지부터)
 const RING_GAP := 0.7
 const RING_SPEED := 240.0
-# snipe
-const SNIPE_SHOTS := 1               # 탄막 하나에 곁들이는 유도탄 수 + 1 (3스테이지부터) + 1 (코어 단계)
-const SNIPE_CHARGE := 0.8            # 조준선이 보이는 시간
-const SNIPE_LOCK := 0.2              # 마지막 이만큼은 조준이 멈춘다 (피할 틈)
-const SNIPE_GAP := 1.1
-const SNIPE_SPEED := 460.0           # 유도탄 (보통 유도탄 270 보다 빠르다)
-const SNIPE_LIFE := 4.0
 
 var mode := "tips"
 var hard := false
@@ -45,13 +34,11 @@ var tips_rounds := TIPS_ROUNDS
 var tips_n := TIPS_N
 var ring_n := RING_N
 var ring_count := RING_COUNT
-var snipe_n := SNIPE_SHOTS
-var ids: Array[int] = []             # tips: 왼쪽 → 오른쪽 발사점 / snipe: 번갈아 쏠 두 발사점
+var ids: Array[int] = []             # tips: 왼쪽 → 오른쪽 발사점
 var seq: Array[int] = []             # tips: 쏘는 차례 (바퀴마다 발사점 하나 걸러)
 var seq_round: Array[int] = []       # tips: 그 차례의 바퀴 번호
 var done := 0                        # 쏜 횟수
 var spin := 1.0
-var aims: Dictionary = {}            # snipe: 발 번호 → 조준 각 (조준 중인 것만)
 
 
 func _init(m: String, emitters_: Array, _ppos: Vector2, hard_ := false) -> void:
@@ -69,7 +56,6 @@ func _setup() -> void:
 	ring_n = RING_N + 2 * lv + (2 if hard else 0)
 	ring_count = RING_COUNT + (1 if lv >= 1 else 0)
 	tips_n = TIPS_N + lv + (2 if hard else 0)
-	snipe_n = SNIPE_SHOTS + (1 if lv >= 2 else 0) + (1 if hard else 0)
 	match mode:
 		"tips":
 			var tips := em.filter(func(e): return int(e[0]) >= 0)
@@ -86,26 +72,17 @@ func _setup() -> void:
 				for id in row:
 					seq.append(id)
 					seq_round.append(r)
-		"snipe":
-			for pair in [[0, 1], [6, 7]]:                # 치켜든 두 촉수, 없으면 배경 다리
-				for id in pair:
-					if boss.emitter_pos(id) != Vector2.INF:
-						ids.append(id)
-				if not ids.is_empty():
-					break
 	if ids.is_empty() and mode != "ring":
 		kind = "ring"
 		mode = "ring"
 
 
-func step(_dt: float, ppos: Vector2) -> void:
+func step(_dt: float, _ppos: Vector2) -> void:
 	if not set_up:
 		_setup()
 	match mode:
 		"tips":
 			_tips()
-		"snipe":
-			_snipe(ppos)
 		_:
 			_ring()
 
@@ -167,50 +144,9 @@ func _ring() -> void:
 		boss.finish_attack()
 
 
-## 저격: 발 n 은 WIND + n × GAP 에 쏜다. 그 SNIPE_CHARGE 전부터 조준선이 플레이어를 따라가다가 SNIPE_LOCK 전에 멈춘다
-func _snipe(ppos: Vector2) -> void:
-	var m: float = boss.bolt_mult()
-	for n in range(done, snipe_n):
-		var at := WIND + n * SNIPE_GAP
-		if t < at - SNIPE_CHARGE:
-			break
-		var id: int = ids[n % ids.size()]
-		var o: Vector2 = boss.emitter_pos(id)
-		if o == Vector2.INF:
-			aims.erase(n)
-			continue
-		boss.set_glow(id, clampf((t - (at - SNIPE_CHARGE)) / SNIPE_CHARGE, 0.0, 1.0))
-		if t < at - SNIPE_LOCK or not aims.has(n):
-			aims[n] = (ppos - o).angle()
-	while done < snipe_n and t >= WIND + done * SNIPE_GAP:
-		var id: int = ids[done % ids.size()]
-		var o: Vector2 = boss.emitter_pos(id)
-		if o != Vector2.INF and aims.has(done):
-			var a: float = aims[done]
-			boss.shots.spawn(o, Vector2.from_angle(a) * SNIPE_SPEED * m, SNIPE_LIFE, 0.0, 0.0, Projectiles.Kind.HOMING)
-			boss.emit(Ev.BOLT, o)
-			boss.set_glow(id, 1.0)
-		aims.erase(done)
-		done += 1
-	if done >= snipe_n:
-		boss.finish_attack()
-
-
 func draw() -> void:
 	var c: CanvasItem = boss
-	if mode == "snipe":                                    # 조준선: 가늘게 떠서 점점 진해지고, 멈추면(조준 고정) 밝게
-		for n in aims:
-			var id: int = ids[int(n) % ids.size()]
-			var o: Vector2 = boss.emitter_pos(id)
-			if o == Vector2.INF:
-				continue
-			var at := WIND + int(n) * SNIPE_GAP
-			var k := clampf((t - (at - SNIPE_CHARGE)) / SNIPE_CHARGE, 0.0, 1.0)
-			var locked := t >= at - SNIPE_LOCK
-			var d := Vector2.from_angle(float(aims[n]))
-			c.draw_line(o, o + d * 2600.0, Color(C_AIM, (0.6 if locked else 0.15 + 0.3 * k)), 5.0 if locked else 3.0)
-			c.draw_circle(o, 10.0 + 14.0 * k, Color(C_AIM, 0.25 + 0.4 * k))
-	elif mode == "ring" and t < WIND + 0.2:
+	if mode == "ring" and t < WIND + 0.2:
 		var o: Vector2 = boss.emitter_pos(-1)
 		var k := clampf(t / WIND, 0.0, 1.0)
 		c.draw_arc(o, 120.0 + 80.0 * k, 0.0, TAU, 32, Color(C_WARN, 0.15 + 0.35 * k), 2.0)

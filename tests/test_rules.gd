@@ -1812,23 +1812,24 @@ func _kraken_shield_test() -> void:
 	_check("kraken shield: charges bounce, reverse drives and full-sync charges get through",
 		b.blocks_strike(sh, "charge", false, false) and b.blocks_strike(sh, "dash", false, false) and not b.blocks_strike(sh, "power", false, false) and not b.blocks_strike(sh, "charge", false, true))
 	_check("kraken: assist sees only the core (no tentacle targets)", b.assist_targets(Vector2(0, -1500)).size() == 1)
-	for kind in ["tips", "ring", "snipe", "ink"]:      # 탄막 4종: 발사점이 사방에 있고, 끝까지 돌아 탄을 쏜다
+	for kind in ["tips", "ring", "ink"]:               # 탄막 3종: 발사점이 사방에 있고, 끝까지 돌아 탄을 쏜다
 		b.reset()
 		b.next_t = 99.0
 		b._ppos = Vector2(300, -700)
-		b.start_attack(b.Barrage.new(kind, b.emitters(), b._ppos) if kind in ["tips", "ring", "snipe"] else b._fire(kind, b._ppos, false))
+		b.start_attack(b.Barrage.new(kind, b.emitters(), b._ppos) if kind in ["tips", "ring"] else b._fire(kind, b._ppos, false))
 		var spawned := 0
 		for k in 600:
 			b.step(DT, b._ppos)
 			spawned = maxi(spawned, b.shots.size())
 			if b.atk == null:
 				break
-		_check("kraken barrage %s finishes and fires (%d shots)" % [kind, spawned], b.atk == null and spawned >= (1 if kind == "snipe" else 4))
+		_check("kraken barrage %s finishes and fires (%d shots)" % [kind, spawned], b.atk == null and spawned >= 4)
 	b.reset()
 	b.next_t = 99.0
 	b._start("ring", [0, 1, 2, 3, 4, 5] as Array[int], Vector2(300, -700), false)   # 탄막에는 저격 유도탄이 섞여 날아온다
-	_check("kraken barrage brings homing missiles along", b.atk != null and b.atk.kind == "ring" and b.is_lingering("snipe"))
-	_check("kraken melee waits while homing missiles are still coming", not b._shots_clear(Vector2(300, -700)))
+	_check("kraken barrage brings a sniper shot along", b.atk != null and b.atk.kind == "ring" and b.is_lingering("snipe"))
+	_check("kraken melee waits while the sniper is still aiming", not b._shots_clear(Vector2(300, -700)))
+	_kraken_snipe_test(b)
 	b.reset()
 	for k in b.CROWD_CAP + 5:                                # 화면에 탄이 많으면 다음 공격을 미룬다
 		b.shots.spawn(Vector2(300, -900), Vector2(0, 0), 10.0)
@@ -2808,6 +2809,70 @@ func _snipe_beat_test(o, cannon: int) -> void:
 	o._step_placement(DT, calm_spot)
 	_check("snipe: no new placement volley during the beats", not o.is_lingering("halo") and not o.is_lingering("homing"))
 	main.debug.god = god
+
+
+## 크라켄 저격: 탄막 두 번에 한 번, 치켜든 두 촉수가 번갈아 한 발. 박자는 관측자와 같다
+func _kraken_snipe_test(b) -> void:
+	var spot := Vector2(300, -700)
+	var muzzles: Array[int] = []
+	var brought: Array[bool] = []
+	b.reset()
+	for n in 4:
+		b.atk = null
+		b.lingering.clear()
+		b.next_t = 99.0
+		b._start("ring" if n % 2 == 0 else "tips", [0, 1, 2, 3, 4, 5] as Array[int], spot, false)
+		var side = _kraken_sniper(b)
+		brought.append(side != null)
+		if side != null:
+			muzzles.append(side.part)
+	_check("kraken snipe: every second barrage brings it (%s)" % str(brought), brought == [true, false, true, false])
+	_check("kraken snipe: the two raised tentacles take turns (%s)" % str(muzzles), muzzles == [0, 1])
+	# 박자: 촉수 끝에서 쏴도 같은 시각에 닿고, 한 발만 쏘고 스스로 빠진다
+	for target in [Vector2(300, -700), Vector2(-900, -2100)]:
+		var shot = _kraken_snipe_start(b, target)
+		_snipe_to_beat(b, shot, target)
+		var contact := _snipe_contact(b, target)
+		var want: int = roundi((2.0 * shot.BEAT + shot.LAG) / DT)
+		_check("kraken snipe: reaches parry range on the beat from the tentacle tip (%d, want %d)" % [contact, want], absi(contact - want) <= 2)
+		var fired_n: int = b.shots.size()
+		for frame in 30:
+			b.step(DT, target)
+		_check("kraken snipe: a single shot, then it leaves (%d)" % fired_n, fired_n == 1 and not b.is_lingering("snipe"))
+	# 쏘던 촉수가 끊기면 다른 발사점이 박자를 이어받는다
+	for broken in [[0], [0, 1], [0, 1, 6, 7]]:
+		var shot = _kraken_snipe_start(b, spot)
+		_snipe_to_beat(b, shot, spot)
+		for i in broken:
+			if i < b.PANELS:
+				b._cut(i)
+			else:
+				b.grown[i] = 0.0                           # 사냥 촉수를 못 쓰는 상태
+		var contact := _snipe_contact(b, spot)
+		var want: int = roundi((2.0 * shot.BEAT + shot.LAG) / DT)
+		_check("kraken snipe: another muzzle takes over when %s drop out (muzzle %d, contact %d)" % [str(broken), shot.part, contact],
+			not broken.has(shot.part) and absi(contact - want) <= 2 and shot.origin.distance_to(b.cannon_origin(shot.part)) < 80.0)
+	b.reset()
+
+
+func _kraken_sniper(b):
+	for a in b.lingering:
+		if a.kind == "snipe":
+			return a
+	return null
+
+
+## 탄막에 딸려 나온 저격만 남기고 돌린다 (탄막·다음 패턴 없이)
+func _kraken_snipe_start(b, target: Vector2):
+	b.reset()
+	b.flinch_t = 0.0
+	b.next_t = 99.0
+	b._ppos = target
+	b._start("ring", [0, 1, 2, 3, 4, 5] as Array[int], target, false)
+	b.atk = null
+	b.next_t = 99.0
+	b.shots.clear()
+	return _kraken_sniper(b)
 
 
 ## 결계 위성 (4스테이지): 결계는 완전 동조 차지·PERFECT 리버스 드라이브만 열고, 열리면 금색 탄막, OPEN_TIME 뒤 닫힌다. 보라 공격은 퍼펙트 회피로 완전 동조

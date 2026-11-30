@@ -39,6 +39,8 @@ func start(target: Vector2) -> void:
 
 func _track(target: Vector2) -> void:
 	ship = target
+	if boss.has_method("sniper_muzzle"):                # 쏘기 전에 포구를 못 쓰게 되면 다른 발사점이 이어받는다
+		part = boss.sniper_muzzle(part)
 	origin = boss.cannon_origin(part)
 	direction = origin.direction_to(target)
 	if direction == Vector2.ZERO:
