@@ -118,6 +118,8 @@ func _run() -> void:
 	main._drain_boss_events()
 	main._sync_charge_audio()
 	_check(_voices(sfx.streams["sniper_warn"]) == 1, "first sniper beat starts the charge")
+	await _wait(0.15)
+	_check(sfx.music_duck_until_ms > Time.get_ticks_msec(), "the charge keeps room in the music mix")
 	var charge_serial: int = sfx.serial
 	main.boss.emit(main.Ev.SNIPER_WARN, Vector2.ZERO, {"beat": 2})
 	main._drain_boss_events()
@@ -149,6 +151,7 @@ func _run() -> void:
 	main.boss.emit(main.Ev.BOLT, Vector2.ZERO, {"sniper": true})
 	main._drain_boss_events()
 	_check(_voices(sfx.streams["sniper_fire"]) == 1, "sniper event plays its distinct firing cue")
+	_check(sfx.music_duck_until_ms > Time.get_ticks_msec(), "the sniper shot ducks the music")
 	await _wait(0.45)
 	main.boss.emit(main.Ev.BOLT, Vector2.ZERO, {"sound": "cannon_fire"})
 	main._drain_boss_events()
