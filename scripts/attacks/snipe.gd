@@ -15,6 +15,7 @@ const RING_TO := 38.0
 const LOCK_COLOR := Color(1.0, 0.12, 0.08)  # 저격 락온 (색 규칙의 예외: 탄·조준선은 금색 그대로)
 const LOCK_FLASH := Color(1.0, 0.55, 0.46)  # 박자마다 번쩍임
 const LOCK_SPIN := PI * 1.5          # 조준경이 1박부터 3박까지 도는 각도 (점점 느려진다)
+const ARC_HALF := 0.54                 # 원호 한 조각의 반각 (조각 사이 틈은 약 28도)
 const TICK_FLASH := 0.14             # 1박의 점멸
 const MUZZLE_FLASH := 0.12
 const FLASH_RIM := Color(1.0, 0.70, 0.20)
@@ -62,7 +63,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 		boss.set_glow(part, lerpf(0.5, 0.8, minf(beat_t / FIRE_AT, 1.0)))
 		if not warned and beat_t >= BEAT:
 			warned = true
-			boss.emit(Ev.SNIPER_WARN, origin)
+			boss.emit(Ev.SNIPER_WARN, origin, {"beat": 2})
 		if beat_t >= FIRE_AT:
 			var flight := CONTACT_AT - beat_t              # 남은 시간: 탄이 이 나이에 패리 범위에 닿는다
 			var speed := maxf(0.0, origin.distance_to(ppos) - Projectiles.SNIPE_MARGIN) / flight
@@ -128,23 +129,21 @@ func _draw_ring(canvas: CanvasItem) -> void:
 	draw_lock(canvas, at, k, RING_FROM, RING_TO, Color(LOCK_COLOR.lerp(LOCK_FLASH, lit), 0.75 + 0.25 * k), 3.8 + 2.2 * lit)
 
 
-## 조준경 그림 (튜토리얼도 쓴다). k: 0 = 1박, 1 = 누를 박자. 직각 꺾쇠 네 개 + 안쪽을 가리키는 눈금 네 개
+## 조준경 그림 (튜토리얼도 쓴다). k: 0 = 1박, 1 = 누를 박자. 원호 네 조각 + 안쪽을 가리키는 눈금 네 개.
+## 적의 조준경은 둥글고, 네모는 내 조준경(player.gd _reticle)이다
 static func draw_lock(canvas: CanvasItem, at: Vector2, k: float, from: float, to: float, color: Color, width: float) -> void:
 	var r := lerpf(from, to, k)
 	var scale := to / RING_TO
 	var spin := LOCK_SPIN * pow(1.0 - k, 2.0)               # 3박에 0: 점점 느려지다 멈춘다
 	var shade := Color(0.09, 0.07, 0.10, 0.75 * color.a)
 	canvas.draw_arc(at, to, 0.0, TAU, 32, Color(color, 0.18 + 0.22 * k), 1.5)    # 맞물릴 자리 (패리 범위)
-	var half := r * 0.9                                     # 꺾쇠가 이루는 네모의 반폭
-	var leg := half * 0.46
 	for i in 4:
 		var turn := spin + i * PI * 0.5
-		var corner := at + Vector2(half, half).rotated(turn)
-		var bracket := PackedVector2Array([corner + Vector2(-leg, 0).rotated(turn), corner, corner + Vector2(0, -leg).rotated(turn)])
-		canvas.draw_polyline(bracket, shade, width + 4.0)
-		canvas.draw_polyline(bracket, color, width)
+		var mid := turn + PI * 0.25                          # 눈금 사이에 원호, 눈금 자리는 비운다
+		canvas.draw_arc(at, r, mid - ARC_HALF, mid + ARC_HALF, 14, shade, width + 4.0)
+		canvas.draw_arc(at, r, mid - ARC_HALF, mid + ARC_HALF, 14, color, width)
 		var dir := Vector2.from_angle(turn)
-		var outer := at + dir * (half + 10.0 * scale)
-		var inner := at + dir * (half - 7.0 * scale)
+		var outer := at + dir * (r + 10.0 * scale)
+		var inner := at + dir * (r - 7.0 * scale)
 		canvas.draw_line(outer, inner, shade, width + 3.0)
 		canvas.draw_line(outer, inner, color, width * 0.8)

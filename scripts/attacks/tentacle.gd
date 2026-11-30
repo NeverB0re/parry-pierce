@@ -194,7 +194,16 @@ func assist_targets(from: Vector2, out: Array[Dictionary]) -> void:
 	if delay > 0.0 or not _clashable():
 		return
 	for i in _active_tents():
-		out.append({"pos": _hb(i, from)["pos"], "r": 40.0, "intercept": true})
+		out.append({"pos": _hb(i, from)["pos"], "r": 40.0, "intercept": true, "queued": _waiting()})
+
+
+## queued()의 읽기 전용판 (조준점 표시용: 그리는 중에 연타 상태를 바꾸면 안 된다)
+func _waiting() -> bool:
+	if after == null:
+		return false
+	if after.fired_t < 0.0:
+		return boss.lingering.has(after) and after.phase != "end"
+	return boss.t < after.fired_t + after_gap
 
 
 ## 리버스 드라이브가 끝나면 경직을 풀고 바로 놓아 준다 (모듈이 끝나는 건 다음 프레임 step 에서)

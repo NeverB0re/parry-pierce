@@ -995,9 +995,32 @@ func _assisted(a: Vector2, reach: float, extra_r: float) -> Vector2:
 
 # ── 그리기 ─────────────────────────────────────────────
 const C_RETICLE := Color(1.0, 0.3, 0.24)
+const MARK_DIM := 0.75         # 아직 조준이 안 맞은 요격 표적의 조준점 진하기
+const MARK_MATCH := 80.0       # 어시스트 조준점과 이만큼 가까운 표적은 같은 것으로 본다
+
+## 지금 조준점을 띄울 요격 표적 {pos, r, locked}. 차지 완료·패리 조준 중에만, 연타의 대기 중인 타는 뺀다.
+## locked = 어시스트가 잡은 표적 (선명한 조준점이 이미 그려진다)
+func intercept_marks() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not (aim_phase or is_charged()):
+		return out
+	var held := -1
+	var near := MARK_MATCH
+	for t in boss.assist_targets(position):
+		if not t.get("intercept", false) or t.get("queued", false):
+			continue
+		var at: Vector2 = t["pos"]
+		if assist_lock and at.distance_to(assist_pos) < near:
+			near = at.distance_to(assist_pos)
+			held = out.size()
+		out.append({"pos": at, "r": float(t["r"]), "locked": false})
+	if held >= 0:
+		out[held]["locked"] = true
+	return out
+
 
 ## 조준점: 표적을 감싼 네 모서리 꺾쇠(천천히 돌며 숨쉬듯 조였다 풀림) + 안쪽을 가리키는 눈금 넷 + 가운데 십자. 붉은 선만으로
-func _reticle(c: Vector2, r: float) -> void:
+func _reticle(c: Vector2, r: float, alpha := 1.0) -> void:
 	var tm := Time.get_ticks_msec() * 0.001
 	var ap := 0.5 + 0.5 * sin(tm * 9.0)
 	var rr := r + 14.0 + 6.0 * ap
@@ -1006,14 +1029,24 @@ func _reticle(c: Vector2, r: float) -> void:
 	for k in 4:                                    # 모서리 꺾쇠
 		var a := rot + PI * 0.25 + k * PI * 0.5
 		var corner := c + Vector2.from_angle(a) * rr * 1.18
-		Sprites.CombatArt.stamp(self, "corner", corner - Vector2.from_angle(a) * arm * 0.5, Vector2.ONE * arm * 1.5, Color.WHITE, a + PI * 0.25)
+		Sprites.CombatArt.stamp(self, "corner", corner - Vector2.from_angle(a) * arm * 0.5, Vector2.ONE * arm * 1.5, Color(1, 1, 1, alpha), a + PI * 0.25)
 	for k in 4:                                    # 안쪽 눈금
 		var d := Vector2.from_angle(rot + k * PI * 0.5)
-		draw_line(c + d * (rr + 10.0), c + d * (rr - 10.0), C_RETICLE, 2.5)
-	_status_arc(c, rr, 0.0, TAU, 40, Color(C_RETICLE, 0.35), 1.5)
-	draw_line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(1.0, 0.75, 0.7, 0.9), 2.0)
-	draw_line(c + Vector2(0, -9), c + Vector2(0, 9), Color(1.0, 0.75, 0.7, 0.9), 2.0)
+		draw_line(c + d * (rr + 10.0), c + d * (rr - 10.0), Color(C_RETICLE, alpha), 2.5)
+	_status_arc(c, rr, 0.0, TAU, 40, Color(C_RETICLE, 0.35 * alpha), 1.5)
+	draw_line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(1.0, 0.75, 0.7, 0.9 * alpha), 2.0)
+	draw_line(c + Vector2(0, -9), c + Vector2(0, 9), Color(1.0, 0.75, 0.7, 0.9 * alpha), 2.0)
 
+
+## 흐린 조준점의 어두운 바탕: 붉은 근접 구역 위에서도 붉은 선이 읽히게 (_reticle 과 같은 배치)
+func _reticle_shade(c: Vector2, r: float) -> void:
+	var tm := Time.get_ticks_msec() * 0.001
+	var rr := r + 14.0 + 6.0 * (0.5 + 0.5 * sin(tm * 9.0))
+	var shade := Color(0.09, 0.07, 0.10, 0.7)
+	for k in 4:
+		var d := Vector2.from_angle(tm * 0.8 + k * PI * 0.5)
+		draw_line(c + d * (rr + 12.0), c + d * (rr - 12.0), shade, 7.0)
+	_status_arc(c, rr, 0.0, TAU, 40, shade, 6.0)
 
 
 ## 레이저 같은 실선 사거리 표시 (끝으로 갈수록 옅어짐)
@@ -1264,6 +1297,12 @@ func _draw() -> void:
 		if is_charged():               # 차지 완료: 몸이 살짝 빛나고 공격 사거리 레이저. (차지 중엔 떨림만)
 			_effect("charge", Vector2.ZERO, Vector2.ONE * (62.0 + 4.0 * pulse), Color(C_SYNC if buffed and buff_strong else C_ATTACK, 0.5 + 0.4 * pulse))
 			_laser(aim, charge_reach(), C_SYNC if buffed and buff_strong else C_ATTACK)
+
+	# 요격 표적: 차지·조준 중이면 겨누기 전에도 흐린 조준점으로 노릴 곳을 보여준다
+	for m in intercept_marks():
+		if not m["locked"]:
+			_reticle_shade(m["pos"] - position, m["r"])
+			_reticle(m["pos"] - position, m["r"], MARK_DIM)
 
 	# 에임 어시스트: 붙은 표적에 붉은 조준점 (표적은 평소 윤곽선 없이, 겨눌 때만 드러난다)
 	if assist_lock and (aim_phase or is_charged()):

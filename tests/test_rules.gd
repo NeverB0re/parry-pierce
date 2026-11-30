@@ -1830,6 +1830,7 @@ func _kraken_shield_test() -> void:
 	_check("kraken barrage brings a sniper shot along", b.atk != null and b.atk.kind == "ring" and b.is_lingering("snipe"))
 	_check("kraken melee waits while the sniper is still aiming", not b._shots_clear(Vector2(300, -700)))
 	_kraken_snipe_test(b)
+	_intercept_mark_test(b)
 	b.reset()
 	for k in b.CROWD_CAP + 5:                                # 화면에 탄이 많으면 다음 공격을 미룬다
 		b.shots.spawn(Vector2(300, -900), Vector2(0, 0), 10.0)
@@ -2852,6 +2853,43 @@ func _kraken_snipe_test(b) -> void:
 		var want: int = roundi((2.0 * shot.BEAT + shot.LAG) / DT)
 		_check("kraken snipe: another muzzle takes over when %s drop out (muzzle %d, contact %d)" % [str(broken), shot.part, contact],
 			not broken.has(shot.part) and absi(contact - want) <= 2 and shot.origin.distance_to(b.cannon_origin(shot.part)) < 80.0)
+	b.reset()
+
+
+## 요격 표적 조준경: 차지 완료·패리 조준 중에만, 요격할 수 있는 지점 전부에 (연타의 대기 타는 빼고)
+func _intercept_mark_test(b) -> void:
+	var p = main.player
+	var spot := Vector2(300, -700)
+	_air(spot)                                                   # 전투를 되돌리므로 공격을 올리기 전에
+	b.reset()
+	b.shots.clear()
+	var first = b.Lash.new(0, true)
+	var second = b.Lash.new(5, true)
+	second.after = first
+	second.lead = false
+	for a in [first, second]:
+		b.start_side(a)
+		a.claim()
+	first.phase = "warn"
+	second.phase = "set"
+	var idle: Array = p.intercept_marks()
+	_check("intercept mark: nothing outside charge and aim", idle.is_empty())
+	p.charging = true
+	p.charge_t = 99.0
+	p.assist_lock = false
+	var charged: Array = p.intercept_marks()
+	var on_arm: bool = charged.size() == 1 and charged[0]["pos"].distance_to(first._hb(0, p.position)["pos"]) < 1.0
+	_check("intercept mark: a full charge marks only the next strike (%d)" % charged.size(), on_arm and not charged[0]["locked"])
+	if on_arm:
+		p.assist_lock = true
+		p.assist_pos = charged[0]["pos"] + Vector2(20, 0)         # 한 틱 움직인 만큼 어긋나도 같은 표적
+		_check("intercept mark: the assisted one is marked as locked", p.intercept_marks()[0]["locked"])
+	first.fired_t = b.t                                          # 첫 타가 내려쳤다 = 다음 타의 차례
+	p.charging = false
+	p.assist_lock = false
+	p.aim_phase = true
+	_check("intercept mark: parry aim shows it too, and the next strike once its turn comes", p.intercept_marks().size() == 2)
+	p.aim_phase = false
 	b.reset()
 
 

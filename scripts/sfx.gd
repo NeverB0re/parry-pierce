@@ -3,8 +3,11 @@ extends Node
 ## 큐와 우선순위는 docs/SOUND.md에 정리한다.
 
 const RATE := 22050
+const Snipe := preload("res://scripts/attacks/snipe.gd")
+const HELD_CUES := ["sniper_warn"]   # 화면의 박자와 맞물리는 긴 소리: 일시정지·슬로우를 같이 따른다
 
 var streams := {}
+var charge_rate := 1.0      # 긴 소리(HELD_CUES)의 재생 속도 = 월드 시간 배율. 0 = 멈춤 (main이 정한다)
 var players: Array[AudioStreamPlayer] = []
 var serial := 0
 var last_played_ms := {}
@@ -46,7 +49,7 @@ func _ready() -> void:
 	streams["break"] = _chip_hit(0.44, 160.0, 720.0, 9.0, 0.89)
 	streams["stomp"] = _chip_hit(0.60, 110.0, 365.0, 6.5, 0.50)
 	streams["land"] = _chip_hit(0.15, 135.0, 322.0, 27.0, 0.30)
-	streams["sniper_fire"] = _chip_hit(0.23, 240.0, 1070.0, 21.0, 0.78)
+	streams["sniper_fire"] = _pew()
 	streams["cannon_fire"] = _chip_hit(0.57, 122.0, 385.0, 7.0, 0.77)
 	streams["carrier_fire"] = _chip_hit(0.43, 99.0, 295.0, 10.0, 0.67)
 
@@ -59,7 +62,7 @@ func _ready() -> void:
 	streams["beam"] = _chip_sweep(0.48, 110.0, 315.0, 0.39)
 	streams["drive_launch"] = _chip_sweep(0.22, 160.0, 1490.0, 0.23)
 	streams["jump"] = _chip_sweep(1.45, 54.0, 850.0, 0.26)
-	streams["sniper_warn"] = _chip_notes([884.0, 1326.0], 0.045, 0.135)
+	streams["sniper_warn"] = _charge_up(Snipe.FIRE_AT)   # 1박부터 발사까지 차오른다
 	streams["melee_warn"] = _chip_notes([470.0, 416.0], 0.060, 0.19)
 
 
@@ -116,6 +119,7 @@ func _play(name: String, db: float, pitch: float) -> void:
 	voice.set_meta("priority", priority)
 	voice.set_meta("serial", serial)
 	voice.set_meta("transition", name in ["jump", "win", "defeat"])
+	voice.stream_paused = false
 	voice.stream = streams[name]
 	voice.volume_db = float(TRIM[name]) + (db * CALL_K if db > 0.0 else db)
 	voice.pitch_scale = pitch
@@ -126,14 +130,36 @@ func _play(name: String, db: float, pitch: float) -> void:
 
 func fade_combat() -> void:
 	for p in players:
-		if p.playing and not p.get_meta("transition"):
-			var fade = p.get_meta("fade", false)
-			if fade is Tween and fade.is_running():
+		if (p.playing or p.stream_paused) and not p.get_meta("transition"):
+			_fade_out(p, 0.09)
+
+
+## 그 큐만 바로 끊는다 (취소된 저격의 차지음)
+func stop_cue(name: String) -> void:
+	for p in players:
+		if (p.playing or p.stream_paused) and p.stream == streams[name]:
+			_fade_out(p, 0.04)
+
+
+func _fade_out(p: AudioStreamPlayer, time: float) -> void:
+	var fade = p.get_meta("fade", false)
+	if fade is Tween and fade.is_running():
+		return
+	fade = p.create_tween()
+	fade.tween_property(p, "volume_db", -55.0, time)
+	fade.tween_callback(p.stop)
+	p.set_meta("fade", fade)
+
+
+func _process(_delta: float) -> void:
+	var hold := get_tree().paused or charge_rate <= 0.0
+	for p in players:
+		for name in HELD_CUES:
+			if p.stream != streams[name] or not (p.playing or p.stream_paused):
 				continue
-			fade = p.create_tween()
-			fade.tween_property(p, "volume_db", -55.0, 0.09)
-			fade.tween_callback(p.stop)
-			p.set_meta("fade", fade)
+			if charge_rate > 0.0:
+				p.pitch_scale = charge_rate
+			p.stream_paused = hold
 
 
 ## 구형파의 주된 홀수 배음만 합성해 게임기의 펄스 음색을 낸다.
@@ -185,6 +211,27 @@ func _chip_sweep(duration: float, start_hz: float, end_hz: float, grit: float) -
 		if end_hz > start_hz:
 			gate = sin(PI * x)
 		return gate * (0.60 * _pulse(phase) + grit * _chip_noise(t)))
+
+
+## "우우웅~": 음높이(150 → 1000Hz)와 음량, 떨림(9 → 26Hz)이 함께 빨라지다가 끝에서 짧게 끊긴다.
+## 위상은 주파수를 시간으로 적분해 구한다 (그래야 음높이가 식대로 오른다)
+func _charge_up(duration: float) -> AudioStreamWAV:
+	return _build(duration, func(t: float) -> float:
+		var x := t / duration
+		var phase := TAU * (150.0 * t + 850.0 * t * t * t / (3.0 * duration * duration))
+		var wobble := 0.74 + 0.26 * sin(TAU * (9.0 * t + 8.5 * t * t / duration))
+		var gate := minf(1.0, t * 40.0) * minf(1.0, (duration - t) * 80.0) * lerpf(0.34, 1.0, x)
+		return 0.62 * gate * wobble * (_pulse(phase) + 0.36 * sin(phase * 0.5)))
+
+
+## "뿅!": 높은 음이 순식간에 미끄러져 내려오는 발사음. 첫 순간에 짧은 타격감
+func _pew() -> AudioStreamWAV:
+	return _build(0.2, func(t: float) -> float:
+		var phase := TAU * (380.0 * t + 1700.0 / 28.0 * (1.0 - exp(-28.0 * t)))
+		var tone := 0.82 * _pulse(phase) * exp(-t * 15.0)
+		var thump := 0.38 * sin(TAU * 150.0 * t) * exp(-t * 30.0)
+		var snap := 0.34 * _chip_noise(t) * exp(-t * 220.0)
+		return tanh(tone + thump + snap))
 
 
 func _build(dur: float, gen: Callable) -> AudioStreamWAV:

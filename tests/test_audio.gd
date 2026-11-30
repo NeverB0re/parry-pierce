@@ -109,8 +109,43 @@ func _run() -> void:
 		sfx.play("land", -50.0)
 	_check(_voices(sfx.streams["hit_perfect"]) == 1, "light hits cannot steal the strongest impact")
 	await _wait(0.65)
-	sfx.play_cue("sniper_warn")
-	await _wait(0.16)
+	var Snipe = load("res://scripts/attacks/snipe.gd")
+	_check(absf(sfx.streams["sniper_warn"].get_length() - Snipe.FIRE_AT) < 0.02, "sniper charge lasts from the first beat to the shot")
+	var sniping = Snipe.new(0)
+	sniping.beat_t = 0.0
+	main.boss.lingering.append(sniping)
+	main.boss.emit(main.Ev.SNIPER_WARN, Vector2.ZERO)
+	main._drain_boss_events()
+	main._sync_charge_audio()
+	_check(_voices(sfx.streams["sniper_warn"]) == 1, "first sniper beat starts the charge")
+	var charge_serial: int = sfx.serial
+	main.boss.emit(main.Ev.SNIPER_WARN, Vector2.ZERO, {"beat": 2})
+	main._drain_boss_events()
+	_check(sfx.serial == charge_serial, "second beat does not restart the charge")
+	main.player.aim_phase = true                      # 월드가 느려지면 박자(화면)도 느려진다
+	main._sync_charge_audio()
+	await _wait(0.03)
+	var slowed := _voice_of(sfx.streams["sniper_warn"])
+	_check(slowed != null and absf(slowed.pitch_scale - main.AIM_SLOW) < 0.001, "charge slows with world time")
+	main.player.aim_phase = false
+	main._sync_charge_audio()
+	sfx.charge_rate = 0.0                             # 히트스톱: 보스가 멈추면 차지음도 멈춘다
+	await _wait(0.05)
+	_check(slowed != null and slowed.stream_paused, "hitstop holds the charge")
+	main._sync_charge_audio()
+	await _wait(0.05)
+	_check(slowed != null and not slowed.stream_paused and is_equal_approx(slowed.pitch_scale, 1.0), "charge returns to normal speed")
+	paused = true
+	await _wait(0.05)
+	var frozen := _voice_of(sfx.streams["sniper_warn"])
+	_check(frozen != null and frozen.stream_paused, "pause holds the charge")
+	paused = false
+	await _wait(0.05)
+	_check(frozen != null and not frozen.stream_paused, "resume continues the charge")
+	main.boss.lingering.erase(sniping)               # 발사 전에 저격이 취소됨
+	main._sync_charge_audio()
+	await _wait(0.12)
+	_check(_voices(sfx.streams["sniper_warn"]) == 0, "a cancelled shot cuts the charge")
 	main.boss.emit(main.Ev.BOLT, Vector2.ZERO, {"sniper": true})
 	main._drain_boss_events()
 	_check(_voices(sfx.streams["sniper_fire"]) == 1, "sniper event plays its distinct firing cue")
@@ -151,6 +186,13 @@ func _voices(stream: AudioStream) -> int:
 		if voice.playing and voice.stream == stream:
 			count += 1
 	return count
+
+
+func _voice_of(stream: AudioStream) -> AudioStreamPlayer:
+	for voice in main.sfx.players:
+		if (voice.playing or voice.stream_paused) and voice.stream == stream:
+			return voice
+	return null
 
 
 func _check(ok: bool, message: String) -> void:

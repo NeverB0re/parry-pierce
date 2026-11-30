@@ -144,7 +144,7 @@ const EN := {
 	"요격을 연달아 성공할수록 요격 피해가 커진다. 맞으면 끊긴다 (기체 둘레의 주황 불씨 = 연쇄 단계)": "The more intercepts you chain, the harder they hit. Getting hit breaks the chain (orange embers around your ship = chain step).",
 	"%s(짧게)으로 돌진합니다. 돌진 직후 짧은 무적으로 탄을 통과합니다.": "Tap %s to dash. Brief invulnerability at the start lets you pass through bullets.",
 	"돌진으로 표적에 부딪히면 피해를 주고 튕겨 오릅니다.": "Dash into a target to damage it and bounce off.",
-	"저격은 같은 간격으로 두 번 신호를 줍니다. 다음 세 번째 박자, 조준경이 맞물려 멈출 때 %s(을)를 누르면 막습니다.": "The sniper signals twice at an even pace. On the third beat, as the lock-on reticle snaps into place, press %s to parry.",
+	"저격은 조준경이 같은 간격으로 두 번 번쩍입니다. 다음 세 번째 박자, 조준경이 맞물려 멈출 때 %s(을)를 누르면 막습니다.": "The sniper's reticle flashes twice at an even pace. On the third beat, as the lock-on reticle snaps into place, press %s to parry.",
 	"금색 탄은 %s(으)로 막을 수 있습니다. 탄이 닿기 직전에 누르세요.": "Block gold bullets with %s. Press just before they hit.",
 	"막으면 시간이 느려집니다. 방향을 정하고 버튼을 떼면 리버스 드라이브 — 받아낸 힘으로 돌진하는 강력한 일격입니다.": "Time slows when you block. Aim and release for a Reverse Drive — a powerful strike with the energy you caught.",
 	"근접공격이 자세를 잡고 붉게 점멸할 때 차지 강습으로 부딪히면 요격! 공격을 끊고 큰 피해를 줍니다.": "When a melee attack locks in place and flashes red, ram it with a Charge Strike to intercept — it is cut off and takes heavy damage.",

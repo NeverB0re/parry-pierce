@@ -573,6 +573,7 @@ func _physics_body(delta: float) -> void:
 	_update_camera(delta)
 	if hitstop > 0.0:
 		hitstop -= delta
+		sfx.charge_rate = 0.0
 		return
 	if player.aim_phase:
 		player.aim_left -= delta          # 방향 지정 시간은 실시간
@@ -613,6 +614,7 @@ func _physics_body(delta: float) -> void:
 		sfx.play_cue("melee_warn")
 	melee_audio = melee_now
 	_drain_boss_events()
+	_sync_charge_audio()
 	player.step(delta)
 	_heat_cool(dt)
 	_wingman(dt)
@@ -1091,6 +1093,16 @@ func _parry_push_feedback(at: Vector2, away := Vector2.UP) -> void:
 	fx.ring(at, Color(0.55, 0.6, 0.68, 0.9), 90.0, 0.3, 3.0, true)
 
 
+## 차지음을 화면의 박자에 맞춘다: 월드가 느려지면 같이 늘어지고,
+## 발사 전 박자에 든 저격이 없으면 끊는다 (발사 전에 취소됐거나 이미 쐈음)
+func _sync_charge_audio() -> void:
+	sfx.charge_rate = world_scale()
+	for a in boss.active_attacks():
+		if a.kind == "snipe" and a.beat_t >= 0.0 and not a.fired:
+			return
+	sfx.stop_cue("sniper_warn")
+
+
 func _drain_boss_events() -> void:
 	var evs: Array[Dictionary] = boss.events.duplicate()
 	boss.events.clear()                      # 처리 중 새로 생긴 이벤트(반사 피해 → 부위 파괴 등)는 다음 프레임에
@@ -1126,7 +1138,8 @@ func _drain_boss_events() -> void:
 				var shot_sound: String = ev.get("sound", "sniper_fire" if ev.get("sniper", false) else "bolt")
 				sfx.play("bolt", -4.0 if shot_sound == "bolt" else 0.0, 0.06, shot_sound)
 			Ev.SNIPER_WARN:
-				sfx.play_cue("sniper_warn")
+				if int(ev.get("beat", 1)) == 1:      # 차지음은 1박에 한 번: 발사까지 이어진다 (2박은 화면 점멸만)
+					sfx.play_cue("sniper_warn")
 			Ev.BOLT_POP:
 				fx.burst(pos, 8, Color(1.0, 0.78, 0.42), 300.0, 0.3)
 			Ev.PART_BREAK:                       # 부위 파괴: 크게 터지고 떨어져 나간다
