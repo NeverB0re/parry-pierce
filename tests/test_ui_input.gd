@@ -110,11 +110,39 @@ func _process(_dt: float) -> bool:
 			check(swaps==1,"FTL does not repeat swap")
 			main.ftl._process(0.9)
 			check(arrivals==1 and not main.ftl.visible and not paused,"FTL arrival restores game once")
+			_check_focus_pause()
 			main.queue_free()
 		92:
 			print("UI INPUT checked ",checks," FAILS ",fails)
 			quit(0 if fails==0 else 1)
 	return false
+
+## 창을 벗어나면 일시정지 메뉴가 열리고, 누르고 있던 입력은 발사하지 않고 푼다
+func _check_focus_pause() -> void:
+	main.title.visible = false
+	main.world.visible = false
+	main.menu.visible = false
+	paused = false
+	var p = main.player
+	p.on_platform = false
+	p.stun = 0.0
+	p.press_dash()
+	p.parry_held = true
+	check(p.charging,"focus fixture is charging")
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(paused and main.menu.visible,"focus loss opens the pause menu")
+	check(not p.charging and not p.dash_held and not p.parry_held and p.dash_t<=0.0,"focus loss releases held input without dashing")
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(paused and main.menu.visible,"repeated focus loss keeps the menu open")
+	main.menu.resume()
+	main.title.visible = true
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not paused and not main.menu.visible,"focus loss on the title screen does nothing")
+	main.title.visible = false
+	paused = true                       # 튜토리얼·항로도처럼 이미 멈춘 화면
+	main.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not main.menu.visible,"focus loss does not stack over a paused screen")
+	paused = false
 
 func _button(text: String) -> Button:
 	for b in main.title.root.find_children("*","Button",true,false):

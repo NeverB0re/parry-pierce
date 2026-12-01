@@ -486,6 +486,20 @@ func aim_offset(from: Vector2) -> Vector2:
 	return player.get_global_mouse_position() - from
 
 
+## 창을 벗어나면 일시정지 메뉴를 연다. 타이틀이나 이미 멈춘 화면(메뉴·튜토리얼·항로도·FTL)은 그대로 둔다.
+## 누르고 있던 버튼은 뗀 신호가 오지 않을 수 있어 발사 없이 푼다.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_APPLICATION_FOCUS_OUT or menu == null:
+		return
+	if get_tree().paused or (title != null and title.visible):
+		return
+	player.cancel_charge()
+	player.dash_held = false
+	player.queued_press = false
+	player.parry_release()
+	menu.open()
+
+
 ## 숨은 개발자 명령 (안내 없음, 모든 빌드에 남긴다): Ctrl+Shift+O = 모든 스테이지를 고를 수 있게
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.ctrl_pressed and e.shift_pressed and e.keycode == KEY_O:
