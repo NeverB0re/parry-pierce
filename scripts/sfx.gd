@@ -73,7 +73,7 @@ const TRIM := {
 	"hit_charge": -3.0, "hit_drive": -2.0, "hit_light": -5.0, "hit_perfect": -4.5,
 	"hurt": -5.0, "land": -11.0, "open": -5.0, "parry": -1.0, "parry_weight": -9.5, "parry_minor": -2.0, "perfect": -8.0,
 	"stomp": -8.5, "sync": -7.0, "win": -5.5, "intercept": -3.0,
-	"sniper_warn": -1.5, "sniper_fire": -2.5, "cannon_fire": -5.5, "carrier_fire": -7.0,
+	"sniper_warn": -1.5, "sniper_fire": 0.0, "cannon_fire": -5.5, "carrier_fire": -7.0,
 	"melee_warn": -7.0, "drive_launch": -5.0, "jump": -4.0, "defeat": -5.0,
 }
 const CALL_K := 0.5                  # 부르는 쪽이 더한 강조(+db)는 반만 쓴다 (+6 이 겹쳐 튀지 않게). 일부러 줄인 것(-db)은 그대로
@@ -226,14 +226,14 @@ func _charge_up(duration: float) -> AudioStreamWAV:
 		return 0.62 * gate * wobble * (_pulse(phase) + 0.36 * sin(phase * 0.5)))
 
 
-## "뿅!": 낮은 데서 순식간에 튀어 올라 맑게 울리는 발사음. 귀에 잘 띄는 1.9kHz 대에서 끝난다
+## "뿅!": 높은 음이 순식간에 미끄러져 내려오는 발사음. 첫 순간에 짧은 타격감
 func _pew() -> AudioStreamWAV:
-	return _build(0.22, func(t: float) -> float:
-		var phase := TAU * (1900.0 * t - 1300.0 / 70.0 * (1.0 - exp(-70.0 * t)))
-		var env := exp(-maxf(t - 0.055, 0.0) * 22.0)
-		var tone := (sin(phase) + 0.30 * sin(phase * 2.0) + 0.22 * sin(phase * 3.0)) * env
-		var snap := 0.40 * _chip_noise(t) * exp(-t * 240.0)
-		return 0.92 * tanh(1.35 * tone + snap))
+	return _build(0.2, func(t: float) -> float:
+		var phase := TAU * (380.0 * t + 1700.0 / 28.0 * (1.0 - exp(-28.0 * t)))
+		var tone := 0.82 * _pulse(phase) * exp(-t * 15.0)
+		var thump := 0.38 * sin(TAU * 150.0 * t) * exp(-t * 30.0)
+		var snap := 0.34 * _chip_noise(t) * exp(-t * 220.0)
+		return tanh(tone + thump + snap))
 
 
 func _build(dur: float, gen: Callable) -> AudioStreamWAV:
