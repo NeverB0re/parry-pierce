@@ -43,6 +43,25 @@ static func charge(ci: CanvasItem, at: Vector2, strength: float, tint: Color) ->
 	var frame := mini(3,int(clampf(strength,0.0,1.0)*4))
 	stamp_texture(ci, EffectArt.texture("charge",frame), at, Vector2.ONE * (30.0 + 55.0 * strength), Color(tint, strength * 0.85), 0.0)
 
+## 사격 예고 (선 모양 궤도 예고는 저격 전용): 발사구가 점점 크게 달아오르고, 불티가 모여들고, 쏘기 직전에 번쩍인다. k = 달아오른 정도(0~1), clock = 불티 움직임
+static func muzzle_warn(ci: CanvasItem, at: Vector2, k: float, clock: float, tint := Color(1.0, 0.78, 0.35)) -> void:
+	if k <= 0.01:
+		return
+	var frame := mini(3, int(clampf(k, 0.0, 1.0) * 4))
+	stamp_texture(ci, EffectArt.texture("charge", frame), at, Vector2.ONE * (60.0 + 130.0 * k), Color(tint, 0.35 + 0.6 * k), 0.0)
+	ci.draw_circle(at, 10.0 + 22.0 * k, Color(tint, 0.2 + 0.4 * k))
+	ci.draw_circle(at, 4.0 + 11.0 * k, Color(1.0, 0.97, 0.9, 0.35 + 0.65 * k))
+	for j in 8:
+		var f := fmod(clock * 2.4 + j * 0.37, 1.0)
+		var d := Vector2.from_angle(j * TAU / 8.0 + clock * 1.3)
+		ci.draw_circle(at + d * lerpf(130.0, 24.0, f), 2.5 + 4.5 * f, Color(tint, k * f))
+	if k > 0.82:
+		var s := clampf((k - 0.82) / 0.18, 0.0, 1.0)
+		ci.draw_arc(at, 36.0 + 40.0 * s, 0.0, TAU, 28, Color(1.0, 0.95, 0.8, 0.35 + 0.5 * s), 5.0)
+		for j in 4:
+			var d := Vector2.from_angle(j * PI * 0.5 + PI * 0.25)
+			ci.draw_colored_polygon(PackedVector2Array([at + d * (50.0 + 60.0 * s), at + d.orthogonal() * 9.0, at - d.orthogonal() * 9.0]), Color(1.0, 0.97, 0.85, 0.7 * s))
+
 ## 튜토리얼의 단독 탄도 같은 가늘어지는 꼬리로 표시한다.
 static func tail(ci: CanvasItem, at: Vector2, direction: Vector2, length: float, width: float, color: Color) -> void:
 	var d := direction.normalized()

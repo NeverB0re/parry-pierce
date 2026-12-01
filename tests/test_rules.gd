@@ -773,6 +773,7 @@ func _fortress_test() -> void:
 	mp.persist = false
 	main.profile = mp
 	b.next_t = 99.0
+	b.gun_exposed = true                     # 닫힌 주포문은 피해를 안 받는다: 열고 부순다
 	for i in b.part_count():
 		b.damage_part(i, 9999)
 	_step(int((b.OPEN_TIME + 1.0) / DT))
@@ -1053,6 +1054,7 @@ func _v035_test() -> void:
 		main.start_stage(1)
 		b = main.boss
 		if ph == 3:
+			b.gun_exposed = true                     # 닫힌 주포문은 피해를 안 받는다: 열고 부순다
 			for i in b.part_count():
 				b.damage_part(i, 9999)
 			_step(int((b.OPEN_TIME + 0.2) / DT))
@@ -1078,6 +1080,8 @@ func _v035_test() -> void:
 		_check("phase %d: field never sits empty for long (longest quiet %.2fs, attacks %s, now phase %d, hp %s)" % [ph, longest, kinds.keys(), b.phase, str(b.part_hp)], longest < 1.6 and b.phase == ph)
 		if ph == 3:
 			_check("core phase uses the reactor overload", kinds.has("overload"))
+
+	_test_fortress_door()
 
 	# 대구경 포대: 포방패가 열리고 호위탄에 싸인 대구경 포탄 → 드러난 동안 3번 맞으면 부서지고 코어가 열린다
 	main.start_stage(1)
@@ -1107,7 +1111,7 @@ func _v035_test() -> void:
 		b.step(DT, Vector2(300, -1300))
 	var hp_c: int = b.part_hp[b.BIG]
 	b.damage_part(b.BIG, 16)
-	_check("closed gun shield: damage is cut down hard (%d -> %d, exposed %s)" % [hp_c, b.part_hp[b.BIG], b.gun_exposed], not b.gun_exposed and hp_c - b.part_hp[b.BIG] == 2 and b.part_emphasis(b.BIG) < 1.0)
+	_check("closed gun door: no damage gets through (%d -> %d, exposed %s)" % [hp_c, b.part_hp[b.BIG], b.gun_exposed], not b.gun_exposed and hp_c == b.part_hp[b.BIG] and b.part_emphasis(b.BIG) < 1.0)
 	var more := 0
 	while b.part_alive(b.BIG) and more < 40:
 		b.gun_exposed = true
@@ -1171,7 +1175,7 @@ func _v035_test() -> void:
 	b.gun_exposed = false
 	hp_s = b.part_hp[b.BIG]
 	b.damage(sh_hit, 3)
-	_check("a returned shell on the closed shield only follows the normal rule (%d -> %d)" % [hp_s, b.part_hp[b.BIG]], hp_s - b.part_hp[b.BIG] <= 1)
+	_check("a returned shell on the closed door does nothing (%d -> %d)" % [hp_s, b.part_hp[b.BIG]], hp_s == b.part_hp[b.BIG])
 	var seg0: int = b.segs_left()
 	var sh0: int = b.shards.size()
 	for k in 3:
@@ -1292,14 +1296,14 @@ func _v036_test() -> void:
 	for t in tg:
 		if absf(t["pos"].x - 400.0) < 1.0 and absf(t["pos"].y - (pr.bottom - 30.0)) < 1.0:
 			found = true
-	_check("press warn adds a temporary aim-assist target above the player (%d targets)" % tg.size(), found and tg.size() == 6)
+	_check("press warn adds a temporary aim-assist target above the player (%d targets)" % tg.size(), found and tg.size() == 5)
 	p.reset(Vector2(450, -2500), false)
 	p.aim = Vector2.from_angle(-PI * 0.5 + 0.25)
 	var a2: Vector2 = p._assisted(p.aim, p.CHARGE_SPEED * p.CHARGE_DASH_TIME, 0.0)
 	_check("assist pulls the charge aim straight up into the press (x %.2f)" % a2.x, absf(a2.x) < 0.05 and a2.y < -0.99)
 	b.atk = null
 	b.lingering.clear()
-	_check("no press, no temporary target", b.assist_targets(Vector2(400, -2500)).size() == 5)
+	_check("no press, no temporary target", b.assist_targets(Vector2(400, -2500)).size() == 4)
 	main.start_stage(0)
 
 
@@ -2423,6 +2427,7 @@ func _v047_test() -> void:
 	b = main.boss
 	p = main.player
 	b.next_t = 99.0
+	b.gun_exposed = true                     # 닫힌 주포문은 피해를 안 받는다: 열고 부순다
 	for i in b.part_count():
 		b.damage_part(i, 9999)
 	_check("fortress opening (phase 2)", b.phase == 2)
@@ -2758,6 +2763,7 @@ func _volley_test() -> void:
 		var contact := _snipe_contact(b, spot)
 		_check("volley: another muzzle takes over when %s break (muzzle %d, contact %d)" % [str(broken), s.part, contact],
 			b.atk == s and not broken.has(s.part) and absi(contact - want) <= 2 and s.origin.distance_to(b.cannon_origin(s.part)) < 80.0)
+	b.gun_exposed = true
 	b.damage_part(b.BIG, 9999)
 	_check("volley: the core opening clears it", b.atk == null and b.lingering.is_empty())
 	# 고르기: 대형 탄막과 연발이 번갈아, 옅은 탄막이 곁들여진다. 대구경 포와는 겹치지 않는다
@@ -2954,6 +2960,7 @@ func _big_barrage_test() -> void:
 			b.next_t = 99.0
 		_check("fortress fan: a broken battery silences its side only (left %d, right %d)" % [left, right], left == 0 and right == 30)
 	var ov = b.Overload.new(b.REACTOR_POS)
+	b.gun_exposed = true                     # 닫힌 주포문은 피해를 안 받는다: 열고 부순다
 	for i in b.part_count():
 		b.damage_part(i, 9999)
 	for frame in int((b.OPEN_TIME + 0.2) / DT):
@@ -3985,3 +3992,59 @@ func _observer_pair_test() -> void:
 		boss.free()
 	# 공용 공격 모듈을 쓰는 다른 보스는 기존 1회가 기본이다.
 	_check("shared attacks retain single-volley defaults", load("res://scripts/attacks/homing.gd").new().bursts == 1 and load("res://scripts/attacks/halo_shot.gd").new().bursts == 1 and load("res://scripts/attacks/rings.gd").new(Vector2.ZERO).count == 1)
+
+
+## 닫힌 주포문 = 완전 차단 (2026-12-01): 어떤 공격도 튕기고, 보조 시스템이 다 부서지면 열린 채로 남는다
+func _test_fortress_door() -> void:
+	main.start_stage(1)
+	var b = main.boss
+	b.next_t = 99.0
+	var hit: Dictionary = b.strike_hit(b.gun_center(), 40.0)
+	var through: Array = []
+	for kind in ["dash", "charge", "power"]:
+		if not b.blocks_strike(hit, kind, true, true):
+			through.append(kind)
+	_check("closed door blocks every strike, even the strongest (%s)" % str(through), through.is_empty())
+	_check("closed door takes no reflected shot", not b.takes_reflect(hit))
+	var hp0: int = b.part_hp[b.BIG]
+	b.damage(hit, 16)
+	_check("closed door loses no hp and flashes (%d -> %d, flash %.2f)" % [hp0, b.part_hp[b.BIG], b.shield_flash], b.part_hp[b.BIG] == hp0 and b.shield_flash > 0.0)
+	var has_door := func() -> bool:
+		for tg in b.assist_targets():
+			if tg["pos"].distance_to(b.gun_center()) < 1.0:
+				return true
+		return false
+	_check("aim assist skips the closed door but keeps the sub-systems (%d targets)" % b.assist_targets().size(), not has_door.call() and b.assist_targets().size() == 4)
+	var side: Dictionary = b.strike_hit(b.part_pos(0), 20.0)
+	_check("sub-systems are not blocked", not b.blocks_strike(side, "dash", false, false) and b.takes_reflect(side))
+	b.gun_exposed = true
+	_check("open door: strikes and reflected shots land, aim assist finds it", not b.blocks_strike(hit, "dash", false, false) and b.takes_reflect(hit) and has_door.call())
+	b.gun_exposed = false
+	for i in 4:
+		b.damage_part(i, 999)
+	for k in int(2.0 / DT):
+		b.step(DT, Vector2(300, -1300))
+	_check("all sub-systems down: the door stays open and takes damage", b.gun_exposed and not b.blocks_strike(hit, "dash", false, false))
+	# 포신 조준: 발사점이 있는 포대는 겨눈 방향의 포구에서 쏜다
+	main.start_stage(1)
+	b = main.boss
+	b.next_t = 99.0
+	var tip: Vector2 = b.aim_cannon(0, PI * 0.5, 1.0)
+	_check("aiming a battery turns its barrel and returns the muzzle", absf(angle_difference(b.battery_aim[0], PI * 0.5)) < 0.01 and tip.distance_to(b.battery_tip(0)) < 1.0)
+	for k in 6:
+		b.aim_cannon(0, PI * 0.5, 1.0)
+		b.step(DT, Vector2(900, -2230))
+	_check("an aiming barrel is not pulled back toward the player", absf(angle_difference(b.battery_aim[0], PI * 0.5)) < 0.05)
+	for id in [-1, -5, -6, -7]:
+		var o: Vector2 = b.aim_cannon(id, 1.0, 1.0)
+		_check("fixed emitter %d keeps its muzzle and records the aim" % id, o == b.cannon_origin(id) and absf(angle_difference(b.emitter_angle(id), 1.0)) < 0.01)
+	var f = b.Fan.new(0, b.battery_tip(0), Vector2(300, -1300), false)
+	f.fixed = true
+	f.pair = [[0, b.battery_tip(0), PI * 0.25], [1, b.battery_tip(1), PI * 0.75]]
+	b.shots.clear()
+	b.start_attack(f)
+	for k in int((f.wind + 0.05) / DT):
+		b.step(DT, Vector2(300, -1300))
+	var muzzle: Vector2 = b.battery_tip(0)
+	_check("alternating fan fires from the aimed barrel", b.shots.size() > 0 and absf(angle_difference(b.battery_aim[0], PI * 0.25)) < 0.12 and b.shots.pos[0].distance_to(muzzle) < 60.0)
+	b.shots.clear()

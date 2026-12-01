@@ -1,5 +1,5 @@
 extends "res://scripts/attacks/attack.gd"
-## 회전 탄막: 포대가 달아오르는 동안(예고: 휘두를 부채꼴이 표시되고 플레이어 쪽을 겨눈다) 잔탄 줄기를 그 부채꼴 안에서
+## 회전 탄막: 포대가 달아오르는 동안(예고: 발사구가 빛나고 포신이 플레이어를 겨눴다가, 휩쓸기를 시작할 쪽으로 돌아간다) 잔탄 줄기를 그 부채꼴 안에서
 ## 한쪽 끝에서 반대쪽 끝까지 휘둘렀다 돌아오며 뿌리고, 그 사이 주탄을 플레이어에게 쏜다. 부채꼴 밖(특히 반대쪽)은 비어 있어
 ## 거기로 빠져나갈 수 있다. 잔탄은 피하거나 패리로 흡수하고, 주탄을 패리해 리버스 드라이브를 연다.
 ## hard(코어 페이즈): 줄기 2개(서로 반대로 휘두름, 같은 부채꼴 안), 조금 더 촘촘하고 오래, 주탄도 더 자주.
@@ -16,7 +16,7 @@ const MAIN_EVERY := 0.7              # 주탄 간격
 const MAIN_EVERY_HARD := 0.5
 const SMALL_SPEED := 270.0
 const MAIN_SPEED := 340.0
-const C_WARN := Color(1.0, 0.3, 0.25)
+const SWING := 0.25                   # 예고 끝에서 포신이 휩쓸기 시작 쪽으로 도는 시간
 
 var cannon := -1                     # 발사점 번호 (-1 = 첨탑). 부서지면 끊긴다
 var origin := Vector2.ZERO
@@ -51,7 +51,9 @@ func step(_dt: float, ppos: Vector2) -> void:
 		boss.set_glow(cannon, t / WIND)
 		if not fixed:
 			center = source_angle(cannon,ppos,origin)  # 예고 중에는 회전축 기준으로 플레이어를 겨눈다.
-		origin=aim_source(cannon,center,origin,1.0-exp(-10.0*_dt))
+		var swinging := t >= WIND - SWING
+		var look := center - spin * sweep if swinging else source_angle(cannon,ppos,origin)
+		origin=aim_source(cannon,look,origin,1.0-exp(-(18.0 if swinging else 10.0)*_dt))
 		return
 	var ft := t - WIND
 	origin=aim_source(cannon,center-spin*sweep*cos(TAU*ft/duration),origin)
@@ -75,22 +77,8 @@ func step(_dt: float, ppos: Vector2) -> void:
 		boss.finish_attack()
 
 
-## 예고: 휘두를 부채꼴(옅은 붉은 면 + 양 끝 선)과 시작 끝에서 휘두르는 방향 화살표
+## 예고: 발사구가 달아오른다. 궤도 표시는 없고, 포신이 도는 쪽이 휩쓸기를 시작하는 쪽이다
 func draw() -> void:
 	if t >= WIND + 0.4:
 		return
-	var c: CanvasItem = boss
-	var k := clampf(t / WIND, 0.0, 1.0)
-	var a0 := center - sweep
-	var a1 := center + sweep
-	var pts := PackedVector2Array([origin])
-	for j in 13:
-		pts.append(origin + Vector2.from_angle(lerpf(a0, a1, j / 12.0)) * 1100.0)
-	c.draw_colored_polygon(pts, Color(C_WARN, 0.04 + 0.08 * k))
-	for a in [a0, a1]:
-		c.draw_line(origin, origin + Vector2.from_angle(a) * 1100.0, Color(C_WARN, 0.2 + 0.35 * k), 2.0)
-	var start := center - spin * sweep
-	var p := origin + Vector2.from_angle(start) * 140.0
-	var tg := Vector2.from_angle(start + PI * 0.5 * spin)
-	var n := Vector2.from_angle(start)
-	c.draw_colored_polygon(PackedVector2Array([p + tg * 26.0, p - tg * 8.0 + n * 14.0, p - tg * 8.0 - n * 14.0]), Color(1.0, 0.85, 0.6, 0.4 + 0.5 * k))
+	CombatArt.muzzle_warn(boss, origin, boss.glow_of(cannon), t)

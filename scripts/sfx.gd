@@ -13,7 +13,7 @@ var serial := 0
 var last_played_ms := {}
 var music_duck_until_ms := 0
 
-const MIN_INTERVAL_MS := {"bolt": 80, "hit_light": 40}
+const MIN_INTERVAL_MS := {"bolt": 80, "hit_light": 40, "gate_block": 120}
 
 const BACKGROUND := ["bolt", "land", "graze", "dash", "hit_light", "parry_minor"]
 const FRONT_CUES := ["parry", "hit_charge", "hit_drive", "hit_perfect", "intercept", "sniper_fire"]
@@ -45,6 +45,7 @@ func _ready() -> void:
 	streams["hit_perfect"] = _chip_hit(0.45, 150.0, 2093.0, 8.5, 0.74)
 	streams["intercept"] = _chip_hit(0.31, 252.0, 1760.0, 12.0, 0.60)
 	streams["deflect"] = _chip_hit(0.13, 270.0, 455.0, 33.0, 0.34)
+	streams["gate_block"] = _gate_block()
 	streams["crack"] = _chip_hit(0.29, 285.0, 2330.0, 17.0, 0.80)
 	streams["break"] = _chip_hit(0.44, 160.0, 720.0, 9.0, 0.89)
 	streams["stomp"] = _chip_hit(0.60, 110.0, 365.0, 6.5, 0.50)
@@ -74,7 +75,7 @@ const TRIM := {
 	"hurt": -5.0, "land": -11.0, "open": -5.0, "parry": -1.0, "parry_weight": -9.5, "parry_minor": -2.0, "perfect": -8.0,
 	"stomp": -8.5, "sync": -7.0, "win": -5.5, "intercept": -3.0,
 	"sniper_warn": -1.5, "sniper_fire": 0.0, "cannon_fire": -5.5, "carrier_fire": -7.0,
-	"melee_warn": -7.0, "drive_launch": -5.0, "jump": -4.0, "defeat": -5.0,
+	"melee_warn": -7.0, "gate_block": -5.0, "drive_launch": -5.0, "jump": -4.0, "defeat": -5.0,
 }
 const CALL_K := 0.5                  # 부르는 쪽이 더한 강조(+db)는 반만 쓴다 (+6 이 겹쳐 튀지 않게). 일부러 줄인 것(-db)은 그대로
 
@@ -203,6 +204,18 @@ func _chip_hit(duration: float, low_hz: float, snap_hz: float, decay: float, gri
 		var click := _pulse(snap) * exp(-t * 49.0)
 		var noise := _chip_noise(t) * grit * exp(-t * 32.0)
 		return tanh(1.12 * thump + 0.84 * click + noise))
+
+
+## 잠긴 문에 튕김: 두꺼운 금속의 둔한 "쿵-캉" 뒤에 낮게 떠는 "잠김" 버즈 (맑은 배음이 없어 성공 타격음과 갈린다)
+func _gate_block() -> AudioStreamWAV:
+	return _build(0.34, func(t: float) -> float:
+		var thud := (sin(TAU * 92.0 * t) + 0.4 * sin(TAU * 184.0 * t)) * exp(-t * 24.0)
+		var age := maxf(0.0, t - 0.045)
+		var clank := (_pulse(TAU * 236.0 * age) + 0.5 * sin(TAU * 389.0 * age)) * exp(-age * 30.0) * minf(1.0, age * 900.0)
+		var snap := 0.4 * _chip_noise(t) * exp(-t * 90.0)
+		var b := maxf(0.0, t - 0.11)
+		var buzz := signf(sin(TAU * 112.0 * b)) * (0.6 + 0.4 * signf(sin(TAU * 17.0 * b))) * minf(1.0, b * 200.0) * clampf((0.34 - t) * 14.0, 0.0, 1.0)
+		return tanh(1.2 * thud + 0.8 * clank + snap + 0.3 * buzz))
 
 
 func _chip_sweep(duration: float, start_hz: float, end_hz: float, grit: float) -> AudioStreamWAV:

@@ -1093,13 +1093,13 @@ func _reflect() -> void:
 ## 근접공격(팔·촉수·프레스)을 그냥 패리: 막아 내 튕겨났지만 피해는 주지 못했다 → 글자 없이 "튕겨냄"으로 읽히게.
 ## 둔탁한 금속음(맑게 울리는 패리음 대신) + 표면을 따라 미끄러지는 회색 강철 불꽃 + 플레이어 쪽 방패 호 + 안으로 오그라드는 회색 링.
 ## 피해 표시(주황 폭발 스프라이트·적의 번쩍임)는 없다. away = 접점에서 플레이어 쪽
-func _parry_push_feedback(at: Vector2, away := Vector2.UP) -> void:
+func _parry_push_feedback(at: Vector2, away := Vector2.UP, sound := "deflect") -> void:
 	fx.mark("deflect", at, 100.0, 0.24, Color.WHITE, away.angle())
 	tele.add("parry_push")
 	_buzz(30)
 	hitstop = maxf(hitstop, 0.06)
 	shake = maxf(shake, 8.0)
-	sfx.play("deflect", 2.0)
+	sfx.play(sound, 2.0)
 	var d := away.normalized() if away.length() > 0.1 else Vector2.UP
 	var steel := Color(0.7, 0.75, 0.82)
 	fx.arc(at, Color(0.85, 0.95, 1.0), 64.0, d.angle(), 2.0, 0.32, 7.0)
@@ -1221,6 +1221,14 @@ func _drain_boss_events() -> void:
 				hud.flash(0.2, Color(1.0, 0.6, 0.4))
 			Ev.REFLECT_HIT:                     # 반사된 탄이 표적에 닿음
 				if state != State.PLAY:
+					continue
+				if boss.reflect_blocked(ev["hit"]):      # 닫힌 문에 튕김: 성공 타격음·폭발 없이 둔한 금속음과 강철 불꽃
+					tele.add("shield_block")
+					boss.shield_flash = 1.0
+					boss.shield_hit_n = ev["hit"]["n"]
+					sfx.play(boss.block_sound(), -4.0)
+					fx.burst(pos, 8, Color(0.7, 0.75, 0.82), 520.0, 0.25, 2.5, 700.0)
+					fx.ring(pos, Color(0.55, 0.6, 0.68, 0.9), 60.0, 0.25, 3.0, true)
 					continue
 				var rd: float = ev["dmg"]                # 잔탄 0.5 · 주탄 1 · 유도탄 3 (소수점은 모아서 준다)
 				reflect_carry += rd
@@ -1430,7 +1438,7 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 		tele.add("shield_block")
 		boss.shield_flash = 1.0
 		boss.shield_hit_n = hit["n"]
-		_parry_push_feedback(contact, -dir)
+		_parry_push_feedback(contact, -dir, boss.block_sound())
 		return
 	fx.mark("impact", contact, 90.0 if kind == "dash" else 130.0, 0.18, Color(1.0, 0.9, 0.65), dir.angle())
 	tele.hit(kind, dmg)

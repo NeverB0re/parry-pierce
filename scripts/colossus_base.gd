@@ -717,6 +717,16 @@ func blocks_strike(hit: Dictionary, kind: String, _perfect: bool, strong: bool) 
 	return hit.get("kind", "") == "shield" and kind != "power" and not (kind == "charge" and strong)
 
 
+## 튕겨 나올 때의 소리 (기본 = 그냥 패리의 둔탁한 금속음)
+func block_sound() -> String:
+	return "deflect"
+
+
+## 반사탄이 닫힌 방어에 막히는가 (막히면 타격 연출 없이 튕기는 연출만)
+func reflect_blocked(_hit: Dictionary) -> bool:
+	return false
+
+
 func damage(hit: Dictionary, dmg: int) -> bool:
 	if hit["kind"] == "core" and core_sealed():
 		return false

@@ -11,7 +11,6 @@ const COUNT := 13                    # 부채 하나의 탄 수 (가운데 = 주
 const SPREAD := 1.5                  # 부채 전체 각도 (라디안)
 const SMALL_SPEED := 300.0
 const MAIN_SPEED := 360.0
-const C_WARN := Color(1.0, 0.3, 0.25)
 
 var cannon := -1
 var origin := Vector2.ZERO
@@ -40,7 +39,7 @@ func _init(c: int, o: Vector2, ppos: Vector2, hard := false) -> void:
 
 func step(_dt: float, ppos: Vector2) -> void:
 	if not pair.is_empty():
-		_step_pair()
+		_step_pair(1.0 - exp(-10.0 * _dt))
 		return
 	if t < wind:
 		boss.set_glow(cannon, t / wind)
@@ -57,9 +56,14 @@ func step(_dt: float, ppos: Vector2) -> void:
 		waves += 1
 		if waves >= wave_n:
 			boss.finish_attack()
+		return
+	origin = aim_source(cannon, aim, origin, 1.0 - exp(-10.0 * _dt))
 
 
-func _step_pair() -> void:
+func _step_pair(weight: float) -> void:
+	for e in pair:                                    # 양쪽 포신이 쏠 방향을 겨눈 채 따라 돈다
+		if _live(e[0]):
+			e[1] = aim_source(e[0], e[2], e[1], weight)
 	if t < wind:
 		for e in pair:
 			if _live(e[0]):
@@ -70,6 +74,7 @@ func _step_pair() -> void:
 	var e: Array = pair[waves % pair.size()]
 	if _live(e[0]):
 		var shift := (0.5 * spread / (count - 1)) if (waves / pair.size()) % 2 == 1 else 0.0   # 같은 쪽의 다음 부채는 반 칸 어긋난다
+		e[1] = aim_source(e[0], e[2] + shift, e[1])
 		_volley(e[0], e[1], e[2] + shift)
 	waves += 1
 	if waves >= wave_n:
@@ -95,22 +100,13 @@ func _volley(c: int, o: Vector2, mid: float) -> void:
 	boss.set_glow(c, 1.0)
 
 
-## 예고: 부채꼴 양끝과 가운데(주탄) 조준선
+## 예고: 발사구가 달아오른다 (포신은 쏠 쪽을 겨눈다). 궤도선은 긋지 않는다
 func draw() -> void:
 	if t >= wind + 0.3:
 		return
 	if pair.is_empty():
-		_draw_warn(cannon, origin, aim)
+		CombatArt.muzzle_warn(boss, origin, boss.glow_of(cannon), t)
 		return
 	for e in pair:
 		if _live(e[0]):
-			_draw_warn(e[0], e[1], e[2])
-
-
-func _draw_warn(id: int, o: Vector2, mid: float) -> void:
-	var c: CanvasItem = boss
-	var gl: float = boss.glow_of(id)
-	CombatArt.charge(c, o, gl, Color(1.0, 0.88, 0.35))
-	for e in [-0.5, 0.5]:
-		c.draw_line(o, o + Vector2.from_angle(mid + e * spread) * 800.0, Color(C_WARN, 0.06 + 0.2 * gl), 2.0)
-	c.draw_line(o, o + Vector2.from_angle(mid) * 1000.0, Color(1.0, 0.88, 0.35, 0.15 + 0.4 * gl), 3.0)
+			CombatArt.muzzle_warn(boss, e[1], boss.glow_of(e[0]), t)

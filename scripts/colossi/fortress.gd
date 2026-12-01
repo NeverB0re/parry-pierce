@@ -47,9 +47,8 @@ const VENTS := [Vector2(-340, -1550), Vector2(340, -1550)]          # 코어 페
 # ── 외부 시스템 ────────────────────────────────────────
 const PART_HP := 30
 const PART_R := [46.0, 46.0, 50.0, 50.0, 190.0]
-const BIG := 4                       # 대구경 포대 (외부 시스템 4): 체력제. 포방패가 닫힌 동안은 피해가 크게 줄고, 드러났을 때는 그대로 들어간다
+const BIG := 4                       # 대구경 포대 (외부 시스템 4): 체력제. 포방패가 닫힌 동안은 어떤 공격도 통하지 않고, 드러났을 때만 들어간다
 const BIG_HP := 250                  # 주 공략 대상이라 튼튼하게 (v0.96: 클리어 1:55 목표 — 피해는 포가 열린 동안 절반만 들어가므로 수치가 낮아 보여도 시간은 길다) (리버스 드라이브 8 / PERFECT 16, 반사탄은 0.5~3)
-const BIG_CLOSED_K := 0.15           # 포방패 너머로 들어가는 피해 비율
 const BIG_OPEN_K := 0.5              # 열려 있어도 보통 일격은 절반만 (다른 탄으로 리버스 드라이브를 우겨넣어 금방 깨지지 않게)
 const SHELL_RETURN_DMG := 20         # 반격 코어(관측자 보상)로 되돌린 주포 탄이 열린 코어에 꽂히면 — 특수 기믹
 const BIG_EVERY := 5                 # 공격 이만큼마다 대구경 포 (단독 패턴, 너무 자주 열리면 금방 끝난다)
@@ -93,6 +92,17 @@ const C_RIM := Color(0.5, 0.48, 0.44)
 const C_RUST := Color(0.36, 0.2, 0.12)
 const C_TREAD := Color(0.06, 0.06, 0.065)
 const C_GLOW := Color(1.0, 0.78, 0.42)
+const C_AUX := Color(0.3, 0.27, 0.235)       # 때려서 부술 수 있는 보조 시스템: 선체보다 밝고 따뜻한 면 + 밝은 테두리
+const C_AUX_RIM := Color(0.74, 0.67, 0.55)
+const C_POWER := Color(0.45, 0.95, 1.0)      # 주포문을 잠그는 보호 전력 (크라켄 방어막과 같은 청록)
+
+# 전력 도관: 보조 시스템의 접속부(첫 점) → 주포문의 잠금등(끝 점). 번호 = 부위 0~3
+const CONDUITS := [
+	[Vector2(-646, -2196), Vector2(-570, -2120), Vector2(-570, -1880), Vector2(-390, -1690), Vector2(-266, -1690)],
+	[Vector2(646, -2196), Vector2(570, -2120), Vector2(570, -1880), Vector2(390, -1690), Vector2(266, -1690)],
+	[Vector2(-826, -1350), Vector2(-740, -1290), Vector2(-420, -1290), Vector2(-350, -1430), Vector2(-266, -1430)],
+	[Vector2(826, -1350), Vector2(740, -1290), Vector2(420, -1290), Vector2(350, -1430), Vector2(266, -1430)],
+]
 
 var glow: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # 발사 전 달아오름: 부위 0~3, 4 회전 포탑, 5 박격포, 6 반응로(보라), 7·8 배경 포탑, 9 포문
 var gun_open := 0.0                  # 포방패가 열리고 포가 나온 정도 (0~1)
@@ -101,9 +111,15 @@ var gun_heat := 0.0                  # 쏘기 직전 포구가 달아오름
 var gun_recoil := 0.0
 var gun_exposed := false             # 포가 드러나 있다 = 제대로 피해가 들어간다
 var gun_shake := 0.0                 # 맞고 휘청임
+var shield_flash := 0.0              # 닫힌 포방패에 무언가 부딪힘: 문이 번쩍이고 전력 도관이 문으로 빛을 몬다 (main 도 채운다)
+var shield_hit_n := Vector2.UP       # 부딪힌 쪽
 var since_gun := 0
 var battery_aim: Array[float] = [0.0, 0.0]   # 보조 포탑 포신 방향 (플레이어를 천천히 따라간다)
 var gun_hold := 0.0
+const AIM_HOLD := 0.3                # 겨눔 명령이 끊긴 뒤 그 방향을 유지하는 시간 (그 뒤 포신은 다시 플레이어를 천천히 따라간다)
+const AIM_REST := {-1: PI * 0.5, -5: PI * 0.35, -6: PI * 0.65, -7: PI * 0.5}   # 회전 포탑·배경 포탑·포문의 쉬는 방향
+var emitter_aim := {}                # 부위가 아닌 발사점(-1·-5·-6·-7)의 포신 방향
+var aim_hold := {}                   # 발사점 번호 → 겨눔 유지 남은 시간
 var debris: Array[Dictionary] = []
 var last := ""                       # 직전에 고른 주 공격 (같은 탄막 반복 방지)
 var since_special := 0
@@ -139,10 +155,14 @@ func reset() -> void:
 	gun_recoil = 0.0
 	gun_exposed = false
 	gun_shake = 0.0
+	shield_flash = 0.0
+	shield_hit_n = Vector2.UP
 	since_gun = 0
 	gun_hold = 0.0
 	for i in 2:
 		battery_aim[i] = (BARREL_TIPS[i] - BATTERIES[i]).angle()
+	emitter_aim = AIM_REST.duplicate()
+	aim_hold.clear()
 
 
 # ── 외부 시스템 ────────────────────────────────────────
@@ -178,7 +198,42 @@ func gun_muzzle() -> Vector2:
 	return gun_center() + Vector2.from_angle(gun_aim) * SHELL_OUT
 
 
-## 대구경 포대: 포방패가 닫혀 있으면 피해가 크게 준다 (둔탁하게 튕긴다). 드러났을 때 맞으면 한 번에 1/3 + 휘청이며 들어간다
+## 닫힌 포방패: 보조 시스템이 대는 전력으로 잠겨 있다. 돌진·차지·리버스 드라이브·반사탄 모두 튕긴다 (1페이즈)
+func gate_closed() -> bool:
+	return phase == 1 and not dead and part_alive(BIG) and not gun_exposed
+
+
+func _hits_gate(hit: Dictionary) -> bool:
+	return gate_closed() and hit.get("kind", "") == "part" and int(hit.get("idx", -1)) == BIG
+
+
+func blocks_strike(hit: Dictionary, kind: String, perfect: bool, strong: bool) -> bool:
+	return _hits_gate(hit) or super(hit, kind, perfect, strong)
+
+
+func block_sound() -> String:
+	return "gate_block"
+
+
+func reflect_blocked(hit: Dictionary) -> bool:
+	return _hits_gate(hit)
+
+
+func takes_reflect(hit: Dictionary) -> bool:
+	return not _hits_gate(hit) and super(hit)
+
+
+## 닫힌 문은 조준 보조가 끌어당기지 않는다 (직접 부딪히면 그대로 튕긴다)
+func assist_targets(from := Vector2.ZERO) -> Array[Dictionary]:
+	var out := super(from)
+	if gate_closed():
+		for i in range(out.size() - 1, -1, -1):
+			if out[i]["pos"] == gun_center():
+				out.remove_at(i)
+	return out
+
+
+## 대구경 포대: 포방패가 닫혀 있으면 피해가 없다. 드러났을 때 맞으면 휘청이며 들어간다
 func damage_part(i: int, dmg: int) -> bool:
 	if i != BIG:
 		return super(i, dmg)
@@ -188,8 +243,8 @@ func damage_part(i: int, dmg: int) -> bool:
 		if dmg >= 4:                                    # 큰 일격(리버스 드라이브 등)이면 휘청이며 들어간다. 반사탄 같은 작은 피해는 피해만
 			_stagger_gun()
 		return _hit_core_armor(maxi(1, int(round(dmg * BIG_OPEN_K))) if dmg > 0 else 0)
-	part_flash[i] = 0.4
-	return _hit_core_armor(int(floor(dmg * BIG_CLOSED_K)))
+	shield_flash = 1.0
+	return false
 
 
 ## 딜 가능: 대구경 포가 열려 있을 때 (포가 부서진 뒤에는 맨 코어)
@@ -206,6 +261,9 @@ func _stagger_gun() -> void:
 
 ## 반격 코어로 되돌린 주포 탄이 열린 코어에 꽂혔다: 피해 SHELL_RETURN_DMG (특수 기믹). 그 밖은 보통 규칙
 func damage(hit: Dictionary, dmg: int) -> bool:
+	if _hits_gate(hit):                                 # 닫힌 문: 움찔하지도 않는다
+		shield_flash = 1.0
+		return false
 	if hit.get("shell", false) and hit.get("kind", "") == "part" and int(hit.get("idx", -1)) == BIG and gun_exposed and part_alive(BIG):
 		flinch()
 		_stagger_gun()
@@ -278,7 +336,7 @@ func _draw_gauge() -> void:
 	BossGauge.draw(self,gun_center(),GAUGE_R,gauge_values(),gauge_lag,gauge_hit,minf(1.0,gauge_vis/GAUGE_FADE))
 
 
-## 겨냥 표적 (반사탄·반격 코어): 닫힌 코어 포대는 피해가 거의 안 들어가므로, 드러났을 때만 노린다
+## 겨냥 표적 (반사탄·반격 코어): 닫힌 코어 포대는 피해가 안 들어가므로, 드러났을 때만 노린다
 func target_pos(from: Vector2) -> Vector2:
 	if phase >= 2 or gun_exposed:
 		return core.center if phase >= 2 else gun_center()
@@ -344,11 +402,24 @@ func _step_phase(dt: float) -> void:
 	for i in glow.size():
 		glow[i] = move_toward(glow[i], 0.0, dt * 2.0)
 	gun_recoil = move_toward(gun_recoil, 0.0, dt * 3.0)
-	for i in 2:                                         # 보조 포탑 포신이 플레이어를 따라 돈다
-		battery_aim[i] = lerp_angle(battery_aim[i], (look_at - BATTERIES[i]).angle(), 1.0 - exp(-3.0 * dt))
+	shield_flash = maxf(0.0, shield_flash - dt * 2.0)
+	for id in aim_hold.keys():
+		aim_hold[id] -= dt
+		if aim_hold[id] <= 0.0:
+			aim_hold.erase(id)
+	for i in 2:                                         # 보조 포탑 포신이 플레이어를 따라 돈다 (쏘는 중에는 겨눔 명령이 우선)
+		if not aim_hold.has(i):
+			battery_aim[i] = lerp_angle(battery_aim[i], (look_at - BATTERIES[i]).angle(), 1.0 - exp(-3.0 * dt))
+	for id in emitter_aim:
+		if not aim_hold.has(id):
+			emitter_aim[id] = lerp_angle(emitter_aim[id], (look_at - cannon_origin(id)).angle(), 1.0 - exp(-1.5 * dt))
 	for a in active_attacks():                              # 저격 중인 포신은 조준선을 바로 따라간다
-		if a.kind == "snipe" and (a.part == 0 or a.part == 1):
+		if a.kind != "snipe":
+			continue
+		if a.part == 0 or a.part == 1:
 			battery_aim[a.part] = lerp_angle(battery_aim[a.part], (a.ship - BATTERIES[a.part]).angle(), 1.0 - exp(-14.0 * dt))
+		elif emitter_aim.has(a.part):
+			emitter_aim[a.part] = lerp_angle(emitter_aim[a.part], (a.ship - cannon_origin(a.part)).angle(), 1.0 - exp(-14.0 * dt))
 	gun_shake = move_toward(gun_shake, 0.0, dt * 1.2)
 	if not part_alive(BIG):
 		gun_open = 0.0
@@ -540,6 +611,30 @@ func cannon_origin(id: int) -> Vector2:
 	return SPIRE_TOP
 
 
+## 발사점 id 의 포신을 angle 로 돌리고 (weight = 한 번에 도는 몫) 탄이 나갈 자리를 돌려준다. 공격 모듈(aim_source)이 부른다
+func aim_cannon(id: int, angle: float, weight := 1.0) -> Vector2:
+	var k := clampf(weight, 0.0, 1.0)
+	if id == 0 or id == 1:
+		battery_aim[id] = lerp_angle(battery_aim[id], angle, k)
+		aim_hold[id] = AIM_HOLD
+	elif emitter_aim.has(id):
+		emitter_aim[id] = lerp_angle(emitter_aim[id], angle, k)
+		aim_hold[id] = AIM_HOLD
+	return cannon_origin(id)
+
+
+## 조준 각도를 재는 축 (보조 포탑은 받침, 나머지는 발사점 그대로)
+func cannon_pivot(id: int) -> Vector2:
+	if id == 0 or id == 1:
+		return BATTERIES[id]
+	return cannon_origin(id)
+
+
+## 부위가 아닌 발사점의 포신 방향
+func emitter_angle(id: int) -> float:
+	return emitter_aim.get(id, PI * 0.5)
+
+
 ## 옅은 탄막 발사점 [번호, 위치]: 저격하지 않는 곳 중 플레이어에게서 가장 먼 곳
 func drizzle_origin(avoid: int, ppos: Vector2) -> Array:
 	var best := -1
@@ -607,8 +702,10 @@ func _draw() -> void:
 		_draw_reactor()
 	_draw_ciws()
 	_draw_bg_guns()
+	_draw_gate_lock()
 	_draw_batteries()
 	_draw_silos()
+	_draw_sockets()
 	_draw_treads()
 	_draw_part_marks()
 	_draw_gauge()
@@ -629,7 +726,6 @@ func _draw_searchlight() -> void:
 	var a := lerp_angle(PI * 0.5 + sin(t * 0.35) * 1.1, to_p, 0.35)
 	var pts := PackedVector2Array([o, o + Vector2.from_angle(a - 0.09) * 2600.0, o + Vector2.from_angle(a + 0.09) * 2600.0])
 	draw_colored_polygon(pts, Color(1.0, 0.92, 0.7, 0.035))
-	draw_line(o, o + Vector2.from_angle(a) * 2600.0, Color(1.0, 0.92, 0.7, 0.05), 6.0)
 
 
 ## 뒤쪽 열기 후광: 용광로처럼 달아오른 붉은 빛 (크기를 느끼게)
@@ -960,17 +1056,146 @@ func _draw_bg_guns() -> void:
 	for k in 4:
 		var a := spin + k * TAU / 4.0
 		_cap(SPIRE_TOP + Vector2.from_angle(a) * 36.0, SPIRE_TOP + Vector2.from_angle(a) * 104.0, 18.0, C_HULL)
+	if g > 0.01 or aim_hold.has(-1):                  # 쏠 때는 긴 포신 하나가 겨눈다
+		_aimed_barrel(SPIRE_TOP, emitter_angle(-1), 122.0, 30.0, C_HULL)
 	draw_circle(SPIRE_TOP, 20.0 + 16.0 * g, Color(C_GLOW, 0.3 + 0.55 * g))
 	for k in 2:
 		var p: Vector2 = BG_GUNS[k]
 		var gk := glow[7 + k]
 		draw_circle(p, 46.0, C_BACK.lightened(0.15))
 		draw_arc(p, 46.0, 0.0, TAU, 18, Color(C_RIM, 0.35), 3.0)
+		_aimed_barrel(p, emitter_angle(-5 - k), 136.0, 30.0, C_BACK.lightened(0.3))
 		draw_circle(p, 16.0 + 14.0 * gk, Color(C_GLOW, 0.25 + 0.6 * gk))
 	if part_alive(BIG) and phase == 1:
 		var gp := glow[9]
 		draw_rect(Rect2(GUN_PORT.x - 60, GUN_PORT.y - 18, 120, 36), C_HULL_DARK)
+		_aimed_barrel(GUN_PORT, emitter_angle(-7), 84.0, 22.0, C_HULL.lightened(0.14))
 		draw_circle(GUN_PORT, 12.0 + 12.0 * gp, Color(C_GLOW, 0.3 + 0.6 * gp))
+
+
+## 발사점에서 쏠 쪽으로 뻗는 포신 (끝에 포구 테)
+func _aimed_barrel(p: Vector2, a: float, length: float, w: float, col: Color) -> void:
+	var d := Vector2.from_angle(a)
+	var n := d.orthogonal() * (w * 0.5 + 3.0)
+	_cap(p, p + d * length, w + 6.0, Color(C_RIM, 0.45))
+	_cap(p, p + d * length, w, col)
+	draw_line(p + d * (length - 4.0) - n, p + d * (length - 4.0) + n, Color(C_RIM, 0.7), 8.0)
+
+
+# ── 주포문 잠금: 보조 시스템 4개가 전력 도관으로 닫힌 포방패를 잠근다 ──
+## 꺾은선 위 길이 비율 u(0~1)인 점
+static func _path_at(pts: Array, u: float) -> Vector2:
+	var total := 0.0
+	for j in range(1, pts.size()):
+		total += pts[j - 1].distance_to(pts[j])
+	var left := clampf(u, 0.0, 1.0) * total
+	for j in range(1, pts.size()):
+		var seg: float = pts[j - 1].distance_to(pts[j])
+		if left <= seg:
+			return pts[j - 1].lerp(pts[j], left / seg)
+		left -= seg
+	return pts[pts.size() - 1]
+
+
+static func _path_part(pts: Array, u0: float, u1: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for j in 25:
+		out.append(_path_at(pts, lerpf(u0, u1, j / 24.0)))
+	return out
+
+
+func _draw_pipe(line: PackedVector2Array, power: float, hit: float) -> void:
+	draw_polyline(line, C_HULL_DARK, 34.0)
+	draw_polyline(line, Color(0.2, 0.21, 0.23), 22.0)
+	if power > 0.0:
+		draw_polyline(line, Color(C_POWER, (0.22 + 0.55 * hit) * power), 8.0 + 6.0 * hit)
+
+
+## 전력 도관, 포방패의 잠금띠, 잠금등. 닫힌 문을 때리면 살아 있는 도관으로 빛이 문에 몰리고 맞은 쪽에 물결이 인다
+func _draw_gate_lock() -> void:
+	var gate := part_alive(BIG) and phase == 1 and not dead
+	var power := clampf(1.0 - gun_open * 1.6, 0.18, 1.0) if gate else 0.0
+	var hit := shield_flash if gate_closed() else 0.0
+	var live := 0
+	for i in 4:
+		var pts: Array = CONDUITS[i]
+		if part_alive(i):
+			live += 1
+			_draw_pipe(_path_part(pts, 0.0, 1.0), power, hit)
+			for j in range(1, pts.size() - 1):                 # 꺾이는 곳의 조임쇠
+				draw_circle(pts[j], 21.0, C_HULL_DARK)
+				draw_arc(pts[j], 15.0, 0.0, TAU, 14, Color(C_AUX_RIM, 0.55), 4.0)
+			if power > 0.0:
+				for j in 4:                                    # 평소: 포대에서 문으로 흐르는 전력 점
+					var at := _path_at(pts, fmod(t * 0.28 + j * 0.25, 1.0))
+					draw_circle(at, 8.0, Color(C_POWER, 0.75 * power))
+			if hit > 0.0:                                      # 맞은 순간: 큰 빛 덩어리가 문으로 몰려간다
+				var head := _path_at(pts, clampf((1.0 - hit) * 1.4, 0.0, 1.0))
+				_soft_glow(head, 70.0, C_POWER, 0.8 * hit)
+				draw_circle(head, 18.0, Color(0.9, 1.0, 1.0, hit))
+		else:                                                  # 끊긴 도관: 양쪽이 늘어지고 끊긴 끝에서 불티
+			var sway := sin(t * 1.8 + i * 2.0) * 16.0
+			var a := _path_part(pts, 0.0, 0.16)
+			a.append(a[a.size() - 1] + Vector2(sway * 0.6, 62.0))
+			var b := _path_part(pts, 0.55, 1.0)
+			b.reverse()
+			b.append(b[b.size() - 1] + Vector2(-sway, 96.0))
+			_draw_pipe(a, 0.0, 0.0)
+			_draw_pipe(b, 0.0, 0.0)
+			if gate and int(t * 11.0 + i * 3.0) % 5 < 2:
+				var tip: Vector2 = b[b.size() - 1]
+				for j in 5:
+					var d := Vector2.from_angle(j * 1.3 + floorf(t * 22.0) * 2.1)
+					draw_circle(tip + d * (14.0 + 7.0 * j), 5.5 - j * 0.7, Color(0.8, 0.97, 1.0, 0.9))
+	if not gate:
+		return
+	for i in 4:                                                # 문틀의 잠금등: 포대 하나에 하나씩
+		var lamp: Vector2 = CONDUITS[i][CONDUITS[i].size() - 1]
+		draw_circle(lamp, 24.0, C_HULL_DARK)
+		draw_arc(lamp, 24.0, 0.0, TAU, 20, Color(C_AUX_RIM, 0.8), 4.0)
+		if part_alive(i):
+			_soft_glow(lamp, 46.0 + 24.0 * hit, C_POWER, (0.35 + 0.5 * hit) * power)
+			draw_circle(lamp, 13.0, Color(C_POWER, 0.3 + 0.7 * power).lerp(Color.WHITE, hit * 0.7))
+		else:
+			draw_circle(lamp, 13.0, Color(0.1, 0.12, 0.13))
+	if gun_open >= 1.0:
+		return
+	var lock := (1.0 - gun_open) * (0.4 + 0.15 * live)         # 살아 있는 포대가 많을수록 잠금띠가 진하다
+	var c := CASEMATE.get_center()
+	if live > 0:
+		for y in [-112.0, 112.0]:
+			var band := Rect2(CASEMATE.position.x - 8.0, c.y + y - 15.0, CASEMATE.size.x + 16.0, 30.0)
+			draw_rect(band, Color(C_POWER, (0.12 + 0.4 * hit) * lock))
+			draw_line(band.position, Vector2(band.end.x, band.position.y), Color(C_POWER, (0.55 + 0.4 * hit) * lock), 4.0)
+			draw_line(Vector2(band.position.x, band.end.y), band.end, Color(C_POWER, (0.55 + 0.4 * hit) * lock), 4.0)
+	if hit > 0.0:                                              # 문 전체가 번쩍 + 맞은 쪽 물결
+		draw_rect(CASEMATE.grow(14.0), Color(C_POWER, 0.2 * hit))
+		draw_rect(CASEMATE.grow(14.0), Color(0.85, 1.0, 1.0, 0.8 * hit), false, 7.0)
+		var side := shield_hit_n.angle()
+		var at := c + shield_hit_n * 200.0
+		draw_arc(c, 214.0, side - 0.7, side + 0.7, 24, Color(1, 1, 1, 0.85 * hit), 10.0)
+		for k in 2:
+			draw_arc(at, 40.0 + (150.0 + 70.0 * k) * (1.0 - hit), 0.0, TAU, 36, Color(C_POWER, (0.75 - 0.3 * k) * hit), 7.0 - 2.0 * k)
+
+
+## 보조 시스템의 전력 접속부 (약점 표시): 살아 있으면 청록으로 켜지고, 닫힌 문을 때리면 함께 번쩍인다
+func _draw_sockets() -> void:
+	if phase != 1 or dead:
+		return
+	for i in 4:
+		var p: Vector2 = CONDUITS[i][0]
+		var on := part_alive(i)
+		draw_circle(p, 19.0, C_HULL_DARK)
+		draw_arc(p, 19.0, 0.0, TAU, 18, Color(C_AUX_RIM, 0.9 if on else 0.3), 4.0)
+		if not on:
+			draw_circle(p, 9.0, Color(0.09, 0.1, 0.11))
+			continue
+		var hit := shield_flash if gate_closed() else 0.0
+		var beat := 0.5 + 0.5 * sin(t * 2.4 + i * 1.6)
+		_soft_glow(p, 40.0 + 40.0 * hit, C_POWER, 0.28 + 0.14 * beat + 0.5 * hit)
+		draw_circle(p, 10.0 + 3.0 * beat, Color(C_POWER, 0.9).lerp(Color.WHITE, hit))
+		if hit > 0.0:
+			draw_arc(p, 26.0 + 34.0 * (1.0 - hit), 0.0, TAU, 28, Color(C_POWER, hit), 5.0)
 
 
 ## 근접 방공포 (잔탄의 출처): 층 난간마다 작은 포탑이 줄지어 플레이어를 따라 돌고, 가끔 짧게 번쩍인다
@@ -1074,18 +1299,24 @@ func _draw_batteries() -> void:
 					_cap(b + n * 14.0 * k, tip + n * 14.0 * k, 30.0, Color(rim, rim.a * 0.22))
 					_cap(b + n * 14.0 * k, tip + n * 14.0 * k, 24.0, rim)
 			for k in [-1.0, 1.0]:
-				_cap(b + n * 14.0 * k, tip + n * 14.0 * k, 18.0, C_HULL_DARK)
+				_cap(b + n * 14.0 * k, tip + n * 14.0 * k, 24.0, Color(C_AUX_RIM, 0.7))
+				_cap(b + n * 14.0 * k, tip + n * 14.0 * k, 17.0, C_AUX.darkened(0.2))
 			var g := glow[i]
 			draw_circle(tip, 16.0 + 14.0 * g, Color(C_GLOW, 0.12 + 0.55 * g))
 		else:
 			_cap(b, b + d * 40.0, 26.0, C_HULL_DARK)
 			draw_circle(b + d * 40.0, 10.0, Color(C_HEART, 0.25 + 0.15 * sin(t * 4.0)))
-		draw_circle(b, 48.0, C_TOP)
-		draw_arc(b, 48.0, PI, TAU, 20, C_RIM, 4.0)
+		var on := part_alive(i)
+		draw_circle(b, 48.0, C_AUX if on else C_HULL)
+		draw_arc(b, 48.0, PI, TAU, 20, C_AUX_RIM if on else Color(C_RIM, 0.45), 5.0)
+		if on:
+			draw_arc(b, 30.0, PI * 1.1, PI * 1.9, 14, Color(C_AUX_RIM, 0.5), 3.0)
 		if part_alive(i) and rim.a > 0.0:                              # 차지·조준 중: 포탑 둘레가 붉게
 			draw_arc(b, 50.0, PI, TAU, 24, Color(rim, rim.a * 0.22), 16.0)
 			draw_arc(b, 50.0, PI, TAU, 24, rim, 4.5)
-		draw_rect(Rect2(b.x - 56.0, b.y + 20.0, 112.0, 28.0), C_HULL_DARK)
+		draw_rect(Rect2(b.x - 56.0, b.y + 20.0, 112.0, 28.0), C_AUX.darkened(0.3) if on else C_HULL_DARK)
+		if on:
+			draw_rect(Rect2(b.x - 56.0, b.y + 20.0, 112.0, 28.0), Color(C_AUX_RIM, 0.7), false, 3.0)
 
 
 ## 유도탄 포드 (외부 시스템 2·3): 2층 바깥 가장자리의 작은 상자. 쏠 때 해치가 열린다. 부서지면 빈 구멍
@@ -1093,8 +1324,9 @@ func _draw_silos() -> void:
 	for k in 2:
 		var p: Vector2 = SILOS[k]
 		var rc := Rect2(p.x - 52.0, p.y - 62.0, 104.0, 124.0)
-		draw_rect(rc, C_HULL_DARK)
-		draw_rect(rc, Color(C_RIM, 0.6), false, 3.0)
+		var on := part_alive(2 + k)
+		draw_rect(rc, C_AUX.darkened(0.18) if on else C_HULL_DARK)
+		draw_rect(rc, Color(C_AUX_RIM, 0.95) if on else Color(C_RIM, 0.4), false, 4.0)
 		if part_alive(2 + k):                                         # 차지·조준 중: 상자 외곽이 붉게
 			rim_poly(PackedVector2Array([rc.position, Vector2(rc.end.x, rc.position.y), rc.end, Vector2(rc.position.x, rc.end.y)]), rim_color(2 + k), 4.5)
 		draw_line(Vector2(rc.position.x, p.y + 10.0), Vector2(rc.end.x, p.y + 10.0), Color(C_RIM, 0.25), 3.0)
@@ -1102,8 +1334,8 @@ func _draw_silos() -> void:
 		if part_alive(2 + k):
 			var g := glow[2 + k]
 			var open := g * 26.0
-			draw_rect(Rect2(hatch.x - 44.0 - open, hatch.y - 12.0, 44.0, 24.0), C_TOP)
-			draw_rect(Rect2(hatch.x + open, hatch.y - 12.0, 44.0, 24.0), C_TOP)
+			draw_rect(Rect2(hatch.x - 44.0 - open, hatch.y - 12.0, 44.0, 24.0), C_AUX.lightened(0.14))
+			draw_rect(Rect2(hatch.x + open, hatch.y - 12.0, 44.0, 24.0), C_AUX.lightened(0.14))
 			if g > 0.0:
 				draw_rect(Rect2(hatch.x - open, hatch.y - 12.0, open * 2.0, 24.0), Color(C_GLOW, 0.3 + 0.6 * g))
 		else:
