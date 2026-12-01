@@ -602,6 +602,7 @@ func _physics_body(delta: float) -> void:
 		if player.aim_phase else Player.CHARGE_SPEED * Player.CHARGE_DASH_TIME
 	if player.dash_kind == "power" and player.dash_t > 0.0 and boss.drive_clears_terrain():   # 리버스 드라이브가 지형 탄을 뚫고 지나간다 (RULES 7장)
 		boss.shots.clear_near(player.position, DRIVE_CLEAR_R)
+	boss.player_driving = player.aim_phase or player.dash_kind == "power"
 	boss.hold_attacks = player.on_platform or debug.freeze   # 시작·부활 직후 날아오르기 전에는 공격이 시작되지 않는다 (F3: 디버그 정지)
 	boss.step(dt, player.position)
 	var kd: String = boss.attack_kind()

@@ -21,6 +21,8 @@ var wave_n := WAVES
 var count := COUNT
 var interval := INTERVAL
 var wind := WIND                     # 예고(조준선) 시간
+var spread := SPREAD
+var pair: Array = []                 # 좌우 두 발사점 [[번호, 위치, 방향]] — 부채마다 번갈아 쏜다. 부서진 포탑 쪽은 멎는다 (비면 발사점 하나)
 var fixed := false                   # 고정: 플레이어를 겨누지 않고 aim 방향으로, 부채마다 반 칸씩 어긋나게 (틈이 번갈아 생긴다)
 
 
@@ -37,6 +39,9 @@ func _init(c: int, o: Vector2, ppos: Vector2, hard := false) -> void:
 
 
 func step(_dt: float, ppos: Vector2) -> void:
+	if not pair.is_empty():
+		_step_pair()
+		return
 	if t < wind:
 		boss.set_glow(cannon, t / wind)
 		if not fixed:
@@ -46,30 +51,66 @@ func step(_dt: float, ppos: Vector2) -> void:
 	if t >= wind + waves * interval:
 		if not fixed:
 			aim = source_angle(cannon,ppos,origin)
-		var shift := (0.5 * SPREAD / (count - 1)) if fixed and waves % 2 == 1 else 0.0
+		var shift := (0.5 * spread / (count - 1)) if fixed and waves % 2 == 1 else 0.0
 		origin=aim_source(cannon,aim+shift,origin)
-		var m: float = boss.bolt_mult()
-		var half := (count - 1) / 2
-		for k in count:
-			var a := aim + shift + (k - half) * SPREAD / (count - 1)
-			if k == half:
-				boss.shots.spawn(origin, Vector2.from_angle(a) * MAIN_SPEED * m, 9.0)
-			else:
-				boss.shots.spawn(origin, Vector2.from_angle(a) * SMALL_SPEED * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
-		boss.emit(Ev.BOLT, origin)
-		boss.set_glow(cannon, 1.0)
+		_volley(cannon, origin, aim + shift)
 		waves += 1
 		if waves >= wave_n:
 			boss.finish_attack()
+
+
+func _step_pair() -> void:
+	if t < wind:
+		for e in pair:
+			if _live(e[0]):
+				boss.set_glow(e[0], t / wind)
+		return
+	if t < wind + waves * interval:
+		return
+	var e: Array = pair[waves % pair.size()]
+	if _live(e[0]):
+		var shift := (0.5 * spread / (count - 1)) if (waves / pair.size()) % 2 == 1 else 0.0   # 같은 쪽의 다음 부채는 반 칸 어긋난다
+		_volley(e[0], e[1], e[2] + shift)
+	waves += 1
+	if waves >= wave_n:
+		boss.finish_attack()
+
+
+## 부위 번호(0 이상)의 발사점은 그 부위가 살아 있어야 쏜다
+func _live(c: int) -> bool:
+	return c < 0 or boss.part_alive(c)
+
+
+## 부채 하나: 한가운데 주탄, 나머지는 잔탄
+func _volley(c: int, o: Vector2, mid: float) -> void:
+	var m: float = boss.bolt_mult()
+	var half := (count - 1) / 2
+	for k in count:
+		var a := mid + (k - half) * spread / (count - 1)
+		if k == half:
+			boss.shots.spawn(o, Vector2.from_angle(a) * MAIN_SPEED * m, 9.0)
+		else:
+			boss.shots.spawn(o, Vector2.from_angle(a) * SMALL_SPEED * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+	boss.emit(Ev.BOLT, o)
+	boss.set_glow(c, 1.0)
 
 
 ## 예고: 부채꼴 양끝과 가운데(주탄) 조준선
 func draw() -> void:
 	if t >= wind + 0.3:
 		return
+	if pair.is_empty():
+		_draw_warn(cannon, origin, aim)
+		return
+	for e in pair:
+		if _live(e[0]):
+			_draw_warn(e[0], e[1], e[2])
+
+
+func _draw_warn(id: int, o: Vector2, mid: float) -> void:
 	var c: CanvasItem = boss
-	var gl: float = boss.glow_of(cannon)
-	CombatArt.charge(c, origin, gl, Color(1.0, 0.88, 0.35))
+	var gl: float = boss.glow_of(id)
+	CombatArt.charge(c, o, gl, Color(1.0, 0.88, 0.35))
 	for e in [-0.5, 0.5]:
-		c.draw_line(origin, origin + Vector2.from_angle(aim + e * SPREAD) * 800.0, Color(C_WARN, 0.06 + 0.2 * gl), 2.0)
-	c.draw_line(origin, origin + Vector2.from_angle(aim) * 1000.0, Color(1.0, 0.88, 0.35, 0.15 + 0.4 * gl), 3.0)
+		c.draw_line(o, o + Vector2.from_angle(mid + e * spread) * 800.0, Color(C_WARN, 0.06 + 0.2 * gl), 2.0)
+	c.draw_line(o, o + Vector2.from_angle(mid) * 1000.0, Color(1.0, 0.88, 0.35, 0.15 + 0.4 * gl), 3.0)

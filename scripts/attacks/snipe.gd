@@ -1,6 +1,7 @@
 extends "res://scripts/attacks/attack.gd"
 ## 저격: 같은 간격의 세 박자 "똑(예고) → 똑(번쩍) → 패리". 따라오는 조준 뒤 1박부터는 실제 월드 시간으로 잰다
 ## (보스가 사나워지거나 움찔해도 간격이 같다). 탄은 거리·이동과 상관없이 정해진 시각에 패리 범위에 닿는다. 피하려면 돌진 무적뿐.
+## 연발(shots_total > 1): 패리해도 끊기지 않는다. 다음 발의 1박은 리버스 드라이브(조준·돌진)가 끝나고 VOLLEY_GAP 뒤에 시작한다.
 const Projectiles := preload("res://scripts/projectiles.gd")
 const TRACK := 0.86                  # 1박 전의 따라오는 조준 (보스 패턴 속도를 따른다)
 const BEAT := 0.38                   # 박자 간격. 누를 박자(3박)는 1박에서 2 × BEAT 뒤
@@ -10,6 +11,9 @@ const FIRE_AT := BEAT + FLASH        # 1박부터 발사까지
 const CONTACT_AT := 2.0 * BEAT + LAG # 1박부터 패리 범위에 닿기까지
 const MIN_RANGE := 360.0
 const AFTER := 0.1                   # 닿을 시각이 지난 뒤 다음 공격까지
+const VOLLEY_GAP := 0.25             # 연발: 드라이브가 끝나고(놓친 발은 곧바로) 다음 1박까지
+const DOT_GAP := 24.0                # 연발: 기체 아래 남은 발수 점 (요새 포구는 화면 위로 벗어나는 일이 많다)
+const DOT_DROP := 74.0
 const RING_FROM := 130.0             # 기체를 향해 돌며 조여 드는 락온 조준경: 3박에 패리 범위에서 맞물려 멈춘다
 const RING_TO := 38.0
 const LOCK_COLOR := Color(1.0, 0.12, 0.08)  # 저격 락온 (색 규칙의 예외: 탄·조준선은 금색 그대로)
@@ -27,11 +31,17 @@ var fired := false
 var warned := false
 var beat_t := -1.0                   # 1박부터 흐른 실제 월드 시간 (음수 = 아직 따라오는 조준)
 var ship := Vector2.ZERO             # 링을 그릴 기체 위치
+var shots_total := 1
+var shot_i := 0                      # 지금 몇 번째 발인가 (0부터)
+var waiting := false                 # 연발: 다음 1박을 기다리는 중
+var wait_t := 0.0
 
 
-func _init(cannon: int) -> void:
+func _init(cannon: int, count := 1) -> void:
 	kind = "snipe"
 	part = cannon
+	shots_total = count
+	outlives_part = count > 1
 
 
 func start(target: Vector2) -> void:
@@ -52,10 +62,16 @@ func step(_dt: float, ppos: Vector2) -> void:
 	ship = ppos
 	if beat_t < 0.0:
 		_track(ppos)
+		if waiting:
+			boss.set_glow(part, 0.5)
+			wait_t = 0.0 if boss.player_driving else wait_t + boss.frame_dt
+			if wait_t >= VOLLEY_GAP - 0.001:
+				waiting = false
+				_begin_beats()
+			return
 		boss.set_glow(part, lerpf(0.1, 0.5, minf(t / TRACK, 1.0)))
 		if t >= TRACK:
-			beat_t = 0.0
-			boss.emit(Ev.SNIPER_WARN, origin)
+			_begin_beats()
 		return
 	beat_t += boss.frame_dt
 	if not fired:
@@ -73,7 +89,31 @@ func step(_dt: float, ppos: Vector2) -> void:
 			boss.emit(Ev.BOLT, origin, {"sniper": true})
 			fired = true
 	elif beat_t >= CONTACT_AT + AFTER:
-		boss.finish_attack()
+		if shot_i + 1 < shots_total:
+			_next_shot()
+		elif shots_total == 1 or not boss.player_driving:     # 연발의 마지막 발은 드라이브가 끝난 뒤에 자리를 비운다
+			boss.finish_attack()
+
+
+func _begin_beats() -> void:
+	beat_t = 0.0
+	boss.emit(Ev.SNIPER_WARN, origin)
+
+
+func _next_shot() -> void:
+	shot_i += 1
+	fired = false
+	warned = false
+	beat_t = -1.0
+	waiting = true
+	wait_t = 0.0
+	if boss.has_method("sniper_next"):                    # 발마다 다른 포구
+		part = boss.sniper_next(part)
+
+
+## 아직 쏘지 않은 발수
+func shots_left() -> int:
+	return shots_total - shot_i - (1 if fired else 0)
 
 
 func prefire_warning() -> bool:
@@ -115,6 +155,19 @@ func draw() -> void:
 		canvas.draw_line(origin, origin + direction * 96.0, Color(FLASH_RIM, fade), 17.0 * fade)
 		canvas.draw_circle(origin, 23.0 * fade, Color(FLASH_CORE, fade))
 	_draw_ring(canvas)
+	if shots_total > 1:
+		_draw_count(canvas)
+
+
+## 연발: 기체 아래의 점 = 발수. 채워진 점 = 아직 남은 발
+func _draw_count(canvas: CanvasItem) -> void:
+	for i in shots_total:
+		var at: Vector2 = ship - boss.position + Vector2((i - (shots_total - 1) * 0.5) * DOT_GAP, DOT_DROP)
+		canvas.draw_circle(at, 10.0, Color(0.09, 0.07, 0.10, 0.85))
+		if i >= shots_total - shots_left():
+			canvas.draw_circle(at, 7.0, FLASH_RIM)
+		else:
+			canvas.draw_arc(at, 6.0, 0.0, TAU, 16, Color(FLASH_RIM, 0.5), 2.0)
 
 
 ## 락온 조준경: 1박에 나타나 돌며 조여 들고, 3박에 패리 범위에서 바로 선 모양으로 맞물린다

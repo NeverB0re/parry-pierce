@@ -27,6 +27,7 @@ var mains := 0
 var arms := 1
 var rate := RATE
 var duration := DURATION
+var sweep := SWEEP
 var main_every := MAIN_EVERY
 var fixed := false                   # 고정: 부채꼴 방향을 처음 정한 대로 두고, 주탄도 부채꼴 가운데로 쏜다
 
@@ -53,13 +54,13 @@ func step(_dt: float, ppos: Vector2) -> void:
 		origin=aim_source(cannon,center,origin,1.0-exp(-10.0*_dt))
 		return
 	var ft := t - WIND
-	origin=aim_source(cannon,center-spin*SWEEP*cos(TAU*ft/duration),origin)
+	origin=aim_source(cannon,center-spin*sweep*cos(TAU*ft/duration),origin)
 	var m: float = boss.bolt_mult()
 	while smalls * rate <= ft and smalls * rate < duration:
 		var ph := cos(TAU * smalls * rate / duration)       # 한쪽 끝에서 시작해 반대쪽 끝까지 갔다 돌아온다
 		for k in arms:
 			var sgn := 1.0 if k == 0 else -1.0
-			var a := center - spin * sgn * SWEEP * ph
+			var a := center - spin * sgn * sweep * ph
 			origin=aim_source(cannon,a,origin)
 			boss.shots.spawn(origin, Vector2.from_angle(a) * SMALL_SPEED * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 		smalls += 1
@@ -80,15 +81,15 @@ func draw() -> void:
 		return
 	var c: CanvasItem = boss
 	var k := clampf(t / WIND, 0.0, 1.0)
-	var a0 := center - SWEEP
-	var a1 := center + SWEEP
+	var a0 := center - sweep
+	var a1 := center + sweep
 	var pts := PackedVector2Array([origin])
 	for j in 13:
 		pts.append(origin + Vector2.from_angle(lerpf(a0, a1, j / 12.0)) * 1100.0)
 	c.draw_colored_polygon(pts, Color(C_WARN, 0.04 + 0.08 * k))
 	for a in [a0, a1]:
 		c.draw_line(origin, origin + Vector2.from_angle(a) * 1100.0, Color(C_WARN, 0.2 + 0.35 * k), 2.0)
-	var start := center - spin * SWEEP
+	var start := center - spin * sweep
 	var p := origin + Vector2.from_angle(start) * 140.0
 	var tg := Vector2.from_angle(start + PI * 0.5 * spin)
 	var n := Vector2.from_angle(start)

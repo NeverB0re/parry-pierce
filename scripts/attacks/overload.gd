@@ -19,6 +19,7 @@ const C_HOT := Color(1.0, 0.72, 0.3)
 
 var origin := Vector2.ZERO
 var rings := 0
+var rings_n := RINGS
 var base_ang := 0.0
 var turn := 1.0
 
@@ -35,7 +36,7 @@ func step(_dt: float, _ppos: Vector2) -> void:
 		return
 	var ft := t - WIND
 	var m: float = boss.bolt_mult()
-	while rings < RINGS and rings * INTERVAL <= ft:
+	while rings < rings_n and rings * INTERVAL <= ft:
 		var off := base_ang + turn * rings * TWIST * TAU / COUNT
 		for j in COUNT:
 			var d := Vector2.from_angle(off + j * TAU / COUNT)
@@ -46,7 +47,7 @@ func step(_dt: float, _ppos: Vector2) -> void:
 				boss.shots.spawn(origin + md * START_R, md * MAIN_SPEED * m, 9.0)
 		boss.emit(Ev.BOLT, origin)
 		rings += 1
-	if rings >= RINGS and ft >= (RINGS - 1) * INTERVAL + AFTER:
+	if rings >= rings_n and ft >= (rings_n - 1) * INTERVAL + AFTER:
 		boss.finish_attack()
 
 
@@ -63,5 +64,5 @@ func draw() -> void:
 			var a := base_ang + j * TAU / 8.0 + bt * turn
 			c.draw_line(origin + Vector2.from_angle(a) * START_R, origin + Vector2.from_angle(a) * (START_R + 60.0 * k), Color(C_HOT, 0.6 * k), 4.0)
 		return
-	if rings < RINGS:
+	if rings < rings_n:
 		c.draw_arc(origin, START_R, 0.0, TAU, 48, Color(C_HOT, 0.5 + 0.3 * sin(bt * 30.0)), 6.0)

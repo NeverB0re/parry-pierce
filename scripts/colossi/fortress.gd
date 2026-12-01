@@ -23,6 +23,8 @@ const Press := preload("res://scripts/attacks/press.gd")
 const Rings := preload("res://scripts/attacks/rings.gd")
 const Overload := preload("res://scripts/attacks/overload.gd")
 const BigGun := preload("res://scripts/attacks/big_gun.gd")
+const Snipe := preload("res://scripts/attacks/snipe.gd")
+const Drizzle := preload("res://scripts/attacks/drizzle.gd")
 
 # ── 구조 ───────────────────────────────────────────────
 const REACTOR_POS := Vector2(0, -1550)      # 동력 코어 = 코어 포대 (포방패 안, 2층 가운데)
@@ -69,6 +71,21 @@ const GAP_SPIRAL := Vector2(0.5, 0.8) # 회전형 탄막 뒤: 남은 탄이 지�
 const CALM_SHOTS := 8                # 회전형 탄막은 필드의 탄이 이 이하이고 겹쳐 도는 공격이 없을 때만
 const SPECIAL_EVERY := 5             # 특수기(프레스·동심원)는 이만큼 공격한 뒤에야 다시 (드물게, 연달아 쓰지 않음)
 
+# 대형 탄막 (요새 전용 값. 탄 사이 틈은 모듈 기본값과 같게)
+const FAN_WAVES := 4                 # 좌우 번갈아 두 번씩
+const FAN_COUNT := 15
+const FAN_SPREAD := 2.1
+const FAN_COUNT_HARD := 21
+const FAN_SPREAD_HARD := 1.9
+const SPIRAL_SWEEP := 1.05
+const SPIRAL_DURATION := 3.4
+const SPIRAL_DURATION_HARD := 4.0
+const SPIRAL_RATE := 0.102           # 휘두르는 속도가 빨라진 만큼 촘촘히
+const SPIRAL_RATE_HARD := 0.081
+const OVERLOAD_RINGS := 10
+const VOLLEY_SHOTS := 2              # 연발 저격 발수 (2·3페이즈는 VOLLEY_SHOTS_LATE)
+const VOLLEY_SHOTS_LATE := 3
+
 # ── 색 ─────────────────────────────────────────────────
 const C_HULL := Color(0.085, 0.085, 0.095)
 const C_HULL_DARK := Color(0.05, 0.05, 0.06)
@@ -90,6 +107,9 @@ var gun_hold := 0.0
 var debris: Array[Dictionary] = []
 var last := ""                       # 직전에 고른 주 공격 (같은 탄막 반복 방지)
 var since_special := 0
+var snipe_turn := false              # 다음 보통 차례는 연발 저격 (대형 탄막과 번갈아)
+var volley_hold := 0.0
+var last_barrage := ""
 
 
 func _init() -> void:
@@ -108,6 +128,9 @@ func reset() -> void:
 	debris.clear()
 	last = ""
 	since_special = 0
+	snipe_turn = false
+	volley_hold = 0.0
+	last_barrage = ""
 	for i in glow.size():
 		glow[i] = 0.0
 	gun_open = 0.0
@@ -323,6 +346,9 @@ func _step_phase(dt: float) -> void:
 	gun_recoil = move_toward(gun_recoil, 0.0, dt * 3.0)
 	for i in 2:                                         # 보조 포탑 포신이 플레이어를 따라 돈다
 		battery_aim[i] = lerp_angle(battery_aim[i], (look_at - BATTERIES[i]).angle(), 1.0 - exp(-3.0 * dt))
+	for a in active_attacks():                              # 저격 중인 포신은 조준선을 바로 따라간다
+		if a.kind == "snipe" and (a.part == 0 or a.part == 1):
+			battery_aim[a.part] = lerp_angle(battery_aim[a.part], (a.ship - BATTERIES[a.part]).angle(), 1.0 - exp(-14.0 * dt))
 	gun_shake = move_toward(gun_shake, 0.0, dt * 1.2)
 	if not part_alive(BIG):
 		gun_open = 0.0
@@ -362,6 +388,13 @@ func _choose(ppos: Vector2) -> void:
 		since_special += 1
 		_pick("big_gun", BigGun.new())
 		return
+	if snipe_turn:                                           # 연발도 필드가 잦아든 뒤에. 대구경 포가 나와 있으면 끝까지 기다린다
+		var gun_out := is_lingering("big_gun")
+		if gun_out or (not calm and volley_hold < GUN_HOLD):
+			volley_hold += 0.1
+			next_t = 0.1
+			return
+		volley_hold = 0.0
 	since_special += 1
 	since_gun += 1
 	var main_kind := ""
@@ -370,23 +403,33 @@ func _choose(ppos: Vector2) -> void:
 		since_special = 0
 		var press_ok := shots_clear(ppos)
 		main_kind = "press" if press_ok and (high or randf() < 0.4) else "rings"
+	elif snipe_turn:
+		snipe_turn = false
+		main_kind = "snipe"
 	else:
+		snipe_turn = true
 		var pool: Array[String] = ["spiral", "fan", "fan"]
 		if hard:
 			pool.append("overload")
 			pool.append("overload")
-		while pool.has(last):
-			pool.erase(last)
+		while pool.has(last_barrage):
+			pool.erase(last_barrage)
 		if not calm:
 			while pool.has("spiral"):
 				pool.erase("spiral")
 		if pool.is_empty():
 			pool.append("fan")
 		main_kind = pool[randi() % pool.size()]
+		last_barrage = main_kind
 	var em := _emitter(ppos)
 	var c: int = em[0]
 	var org: Vector2 = em[1]
 	match main_kind:
+		"snipe":
+			var sn := Snipe.new(sniper_muzzles()[0], VOLLEY_SHOTS if phase == 1 else VOLLEY_SHOTS_LATE)
+			_pick("snipe", sn)
+			sn.start(ppos)
+			start_side(Drizzle.new(sn))
 		"press":
 			_pick("press", Press.new())
 		"rings":                                            # 패리 불가 동심원 + 가벼운 부채 (모으는 동안 비지 않게)
@@ -400,20 +443,27 @@ func _choose(ppos: Vector2) -> void:
 			var sp := Spiral.new(c, org, ppos, hard)
 			sp.fixed = true
 			sp.center = nearest_dir(org, ppos, DIRS_DOWN)
+			sp.sweep = SPIRAL_SWEEP
+			sp.duration = SPIRAL_DURATION_HARD if hard else SPIRAL_DURATION
+			sp.rate = SPIRAL_RATE_HARD if hard else SPIRAL_RATE
 			_pick("spiral", sp)
 		"fan":
 			var f := Fan.new(c, org, ppos, hard)
 			f.fixed = true
-			f.aim = nearest_dir(org, ppos, DIRS_DOWN)
-			if not hard:                                    # 한꺼번에 너무 많지 않게
-				f.wave_n = 2
-				f.count = 11
+			f.wave_n = FAN_WAVES
+			f.count = FAN_COUNT_HARD if hard else FAN_COUNT
+			f.spread = FAN_SPREAD_HARD if hard else FAN_SPREAD
+			f.pair = _fan_pair(ppos)
+			f.part = -2                                     # 한쪽 포탑을 부숴도 다른 쪽은 계속 (Fan 이 부서진 쪽만 멎게 한다)
+			if not hard:
 				f.wind = 0.6
 			_pick("fan", f)
 			if randf() < 0.45 and not is_lingering("homing"):   # 가끔: 유도탄이 곁들여진다 (포드 → 없으면 배경 포탑)
 				start_side(Homing.new())
 		_:
-			_pick("overload", Overload.new(REACTOR_POS))
+			var ov := Overload.new(REACTOR_POS)
+			ov.rings_n = OVERLOAD_RINGS
+			_pick("overload", ov)
 
 
 func _pick(kind: String, a) -> void:
@@ -443,6 +493,60 @@ func _emitter(ppos: Vector2) -> Array:
 	var a: Array = cands[randi() % cands.size()]
 	var b: Array = cands[randi() % cands.size()]
 	return a if ppos.distance_to(a[1]) >= ppos.distance_to(b[1]) else b
+
+
+## 대형 부채의 좌우 발사점 [[번호, 위치, 방향]]: 가끔(페이즈 1) 살아 있는 보조 포탑, 아니면 배경 포탑
+func _fan_pair(ppos: Vector2) -> Array:
+	var use_bats := phase == 1 and randf() < 0.5
+	var out := []
+	for k in 2:
+		var id := k if use_bats and part_alive(k) else -5 - k
+		var org := cannon_origin(id)
+		out.append([id, org, nearest_dir(org, ppos, DIRS_DOWN)])
+	return out
+
+
+## 연발 저격 포구: 살아 있는 보조 포탑, 둘 다 부서지면 배경 포탑
+func sniper_muzzles() -> Array[int]:
+	var out: Array[int] = []
+	for i in 2:
+		if part_alive(i):
+			out.append(i)
+	if out.is_empty():
+		out.append(-5)
+		out.append(-6)
+	return out
+
+
+func sniper_muzzle(id: int) -> int:
+	return id if sniper_muzzles().has(id) else sniper_muzzles()[0]
+
+
+func sniper_next(id: int) -> int:
+	var m := sniper_muzzles()
+	return m[(m.find(id) + 1) % m.size()]
+
+
+func cannon_origin(id: int) -> Vector2:
+	if id == 0 or id == 1:
+		return battery_tip(id)
+	match id:
+		-5:
+			return BG_GUNS[0]
+		-6:
+			return BG_GUNS[1]
+		-7:
+			return GUN_PORT
+	return SPIRE_TOP
+
+
+## 옅은 탄막 발사점 [번호, 위치]: 저격하지 않는 곳 중 플레이어에게서 가장 먼 곳
+func drizzle_origin(avoid: int, ppos: Vector2) -> Array:
+	var best := -1
+	for id in [-5, -6]:
+		if id != avoid and ppos.distance_to(cannon_origin(id)) > ppos.distance_to(cannon_origin(best)):
+			best = id
+	return [best, cannon_origin(best)]
 
 
 ## 유도탄 발사점 [[번호, 위치]]: 페이즈 1은 살아 있는 사일로, 코어 페이즈는 배기구 둘

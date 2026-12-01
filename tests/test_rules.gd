@@ -28,6 +28,7 @@ func _process(_d: float) -> bool:
 	_fortress_test()
 	_v034_test()
 	_v035_test()
+	_volley_test()
 	_v036_test()
 	_v037_test()
 	_v038_test()
@@ -1434,7 +1435,8 @@ func _v037_test() -> void:
 	var dummy = b.Rings.new(b.REACTOR_POS)
 	for k in 150:
 		b.atk = null
-		b.last = ""
+		b.last_barrage = ""
+		b.snipe_turn = false
 		b.since_special = 0
 		b.shots.clear()
 		b.lingering.clear()
@@ -1442,7 +1444,8 @@ func _v037_test() -> void:
 		if b.atk != null and b.atk.kind == "spiral":
 			calm_seen = true
 		b.atk = null
-		b.last = ""
+		b.last_barrage = ""
+		b.snipe_turn = false
 		b.since_special = 0
 		b.lingering = [dummy]
 		b._choose(Vector2(-500, -1500))
@@ -2662,6 +2665,314 @@ func _zone_test() -> void:
 	o.shots.clear()
 	o.atk = null
 	main.reset_run()
+
+
+## 요새 연발 저격 + 대형 탄막
+func _volley_start(b, count: int, spot: Vector2):
+	b.atk = null
+	b.lingering.clear()
+	b.shots.clear()
+	b.next_t = 99.0
+	b.player_driving = false
+	var s = b.Snipe.new(b.sniper_muzzles()[0], count)
+	b.start_attack(s)
+	s.start(spot)
+	return s
+
+
+## 이번 발이 끝난 뒤 다음 1박이 시작될 때까지의 틱 (-1 = 시작 안 함)
+func _volley_wait(b, s, spot: Vector2, limit := 200) -> int:
+	for frame in range(1, limit):
+		b.step(DT, spot)
+		if s.beat_t >= 0.0:
+			return frame
+	return -1
+
+
+func _volley_resolve(b, s, spot: Vector2) -> void:
+	for frame in 200:
+		if s.beat_t < 0.0 or b.atk != s:
+			return
+		b.step(DT, spot)
+
+
+func _volley_test() -> void:
+	var god: bool = main.debug.god
+	main.debug.god = false
+	main.start_stage(1)
+	var b = main.boss
+	var spot := Vector2(100, -1200)
+	var want: int = roundi((2.0 * 0.38 + 0.035) / DT)
+	var gap: int = roundi(0.25 / DT)
+	# 2발·3발이 끝까지, 매 발 같은 박자
+	for count in [2, 3]:
+		var s = _volley_start(b, count, spot)
+		var contacts: Array[int] = []
+		var muzzles: Array[int] = []
+		var waits: Array[int] = []
+		_snipe_to_beat(b, s, spot)
+		for n in count:
+			muzzles.append(s.part)
+			contacts.append(_snipe_contact(b, spot))
+			b.shots.clear()
+			if n < count - 1:
+				_volley_resolve(b, s, spot)
+				waits.append(_volley_wait(b, s, spot))
+		for frame in 30:
+			b.step(DT, spot)
+		_check("volley %d: every shot reaches parry range on the beat (%s)" % [count, str(contacts)], contacts.all(func(v): return absi(v - want) <= 2) and contacts.size() == count)
+		_check("volley %d: a missed shot is followed 0.25s later (%s)" % [count, str(waits)], waits.all(func(v): return absi(v - gap) <= 1))
+		_check("volley %d: batteries take turns and the volley ends (%s)" % [count, str(muzzles)], muzzles == ([0, 1] if count == 2 else [0, 1, 0]) and b.atk != s)
+	# 드라이브 중에는 다음 1박이 시작되지 않고, 끝난 뒤 0.25초에 시작한다. 마지막 발도 드라이브가 끝나야 끝난다
+	var s = _volley_start(b, 2, spot)
+	_snipe_to_beat(b, s, spot)
+	_snipe_contact(b, spot)
+	b.shots.clear()
+	b.player_driving = true
+	_volley_resolve(b, s, spot)
+	var held := _volley_wait(b, s, spot, 180)
+	for frame in 10:                                    # 잠깐 끝났다 다시 돌진하면 처음부터 센다
+		b.player_driving = false
+		b.step(DT, spot)
+	b.player_driving = true
+	b.step(DT, spot)
+	b.player_driving = false
+	var resumed := _volley_wait(b, s, spot)
+	_check("volley: no first beat during aim or drive (%d)" % held, held == -1)
+	_check("volley: the next beat starts 0.25s after the drive ends (%d)" % resumed, absi(resumed - gap) <= 1)
+	b.player_driving = true
+	for frame in 150:
+		b.step(DT, spot)
+	var stays: bool = b.atk == s
+	b.player_driving = false
+	b.step(DT, spot)
+	_check("volley: the last shot holds the turn until the drive ends (%s)" % stays, stays and b.atk != s)
+	# 쏘던 포탑을 부숴도 연발은 이어지고 다른 포구가 이어받는다
+	for broken in [[0], [0, 1]]:
+		main.start_stage(1)
+		b = main.boss
+		s = _volley_start(b, 3, spot)
+		_snipe_to_beat(b, s, spot)
+		for i in broken:
+			b.damage_part(i, 9999)
+		var contact := _snipe_contact(b, spot)
+		_check("volley: another muzzle takes over when %s break (muzzle %d, contact %d)" % [str(broken), s.part, contact],
+			b.atk == s and not broken.has(s.part) and absi(contact - want) <= 2 and s.origin.distance_to(b.cannon_origin(s.part)) < 80.0)
+	b.damage_part(b.BIG, 9999)
+	_check("volley: the core opening clears it", b.atk == null and b.lingering.is_empty())
+	# 고르기: 대형 탄막과 연발이 번갈아, 옅은 탄막이 곁들여진다. 대구경 포와는 겹치지 않는다
+	main.start_stage(1)
+	b = main.boss
+	var picked: Array[String] = []
+	var counts: Array[int] = []
+	var sided := true
+	for n in 8:
+		b.atk = null
+		b.lingering.clear()
+		b.shots.clear()
+		b.since_special = 0
+		b.since_gun = 0
+		b._choose(spot)
+		picked.append(b.attack_kind())
+		if b.attack_kind() == "snipe":
+			counts.append(b.atk.shots_total)
+			sided = sided and b.is_lingering("drizzle")
+	var alternates := true
+	for n in 8:
+		alternates = alternates and ((picked[n] == "snipe") == (n % 2 == 1))
+	_check("fortress: barrage and volley take turns (%s)" % str(picked), alternates)
+	_check("fortress: phase 1 volley is two shots with a drizzle (%s)" % str(counts), sided and counts.all(func(v): return v == 2))
+	b.atk = null
+	b.lingering.clear()
+	b.shots.clear()
+	b.snipe_turn = true
+	b.start_side(b.BigGun.new())
+	for n in 40:
+		b.since_special = 0
+		b.since_gun = 0
+		b._choose(spot)
+	_check("fortress: no volley while the big gun is out (%s)" % b.attack_kind(), b.atk == null)
+	# 옅은 탄막: 주황 잔탄만, 성기게. 연발이 끝나면 함께 빠진다
+	b.lingering.clear()
+	b.shots.clear()
+	b.since_special = 0
+	b.since_gun = 0
+	b._choose(spot)
+	s = b.atk
+	var golds := 0
+	var smalls := 0
+	for frame in 60 * 3:
+		b.player_driving = true
+		var before: int = b.shots.size()
+		b.step(DT, spot)
+		for i in range(before, b.shots.size()):
+			if b.shots.kind[i] == b.shots.Kind.SMALL:
+				smalls += 1
+			elif b.shots.kind[i] != b.shots.Kind.HOMING:
+				golds += 1
+	_check("drizzle: only a few orange shots (%d small, %d gold)" % [smalls, golds], golds == 0 and smalls >= 10 and smalls <= 30)
+	b.player_driving = false
+	for frame in 600:
+		b.next_t = 99.0
+		b.step(DT, spot)
+		if b.atk != s:
+			break
+	for frame in 90:
+		b.next_t = 99.0
+		b.step(DT, spot)
+	_check("drizzle: leaves with the volley", not b.is_lingering("drizzle"))
+	_volley_absorb_test()
+	_volley_flow_test()
+	_big_barrage_test()
+	main.debug.god = god
+
+
+## 연발 중 잔탄을 흡수해도 이어서 저격 패리가 된다
+func _volley_absorb_test() -> void:
+	main.start_stage(1)
+	var b = main.boss
+	var p = main.player
+	var spot := Vector2(0, -1200)
+	_air(spot)
+	main.hitstop = 0.0
+	var s = _volley_start(b, 2, spot)
+	_snipe_to_beat(b, s, spot)
+	var pressed := false
+	var absorbed := false
+	for frame in 90:
+		if not pressed and s.beat_t >= 2.0 * 0.38 - 0.06:
+			p.parry_press()
+			pressed = true
+			b.shots.spawn(spot, Vector2.ZERO, 1.0, 0.0, 0.0, b.shots.Kind.SMALL)
+		p.position = spot
+		p.vel = Vector2.ZERO
+		p.step(DT)
+		p.position = spot
+		b.step(DT, spot)
+		main._check_attacks()
+		if pressed and not absorbed and p.parry_active:
+			absorbed = true                            # 흡수 = 적의 잔탄이 남지 않는다 (지워지거나, 반격 코어면 내 탄이 된다)
+			for i in b.shots.size():
+				if b.shots.kind[i] == b.shots.Kind.SMALL and b.shots.mine[i] == 0:
+					absorbed = false
+		if p.aim_phase:
+			break
+	_check("volley: absorbing a small keeps the sniper parry (absorbed %s, parried %s)" % [absorbed, p.aim_phase], absorbed and p.aim_phase)
+
+
+## 실제 흐름: 패리 → 리버스 드라이브를 세 번 연달아
+func _volley_flow_test() -> void:
+	main.start_stage(1)
+	var b = main.boss
+	var p = main.player
+	var spot := Vector2(0, -1200)
+	_air(spot)
+	main.hitstop = 0.0
+	var s = _volley_start(b, 3, spot)
+	b.start_side(b.Drizzle.new(s))
+	var parries := 0
+	var drives := 0
+	var early_beats := 0
+	var was_aim := false
+	var aim_frames := 0
+	var was_beat := false
+	var pressed := false
+	var lives: int = main.lives
+	for frame in 1200:
+		if s.beat_t < 0.0:
+			pressed = false
+		elif not pressed and s.beat_t >= 2.0 * 0.38 - DT * 0.5:
+			p.parry_press()
+			pressed = true
+		if not p.aim_phase and p.dash_kind != "power":
+			p.position = spot                                   # 드라이브 뒤에는 같은 자리로 되돌린다
+			p.vel = Vector2.ZERO
+			p.bouncing = false
+		main._physics_process(DT)
+		if p.parry_active:
+			p.parry_release()
+		if p.aim_phase:
+			if not was_aim:
+				parries += 1
+				aim_frames = 0
+			aim_frames += 1
+			if aim_frames >= 20:
+				p.aim = Vector2.RIGHT
+				p.launch_parry_dash()
+				drives += 1
+		was_aim = p.aim_phase
+		var beating: bool = s.beat_t >= 0.0
+		if beating and not was_beat and (p.aim_phase or p.dash_kind == "power"):
+			early_beats += 1
+		was_beat = beating
+		if b.atk != s:
+			break
+	_check("volley flow: three parries and three drives in a row (parry %d, drive %d, early %d, lives %d->%d)" % [parries, drives, early_beats, lives, main.lives],
+		parries == 3 and drives == 3 and early_beats == 0 and main.lives == lives)
+
+
+## 대형 탄막: 좌우 번갈아 넓은 부채, 넓은 나선, 고리 10번. 탄 사이 틈은 그대로
+func _big_barrage_test() -> void:
+	main.start_stage(1)
+	var b = main.boss
+	var spot := Vector2(0, -1200)
+	var seen := {}
+	for n in 80:
+		b.atk = null
+		b.lingering.clear()
+		b.shots.clear()
+		b.since_special = 0
+		b.since_gun = 0
+		b.snipe_turn = false
+		b._choose(spot)
+		seen[b.attack_kind()] = b.atk
+	var f = seen.get("fan")
+	var sp = seen.get("spiral")
+	_check("fortress fan: four waves of 15 over 2.1, same gap", f != null and f.wave_n == 4 and f.count == 15 and is_equal_approx(f.spread, 2.1) and is_equal_approx(f.spread / (f.count - 1), 0.15))
+	_check("fortress fan: left and right emitters take turns", f != null and f.pair.size() == 2 and f.pair[0][1].x < 0.0 and f.pair[1][1].x > 0.0)
+	_check("fortress spiral: wider and longer", sp != null and is_equal_approx(sp.sweep, 1.05) and is_equal_approx(sp.duration, 3.4))
+	if f != null:
+		b.atk = null
+		b.lingering.clear()
+		b.shots.clear()
+		b.next_t = 99.0
+		f.pair = [[0, b.battery_tip(0), PI * 0.5], [-6, b.BG_GUNS[1], PI * 0.5]]
+		f.t = 0.0
+		f.waves = 0
+		b.start_attack(f)
+		b.damage_part(0, 9999)
+		var left := 0
+		var right := 0
+		for frame in 240:
+			var before: int = b.shots.size()
+			b.step(DT, spot)
+			for i in range(before, b.shots.size()):
+				if b.shots.pos[i].x < 0.0:
+					left += 1
+				else:
+					right += 1
+			b.next_t = 99.0
+		_check("fortress fan: a broken battery silences its side only (left %d, right %d)" % [left, right], left == 0 and right == 30)
+	var ov = b.Overload.new(b.REACTOR_POS)
+	for i in b.part_count():
+		b.damage_part(i, 9999)
+	for frame in int((b.OPEN_TIME + 0.2) / DT):
+		b.next_t = 99.0
+		b.step(DT, spot)
+	_check("fortress: the core phase is reached for the barrage check (phase %d)" % b.phase, b.phase == 3)
+	var found = null
+	var hard_vol := 0
+	for n in 120:
+		b.atk = null
+		b.lingering.clear()
+		b.shots.clear()
+		b.since_special = 0
+		b._choose(spot)
+		if b.attack_kind() == "overload":
+			found = b.atk
+		if b.attack_kind() == "snipe":
+			hard_vol = b.atk.shots_total
+	_check("core phase: ten overload rings, three-shot volley (%d)" % hard_vol, found != null and found.rings_n == 10 and hard_vol == 3)
 
 
 ## 저격 하나를 실제 보스 갱신으로 돌리도록 준비한다 (배치탄·다음 패턴 없이)

@@ -19,6 +19,7 @@ const C_CAVITY := Color(0.10, 0.03, 0.04)
 var phase := 1
 var t := 0.0
 var frame_dt := 0.0                  # 이번 갱신의 월드 시간 (pattern_scale 을 곱하기 전)
+var player_driving := false          # 리버스 드라이브 조준·돌진 중 (연발 저격이 다음 발을 기다린다. main 이 채운다)
 var dead := false
 var death_t := 0.0
 var open_t := 0.0
@@ -378,7 +379,7 @@ func damage_part(i: int, dmg: int) -> bool:
 		return false
 	var pos := part_pos(i)
 	_on_part_broken(i)
-	if atk != null and atk.part == i:          # 이 부위를 쓰던 공격은 끊긴다
+	if atk != null and atk.part == i and not atk.outlives_part:   # 이 부위를 쓰던 공격은 끊긴다
 		finish_attack()
 	part_hp[i] = 0
 	emit(Ev.PART_BREAK, pos)
