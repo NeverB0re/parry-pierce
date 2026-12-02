@@ -1117,7 +1117,7 @@ func _v035_test() -> void:
 		b.gun_exposed = true
 		b.damage_part(b.BIG, 16)
 		more += 1
-	_check("the big gun has hit points: about thirty-two PERFECT drives break it and open the core (%d, phase %d, other parts alive %d)" % [more, b.phase, b.parts_left()], more >= 31 and more <= 33 and b.phase == 2 and b.parts_left() == 4)
+	_check("the big gun has hit points: about twenty-five PERFECT drives break it and open the core (%d, phase %d, other parts alive %d)" % [more, b.phase, b.parts_left()], more >= 24 and more <= 26 and b.phase == 2 and b.parts_left() == 4)
 	main.start_stage(1)
 	b = main.boss
 	b.gun_exposed = true
