@@ -9,7 +9,7 @@ var plan := [
 	["ring", "idle", 150],
 	["gun_fan", "gun:fan", 70],
 	["gun_stream", "gun:stream", 90],
-	["gun_missiles", "gun:missiles", 110],
+	["gun_snipe", "gun:snipe", 110],
 	["rush_line", "rush:line", 55],
 	["rush_chain", "rush:chain", 75],
 	["rush_lance", "rush:lance", 55],

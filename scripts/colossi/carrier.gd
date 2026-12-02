@@ -30,7 +30,7 @@ const OpenBarrage := preload("res://scripts/attacks/open_barrage.gd")
 const SQUADS := 3
 const PER := 3                               # 편대당 기체 수 (0번 = 편대장)
 const SQUAD_KIND := ["gun", "rush", "veil"]
-const SQUAD_MODES := {"gun": ["fan", "stream", "missiles"], "rush": ["line", "chain", "lance"], "veil": ["net", "cross", "pulse"]}   # 마지막 = 편대장 패턴
+const SQUAD_MODES := {"gun": ["fan", "stream", "snipe"], "rush": ["line", "chain", "lance"], "veil": ["net", "cross", "pulse"]}   # 마지막 = 편대장 패턴
 const SQUAD_COL := [Color(1.0, 0.8, 0.35), Color(1.0, 0.24, 0.18), Color(0.85, 0.3, 0.75)]   # 금 / 진홍 / 보라 (색 규칙)
 const LEADER_HP := 55                        # 편대장: PERFECT 리버스 드라이브 네 방쯤 (v0.108: 40 → 55, 첫 클리어 1:06 → 1:30 목표)
 const WING_HP := 35                          # 편대원: 세 방쯤 (v0.108: 25 → 35)
@@ -395,9 +395,15 @@ func cannon_kick() -> void:
 	cannon_recoil = 1.0
 
 
-## (open_barrage 가 부른다) 발광할 곳이 따로 없다
-func set_glow(_i: int, _v: float) -> void:
-	pass
+## 저격(snipe.gd)이 부른다: 쏘는 드론이 달아오른다
+func set_glow(i: int, v: float) -> void:
+	if i >= 0 and i < part_count() and part_alive(i):
+		set_drone_glow(i, v)
+
+
+## 저격 발사점 = 그 드론 (편대장). 쏘기 전에 부서지면 SquadGun 이 저격을 접는다
+func cannon_origin(i: int) -> Vector2:
+	return dpos[i]
 
 
 ## 갈라짐 연출의 단계 (페이즈 2: open_t / open_time). 금 → 갈라짐 → 코어가 나옴
@@ -499,7 +505,7 @@ func _step_phase(dt: float) -> void:
 
 ## 견제 사격: 차례가 아닌 드론 하나가 잠깐 빛난 뒤 플레이어를 겨눠 금색 탄 한 발. 근접 예고·돌진 중에는 쉰다 (탄막과 근접은 겹치지 않는다)
 func _harass(dt: float) -> void:
-	var melee := melee_warning() or attack_kind() == "squad_rush"
+	var melee := melee_warning() or attack_kind() == "squad_rush" or is_lingering("snipe")   # 저격 중에는 쉰다 (겨누는 금탄은 저격 하나)
 	if harass_i >= 0:
 		if not part_alive(harass_i) or melee:
 			harass_i = -1
@@ -544,11 +550,14 @@ func _choose(ppos: Vector2) -> void:
 		if s < 0:                                # 돌격만 남았는데 탄이 아직 날아온다: 잠깐 기다린다
 			next_t = 0.15
 			return
+		var mode := _pick_mode(s)
+		if mode == "snipe" and not lingering.is_empty():   # 저격은 다른 모함 패턴과 겹치지 않는다: 끝나길 기다린다
+			next_t = 0.15
+			return
 		squad_turn = false
 		active = s
 		last_squad = s
 		rush_wait = 0.0
-		var mode := _pick_mode(s)
 		last_mode[s] = mode
 		match SQUAD_KIND[s]:
 			"gun":
@@ -558,7 +567,7 @@ func _choose(ppos: Vector2) -> void:
 			"veil":
 				start_attack(SquadVeil.new(s, mode))
 		var ship := _next_ship()                 # 겹쳐도 되는 조합이면 모함 패턴이 함께 (조금 늦게), 아니면 다음 차례에 따로
-		if OVERLAP[ship].has(SQUAD_KIND[s]) and not _ship_lingering():
+		if OVERLAP[ship].has(SQUAD_KIND[s]) and mode != "snipe" and not _ship_lingering():
 			last_ship = ship
 			var a = _ship_attack(ship)
 			a.t = -OVERLAP_DELAY
@@ -646,6 +655,8 @@ func squad_solo(s: int) -> bool:
 ## 편대 s 의 패턴: squad_modes 중 직전 패턴은 피한다
 func _pick_mode(s: int) -> String:
 	var modes := squad_modes(s)
+	if modes.size() > 1 and not lingering.is_empty():       # 저격은 도는 모함 패턴이 없을 때만 (다른 모드가 있으면 그쪽으로)
+		modes.erase("snipe")
 	if modes.size() > 1:
 		modes.erase(last_mode[s])
 	return modes[randi() % modes.size()]

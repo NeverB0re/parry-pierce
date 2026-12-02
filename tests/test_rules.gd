@@ -3531,19 +3531,32 @@ func _carrier_test() -> void:
 	b.reset()
 	b.next_t = 99.0
 	b.shots.clear()
-	b.start_attack(b.SquadGun.new(0, "missiles"))
-	for k in int(1.2 / DT):
+	b.start_attack(b.SquadGun.new(0, "snipe"))
+	var fired_at := -1
+	var snipe_shots := 0
+	for k in int(4.0 / DT):
 		b.step(DT, pp)
-	var homing := 0
-	for k in b.shots.size():
-		homing += 1 if b.shots.kind[k] == b.shots.Kind.HOMING else 0
-	_check("carrier gun leader: fires homing missiles (%d)" % homing, homing >= 2)
+		if fired_at < 0 and b.shots.grp.has(b.shots.SNIPE):
+			fired_at = k
+			snipe_shots = b.shots.size()
+	_check("carrier gun leader: one sniper shot from the leader's drone, no homing missiles (shots %d at frame %d)" % [snipe_shots, fired_at], fired_at > 0 and snipe_shots == 1 and not b.is_lingering("snipe") and b.attack_kind() != "squad_gun")
+	b.reset()
+	b.next_t = 99.0
+	b.shots.clear()
+	b.start_attack(b.SquadGun.new(0, "snipe"))
+	for k in int(0.9 / DT):
+		b.step(DT, pp)
+	_check("carrier gun leader: the sniper telegraph is running (%s)" % str(b.is_lingering("snipe")), b.is_lingering("snipe") and b.shots.size() == 0)
 	var lp: Vector2 = b.part_pos(0)
 	var w1: Vector2 = b.part_pos(1)
 	var w2: Vector2 = b.part_pos(2)
 	var fwd: Vector2 = (pp - lp).normalized()
 	_check("carrier leader pattern: the leader steps forward and its wingmen flank it (%.0f / %.0f from the leader, behind %s)" % [lp.distance_to(w1), lp.distance_to(w2), (w1 - lp).dot(fwd) < 0.0 and (w2 - lp).dot(fwd) < 0.0],
 		lp.distance_to(w1) < 320.0 and lp.distance_to(w2) < 320.0 and (w1 - lp).dot(fwd) < 30.0 and (w2 - lp).dot(fwd) < 30.0 and (w1 - lp).dot(fwd.orthogonal()) * (w2 - lp).dot(fwd.orthogonal()) < 0.0)
+	b.damage_part(b.leader_of(0), 999)
+	for k in 3:
+		b.step(DT, pp)
+	_check("carrier gun leader: losing the leader cancels its sniper shot", not b.is_lingering("snipe") and b.atk == null)
 	b.reset()
 	b.next_t = 99.0
 	var pv = b.SquadVeil.new(2, "pulse")
