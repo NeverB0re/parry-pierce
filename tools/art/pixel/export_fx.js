@@ -11,6 +11,9 @@ const at=(L,x,y)=>x<0||y<0||x>=W||y>=H?0:L[y*W+x];
 // ---- 기체 ----
 const hull=a=>{const L=cv.layer();F.ship(cv,L,C,a);return L;};
 const SHIP=turn(a=>cut(hull(a))),MASK=turn(a=>cut(hull(a).map(v=>v?WHITE:0)));
+// 회피 잔상: 실루엣의 가장자리 한 칸, 그리고 도트를 하나 걸러 뺀 실루엣 (반투명 대신 성기게 사라진다)
+const part=(a,keep)=>{const S=hull(a);return cut(S.map((v,i)=>v&&keep(S,i%W,Math.floor(i/W))?WHITE:0));};
+const RIM=turn(a=>part(a,(S,x,y)=>!(at(S,x-1,y)&&at(S,x+1,y)&&at(S,x,y-1)&&at(S,x,y+1)))),THIN=turn(a=>part(a,(S,x,y)=>(x+y)%2===0));
 // 무적 테두리: 몸 바깥으로 흰 한 칸, 청록 한 칸, 어두운 한 칸
 const EDGE=turn(a=>{const S=hull(a),L=cv.layer();for(let y=60;y<160;y++)for(let x=60;x<160;x++){if(at(S,x,y))continue;let d=9;for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++)if(at(S,x+i,y+j))d=Math.min(d,Math.hypot(i,j));if(d<1.5)L[y*W+x]=R.cyan[5];else if(d<2.5)L[y*W+x]=R.cyan[3];else if(d<3.2)L[y*W+x]=R.cyan[0];}return cut(L);});
 const turnRows=(rows,map,k)=>{const L=cv.layer();const g=k===0?rows.map(r=>[...r].map(ch=>map[ch]||0)):F.rot(rows,map,k*TAU/N),h=g.length>>1,w=g[0].length>>1;g.forEach((r,y)=>r.forEach((v,x)=>{if(v)L[(110+y-h)*W+110+x-w]=v;}));return L;};
@@ -49,6 +52,8 @@ const TURNS := ${N}                        # 한 바퀴를 나눈 각도 수
 const SHIP := ${rec(SHIP)}
 const MASK := ${rec(MASK)}
 const EDGE := ${rec(EDGE)}
+const RIM := ${rec(RIM)}
+const THIN := ${rec(THIN)}
 const CRACK := ${rec(CRACK)}
 const FLAME_LEN := [${FLAME_LEN}]          # 불꽃 길이 단계 (도트)
 const FLAME := ${rec(FLAME)}

@@ -11,7 +11,9 @@ var sprites: Array[Dictionary] = []
 var streaks: Array[Dictionary] = []    # 잔상 궤적 {a, b, color, life, max}
 var absorbs: Array[Dictionary] = []    # 흡수 빛알 {from, delay, life, max} — 빨아들인 보라 줄기가 기체로 빨려 든다
 var marks: Array[Dictionary] = []      # 짧은 도트 섬광·튕김·회수 (판정 없음)
+var ghosts: Array[Dictionary] = []     # 회피 잔상 {pos, turn, life} — 지나간 자리에 남아 가라앉는다
 var absorb_target: Node2D              # 빨려 들 곳 (main 이 플레이어를 넣는다)
+const GHOST_LIFE := 0.2
 const ABSORB_FLY := 0.16               # 빛알이 기체까지 날아가는 시간 (짧게: 회피 직후 버프와 함께 끝나 있게, v0.126)
 const ABSORB_UNZIP := 9000.0           # 닿은 곳에서 멀어질수록 아주 조금 늦게 풀린다 (px/초)
 
@@ -28,6 +30,12 @@ func clear() -> void:
 	streaks.clear()
 	absorbs.clear()
 	marks.clear()
+	ghosts.clear()
+
+
+## 회피 잔상 하나: 그 자리에 남은 기체 실루엣. rot = 기체 그림의 각도
+func ghost(at: Vector2, rot: float) -> void:
+	ghosts.append({"pos": at, "turn": DotFx.turn(rot), "life": GHOST_LIFE})
 
 
 func mark(name: String, at: Vector2, size: float, life := 0.2, tint := Color.WHITE, angle := 0.0) -> void:
@@ -109,6 +117,8 @@ func step(dt: float) -> void:
 		i -= 1
 	if parts.size() > MAX_PARTS:
 		parts = parts.slice(parts.size() - MAX_PARTS)
+	for g in ghosts: g["life"] = float(g["life"]) - dt
+	while not ghosts.is_empty() and float(ghosts[0]["life"]) <= 0.0: ghosts.pop_front()   # 겹치는 순서가 보여 앞(오래된 것)에서만 뺀다
 	_tick(rings, dt)
 	_tick(rays, dt)
 	_tick(streaks, dt)
@@ -150,6 +160,13 @@ static func _tick(arr: Array[Dictionary], dt: float) -> void:
 
 
 func _draw() -> void:
+	for g in ghosts:                                    # 밝은 청록에서 시작해 어두워지고, 끝에는 도트가 성기게 빠진다
+		var k := float(g["life"]) / GHOST_LIFE
+		if k > 0.35:
+			DotFx.put(self, DotFx.Dots.MASK[g["turn"]], g["pos"], P.CYAN[1 if k > 0.6 else 0])
+			DotFx.put(self, DotFx.Dots.RIM[g["turn"]], g["pos"], P.CYAN[2 if k > 0.6 else 1])
+		else:
+			DotFx.put(self, DotFx.Dots.THIN[g["turn"]], g["pos"], P.CYAN[1 if k > 0.15 else 0])
 	_draw_absorbs()
 	for m in marks: _draw_mark(m)
 	for s in streaks:

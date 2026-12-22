@@ -20,6 +20,7 @@ const BRAKE_FROM := 500.0        # 이 속도보다 빠를 때만 줄인다 (돌
 const THRUST := 560.0            # 약한 무한 추진(좌우/하강)
 const AIR_DRAG := 0.9
 const PLATFORM_SPEED := 260.0
+const GHOST_GAP := 62.0          # 회피 잔상 사이 간격 (기체 길이의 절반쯤)
 const DASH_SPEED := 2000.0       # 돌진: 무적 + 표적에 닿으면 피해 1. 사거리 약 560px. 자원 없이 쿨다운만
 const DRIVE_KEEP_MAX := 1800.0    # 돌진이 끝난 뒤 남는 속도 상한 (차지 강습까지는 그대로, PERFECT 드라이브만 걸린다)
 const DASH_KEEP := 0.5          # 돌진이 끝난 뒤 남기는 속도 비율 (위쪽 관성은 남기지 않는다)
@@ -152,6 +153,7 @@ var launch_t := 0.0
 var aim := Vector2.UP
 var facing := -PI * 0.5
 var trail: Array[Vector2] = []
+var ghost_at := Vector2.INF              # 마지막으로 회피 잔상을 남긴 곳 (INF = 회피 중이 아님)
 var parry_flash := 0.0
 var frozen := false              # 승리/용암 연출 중 정지
 var ship_view: CanvasItem        # 기체를 대신 그리는 맨 앞 층 (main.gd). 없으면 _draw 가 직접 그린다
@@ -687,6 +689,13 @@ func step(dt: float) -> void:
 			tdir = vel.normalized()
 		facing = lerp_angle(facing, tdir.angle(), 1.0 - exp(-ROT_SPEED * dt))
 
+	if dash_t > 0.0 and dash_kind == "dash" and main != null:   # 회피 잔상: 지나온 길에 같은 간격으로 남긴다
+		if ghost_at == Vector2.INF: ghost_at = position
+		while ghost_at.distance_to(position) >= GHOST_GAP:
+			ghost_at = ghost_at.move_toward(position, GHOST_GAP)
+			main.fx.ghost(ghost_at, facing + PI * 0.5)
+	else:
+		ghost_at = Vector2.INF
 	trail.push_front(position)
 	if trail.size() > 16:
 		trail.pop_back()
@@ -1125,10 +1134,10 @@ func _draw_long_tail(k: float, ramp: Array) -> void:
 		DotFx.spark(self, at, 2.2 - 1.4 * ph, ramp[ramp.size() - (2 if ph < 0.5 else 3)])
 
 
-func _draw_move_trail(ramp: Array, evade: bool, attack: bool) -> void:
+func _draw_move_trail(ramp: Array, attack: bool) -> void:
 	if trail.size()<2: return
 	var path := PackedVector2Array([trail[0]-position])
-	var left := 480.0 if attack and perfect_dash else (340.0 if attack else (280.0 if evade else 180.0))
+	var left := 480.0 if attack and perfect_dash else (340.0 if attack else 180.0)
 	for i in range(1,trail.size()):
 		var next := trail[i]-position
 		var distance := path[-1].distance_to(next)
@@ -1138,7 +1147,7 @@ func _draw_move_trail(ramp: Array, evade: bool, attack: bool) -> void:
 			break
 		path.append(next)
 		left -= distance
-	DotFx.ribbon(self, path, 40.0 if attack else (20.0 if evade else 11.0), ramp)
+	DotFx.ribbon(self, path, 40.0 if attack else 11.0, ramp)
 
 
 ## 기체 둘레를 도는 갈고리: 호 한 토막 끝에 앞을 가리키는 촉
@@ -1196,12 +1205,7 @@ func _draw() -> void:
 	var attack := _attacking()
 
 	# 꼬리: 일반 돌진은 청백(무적·잔상), 차지·패리 돌진은 주황. 돌진패리 리버스 드라이브는 청록
-	_draw_move_trail(P.AMBER if attack and not power_boost else P.CYAN, evade, attack)
-	# 일반 돌진: 잔상
-	if evade:
-		for k in [12, 9, 6, 3]:
-			if k < trail.size():
-				DotFx.put(self, DotFx.Dots.MASK[DotFx.turn(facing + PI * 0.5)], trail[k] - position, P.CYAN[3 - k / 4])
+	if not evade: _draw_move_trail(P.AMBER if attack and not power_boost else P.CYAN, attack)   # 회피는 fx 의 잔상이 대신한다
 
 	# 퍼펙트 회피 버프(동조): 다음 공격이 강화됐음을 알리는 청백 고리. 패리 불가 공격을 피해 얻은 강한 버프(완전 동조, 4배)와
 	# 리버스 드라이브 중에는 기체 뒤로 긴 꼬리가 늘어진다
