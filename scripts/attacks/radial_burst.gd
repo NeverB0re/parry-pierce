@@ -126,7 +126,7 @@ func draw() -> void:
 		var blink := 0.6 + 0.4 * sin(boss.t * 22.0)
 		for i in n:
 			var a := _angle(i)
-			c.draw_line(origin + Vector2.from_angle(a) * br, end_at(a), Color(C_UNPARRY_CORE, 0.32 + 0.35 * kk * blink), 4.0)
+			CombatArt.DotFx.line(c, origin + Vector2.from_angle(a) * br, end_at(a), Color(C_UNPARRY_CORE, 0.32 + 0.35 * kk * blink), 1.0, 0.0)
 			MeleeWarn.arc_trace(c, origin, TRACE_R, a, a + spin * active, t / MeleeWarn.TRACE_TIME)   # 회전 방향: 줄기가 쓸고 갈 길이 한 번 그어지고 끝에 화살표
 		return
 	var fl := 0.9 + 0.2 * sin(boss.t * 36.0)

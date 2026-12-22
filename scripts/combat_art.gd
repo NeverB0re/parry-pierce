@@ -8,16 +8,28 @@ const BEAM := [[1.0, 0], [0.84, 2], [0.6, 3], [0.36, 5], [0.14, 6]]      # 보�
 
 ## 못 막는 보라 줄기: 어두운 테두리 안에 납작한 띠 네 단. 사라질 때(opacity < 1)는 흐려지지 않고 가늘어진다
 static func beam(ci: CanvasItem, a: Vector2, b: Vector2, width: float, opacity := 1.0) -> void:
-	width *= opacity
-	for band in BEAM:
-		if width * band[0] >= U * 0.7: ci.draw_line(a, b, P.VIOLET[band[1]], maxf(width * band[0], U))
+	if width * opacity < U * 0.7: return
+	var bands := _bands(width * opacity)
+	DotFx.beam(ci, a, b, bands[0], bands[1])
 
 
 ## 같은 줄기를 고리로
 static func arc(ci: CanvasItem, at: Vector2, radius: float, a0: float, a1: float, count: int, width: float, opacity := 1.0) -> void:
-	width *= opacity
-	for band in BEAM:
-		if width * band[0] >= U * 0.7: ci.draw_arc(at, maxf(0.1, radius), a0, a1, count, P.VIOLET[band[1]], maxf(width * band[0], U))
+	if width * opacity < U * 0.7: return
+	var bands := _bands(width * opacity)
+	for i in bands[0].size(): DotFx.arc(ci, at, radius, bands[1][i], bands[0][i], a0, a1, 0.0)
+
+
+## 굵기 width 인 줄기의 띠들: [[굵기(홀수 도트)…], [색…]], 바깥 것부터. 가늘어 다섯 단이 다 안 들어가면 골고루 솎아 낸다
+static func _bands(width: float) -> Array:
+	var full := DotFx.odd(width / U)
+	var count := mini((full + 1) / 2, BEAM.size())
+	var out := [[], []]
+	for i in count:
+		var band: Array = BEAM[roundi(i * (BEAM.size() - 1.0) / maxi(count - 1, 1))]
+		out[0].append(full if i == 0 else mini(DotFx.odd(full * band[0]), out[0][-1] - 2))
+		out[1].append(P.VIOLET[band[1] if count > 1 else 5])
+	return out
 
 
 ## 줄기가 닿는 끝·엇갈리는 곳의 둥근 불빛. r = 반지름
@@ -27,11 +39,10 @@ static func node(ci: CanvasItem, at: Vector2, r: float) -> void:
 
 ## 납작한 불빛: 어두운 테두리 + 세 단. r = 도트 수
 static func glow(ci: CanvasItem, at: Vector2, r: float, ramp: Array) -> void:
-	at = DotFx.snap(at)
 	var top := ramp.size() - 1
 	for band in [[1.0, 0], [0.8, 3], [0.55, top - 1], [0.3, top]]:
 		var n := roundf(r * band[0])
-		if n >= 1.0: ci.draw_circle(at, (n + 0.4) * U, ramp[band[1]])
+		if n >= 1.0: DotFx.disc(ci, at, int(n), ramp[band[1]])
 
 
 ## 사격 예고 (선 모양 궤도 예고는 저격 전용): 발사구가 점점 크게 달아오르고, 불티가 모여들고, 쏘기 직전에 번쩍인다. k = 달아오른 정도(0~1), clock = 불티 움직임
@@ -43,7 +54,7 @@ static func muzzle_warn(ci: CanvasItem, at: Vector2, k: float, clock: float, ram
 		var f := fmod(clock * 2.4 + j * 0.37, 1.0)
 		var d := Vector2.from_angle(j * TAU / 8.0 + clock * 1.3)
 		var far := lerpf(34.0, 8.0, f) * U
-		DotFx.taper(ci, at + d * far, at + d * (far + (3.0 + 5.0 * k) * U), (1.2 + 1.3 * f * k) * U, 0.0, ramp[3 if f < 0.5 else 4])
+		DotFx.line(ci, at + d * far, at + d * (far + (3.0 + 5.0 * k) * U), ramp[3 if f < 0.5 else 4], 1.0, 0.0)
 	if k > 0.82:
 		var s := clampf((k - 0.82) / 0.18, 0.0, 1.0)
 		for j in 4:

@@ -565,8 +565,8 @@ class Stage extends Control:
 			var dir := muzzle.direction_to(aim_point)
 			if tt < fire_at + Snipe.MUZZLE_FLASH:
 				var k := (tt - fire_at) / Snipe.MUZZLE_FLASH
-				draw_arc(muzzle, lerpf(8.0, 24.0, k), 0.0, TAU, 20, P.AMBER[4], 2.0)
-				draw_circle(muzzle, 10.0 * (1.0 - k), P.AMBER[6])
+				DotFx.arc(self, muzzle, lerpf(8.0, 24.0, k), P.AMBER[4], 1.0, 0.0, TAU, 0.0, D)
+				DotFx.disc(self, muzzle, roundi(10.0 * (1.0 - k) / D), P.AMBER[6], D)
 			var bullet := muzzle.lerp(aim_point, bolt_k)
 			_tail(bullet, dir, 44.0, 12.0)
 			DotFx.put(self, DotFx.Dots.HOMING[0][0][DotFx.turn(dir.angle())], bullet.round(), Color.WHITE, D)

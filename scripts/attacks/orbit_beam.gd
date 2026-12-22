@@ -108,7 +108,7 @@ func draw() -> void:
 		var blink := 0.65 + 0.35 * sin(boss.t * 24.0)
 		for bm in beams:
 			var s := origin + Vector2.from_angle(bm["from"]) * br
-			c.draw_line(s, end_at(bm["from"]), Color(C_UNPARRY_CORE, 0.32 + 0.55 * kk * blink), 4.0 + 4.0 * kk)   # 시작선
+			CombatArt.DotFx.line(c, s, end_at(bm["from"]), Color(C_UNPARRY_CORE, 0.32 + 0.55 * kk * blink), 1.0 + kk, 0.0)   # 시작선
 			MeleeWarn.arc_trace(c, origin, 820.0, bm["from"], bm["to"], t / MeleeWarn.TRACE_TIME)       # 쓸어 오는 방향 (옅은 점선, 한 번)
 		return
 	for bm in beams:
@@ -120,4 +120,4 @@ func draw() -> void:
 		CombatArt.node(c, e, 40.0 * fl)
 		var rest := absf(bm["to"] - th)                      # 남은 길 (옅게)
 		if rest > 0.02:
-			c.draw_arc(origin, 820.0, minf(th, bm["to"]), maxf(th, bm["to"]), 24, Color(C_UNPARRY, 0.6), 4.0)
+			CombatArt.DotFx.arc(c, origin, 820.0, Color(C_UNPARRY, 0.6), 1.0, minf(th, bm["to"]), maxf(th, bm["to"]), 0.0)

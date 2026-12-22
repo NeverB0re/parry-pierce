@@ -152,11 +152,10 @@ func draw() -> void:
 
 ## 조준선: 어두운 테두리 안에 금색 한 줄. 차지할수록 밝아지고, 박자(hot)마다 굵고 하얗게 번쩍인다
 static func draw_aim(canvas: CanvasItem, from: Vector2, to: Vector2, charge: float, hot: float, u := DotFx.U) -> void:
-	var core := 1.0 + roundf(4.0 * hot)
-	canvas.draw_line(from, to, P.AMBER[0], (core + 2.0) * u)
-	canvas.draw_line(from, to, P.AMBER[2 if charge < 0.35 else (3 if charge < 0.7 else 4)], core * u)
-	if core >= 3.0:
-		canvas.draw_line(from, to, P.AMBER[6], (core - 2.0) * u)
+	var thick := roundf(2.0 * hot)                         # 양옆으로 굵어지는 도트 수
+	DotFx.line(canvas, from, to, P.AMBER[2 if charge < 0.35 else (3 if charge < 0.7 else 4)], 1.0, 1.0, u, P.AMBER[0], thick)
+	if thick > 0.0:
+		DotFx.line(canvas, from, to, P.AMBER[6], 1.0, 0.0, u, P.AMBER[0], thick - 1.0)
 
 
 ## 연발: 기체 아래의 점 = 발수. 채워진 점 = 아직 남은 발
@@ -184,14 +183,12 @@ static func draw_lock(canvas: CanvasItem, at: Vector2, k: float, from: float, to
 	var r := roundf(lerpf(from, to, k) / u) * u
 	var spin := LOCK_SPIN * pow(1.0 - k, 2.0)               # 3박에 0: 점점 느려지다 멈춘다
 	var tick := maxf(3.0, roundf(to / u * 0.2)) * u
-	canvas.draw_arc(at, roundf(to / u) * u, 0.0, TAU, 48, P.BLOOD[2], u)          # 맞물릴 자리 (패리 범위)
-	for shade in 2:
-		var w := (4.0 if shade == 0 else 2.0) * u
-		var edge := u if shade == 0 else 0.0
-		for i in 4:
-			var turn := spin + i * PI * 0.5
-			var mid := turn + PI * 0.25                      # 눈금 사이에 원호, 눈금 자리는 비운다
-			var half := ARC_HALF + edge / r
-			canvas.draw_arc(at, r, mid - half, mid + half, 20, P.BLOOD[0] if shade == 0 else P.BLOOD[6 if lit else 4], w)
-			var dir := Vector2.from_angle(turn)
-			canvas.draw_line(at + dir * (r + tick + edge), at + dir * (r - tick * 0.7 - edge), P.BLOOD[0] if shade == 0 else P.BLOOD[7 if lit else 5], w - u)
+	DotFx.arc(canvas, at, to, P.BLOOD[2], 1.0, 0.0, TAU, 0.0, u)          # 맞물릴 자리 (패리 범위)
+	for i in 4:
+		var turn := spin + i * PI * 0.5
+		var mid := turn + PI * 0.25                          # 눈금 사이에 원호, 눈금 자리는 비운다
+		DotFx.arc(canvas, at, r, P.BLOOD[6 if lit else 4], 2.0, mid - ARC_HALF, mid + ARC_HALF, 1.0, u, P.BLOOD[0])
+		var dir := Vector2.from_angle(roundf(turn / (PI * 0.25)) * PI * 0.25).round()      # 눈금은 가로·세로·대각선으로만 (비스듬하면 삐뚤어 보인다)
+		var mark := at + (Vector2.from_angle(turn) * r / u).round() * u
+		var long := roundf(tick / dir.length() / u) * u
+		DotFx.line(canvas, mark + dir * long, mark - dir * roundf(long / u * 0.7) * u, P.BLOOD[7 if lit else 5], 1.0, 1.0, u, P.BLOOD[0])

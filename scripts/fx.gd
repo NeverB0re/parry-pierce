@@ -181,8 +181,7 @@ func _draw() -> void:
 		var k := float(p["life"]) / float(p["max"])
 		var v: Vector2 = p["vel"]
 		var w := maxf(float(p["size"]) * (1.0 + k), DotFx.U)
-		var half := v.normalized() * maxf(w, v.length() * 0.035) * 0.5 if v.length_squared() > 1.0 else Vector2(w * 0.5, 0)
-		draw_line((p["pos"] as Vector2) - half, (p["pos"] as Vector2) + half, DotFx.fade(p["color"], k), w)
+		DotFx.dash(self, p["pos"], v * 0.035, maxi(roundi(w / DotFx.U), 1), DotFx.fade(p["color"], k))
 	for r in rays:
 		var k := 1.0 - float(r["life"]) / float(r["max"])
 		var d: Vector2 = r["dir"]
@@ -259,7 +258,7 @@ func _draw_crack(at: Vector2, r: float, k: float, count: int) -> void:
 			for j in 3:
 				a += [0.0, 0.55, -0.7][j] * (1.0 if i % 2 else -1.0)
 				path.append(path[-1] + Vector2.from_angle(a) * r * grow * [0.45, 0.33, 0.25][j] * (0.8 + 0.2 * sin(i * 4.1)))
-			draw_polyline(path, P.IRON[0] if layer == 0 else heat, (3.0 if layer == 0 else 1.0) * DotFx.U)
+			DotFx.path(self, path, P.IRON[0] if layer == 0 else heat, 1.0, 0.0, DotFx.U, heat, 1.0 - layer)
 
 
 ## 흡수 빛알: 줄기 자리에서 곧바로 기체로 빨려 들며 청록으로 바뀌고 작아진다 (0.2초 남짓에 끝난다)

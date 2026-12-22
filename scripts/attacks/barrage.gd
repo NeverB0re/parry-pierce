@@ -149,4 +149,4 @@ func draw() -> void:
 	if mode == "ring" and t < WIND + 0.2:
 		var o: Vector2 = boss.emitter_pos(-1)
 		var k := clampf(t / WIND, 0.0, 1.0)
-		c.draw_arc(o, 120.0 + 80.0 * k, 0.0, TAU, 32, CombatArt.DotFx.fade(C_WARN, 0.15 + 0.35 * k), 4.0)
+		CombatArt.DotFx.arc(c, o, 120.0 + 80.0 * k, CombatArt.DotFx.fade(C_WARN, 0.15 + 0.35 * k), 1.0, 0.0, TAU, 0.0)

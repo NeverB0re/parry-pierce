@@ -7,6 +7,7 @@ extends "res://scripts/attacks/attack.gd"
 ## 올라가기 시작하면 다음 공격에 자리를 내준다 (boss.detach_attack)
 
 const MeleeWarn := preload("res://scripts/melee_warn.gd")
+const DotFx := MeleeWarn.DotFx
 const WARN := 1.6
 const DROP := 0.9
 const HOLD := 0.7
@@ -101,7 +102,7 @@ func draw() -> void:
 		for k in 9:
 			var x := -1000.0 + k * 250.0
 			var y := STOP_Y + 30.0 + 18.0 * blink
-			c.draw_colored_polygon(PackedVector2Array([Vector2(x - 28, y), Vector2(x + 28, y), Vector2(x, y + 34)]), Color(MeleeWarn.C, 0.4 + 0.3 * blink))
+			DotFx.head(c, Vector2(x, y + 34), Vector2.DOWN, 9, 8.0, Color(MeleeWarn.C, 0.4 + 0.3 * blink))
 		for tx in [-800.0, 0.0, 800.0]:
 			MeleeWarn.tag(c, Vector2(tx, STOP_Y - 170.0), level, bt)
 	# 판: 강철 + 유압 기둥 + 아랫변 위험 줄무늬와 이빨
@@ -109,10 +110,10 @@ func draw() -> void:
 	for k in 6:
 		var x := -1050.0 + k * 420.0
 		c.draw_rect(Rect2(x - 30.0, TOP - 200.0, 60.0, bottom - TOP + 120.0), Color(0.1, 0.1, 0.11))
-		c.draw_line(Vector2(x - 30.0, TOP), Vector2(x - 30.0, bottom - 80.0), Color(0.5, 0.48, 0.44, 0.5), 4.0)
+		DotFx.line(c, Vector2(x - 28.0, TOP), Vector2(x - 28.0, bottom - 80.0), Color(0.5, 0.48, 0.44, 0.5), 1.0, 0.0)
 	c.draw_rect(Rect2(-HALF_W, bottom - 60.0, HALF_W * 2.0, 60.0), Color(0.22, 0.2, 0.18))
 	for k in 26:
 		var x := -HALF_W + k * 100.0
-		c.draw_line(Vector2(x, bottom - 58.0), Vector2(x + 50.0, bottom - 4.0), Color(C_HAZARD, 0.8), 14.0)
-		c.draw_colored_polygon(PackedVector2Array([Vector2(x, bottom), Vector2(x + 100.0, bottom), Vector2(x + 50.0, bottom + 34.0)]), Color(0.3, 0.28, 0.26))
-	c.draw_line(Vector2(-HALF_W, bottom), Vector2(HALF_W, bottom), C_HAZARD, 4.0)
+		DotFx.line(c, Vector2(x, bottom - 58.0), Vector2(x + 50.0, bottom - 4.0), Color(C_HAZARD, 0.8), 4.0, 0.0)
+		DotFx.head(c, Vector2(x + 50.0, bottom + 34.0), Vector2.DOWN, 10, 13.0, Color(0.3, 0.28, 0.26))
+	DotFx.line(c, Vector2(-HALF_W, bottom), Vector2(HALF_W, bottom), C_HAZARD, 1.0, 0.0)

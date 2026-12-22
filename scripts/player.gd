@@ -1011,28 +1011,27 @@ func intercept_marks() -> Array[Dictionary]:
 
 ## 내 조준점: 표적을 감싼 네모 꺾쇠 넷(숨쉬듯 조였다 풀림) + 안쪽 눈금 넷 + 가운데 십자. 적의 둥근 조준경과 모양으로 구분한다
 func _reticle(c: Vector2, r: float, ramp := P.BLOOD, step := 4) -> void:
-	c = DotFx.snap(position + c) - position
-	var u := DotFx.U
-	var rr := roundf((r + 14.0 + 6.0 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.009))) / u) * u
-	var arm := maxf(roundf(rr * 0.35 / u), 4.0) * u
-	for k in 4:
-		var d := Vector2(1 if k % 2 == 0 else -1, 1 if k < 2 else -1)
-		var corner := c + d * rr
-		DotFx.line(self, corner - Vector2(d.x * arm, 0), corner, ramp[0], 4.0, 0.0)
-		DotFx.line(self, corner - Vector2(0, d.y * arm), corner + Vector2(0, d.y * u * 1.5), ramp[0], 4.0, 0.0)
-		DotFx.line(self, corner - Vector2(d.x * (arm - u), 0), corner, ramp[step], 2.0, 0.0)
-		DotFx.line(self, corner - Vector2(0, d.y * (arm - u)), corner + Vector2(0, d.y * u), ramp[step], 2.0, 0.0)
-	for k in 4:
-		var d := Vector2.from_angle(k * PI * 0.5)
-		DotFx.line(self, c + d * (rr + 2.0 * u), c + d * (rr - 2.0 * u), ramp[step])
-		DotFx.line(self, c, c + d * 2.5 * u, ramp[mini(step + 2, 6)])
+	c = DotFx.on_grid(self, c)
+	var n := roundi((r + 14.0 + 6.0 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.009))) / DotFx.U)
+	var arm := maxi(roundi(n * 0.35), 4)
+	for grow: int in [1, 0]:                         # 어두운 테두리를 모두 깐 뒤 색을 얹는다
+		var col: Color = P.STEEL[0] if grow else ramp[step]
+		for k in 4:
+			var x := 1 if k % 2 == 0 else -1
+			var y := 1 if k < 2 else -1
+			var corner: Color = ramp[0] if grow else ramp[step]
+			DotFx.cells(self, c, x * (n - arm), y * (n - 1), x * n, y * n, corner, grow)
+			DotFx.cells(self, c, x * (n - 1), y * (n - arm), x * n, y * n, corner, grow)
+		for d: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+			DotFx.cells(self, c, d.x * (n - 2), d.y * (n - 2), d.x * (n + 2), d.y * (n + 2), col, grow)
+			DotFx.cells(self, c, 0, 0, d.x * 2, d.y * 2, col if grow else ramp[mini(step + 2, 6)], grow)
 
 
 ## 사거리 선: 색 띠 가운데 밝은 심. 끝에는 작은 고리
 func _laser(dir: Vector2, reach: float, ramp: Array) -> void:
-	var tip := DotFx.snap(position + dir * reach) - position
-	DotFx.line(self, dir * SHIP_NOSE, tip - dir * 4.0 * DotFx.U, ramp[ramp.size() - 3], 3.0, 0.0)
-	DotFx.line(self, dir * SHIP_NOSE, tip - dir * 4.0 * DotFx.U, ramp[-1], 1.0, 0.0)
+	var tip := DotFx.on_grid(self, dir * reach)
+	DotFx.line(self, dir * SHIP_NOSE, tip - dir * 5.0 * DotFx.U, ramp[ramp.size() - 3], 3.0, 0.0)
+	DotFx.line(self, dir * SHIP_NOSE, tip - dir * 5.0 * DotFx.U, ramp[-1], 1.0, 0.0)
 	DotFx.arc(self, tip, 4.0 * DotFx.U, ramp[-2], 2.0)
 	DotFx.spark(self, tip, 1.5, ramp[-1])
 
@@ -1144,20 +1143,17 @@ func _draw_move_trail(ramp: Array, evade: bool, attack: bool) -> void:
 
 ## 기체 둘레를 도는 갈고리: 호 한 토막 끝에 앞을 가리키는 촉
 func _draw_hooks(count: int, r: float, ramp: Array, speed: float) -> void:
-	var c := DotFx.snap(position) - position
+	var c := Vector2.ZERO
 	for k in count:
 		var a := Time.get_ticks_msec() * speed + k * TAU / count
 		DotFx.arc(self, c, r, ramp[-2], 2.0, a - 0.75, a)
-		var tip := c + Vector2.from_angle(a) * r
-		var ahead := Vector2.from_angle(a + PI * 0.5) * 5.0 * DotFx.U
-		var wide := Vector2.from_angle(a) * 3.0 * DotFx.U
-		draw_colored_polygon(PackedVector2Array([tip - wide, tip + ahead, tip + wide]), ramp[-2])
+		DotFx.tip(self, c + Vector2.from_angle(a) * r, a + PI * 0.5, ramp[-2])
 
 
 ## 기체 아래 막대의 한 칸 (x·폭은 도트 수)
 func _bar(x: float, y: float, w: float, h: float, col: Color) -> void:
 	if w > 0.0:                                       # 폭 0 인 사각형은 도트 판 전체를 안 그려지게 한다
-		draw_rect(Rect2(DotFx.snap(position) - position + Vector2(x, y) * DotFx.U, Vector2(w, h) * DotFx.U), col)
+		draw_rect(Rect2(Vector2(x, y) * DotFx.U, Vector2(w, h) * DotFx.U), col)
 
 
 ## 잔탄 누적 표시: 기존 3칸 정보·회복·피격 점멸을 기체 아래 막대로 유지한다.
@@ -1177,7 +1173,7 @@ func _draw_heat_bar() -> void:
 		_bar(-full * 0.5 + k * 6.0, BAR_ROW, 5.0, 2.0, color)
 
 
-const BAR_ROW := 18.5                    # 기체 아래 막대가 놓이는 줄 (도트)
+const BAR_ROW := 21.5                    # 기체 아래 막대가 놓이는 줄 (도트). 돌진 쿨다운 고리 바깥
 
 
 func _immune_left() -> float:
@@ -1189,7 +1185,7 @@ func _immune_left() -> float:
 
 func _draw() -> void:
 	var now := Time.get_ticks_msec()
-	var c := DotFx.snap(position) - position          # 기체 둘레 고리의 가운데
+	var c := Vector2.ZERO                             # 기체 둘레 고리의 가운데 (제 도트 판의 격자가 기체에 맞춰져 있다)
 	if main != null and main.wingman_t > 0.0 and (main.wingman_t > 1.0 or int(main.wingman_t * 10.0) % 2 == 0):   # 호위기: 종료 직전 점멸, 궤도·사격은 기존 그대로
 		DotFx.put(self, DotFx.seq("wingman", fmod(now * 0.005, 1.0)), main.wingman_pos() - position)
 	_jitter = Vector2.ZERO

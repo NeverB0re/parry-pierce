@@ -75,14 +75,14 @@ func draw() -> void:
 		var kk := clampf(t / WIND, 0.0, 1.0)
 		var blink := 0.6 + 0.4 * sin(boss.t * 22.0)
 		c.draw_rect(Rect2(x0 - HALF, TOP, HALF * 2.0, -TOP), Color(C_UNPARRY, 0.12 + 0.16 * kk))
-		c.draw_line(Vector2(x0, TOP), Vector2(x0, 0), Color(C_UNPARRY_CORE, 0.35 + 0.5 * kk * blink), 4.0 + 5.0 * kk)
+		CombatArt.DotFx.line(c, Vector2(x0, TOP), Vector2(x0, 0), Color(C_UNPARRY_CORE, 0.35 + 0.5 * kk * blink), 1.0 if kk < 0.5 else 3.0, 0.0)
 		for j in 6:                                       # 밀려올 방향 화살표
 			var y := TOP * (j + 0.5) / 6.0
 			var tip := Vector2(x0 + dir * (90.0 + 60.0 * kk), y)
-			c.draw_colored_polygon(PackedVector2Array([tip, tip - Vector2(dir * 40.0, 22.0), tip - Vector2(dir * 40.0, -22.0)]), Color(C_UNPARRY_CORE, 0.35 + 0.45 * kk))
+			CombatArt.DotFx.head(c, tip, Vector2(dir, 0), 11, 6.0, Color(C_UNPARRY_CORE, 0.35 + 0.45 * kk))
 		return
 	CombatArt.beam(c, Vector2(x, TOP), Vector2(x, 0), HALF * 2.0)
 	var y := fposmod(boss.t * 400.0, 260.0) + TOP         # 벽을 타고 흐르는 결계 무늬
 	while y < 0.0:
-		c.draw_line(Vector2(x - HALF * 0.5, y), Vector2(x + HALF * 0.5, y + 24.0), CombatArt.P.VIOLET[4], 4.0)
+		CombatArt.DotFx.line(c, Vector2(x - HALF * 0.5, y), Vector2(x + HALF * 0.5, y + 24.0), CombatArt.P.VIOLET[4], 1.0, 0.0)
 		y += 260.0

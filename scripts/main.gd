@@ -160,7 +160,11 @@ func _ready() -> void:
 	player = Player.new()
 	player.main = self
 	player.boss = boss
-	fx_layer.add_child(player)
+	var player_layer := DotLayer.new()       # 기체 둘레 표시는 기체에 맞춘 제 격자를 쓴다
+	player_layer.z_index = 4
+	player_layer.follow = player
+	add_child(player_layer)
+	player_layer.add_child(player)
 	fx.absorb_target = player
 	player.ship_view = _draw_view(self, "player", "draw_ship")
 	player.ship_view.z_index = 5             # 효과(4) 위에서 몸체·무적 테두리를 보장. 앞쪽 용암(5)은 뒤에 추가되어 계속 가린다.

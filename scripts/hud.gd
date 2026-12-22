@@ -122,7 +122,7 @@ func _draw() -> void:
 	if not boss.dead and boss.melee_warning():         # 근접공격 예고: 화면 위 ⚠ (글자 없이 위험구간·표지와 같은 진홍. 화면 밖 공격도 알린다)
 		var mb := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.024)
 		var wc := Vector2(s.x * 0.5, 42.0)
-		DotFx.put(self, DotFx.Dots.ONE["warning"], wc.round(), Color(1, 1, 1, 0.6 + 0.4 * mb), 2.0)
+		DotFx.put(self, DotFx.Dots.ONE["warning"], DotFx.on_pixels(self, wc, 2.0), Color(1, 1, 1, 0.6 + 0.4 * mb), 2.0)
 	if s.x >= 300.0 and s.y >= 300.0:                  # 패리 불가 공격이 화면 밖에서 다가오면 가장자리에 보라 ⚠ + 화살표
 		var marked := PackedVector2Array()
 		for q in boss.unparry_points(pl.position):
@@ -211,14 +211,14 @@ func _unparry_edge(s: Vector2, sp: Vector2, marked: PackedVector2Array) -> void:
 	var o := dir.orthogonal() * 13.0
 	DotFx.fill(self, PackedVector2Array([p + a, p - a * 0.6 + o, p - a * 0.2, p - a * 0.6 - o]), Color(core, 0.75 + 0.25 * pulse), 2.0)
 	var wc := p - dir * 44.0                                # ⚠ 표지 (화살표 안쪽)
-	DotFx.put(self, DotFx.Dots.ONE["warning_violet"], wc.round(), Color(1, 1, 1, 0.75 + 0.25 * pulse), 2.0)
+	DotFx.put(self, DotFx.Dots.ONE["warning_violet"], DotFx.on_pixels(self, wc, 2.0), Color(1, 1, 1, 0.75 + 0.25 * pulse), 2.0)
 
 
 ## 목숨 아이콘: 플레이어 기체 스프라이트. 잃은 목숨은 어둡게 식은 회색 + 금 간 모양
 ## 실드 셀 아이콘. heat(0~1): 잔탄 긁힘이 쌓이면 이 셀이 달아오르고 금이 간다 (깨질 셀)
 func _draw_life(o: Vector2, alive: bool, heat := 0.0) -> void:
 	const DOT := 2.0
-	o = o.round()
+	o = DotFx.on_pixels(self, o, DOT)
 	if alive:
 		if heat <= 0.0:
 			DotFx.put(self, DotFx.Dots.SHIP[0], o, Color.WHITE, DOT)

@@ -105,8 +105,8 @@ func draw() -> void:
 		var b := Vector2(at, 0) if ln["vert"] else Vector2(WALL, at)
 		if t < _on_at(i):                                   # 예고: 옅게 나타나 짙어진다
 			var kk := (t - start) / WARN
-			c.draw_line(a, b, Color(C_UNPARRY, 0.05 + 0.12 * kk), 60.0 * kk)
-			c.draw_line(a, b, Color(C_UNPARRY_CORE, 0.32 + 0.4 * kk), 4.0)
+			CombatArt.DotFx.line(c, a, b, Color(C_UNPARRY, 0.05 + 0.12 * kk), CombatArt.DotFx.odd(60.0 * kk / CombatArt.U), 0.0)
+			CombatArt.DotFx.line(c, a, b, Color(C_UNPARRY_CORE, 0.32 + 0.4 * kk), 1.0, 0.0)
 			continue
 		var pop := maxf(0.0, 1.0 - (t - _on_at(i)) / 0.25)    # 켜지는 순간 번쩍
 		CombatArt.beam(c, a, b, 20.0 + 10.0 * pop, 0.95)

@@ -90,11 +90,11 @@ func draw() -> void:
 		var k := t / wind
 		CombatArt.muzzle_warn(c, origin, k, t, CombatArt.P.VIOLET)
 		var lit := clampi(int(3.0 + 2.0 * k + sin(bt * 22.0)), 2, 5)      # 밝기는 보라 단계로만 깜빡인다
-		c.draw_arc(origin, 300.0 * (1.0 - k) + 70.0, 0.0, TAU, 64, CombatArt.P.VIOLET[lit], 4.0)
+		CombatArt.DotFx.arc(c, origin, 300.0 * (1.0 - k) + 70.0, CombatArt.P.VIOLET[lit], 1.0, 0.0, TAU, 0.0)
 	for k in count:
 		var rr := _radius(k)
 		if rr < 0.0 or rr > MAX_R or dodged_rings.has(k):   # 빨아들인 고리는 사라진다
 			continue
 		CombatArt.arc(c, origin, rr, 0.0, TAU, 160, HALF * 2.0, 0.95)
 
-		c.draw_arc(origin, rr + SPEED * 0.25, 0.0, TAU, 160, Color(C_UNPARRY, 0.6), 4.0)   # 앞쪽 희미한 예고선
+		CombatArt.DotFx.arc(c, origin, rr + SPEED * 0.25, Color(C_UNPARRY, 0.6), 1.0, 0.0, TAU, 0.0)   # 앞쪽 희미한 예고선

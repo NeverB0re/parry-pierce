@@ -75,4 +75,4 @@ func draw() -> void:
 	for o in boss.homing_origins():
 		var p: Vector2 = o[1]
 		CombatArt.charge(c, p, k, CombatArt.P.AMBER)
-		c.draw_arc(p, 60.0 - 24.0 * k, 0.0, TAU, 28, CombatArt.DotFx.fade(Color(1.0, 0.95, 0.7), (0.3 + 0.6 * k) * blink), 4.0)
+		CombatArt.DotFx.arc(c, p, 60.0 - 24.0 * k, CombatArt.DotFx.fade(Color(1.0, 0.95, 0.7), (0.3 + 0.6 * k) * blink), 1.0, 0.0, TAU, 0.0)

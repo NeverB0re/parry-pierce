@@ -58,11 +58,11 @@ func draw() -> void:
 	if t < WIND:
 		var k := t / WIND
 		var blink := 0.6 + 0.4 * sin(bt * 24.0)
-		c.draw_arc(origin, START_R + 220.0 * (1.0 - k), 0.0, TAU, 64, CombatArt.DotFx.fade(C_WARN, (0.25 + 0.55 * k) * blink), 5.0)
-		c.draw_circle(origin, START_R, Color(C_HOT, 0.12 * k))
+		CombatArt.DotFx.arc(c, origin, START_R + 220.0 * (1.0 - k), CombatArt.DotFx.fade(C_WARN, (0.25 + 0.55 * k) * blink), 1.0, 0.0, TAU, 0.0)
+		CombatArt.DotFx.disc(c, origin, roundi(START_R / CombatArt.U), Color(C_HOT, 0.12 * k))
 		for j in 8:
 			var a := base_ang + j * TAU / 8.0 + bt * turn
-			c.draw_line(origin + Vector2.from_angle(a) * START_R, origin + Vector2.from_angle(a) * (START_R + 60.0 * k), CombatArt.DotFx.fade(C_HOT, 0.6 * k), 4.0)
+			CombatArt.DotFx.line(c, origin + Vector2.from_angle(a) * START_R, origin + Vector2.from_angle(a) * (START_R + 60.0 * k), CombatArt.DotFx.fade(C_HOT, 0.6 * k), 1.0, 0.0)
 		return
 	if rings < rings_n:
-		c.draw_arc(origin, START_R, 0.0, TAU, 48, CombatArt.DotFx.fade(C_HOT, 0.5 + 0.3 * sin(bt * 30.0)), 6.0)
+		CombatArt.DotFx.arc(c, origin, START_R, CombatArt.DotFx.fade(C_HOT, 0.5 + 0.3 * sin(bt * 30.0)), 2.0, 0.0, TAU, 0.0)

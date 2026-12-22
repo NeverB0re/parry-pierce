@@ -75,11 +75,13 @@ func draw() -> void:
 	var blink := 0.6 + 0.4 * sin(boss.t * 20.0)
 	var k := clampf(t / FLY, 0.0, 1.0) if phase == "fly" else 0.0
 	var r := BLAST_R * (1.8 - 0.8 * k)
-	c.draw_circle(target, r, Color(1.0, 0.6, 0.25, 0.05 + 0.12 * k))                 # 떨어질 자리 (금빛 표적 고리, 좁혀 든다)
-	CombatArt.DotFx.arc(c, target, r, CombatArt.DotFx.fade(CombatArt.P.AMBER[5], (0.4 + 0.5 * k) * blink))
+	var at := CombatArt.DotFx.snap(target)
+	var n := roundi(r / CombatArt.U)
+	CombatArt.DotFx.disc(c, at, n, Color(1.0, 0.6, 0.25, 0.05 + 0.12 * k))            # 떨어질 자리 (금빛 표적 고리, 좁혀 든다)
+	CombatArt.DotFx.arc(c, at, r, CombatArt.DotFx.fade(CombatArt.P.AMBER[5], (0.4 + 0.5 * k) * blink))
 	for j in 4:                                                                        # 고리 안쪽 눈금 넷
-		var d := Vector2.from_angle(j * TAU / 4.0)
-		CombatArt.DotFx.line(c, target + d * (r - 34.0), target + d * r, CombatArt.P.AMBER[5])
+		var d := Vector2.from_angle(j * TAU / 4.0) * CombatArt.U
+		CombatArt.DotFx.line(c, at + d * (n - 9), at + d * n, CombatArt.P.AMBER[5])
 	if phase != "fly":
 		return
 	var q := origin.lerp(target, k * k)                                                # 원근으로 다가오는 포탄: 점점 커진다

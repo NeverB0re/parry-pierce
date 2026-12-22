@@ -83,11 +83,12 @@ func draw() -> void:
 		"warn":                                          # 광선 자리: 양쪽 테두리 점선이 점점 짙어진다
 			var k := clampf(t / WARN, 0.0, 1.0)
 			var blink := 0.6 + 0.4 * sin(bt * 18.0)
-			c.draw_rect(Rect2(-HALF, top, HALF * 2.0, bot - top), Color(CombatArt.P.VIOLET[3], 0.12 + 0.12 * k))
+			var mid := CombatArt.DotFx.snap(Vector2.ZERO).x                # 줄기의 가운데 칸: 양쪽 점선이 줄기에서 똑같이 떨어진다
+			var half := roundf(HALF / CombatArt.U) * CombatArt.U
+			c.draw_rect(Rect2(mid - half, top, half * 2.0, bot - top), Color(CombatArt.P.VIOLET[3], 0.12 + 0.12 * k))
 			var y := top
 			while y < bot:
-				c.draw_line(Vector2(-HALF, y), Vector2(-HALF, y + 40.0), CombatArt.DotFx.fade(C_UNPARRY_CORE, (0.3 + 0.5 * k) * blink), 4.0)
-				c.draw_line(Vector2(HALF, y), Vector2(HALF, y + 40.0), CombatArt.DotFx.fade(C_UNPARRY_CORE, (0.3 + 0.5 * k) * blink), 4.0)
+				for x in [mid - half, mid + half]: CombatArt.DotFx.line(c, Vector2(x, y), Vector2(x, y + 40.0), CombatArt.DotFx.fade(C_UNPARRY_CORE, (0.3 + 0.5 * k) * blink), 1.0, 0.0)
 				y += 80.0
 		"on", "fade":
 			var a := 1.0 if phase == "on" else 1.0 - clampf(t / FADE, 0.0, 1.0)
