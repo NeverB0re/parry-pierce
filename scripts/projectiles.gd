@@ -2,7 +2,7 @@ extends RefCounted
 ## 탄 시스템: 탄을 딕셔너리 대신 배열 묶음(위치·속도·수명·나이·중력·종류·주인)으로 들고 한꺼번에 움직이고 그린다.
 ## 탄 하나 = 같은 인덱스의 값들. 지울 때도 순서를 지킨다(먼저 쏜 탄이 먼저 판정된다).
 ## 주탄과 잔탄은 색·모양·크기를 모두 다르게 해서 한눈에 구별한다:
-##  - 주탄(BOLT·LAVA): 둥근 금색과 밝은 심. HOMING은 주황 테두리와 작은 반사광의 구형. 패리하면 리버스 드라이브 (금색 = 보상이 있는 패리)
+##  - 주탄(BOLT·LAVA): 둥근 금색과 밝은 심. HOMING은 같은 금색의 큰 물방울 모양. 패리하면 리버스 드라이브 (금색 = 보상이 있는 패리)
 ##  - 잔탄(SMALL): 작고 뾰족한 주황빛(붉은 기가 도는 노랑) 별, 번짐 없음, 짧게 깜빡임. 맞으면 아프지만 패리해도 흡수될 뿐 (조준 없음).
 ##    패리할 수 있으니 금색 계열이지만, 붉은 기와 별 모양으로 둥근 금색 주탄과 구별한다
 ## 반사 코어·반격 코어로 되돌린 탄은 플레이어 것(mine)이 되어 청백색으로 바뀌고, 표적에 닿으면 피해를 준다.
@@ -331,7 +331,7 @@ func draw_tails(ci: CanvasItem) -> void:
 		var p0 := pos[i] - d * r * 0.65
 		var half_width := r * (0.25 if k == Kind.SMALL else 0.32)
 		var ramp: Array = DotFx.P.CYAN if mine[i] == 1 else DotFx.P.AMBER
-		var body: Color = ramp[2 if mine[i] == 1 or k == Kind.HOMING else 3]
+		var body: Color = ramp[2 if mine[i] == 1 or k != Kind.BOLT else 3]   # 잔탄 꼬리는 주탄보다 어둡게
 		if k == Kind.HOMING:
 			path.clear()
 			path.append(pos[i])

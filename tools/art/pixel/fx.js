@@ -10,13 +10,13 @@ const chk=(x,y)=>(x+y)&1;
 // ---- 탄 ---- pal: 'amber'(적) | 'cyan'(내 것)
 const tone=(p,i)=>R[p][Math.min(i,R[p].length-1)];
 function bolt(cv,L,c,p='amber',ph=0){const O=R.steel[0];paint(cv,L,c,8,(i,j)=>{const d=Math.hypot(i,j);if(d>7.4)return;if(d>6.3)return O;const l=d-(i+j)*-.13;if(d<2.9+ph*.6)return tone(p,6);if(d<4.1+ph*.6)return tone(p,5);return l>6?tone(p,2):l>4.7?tone(p,3):tone(p,4);});}
-function small(cv,L,c,p='amber'){const a=p==='amber'?R.blood[5]:R.cyan[3],b=p==='amber'?R.blood[4]:R.cyan[2],w=tone(p,6),y=p==='amber'?R.blood[6]:R.cyan[4],O=R.steel[0];
+function small(cv,L,c,p='amber'){const a=p==='amber'?R.blood[5]:R.cyan[3],b=p==='amber'?R.blood[4]:R.cyan[2],w=p==='amber'?R.blood[6]:R.cyan[5],y=p==='amber'?R.blood[5]:R.cyan[4],O=R.steel[0];
  spr(cv,L,c,['....ooo....','....obo....','...ooaoo...','..ooyyyoo..','oooyywyyooo','obaywwwyabo','oooyywyyooo','..ooyyyoo..','...ooaoo...','....obo....','....ooo....'],{o:O,a,b,w,y});}
-function homing(cv,L,c,ang=0,p='enemy',ph=0){const P=p==='enemy'?R.blood:null,t=i=>P?P[i]:tone('cyan',Math.max(0,i-1)),O=R.steel[0],ca=Math.cos(ang),sa=Math.sin(ang);
- paint(cv,L,c,20,(i,j,x,y)=>{const u=i*ca+j*sa,v=-i*sa+j*ca,d=Math.hypot(i,j);
-  if(d<=10.4){if(d>9.3)return O;const e=Math.hypot(u-2.1,v);if(e<1.9)return t(7);if(e<3.4)return t(6);if(e<4.6)return t(5);if(u<-2.9&&Math.abs(Math.abs(v)-3.5-(u+7.5)*.25)<.95)return t(1);const l=d+(i+j)*.2;return l>9.1?t(2):l>5.8?t(3):t(4);}
-  if(u<-6.6&&u>-19){const n=[12,9.5,7][ph],w=3.9*Math.sqrt(Math.max(0,(u+6.6+n)/n));if(Math.abs(v)<w)return Math.abs(v)<w*.4?t(6):Math.abs(v)<w*.72?t(5):t(3);}
-  });}
+// 유도탄: 금탄(bolt)을 키워 뒤로 길게 뺀 물방울 하나. 장식 없이 윤곽만으로 일반 탄과 구별한다. u = 나는 쪽, ph = 꼬리 길이
+function homing(cv,L,c,ang=0,p='enemy',ph=0){const t=i=>p==='enemy'?R.amber[i]:R.cyan[Math.max(0,i-1)],ca=Math.cos(ang),sa=Math.sin(ang),n=[17,15.5,14][ph],r=8.6;
+ const inside=(i,j,m)=>{const u=i*ca+j*sa,v=Math.abs(-i*sa+j*ca),R1=r-m;return u>=0?Math.hypot(u,v)<=R1:v+.3<R1*Math.pow(Math.max(0,1+u/(n-m*1.8)),.8);};
+ paint(cv,L,c,24,(i,j)=>{if(inside(i,j,0)){const e=Math.hypot(i,j);return e<3.6?t(6):inside(i,j,3.4)?t(5):inside(i,j,1.7)?t(4):t(3);}
+  if(inside(i-1,j,0)||inside(i+1,j,0)||inside(i,j-1,0)||inside(i,j+1,0))return R.steel[0];});}
 function shell(cv,L,c,ang=.6,p='amber'){const O=R.steel[0];paint(cv,L,c,16,(i,j)=>{const d=Math.hypot(i,j);if(d>15.4)return;if(d>14.3)return O;const a=Math.atan2(j,i)-ang,s=((a/TAU*8)%1+1)%1,l=(i+j)/15;
   if(d<7.4){if(d>6.3)return O;return d<2.3?tone(p,6):d<3.6?tone(p,5):d<5?tone(p,4):tone(p,3);}
   if(d>8.3&&d<12.3&&s>.41&&s<.59)return tone(p,d<10.4?4:3);
