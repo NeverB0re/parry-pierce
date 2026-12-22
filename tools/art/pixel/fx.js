@@ -23,10 +23,10 @@ function shell(cv,L,c,ang=.6,p='amber'){const O=R.steel[0];paint(cv,L,c,16,(i,j)
   if(d>13)return l<-.5?R.steel[6]:l<.3?R.steel[5]:R.steel[3];if(d>12)return R.steel[1];
   return R.steel[l<-.45?5:l<.45?4:3];});}
 
-// ---- 기체: 21×23 도트, 위를 본다. 왼쪽 절반과 가운데 줄만 적고, 오른쪽은 한 단계 어둡게 뒤집는다 ----
+// ---- 기체: 19×23 도트, 위를 본다. 왼쪽 절반과 가운데 줄만 적고, 오른쪽은 한 단계 어둡게 뒤집는다 ----
 const HALF=[
  '..........o','.........or','.........or','........ocr','........occ','.......owcc','.......ochg','......owcgg','......ocihg','......octgg',
- '.oo..owctgg','.omo.occttt','.om.owcrccr','.omoowcrccr','.omowccrtcr','oomwccttttc','owccccttttc','owccccotnnt','ocrrccotnnt','orrooootnnt','ooo..oommmo','......offfo','.......ooo.'];
+ '......octgg','.....owcttt','.....ocrccr','....owcrccr','....occrtcr','...owcttttc','..owccttttc','..occcotnnt','.owcccotnnt','.ocrrootnnt','.orro.ommmo','..oo..offfo','.......ooo.'];
 const SMAP={o:R.iron[0],w:R.blood[7],c:R.bone[5],s:R.bone[4],d:R.bone[3],t:R.cyan[1],u:R.steel[2],g:R.cyan[2],G:R.cyan[1],h:R.cyan[4],i:R.cyan[1],r:R.amber[3],q:R.amber[2],m:R.iron[7],n:R.iron[5],k:R.iron[4],f:R.amber[5]};
 const RIGHT={w:'c',c:'s',s:'d',t:'u',r:'q',h:'g',g:'G',m:'n',n:'k'};
 const SHIP=HALF.map(r=>r+[...r.slice(0,10)].reverse().map(c=>RIGHT[c]||c).join(''));
