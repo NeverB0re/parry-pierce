@@ -28,6 +28,8 @@ const FLING_SPIN := 3.0              # 도는 바퀴 수
 const FLING_DMG := 24                # 꽂힐 때 피해 (퍼펙트 리버스 드라이브 16 보다 크게)
 const STUCK := 0.9                   # 코어에 꽂힌 채 떨린다
 const RETURN_TIME := 1.1
+const PULL := 0.28                  # 꽂혔던 대검은 돌아가는 동작의 앞부분에서 곧게 뽑혀 나온다 (비율)
+const PULL_UP := 230.0
 const AREA := Rect2(-950, -2650, 1900, 2150)   # 회전축이 머무는 범위 (경기장 안)
 
 var piv := Vector2.ZERO              # 회전축
@@ -39,6 +41,7 @@ var from_piv := Vector2.ZERO         # 이번 동작을 시작한 자세
 var from_ang := 0.0
 var fling_dmg := 0
 var trace_t := 0.0
+var pulled := false                  # 이번 돌아가기는 심장에서 뽑는 동작
 
 
 func _init() -> void:
@@ -126,10 +129,12 @@ func step(dt: float, ppos: Vector2) -> void:
 		"stuck":
 			if t >= STUCK:
 				_begin_return()
+				pulled = true
 		"return":
 			var k := minf(1.0, t / RETURN_TIME)
-			var e := smoothstep(0.0, 1.0, k)
-			boss.sword_piv = from_piv.lerp(boss.SWORD_REST, e)
+			var e := smoothstep(PULL if pulled else 0.0, 1.0, k)
+			var up := PULL_UP * smoothstep(0.0, PULL, k) if pulled else 0.0
+			boss.sword_piv = (from_piv - Vector2(0, up)).lerp(boss.SWORD_REST, e)
 			boss.sword_ang = lerp_angle(from_ang, boss.sword_rest_ang(), e)
 			if k >= 1.0:
 				boss.finish_attack()
@@ -149,6 +154,20 @@ func seg() -> Array:
 
 func tip() -> Vector2:
 	return boss.sword_piv + Vector2.from_angle(boss.sword_ang) * (boss.HILT_GAP + boss.BLADE_L)
+
+
+## 심장에 난 상처 (그림): 1 = 꽂혀 있음, 뽑힌 뒤 0 으로 아문다
+func wound() -> float:
+	if phase == "stuck":
+		return 1.0
+	if phase == "return" and pulled:
+		return 1.0 - smoothstep(PULL, 0.8, t / RETURN_TIME)
+	return 0.0
+
+
+## 칼날이 심장 속에 들어가 있는 동안 (그림: 상처 안쪽의 날은 가려진다)
+func buried() -> bool:
+	return phase == "stuck" or (phase == "fling" and t > FLING * 0.9) or (phase == "return" and pulled and t < RETURN_TIME * PULL)
 
 
 func _box(ppos: Vector2) -> Dictionary:

@@ -30,6 +30,7 @@ const HEART_SHAPE := [
 	Vector2(0.0, 1.0), Vector2(-0.5, 0.5), Vector2(-0.95, -0.05), Vector2(-1.0, -0.5), Vector2(-0.78, -0.88), Vector2(-0.38, -0.95)]
 const HEART_S := 165.0                      # 보석 크기
 const HEART_IN := 0.58                      # 안쪽 심 크기 (바깥 면 = 장갑)
+const WOUND_Y := -60.0                      # 대검이 박히는 상처의 높이 (HEART_POS 기준)
 const PLATE_N := 12                         # 바깥 면 수 (외곽선 변마다 하나)
 const PLATE_ORDER := [0, 6, 3, 9, 1, 7, 4, 10, 2, 8, 5, 11]   # 깨져 떨어지는 순서 (흩어지게)
 
@@ -74,6 +75,13 @@ const WAKE_TIME := 1.4               # 깨어나는 연출 (눈·헤일로가 �
 const EYE_GOLD := Color("ffe05a")
 const EYE_PURPLE := Color("cf94ff")
 const EYE_ART := {MeleeWarn.C: "blood", EYE_PURPLE: "violet", EYE_GOLD: "amber", Color.WHITE: "white"}   # eye_color → 눈 그림
+# 심장에 난 상처 (날 반폭의 배수, 상처 가운데 기준): 벌어진 틈과 거기서 뻗는 금
+const WOUND_GAP := [Vector2(-1.5, -0.1), Vector2(-0.9, -0.5), Vector2(0.9, -0.5), Vector2(1.5, 0.0), Vector2(0.9, 0.65), Vector2(0.1, 0.8), Vector2(-0.8, 0.6)]
+const WOUND_CRACKS := [
+	[Vector2(-1.3, 0.0), Vector2(-1.8, 0.6), Vector2(-1.7, 1.1), Vector2(-2.2, 1.5)],
+	[Vector2(1.3, 0.0), Vector2(1.8, -0.4), Vector2(2.1, -0.2), Vector2(2.4, -0.7)],
+	[Vector2(0.7, 0.6), Vector2(1.1, 1.2), Vector2(0.8, 1.8), Vector2(1.2, 2.4)],
+	[Vector2(-0.4, 0.6), Vector2(-0.7, 1.3), Vector2(-0.2, 1.9), Vector2(-0.4, 2.8)]]
 # 대검 칸 색 (_sword_runs 의 조각 순서): 식은 날 · 달아오른 날 · 긋는 날 / 손잡이
 const BLADE_COL := [
 	[Pal.IRON[0], Pal.IRON[7], Pal.IRON[5], Pal.IRON[8], Pal.IRON[3]],
@@ -555,7 +563,7 @@ func _draw_core() -> void:
 		_draw_open_heart(hc)
 	else:
 		var rest := 2 if wake_k >= 0.5 else 1
-		_put("heart", Vector2.ZERO, 3 if hit else rest + int(beat > 0.35))
+		_put("heart", _tremble(), 3 if hit else rest + int(beat > 0.35))
 	_put("claws")
 	for k in int(f * 6.0):                                             # 연기: 손상이 클수록 많이
 		var life := fmod(t * 0.5 + k * 0.17, 1.0)
@@ -567,12 +575,34 @@ func _draw_core() -> void:
 	_rim("heart_rim", maxf(rim, core.flash), core.flash)
 
 
+## 심장의 떨림 (칸): 드러난 심은 늘, 대검이 꽂힌 동안은 꽂힌 순간부터 잦아들며
+func _tremble() -> Vector2:
+	var amp := 1.0 if core.broken else 0.0
+	if _sword_busy() and atk.phase == "stuck":
+		amp = maxf(amp, 1.0 if atk.t < 0.35 else float(int(t * 6.0) % 3 == 0))
+	return (Vector2(sin(t * 53.0), cos(t * 47.0)) * amp).round()
+
+
+## 대검이 박힌 상처 (날보다 먼저 그린다): 날 폭보다 넓게 벌어진 어두운 틈과 거기서 뻗는 금. 아물수록 틈은 닫히고 금은 끝에서부터 짧아진다
+func _draw_wound(k: float) -> void:
+	var at := Dot.cell(HEART_POS + Vector2(0, WOUND_Y)) + _tremble()
+	var w := BLADE_W / Dot.D
+	for crack: Array in WOUND_CRACKS:
+		for i in ceili((crack.size() - 1) * k):
+			for side in ([0.0, 1.0] if i == 0 else [0.0]):                # 뿌리는 두 칸, 끝은 한 칸
+				_paint(Dot.line(crack[i] * w + Vector2(0, side), crack[i + 1] * w + Vector2(0, side)), Pal.BLOOD[0], at)
+	var gap := PackedVector2Array()
+	for q: Vector2 in WOUND_GAP:
+		gap.append(q * w * Vector2(1.0, k))
+	_paint(Dot.poly(gap), Pal.BLOOD[0], at)
+
+
 ## 드러난 심: 하얗게 깜빡이며 떨리고, 전기가 튀고, 경보처럼 고리가 거듭 퍼진다
 func _draw_open_heart(hc: Vector2) -> void:
 	for k in 2:
 		var u := fmod(t * 1.6 + k * 0.5, 1.0)
 		_paint(Dot.ring(10.0 + 22.0 * u), Pal.BLOOD[6 - int(u * 3.0)], hc)
-	_put("heart", Vector2(sin(t * 53.0), cos(t * 47.0)).round(), 3 if sin(t * 18.0) > 0.0 else 2)
+	_put("heart", _tremble(), 3 if sin(t * 18.0) > 0.0 else 2)
 	for k in 6:                                                        # 튀는 전기
 		if int(t * 20.0 + k * 3.0) % 3 == 0:
 			continue
@@ -686,12 +716,30 @@ func _draw_floating_sword() -> void:
 			var q := a.lerp(b, (k + fmod(t * 2.0, 1.0)) / n)
 			_paint(Dot.disc(0.0), Pal.AMBER[4], q.floor())
 	var at := Dot.corner(sword_piv + d * (HILT_GAP - BLADE_AT))
+	var wound: float = atk.wound() if _sword_busy() else 0.0
+	var cut := INF                                                     # 이 아래 줄의 날은 심장 속이라 그리지 않는다
+	if _sword_busy() and atk.buried():
+		at += _tremble()
+		cut = (Dot.cell(HEART_POS + Vector2(0, WOUND_Y)).y + _tremble().y + 2.0 - at.y) * Dot.D
+	if wound > 0.0:
+		_draw_wound(wound)
 	var parts := _sword_runs(roundi(rad_to_deg(sword_ang)))
 	var cols: Array = BLADE_COL[hot] + HILT_COL
 	draw_set_transform(at * Dot.D)
 	for i in parts.size():
-		Dot.paint(self, parts[i], cols[i])
+		Dot.paint(self, _above(parts[i], cut), cols[i])
 	draw_set_transform(Vector2.ZERO)
+
+
+## y 가 cut 보다 위인 가로줄 토막만
+static func _above(runs: PackedVector2Array, cut: float) -> PackedVector2Array:
+	if cut == INF:
+		return runs
+	var out := PackedVector2Array()
+	for i in range(0, runs.size(), 2):
+		if runs[i].y < cut:
+			out.append_array([runs[i], runs[i + 1]])
+	return out
 
 
 ## 대검 조각들의 가로줄 토막 (1도 단위로 한 번만 만든다). 칸 좌표 (u = 날 너비 방향, v = 칼끝 방향), 원점 = 날밑에서 BLADE_AT 뒤
