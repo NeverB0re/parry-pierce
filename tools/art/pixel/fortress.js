@@ -85,7 +85,7 @@ function hull(){const L=cv.layer();
  cornice(L,202,-737,x=>x<118||Math.abs(x-150)<16);for(const s of SD)ciws(L,s,150,-740);
  // 2층
  tier(L,[259,243,-310,-527],24);seam(L,-226,226,-430);for(const s of SD)rib(L,s,170,-506,-338);
- cornice(L,253,-534,x=>x<18||Math.abs(x-84)<20||Math.abs(x-154)<14||Math.abs(x-193)<18);for(const s of SD)ciws(L,s,193,-538);
+ cornice(L,253,-534,x=>x<18||Math.abs(x-84)<20||Math.abs(x-154)<14||Math.abs(x-199)<30);for(const s of SD)ciws(L,s,212,-538);
  for(const s of SD){boxS(L,s,122,-420,158,-372,I[2],{l:I[1],d:I[4]});for(const a of [128,152])for(const y of [-414,-378])stud(L,a*s,y);}
  // 1층
  tier(L,[310,297,-113,-312],28);seam(L,-272,272,-196);for(const s of SD)for(const x of [60,126,192,258])rib(L,s,x,-292,-128);
@@ -123,16 +123,28 @@ function roof(){const L=cv.layer();
  return L;}
 
 // 포대 문과 코어. open = 0 닫힘, 1 열림
+// 드러난 코어 = 때릴 곳: 부술 장치 넷과 같은 표시(뼈빛 테 + 붉은 보석)를 가장 크고 밝게 쓰고, 빛이 방과 문틀까지 비친다.
+// beat = 맥박 0 쉼 · 1 번쩍 (게임에서는 두 장을 번갈아 쓴다)
 const GC=[0,-418];
-function core(){const L=cv.layer(),oct=(r,o=Math.PI/8)=>[...Array(8)].map((_,i)=>[GC[0]+Math.cos(o+i*Math.PI/4)*r,GC[1]+Math.sin(o+i*Math.PI/4)*r]);
- box(L,-68,-472,68,-364,I[1]);for(const s of SD)for(const a of [.785,-.785])tube(cv,L,[[s*36,GC[1]-Math.sign(a)*36],[s*66,GC[1]-Math.sign(a)*52]],6,bar({t:3.4}));
- fill(cv,L,oct(56),pl({t:4,hi:2,fn:x=>x>cv.CX?-1:0}));fill(cv,L,oct(47),flat({r:'blood',t:1,out:I[0]}));
- for(let i=0;i<8;i++){const a=i*Math.PI/4,h=Math.PI/8-.07,q=(r,b)=>[GC[0]+Math.cos(b)*r,GC[1]+Math.sin(b)*r];
-  fill(cv,L,[q(43.5,a-h),q(43.5,a+h),q(20,a+h*.72),q(20,a-h*.72)],flat({t:[3,2,2,3,5,6,6,4][i],out:I[0]}));}
- const G=[[0,-21],[13,0],[0,21],[-13,0]].map(p=>[p[0],p[1]+GC[1]]),M=G.map(p=>[p[0]*.5,GC[1]+(p[1]-GC[1])*.5]);
- fill(cv,L,G.map(p=>[p[0]*1.25,GC[1]+(p[1]-GC[1])*1.2]),flat({r:'blood',t:0}));
- [0,1,2,3].forEach(i=>{const j=(i+1)%4;fill(cv,L,[G[i],G[j],M[j],M[i]],flat({r:'blood',t:[4,3,4,5][i]}));fill(cv,L,[M[i],M[j],GC],flat({r:'blood',t:[6,5,6,7][i]}));});
+function core(beat=0){const L=cv.layer(),oct=(r,o=Math.PI/8)=>[...Array(8)].map((_,i)=>[GC[0]+Math.cos(o+i*Math.PI/4)*r,GC[1]+Math.sin(o+i*Math.PI/4)*r]);
+ // 방: 코어에서 멀수록 한 단씩 어두워지는 붉은 빛
+ box(L,-68,-472,68,-364,E[0]);for(const [r,t] of [[76,1],[66,2]])for(let y=z(-471);y<z(-365);y++)for(let x=z(-67);x<z(67);x++)if(Math.max(Math.abs(x+.5),Math.abs(y+.5-z(GC[1])),(Math.abs(x+.5)+Math.abs(y+.5-z(GC[1])))*.7071)<r*Z)plot(cv,L,x+cv.CX,y+cv.CY,E[t-(beat?0:1)]);
+ for(const s of SD)for(const a of [.785,-.785])tube(cv,L,[[s*36,GC[1]-Math.sign(a)*36],[s*66,GC[1]-Math.sign(a)*52]],6,bar({r:'ember',t:3.4}));
+ fill(cv,L,oct(56),pl({r:'bone',t:3,hi:2,out:B[0],fn:x=>x>cv.CX?-1:0}));
+ for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;stud(L,GC[0]+Math.cos(a)*50.5,GC[1]+Math.sin(a)*50.5,'bone');}
+ fill(cv,L,oct(46),flat({r:'blood',t:2+beat,out:B[0]}));fill(cv,L,oct(35),flat({r:'blood',t:3+beat}));fill(cv,L,oct(25),flat({r:'blood',t:4+beat}));
+ // 남은 장갑 조각: 어두운 강철이라 사이로 새는 빛이 또렷하다. 안쪽 모서리는 달궈져 있다
+ for(let i=0;i<8;i++){const a=i*Math.PI/4,h=Math.PI/8-.13,q=(r,b)=>[GC[0]+Math.cos(b)*r,GC[1]+Math.sin(b)*r];
+  fill(cv,L,[q(43,a-h),q(43,a+h),q(29,a+h*.8),q(29,a-h*.8)],flat({t:[2,1,1,2,3,4,4,3][i],out:I[0]}));}
+ // 보석: 어두운 테로 빛에서 떼어 낸다
+ const k=beat?1.12:1,G=[[0,-27],[17,0],[0,27],[-17,0]].map(p=>[p[0]*k,p[1]*k+GC[1]]),M=G.map(p=>[p[0]*.5,GC[1]+(p[1]-GC[1])*.5]);
+ fill(cv,L,G.map(p=>[p[0]*1.2,GC[1]+(p[1]-GC[1])*1.15]),flat({r:'blood',t:0}));
+ [0,1,2,3].forEach(i=>{const j=(i+1)%4;fill(cv,L,[G[i],G[j],M[j],M[i]],flat({r:'blood',t:Math.min(6,[5,4,5,6][i]+beat)}));fill(cv,L,[M[i],M[j],GC],flat({r:'blood',t:[7,6,7,7][i]+(beat&&i===1?1:0)}));});
  return L;}
+// 문틀의 강철이 코어 빛을 받는다: 코어를 마주 보는 안쪽 턱과 밀려난 문짝 끝만 불빛 색으로 바꾼다
+function lit(L){for(let y=z(-472)-4;y<z(-364)+4;y++)for(let x=z(-68)-4;x<z(68)+4;x++){const i=(y+cv.CY)*cv.W+x+cv.CX,k=I.indexOf(L[i]);if(k>0)L[i]=R.ember[Math.min(k+2,7)];}return L;}
+// 번쩍일 때 문틀 밖으로 퍼지는 팔각 고리 (또렷한 2도트 선)
+function pulse(){const L=cv.layer(),c=z(GC[1]);for(let y=-110;y<110;y++)for(let x=-110;x<110;x++){const i=Math.abs(x+.5),j=Math.abs(y+.5),d=Math.max(i,j,(i+j)*.7071);if(d>96&&d<=99)plot(cv,L,x+cv.CX,y+c+cv.CY,E[d>97?5:3]);}return L;}
 // 문 가운데 자물쇠: 장치 하나 = 전선 하나 = 빗장 하나 = 자물쇠 한 칸. on 번호는 fortress.gd 부위 0~3 (왼포대·오른포대·왼발사대·오른발사대)
 const LC=[0,-421],LY=[-456,-386],ON=[1,1,1,1];
 function lock(L,on){for(let i=0;i<4;i++){const s=SD[i%2],y=LY[i>>1],v=i<2?-1:1;
@@ -158,24 +170,32 @@ function gate(open=0,on=ON){const L=cv.layer();
  box(L,-18,-362,18,-346,I[2],{l:I[5],d:I[1]});tube(cv,L,[[0,-354],[0,-334]],6,bar({t:3.4,flat:1}));tube(cv,L,[[0,-338],[0,-331]],8,bar({t:3.8,flat:1}));ball(L,[0,-354],8,3);
  return L;}
 
-// 동력관과 잠금등 (청록 = 문을 잠근 힘)
-const PIPES=[[[154,-590],[154,-508],[105,-456],[72,-456]],[[210,-362],[196,-348],[113,-348],[94,-386],[72,-386]]];
+// 동력관과 잠금등 (청록 = 문을 잠근 힘). 보석 → 몸통 속 동력로 → 연결구 → 전선이 한 줄로 이어진다
+// 동력로: 몸통에 파인 홈으로 보이는 청록 심. 세로(x 가운데) 또는 가로(y 가운데)
+function vein(L,s,x0,y0,x1,y1){boxS(L,s,x0,y0,x1,y1,C[3],{o:B[0]});}
+// 연결구: 몸통과 같은 뼈빛 주름 이음새. 몸통에서 멀어질수록 가늘어진다. down = 아래로, 아니면 안쪽 옆으로
+function port(L,s,x,y,down,live){const X0=z(x),Y0=z(y),c=live?[B[3],B[5],B[1]]:[B[1],B[2],B[0]];
+ [[12,5],[10,4],[9,4]].reduceRight((_,[h,t],i)=>{const a=[0,4,7][i],o={l:c[1],d:c[2],o:B[0]};
+  down?boxDS(L,s,X0-h,Y0+a,X0+h,Y0+a+t,c[0],o):boxDS(L,s,X0-a-t,Y0-h,X0-a,Y0+h,c[0],o);},0);}
+const PIPES=[[[186,-566],[186,-537],[105,-456],[72,-456]],[[206,-370],[187,-370],[165,-348],[113,-348],[94,-386],[72,-386]]];
 // 꺾은선 q 의 길이 비율 a~b 구간
 function part(q,a,b){const D=q.slice(1).map((p,i)=>Math.hypot(p[0]-q[i][0],p[1]-q[i][1])),T=D.reduce((x,y)=>x+y,0),o=[];let at=0;
  D.forEach((d,i)=>{const f=k=>[q[i][0]+(q[i+1][0]-q[i][0])*k,q[i][1]+(q[i+1][1]-q[i][1])*k],u=(a*T-at)/d,v=(b*T-at)/d;if(v>0&&u<1){if(!o.length)o.push(f(Math.max(0,u)));o.push(f(Math.min(1,v)));}at+=d;});return o;}
 // 전선: 굵은 피복 + 청록 심 + 문을 향해 흐르는 화살 빛. 끊기면 심이 꺼지고 가운데가 떨어져 나간다
 function pipes(on=ON){const L=cv.layer();for(let n=0;n<4;n++){const s=SD[n%2],q=PIPES[n>>1],T=cv.layer(),live=on[n];
-  const runs=live?[q]:[part(q,.42,1)];if(!live){const e=part(q,0,.16),m=e[e.length-1];runs.push([...e,[m[0]-3,m[1]+16]]);}
+  const runs=live?[q]:[part(q,.42,1)];if(!live){const e=part(q,0,.13),m=e[e.length-1];runs.push([...e,[m[0]-3,m[1]+16]]);}
   for(const c of runs){tube(cv,T,c,7.6,bar({t:3.2,a:1.6,edge:.2,flat:1}));tube(cv,T,live?c:c===runs[0]?part(c,.09,1):part(c,0,.7),4.4,bar({t:0,a:0,edge:0,out:null}));if(live)tube(cv,T,c,3,{r:'cyan',t:2,a:0,edge:0,wear:0,d:0,out:null});}
   if(live){const D=q.slice(1).map((p,i)=>Math.hypot(p[0]-q[i][0],p[1]-q[i][1])),W=D.reduce((a,b)=>a+b,0),N=Math.round(W/17);
    for(let k=1;k<N;k++){let d=k*W/N,i=0;while(d>D[i])d-=D[i++];if(d<11||D[i]-d<9)continue;const u=[(q[i+1][0]-q[i][0])/D[i],(q[i+1][1]-q[i][1])/D[i]];
     for(let a=-2.4;a<=2.4;a+=.4)for(let b=0;b<2.4;b+=.4){const f=d+2-Math.abs(a)-b;plot(cv,T,Math.round((q[i][0]+u[0]*f)*Z-u[1]*a)+cv.CX,Math.round((q[i][1]+u[1]*f)*Z+u[0]*a)+cv.CY,C[5]);}}}
   // 관은 오른쪽 모양을 뒤집어 쓰고, 둥근 부품은 빛 방향이 같도록 양쪽을 따로 그린다
   for(let i=0;i<T.length;i++)if(T[i])L[s>0?i:i-i%cv.W+cv.W-1-i%cv.W]=T[i];
-  q.forEach(([x,y],i)=>{if(i===0||i===q.length-1)return;if(!live&&i<2&&n<2)return;round(L,[x*s,y],7.4,(a,b,d)=>d>6.35?I[0]:a+b<-1?I[6]:I[4]);});
-  // 양 끝: 장치 쪽 꽂개, 문 쪽 잠금쇠
+  const seg=q.map((p,i)=>i?Math.hypot(p[0]-q[i-1][0],p[1]-q[i-1][1]):0),sum=a=>a.reduce((x,y)=>x+y,0),at=i=>sum(seg.slice(0,i+1))/sum(seg);
+  q.forEach(([x,y],i)=>{if(i===0||i===q.length-1)return;if(!live&&!(at(i)<.12||at(i)>.42))return;round(L,[x*s,y],7.4,(a,b,d)=>d>6.35?I[0]:a+b<-1?I[6]:I[4]);});
+  // 양 끝: 장치 쪽 연결구, 문 쪽 잠금쇠
+  if(n<2)port(L,s,186,-572,1,live);else port(L,s,214,-370,0,live);
   const g=q[q.length-1];boxS(L,s,g[0]-7,g[1]-13,g[0]+11,g[1]+13,B[2],{l:B[4],d:B[1],o:B[0]});
-  for(const [x,y] of [q[0],g])round(L,[x*s,y],9,(a,b,d)=>d>7.95?B[0]:d>5.9?B[a+b<0?5:3]:d>4.9?B[0]:live?(a+b<-2?C[5]:C[3]):I[0]);
+  for(const [x,y] of [g])round(L,[x*s,y],9,(a,b,d)=>d>7.95?B[0]:d>5.9?B[a+b<0?5:3]:d>4.9?B[0]:live?(a+b<-2?C[5]:C[3]):I[0]);
 }
  return L;}
 
@@ -187,16 +207,15 @@ const thorn=(L,a,b,c,w=5)=>tube(cv,L,X.bez(a,[(a[0]+c[0])/2,(a[1]+c[1])/2],b,c),
 // 부서진 자리: 찢긴 받침과 그을린 그루터기
 const JAG=(L,s,x0,x1,y,h)=>fill(cv,L,side(s,[[x0,y],[x0,y-h*.7],[x0+(x1-x0)*.2,y-h*.35],[x0+(x1-x0)*.38,y-h],[x0+(x1-x0)*.55,y-h*.3],[x0+(x1-x0)*.75,y-h*.8],[x1,y-h*.4],[x1,y]]),flat({t:2,out:I[0]}));
 function batteries(on=ON){const L=cv.layer();for(const s of SD){
- if(!on[s<0?0:1]){fill(cv,L,side(s,P('M166 -584 L208 -584 L196 -560 L178 -560 Z')),pl({t:4}));JAG(L,s,168,204,-588,22);boxS(L,s,160,-590,212,-575,B[1],{l:B[2],d:B[0],o:B[0]});continue;}
+ if(!on[s<0?0:1]){JAG(L,s,168,204,-588,22);boxS(L,s,160,-590,212,-572,B[1],{l:B[2],d:B[0],o:B[0]});boxS(L,s,182,-590,190,-572,I[0],{o:B[0]});continue;}
  const c=[186*s,-606],a=.87,d=[Math.cos(a)*s,-Math.sin(a)],n=[-d[1],d[0]];
- // 받침 까치발과 뒤로 뻗은 가시
- fill(cv,L,side(s,P('M166 -584 L208 -584 L196 -560 L178 -560 Z')),pl({t:4}));
+ // 뒤로 뻗은 가시
  thorn(L,[170*s,-592],[156*s,-612],[158*s,-642],6);thorn(L,[203*s,-592],[222*s,-596],[234*s,-616],6);
  for(const k of [-7.5,7.5]){const at=v=>[c[0]+n[0]*k+d[0]*v,c[1]+n[1]*k+d[1]*v];
   tube(cv,L,[at(0),at(54)],5,bar({r:'bone',t:2.6,a:1.8,flat:1}));tube(cv,L,[at(26),at(31)],6.4,bar({r:'bone',t:3,a:1.8,flat:1}));
   tube(cv,L,[at(44),at(57)],7,bar({r:'bone',t:3.2,a:1.8,flat:1}));tube(cv,L,[at(48),at(52)],5.4,{r:'blood',t:4,a:0,edge:0,wear:0,d:0,flat:1,out:B[0]});}
  ball(L,c,23,2,'bone');gem(L,c[0],c[1]);
- boxS(L,s,160,-590,212,-575,B[2],{l:B[4],d:B[1],o:B[0]});for(const x of [167,186,205])stud(L,x*s,-583,'bone');}
+ boxS(L,s,160,-590,212,-572,B[2],{l:B[4],d:B[1],o:B[0]});vein(L,s,182,-593,190,-572);for(const x of [168,204])stud(L,x*s,-581,'bone');}
  return L;}
 function silos(on=ON){const L=cv.layer();for(const s of SD){
  if(!on[s<0?2:3]){JAG(L,s,214,262,-350,34);boxS(L,s,210,-352,266,-341,B[1],{l:B[2],d:B[0],o:B[0]});continue;}
@@ -204,7 +223,7 @@ function silos(on=ON){const L=cv.layer();for(const s of SD){
  // 뚜껑 위로 솟은 유도탄 탄두
  for(const x of [223,238,253]){boxS(L,s,x-6,-424,x+6,-404,B[2],{l:B[4],d:B[1],o:B[0]});fill(cv,L,side(s,P(`M${x} -442 L${x+6} -430 L${x+6} -421 L${x-6} -421 L${x-6} -430 Z`)),flat({r:'blood',t:3,out:B[0],fn:px=>(px-cv.CX)/Z-x*s<-1?1:-1}));}
  boxS(L,s,214,-404,262,-344,B[2],{l:B[4],d:B[1],o:B[0]});boxS(L,s,219,-388,257,-352,B[1],{l:B[0],d:B[3],o:B[0]});
- gem(L,238*s,-370);
+ vein(L,s,214,-374,226,-366);gem(L,238*s,-370);
  boxS(L,s,210,-410,266,-396,B[3],{l:B[5],d:B[1],o:B[0]});boxS(L,s,210,-352,266,-341,B[2],{l:B[4],d:B[1],o:B[0]});
  for(const x of [217,238,259]){stud(L,x*s,-403,'bone');stud(L,x*s,-346,'bone');}}
  return L;}
@@ -235,10 +254,10 @@ function ram(){const L=cv.layer();
  return L;}
 
 // on = 살아 있는 장치 [왼포대,오른포대,왼발사대,오른발사대], open = 문 열림 (장치를 다 부순 상태)
-function assemble({open=0,on=open?[0,0,0,0]:ON}={}){return [['smoke',smoke()],['stacks',stacks()],['towers',towers()],['hull',hull()],['spine',spine()],['roof',roof()],['sponsons',sponsons()],...(open?[['core',core()]]:[]),['gate',gate(open,on)],
- ['batteries',batteries(on)],['silos',silos(on)],['pipes',pipes(on)],['treads',treads()],['ram',ram()]];}
+function assemble({open=0,on=open?[0,0,0,0]:ON,beat=0}={}){return [['smoke',smoke()],['stacks',stacks()],['towers',towers()],['hull',hull()],['spine',spine()],['roof',roof()],['sponsons',sponsons()],...(open?[['core',core(beat)]]:[]),['gate',open?lit(gate(open,on)):gate(open,on)],
+ ['batteries',batteries(on)],['silos',silos(on)],['pipes',pipes(on)],...(open&&beat?[['pulse',pulse()]]:[]),['treads',treads()],['ram',ram()]];}
 // 실행 인자: open 또는 1010 같은 장치 상태
-const state=a=>a==='open'?{open:1}:/^[01]{4}$/.test(a||'')?{on:[...a].map(Number)}:{};
+const state=a=>a==='open'?{open:1}:a==='beat'?{open:1,beat:1}:/^[01]{4}$/.test(a||'')?{on:[...a].map(Number)}:{};
 module.exports={cv,assemble,state};
 if(require.main===module){const G=assemble(state(process.argv[3])),K=cv.layer(),out=process.argv[2]||__dirname+'/../../../design/pixel/fortress';for(const [,L] of G)over(K,L);X.png(out+'.png',cv.W,cv.H,X.toRGBA(K));
  require('fs').writeFileSync(out+'.svg',`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cv.W} ${cv.H}" width="${cv.W}" height="${cv.H}" shape-rendering="crispEdges">\n`+G.map(([id,L])=>X.svgLayer(L,cv.W,cv.H,id)).join('')+'</svg>\n');}
