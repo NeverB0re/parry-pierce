@@ -76,3 +76,9 @@ registration: `tools/art/export_fortress_stage.gd`. Rendering and checks:
 Drawn entirely by project code (`tools/art/pixel/observer.js`, `export_observer.js`);
 no image generation or third-party assets. The user supplied a retro knight picture as a
 style reference only.
+
+`art/pixel/fx.png`, `art/pixel/palette.png` — ship, projectile, explosion, reticle and warning
+sprites plus the shared palette table, in the same pixel spec. Drawn entirely by project code
+(`tools/art/pixel/fx.js`, `export_fx.js`); no image generation or third-party assets.
+They replace `art/original/player/`, `combat/` and `effects/` in the game; the older files are
+kept on disk but no runtime code loads them.

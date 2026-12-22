@@ -8,7 +8,7 @@ extends RefCounted
 ## 반사 코어·반격 코어로 되돌린 탄은 플레이어 것(mine)이 되어 청백색으로 바뀌고, 표적에 닿으면 피해를 준다.
 
 enum Kind { BOLT, LAVA, SMALL, HOMING, SHELL }   # 일반 주탄 / 용융물 덩어리(포물선) / 잔탄 / 유도탄(크고 느리게 쫓아옴) / 대구경 포탄(크고 느린 주탄, 규칙은 주탄과 같다)
-const CombatArt := preload("res://scripts/combat_art.gd")
+const DotFx := preload("res://scripts/dot_fx.gd")
 
 const R := 16.0                       # 주탄 판정 반지름
 const RADII := [16.0, 16.0, 10.0, 24.0, 40.0]  # 종류별 판정 반지름
@@ -35,9 +35,6 @@ const KILL_X := 1250.0                # 이 밖으로 나가면 사라진다 (�
 const KILL_FLOOR := -6.0
 const KILL_TOP := -3100.0
 const C_BOLT := Color(1.0, 0.88, 0.35)
-const C_MINE := Color(0.7, 0.95, 1.0)  # 반사된(플레이어) 탄
-const C_HOMING := Color(0.95, 0.51, 0.24)  # 유도탄: 금색 구체 뒤의 차분한 주황 꼬리
-const C_SMALL := Color(1.0, 0.58, 0.12)  # 잔탄: 붉은 기가 도는 노랑(주황) — 패리 가능 = 금색 계열, 주탄 금색보다 붉게
 
 var pos := PackedVector2Array()
 var vel := PackedVector2Array()
@@ -56,9 +53,9 @@ const WAKE_POINTS := 12
 const WAKE_SPACING := 6.0
 const WAKE_LENGTH := 72.0  # 빠른 반환탄도 꼬리를 길게 늘이지 않는다
 static var _next_grp := 1
-static var _textures: Array[Texture2D] = []
+static var OUTER := _looks(false)
+static var CORE := _looks(true)
 const DRAW_SCALE := 1.25               # 그림만 공통 확대한다. 판정·속도·꼬리 기록에는 쓰지 않는다.
-const DRAW_SIZES := [Vector2(55, 55), Vector2(55, 55), Vector2(40, 40), Vector2(80, 80), Vector2(120, 120)]
 
 func size() -> int:
 	return pos.size()
@@ -316,8 +313,8 @@ func take_hits(boss) -> Array[Dictionary]:
 	return out
 
 
-## 밝은 꼬리와 어두운 받침을 한 메시로 모은다. 유도탄은 실제 위치 기록을 따라 휜다.
-func _draw_tails(ci: CanvasItem) -> void:
+## 어두운 테두리와 색 꼬리를 한 메시로 모은다. 유도탄은 실제 위치 기록을 따라 휜다. 흐려지지 않고 가늘어지기만 한다
+func draw_tails(ci: CanvasItem) -> void:
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
@@ -333,8 +330,8 @@ func _draw_tails(ci: CanvasItem) -> void:
 		if grp[i] == SNIPE: r *= SNIPE_DRAW_SCALE
 		var p0 := pos[i] - d * r * 0.65
 		var half_width := r * (0.25 if k == Kind.SMALL else 0.32)
-		var color := C_MINE if mine[i] == 1 else (C_SMALL if k == Kind.SMALL else (C_HOMING if k == Kind.HOMING else C_BOLT))
-		color.a = 0.72 if k == Kind.SMALL else 0.82
+		var ramp: Array = DotFx.P.CYAN if mine[i] == 1 else DotFx.P.AMBER
+		var body: Color = ramp[2 if mine[i] == 1 or k == Kind.HOMING else 3]
 		if k == Kind.HOMING:
 			path.clear()
 			path.append(pos[i])
@@ -345,8 +342,8 @@ func _draw_tails(ci: CanvasItem) -> void:
 					if path[-1].distance_squared_to(p) > 0.25: path.append(p)
 			if path.size() < 2: continue
 		for layer in 2:
-			var tint := Color(Color("172b3a"), 0.85) if layer == 0 else color
-			var width := half_width * (1.5 if layer == 0 else 1.0)
+			var tint: Color = ramp[0] if layer == 0 else body
+			var width := half_width + (DotFx.U if layer == 0 else 0.0)
 			var base := points.size()
 			if k != Kind.HOMING:
 				var n := Vector2(-d.y, d.x) * width
@@ -355,7 +352,7 @@ func _draw_tails(ci: CanvasItem) -> void:
 				points.append(p0 - d * r * (1.6 if k == Kind.SMALL else 2.7))
 				colors.append(tint)
 				colors.append(tint)
-				colors.append(Color(tint, 0.0))
+				colors.append(tint)
 				indices[index_at] = base
 				indices[index_at + 1] = base + 1
 				indices[index_at + 2] = base + 2
@@ -367,9 +364,8 @@ func _draw_tails(ci: CanvasItem) -> void:
 				var n := Vector2(-tangent.y, tangent.x) * width * (1.0 - t)
 				points.append(path[j] + n)
 				points.append(path[j] - n)
-				var faded := Color(tint, tint.a * (1.0 - t * t))
-				colors.append(faded)
-				colors.append(faded)
+				colors.append(tint)
+				colors.append(tint)
 				if j == 0: continue
 				var at := base + j * 2
 				indices[index_at] = at - 2
@@ -384,21 +380,43 @@ func _draw_tails(ci: CanvasItem) -> void:
 		RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), indices, points, colors)
 
 
-## 잔탄 < 주탄 < 유도탄 < 패리 가능한 대구경탄. 배경 기믹 미사일은 보스 전용으로 별도 제작한다.
+## 탄 몸체. 작은 탄 < 유도탄·대구경탄. 구체의 빛은 늘 왼쪽 위에 고정하고 꼬리로 방향을 보여 준다.
+## 작은 탄은 외곽선까지 먼저 다 깔고 속을 덧그린다: 한 포구에서 겹쳐 나올 때 외곽선이 서로를 까맣게 덮지 않게
+func draw_bodies(ci: CanvasItem) -> void:
+	var tick := int(Time.get_ticks_msec() / 70)
+	var large := PackedInt32Array()
+	for layer in 2:
+		var looks: Array = [OUTER, CORE][layer]
+		for i in pos.size():
+			var k := kind[i]
+			if k != Kind.SMALL and mine[i] == 0 and life[i] < END_BLINK and fmod(life[i] * END_BLINK_HZ, 1.0) < 0.45:
+				continue
+			if k == Kind.HOMING or k == Kind.SHELL:
+				if layer == 0: large.append(i)
+				continue
+			var look: Array = looks[k * 4 + mine[i] * 2 + int(grp[i] == SNIPE)]
+			ci.draw_texture_rect_region(DotFx.Dots.SHEET, Rect2(pos[i] + look[0], look[1]), look[2])
+	for i in large:
+		DotFx.put(ci, frame(kind[i], mine[i] == 1, grp[i] == SNIPE, vel[i], tick), pos[i])
+
+
+## 작은 탄은 화면에 수백 발이라 [자리, 크기, 그림] 을 미리 셈해 둔다. 번호 = 종류·주인·저격탄 여부
+static func _looks(core: bool) -> Array:
+	var out := []
+	for id in (Kind.SMALL + 1) * 4:
+		var f := frame(id >> 2, id & 2 != 0, id & 1 != 0, Vector2.RIGHT, 0, core)
+		out.append([(Vector2(f[4], f[5]) - Vector2(0.5, 0.5)) * DotFx.U, Vector2(f[2], f[3]) * DotFx.U, Rect2(f[0], f[1], f[2], f[3])])
+	return out
+
+
+## 종류·주인에 맞는 그림
+static func frame(k: int, friendly: bool, snipe := false, v := Vector2.RIGHT, tick := 0, core := false) -> Array:
+	if k == Kind.HOMING:
+		return DotFx.Dots.HOMING[1 if friendly else 0][tick % 3][DotFx.turn(v.angle())]
+	var name: String = ["bolt_hot" if snipe else "bolt", "bolt", "small", "", "shell"][k]
+	return DotFx.Dots.ONE[name + ("_mine" if friendly else "") + ("_core" if core else "")]
+
+
 func draw(ci: CanvasItem) -> void:
-	if pos.is_empty(): return
-	if _textures.is_empty():
-		for friendly in 2:
-			for k in 5: _textures.append(CombatArt.projectile(k, friendly == 1))
-	_draw_tails(ci)
-	var blink := 0.94 + 0.06 * float(int(Time.get_ticks_msec() / 70) % 2)
-	for i in pos.size():
-		var k := kind[i]
-		if k != Kind.SMALL and mine[i] == 0 and life[i] < END_BLINK and fmod(life[i] * END_BLINK_HZ, 1.0) < 0.45:
-			continue
-		var tex: Texture2D = _textures[k + (5 if mine[i] == 1 else 0)]
-		var mod := Color(1, 1, 1, blink) if k == Kind.SMALL and mine[i] == 0 else Color.WHITE
-		var sz: Vector2 = DRAW_SIZES[k]
-		if grp[i] == SNIPE: sz *= SNIPE_DRAW_SCALE
-		# 구체의 반사광은 고정하고 경로 꼬리로 진행 방향을 보여 준다.
-		ci.draw_texture_rect(tex, Rect2(pos[i] - sz * 0.5, sz), false, mod)
+	draw_tails(ci)
+	draw_bodies(ci)

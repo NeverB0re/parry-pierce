@@ -1,7 +1,7 @@
 extends RefCounted
 ## Art for the existing satellite sockets and projected paths.
+static var QUAD := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
 const BASE := "res://art/original/satellite/"
-const CombatArt := preload("res://scripts/combat_art.gd")
 const PANEL := preload(BASE + "solar_panel.png")
 const WING_COLLAR := preload(BASE + "wing_collar.png")
 const WING_CONNECTOR := preload(BASE + "wing_connector.png")
@@ -17,7 +17,7 @@ const BEARING := preload(BASE + "bearing.png")
 const NODE := preload(BASE + "node.png")
 
 static func stamp(ci: CanvasItem, texture: Texture2D, at: Vector2, extent: Vector2, angle := 0.0, tint := Color.WHITE) -> void:
-	CombatArt.stamp_texture(ci,texture,at,extent,tint,angle)
+	_stamp(ci,texture,at,extent,tint,angle)
 
 static func link(ci: CanvasItem, texture: Texture2D, a: Vector2, b: Vector2, width: float, tint := Color.WHITE) -> void:
 	stamp(ci,texture,(a+b)*0.5,Vector2(a.distance_to(b),width),(b-a).angle(),tint)
@@ -49,3 +49,9 @@ static func rail_tint(point: Vector2, center: Vector2, back: bool) -> Color:
 	# Keep their structure visible and let the small cyan target read beneath.
 	var alpha := smoothstep(45.0,210.0,point.distance_to(center))
 	return Color(light,light,light,lerpf(0.16,1.0,alpha))
+
+
+static func _stamp(ci: CanvasItem, texture: Texture2D, at: Vector2, size: Vector2, tint: Color, angle: float) -> void:
+	var d := Vector2.from_angle(angle) * size.x * 0.5
+	var n := Vector2(-d.y, d.x).normalized() * size.y * 0.5
+	ci.draw_primitive(PackedVector2Array([at - d - n, at + d - n, at + d + n, at - d + n]), PackedColorArray([tint]), QUAD, texture)

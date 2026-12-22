@@ -135,7 +135,7 @@ func on_parried(hb: Dictionary) -> void:
 
 
 func draw() -> void:
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	for s in sides:
 		if s["phase"] != "set" and s["phase"] != "warn":
 			continue

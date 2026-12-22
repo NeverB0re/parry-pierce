@@ -6,7 +6,6 @@ const UiFont := preload("res://scripts/ui_font.gd")
 const UiStyle := preload("res://scripts/ui_style.gd")
 
 const Loc := preload("res://scripts/loc.gd")
-const Sprites := preload("res://scripts/sprites.gd")
 
 const ORDER := ["dodge", "charge", "parry", "unparry", "intercept", "barrage", "dashparry", "tentacle"]   # 처음 보여 주는 순서 (조작법 목록도 이 순서): ① 도착 시 돌진·차지, 관측자의 저격·동심원·대검에서 패리·패리 불가·요격 ② 도착 시 잔탄, 주포 탄에서 돌진패리 ③ 첫 연속 내려치기에서 연속 요격 (결계 위성은 스스로 알아낸다)
 const SAVE_PATH := "user://tutorial.cfg"
@@ -30,8 +29,6 @@ var btn: Button
 
 
 func _ready() -> void:
-	Sprites.warm_player()
-	preload("res://scripts/effect_art.gd").warm()
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
@@ -328,11 +325,13 @@ func _build_ui() -> void:
 
 # ═══ 애니메이션 무대 ═══════════════════════════════════
 class Stage extends Control:
-	const EffectArt := preload("res://scripts/effect_art.gd")
 	var touch := false
 	const CombatArt := preload("res://scripts/combat_art.gd")
+	const DotFx := CombatArt.DotFx
+	const P := CombatArt.P
+	const DEAD := Color(0.3, 0.31, 0.36)
+	const D := 2.0                      # 설명 그림의 도트 한 칸 (화면 픽셀)
 	const Snipe := preload("res://scripts/attacks/snipe.gd")
-	const Sprites := preload("res://scripts/sprites.gd")
 	const Loc := preload("res://scripts/loc.gd")
 	const GOLD := Color(1.0, 0.86, 0.3)
 	const MINT := Color(0.45, 1.0, 0.85)
@@ -355,35 +354,39 @@ class Stage extends Control:
 		draw_string(font, p + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, c.a * 0.8))
 		draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
 
-	func _ship(p: Vector2, heading := -PI * 0.5, alpha := 1.0, col := "b", size := 54.0) -> void:
-		draw_set_transform(p, heading + PI * 0.5)
-		draw_texture_rect(Sprites.ship(col, 0.0), Rect2(Vector2(-size, -size) * 0.5, Vector2(size, size)), false, Color(1, 1, 1, alpha))
-		draw_set_transform(Vector2.ZERO, 0.0)
+	func _ship(p: Vector2, heading := -PI * 0.5) -> void:
+		DotFx.put(self, DotFx.Dots.SHIP[DotFx.turn(heading + PI * 0.5)], p.round(), Color.WHITE, D)
 
-	func _flame(p: Vector2, heading: float, len := 18.0) -> void:
-		var back := Vector2.from_angle(heading + PI)
-		var b := p + back * 14.0
-		var h := len * 48.0 / 21.0
-		draw_set_transform(b, heading + PI * 0.5)
-		draw_texture_rect(Sprites.flame(1, int(t * 12.0)), Rect2(-8.0, -h / 48.0, 16.0, h), false)
-		draw_set_transform(Vector2.ZERO)
+	## 돌진 잔상
+	func _ghost(p: Vector2, heading: float) -> void:
+		DotFx.put(self, DotFx.Dots.MASK[DotFx.turn(heading + PI * 0.5)], p.round(), P.CYAN[1], D)
+
+	func _flame(p: Vector2, heading: float, step := 3) -> void:
+		DotFx.put(self, DotFx.Dots.FLAME[step - int(t * 12.0) % 2][DotFx.turn(heading + PI * 0.5)], p.round(), Color.WHITE, D)
 
 	func _immune_ship(p: Vector2, heading: float) -> void:
-		draw_set_transform(p, heading + PI * 0.5)
-		Sprites.draw_immune_edge(self, Rect2(-27, -27, 54, 54), 0.0, 1.0)
-		draw_set_transform(Vector2.ZERO)
+		DotFx.put(self, DotFx.Dots.EDGE[DotFx.turn(heading + PI * 0.5)], p.round(), Color.WHITE, D)
 		_ship(p, heading)
+
+	func _tail(p: Vector2, v: Vector2, length: float, width: float) -> void:
+		var n := int(length / D)
+		for layer in 3:
+			var cut: float = [1.0, 0.8, 0.5][layer]
+			for i in int(n * cut):
+				var w := roundf((width * [1.0, 0.7, 0.35][layer] * (1.0 - i / (n * cut)) + [D * 2.0, 0.0, 0.0][layer]) / D) * D
+				if w >= D:
+					draw_rect(Rect2(((p - v.normalized() * i * D - Vector2(w, w) * 0.5) / D).round() * D, Vector2(w, w)), P.AMBER[[0, 3, 5][layer]])
 
 	## 돌진패리 그림의 주탄: 탄막 요새 주포 탄처럼 큰 금색 주탄 + 둘레를 도는 호위탄 고리 (게임과 같은 모양)
 	func _shell(p: Vector2, v := Vector2.LEFT) -> void:
-		CombatArt.tail(self, p, v, 43.2, 10.24, Color(GOLD, 0.82))
-		CombatArt.stamp(self, "bolt_contrast", p, Vector2.ONE * 45.0)
+		_tail(p, v, 56.0, 24.0)
+		DotFx.put(self, DotFx.Dots.ONE["shell"], p.round(), Color.WHITE, D)
 		for j in 10:
 			_small(p + Vector2.from_angle(t * 1.3 + j * TAU / 10.0) * 46.0, Vector2.from_angle(t * 1.3 + j * TAU / 10.0 + PI * 0.5))
 
 	func _bolt(p: Vector2, v := Vector2.LEFT) -> void:
-		CombatArt.tail(self, p, v, 43.2, 10.24, Color(GOLD, 0.82))
-		CombatArt.stamp(self, "bolt_contrast", p, Vector2.ONE * 31.25)
+		_tail(p, v, 44.0, 12.0)
+		DotFx.put(self, DotFx.Dots.ONE["bolt"], p.round(), Color.WHITE, D)
 
 	func _ring(p: Vector2, r: float, c: Color, w := 2.0) -> void:
 		draw_arc(p, r, 0.0, TAU, 40, c, w)
@@ -399,13 +402,9 @@ class Stage extends Control:
 
 	func _impact(p: Vector2, k: float, c: Color, n := 10, rad := 40.0) -> void:
 		if k < 0.0 or k >= 1.0: return
-		var texture := EffectArt.mark_texture("intercept" if n>=14 else "impact",k)
-		var extent := Vector2.ONE*rad*2.2
-		if n>=12:
-			var fire := EffectArt.texture("fire",EffectArt.frame_at(k,6))
-			draw_texture_rect(fire,Rect2(p-extent*0.6,extent*1.2),false,Color(1,1,1,1.0-k*0.5))
-		draw_texture_rect(texture,Rect2(p-extent*0.5,extent),false,Color(1,1,1,1.0-k*0.5))
-		_ring(p,rad*(0.3+k),Color(c,(1.0-k)*0.7),2.0)
+		if n >= 12:
+			DotFx.put(self, DotFx.seq("fire_14" if rad < 50.0 else "fire_18", k), p.round(), Color.WHITE, D)
+		DotFx.put(self, DotFx.seq("intercept" if n >= 14 else "hit", k), p.round(), Color.WHITE, D)
 		# 방사선 대신 짧고 굵은 금속 파편이 흩어진다.
 		for i in 5:
 			var pos := p+Vector2.from_angle(i*TAU/5+0.3)*rad*k
@@ -481,7 +480,7 @@ class Stage extends Control:
 				sx = 220.0 + 260.0 * _smooth(d0, d0 + 0.28, tt)
 			if dashing:
 				for k in 3:
-					_ship(Vector2(sx - 26.0 * (k + 1), y), 0.0, 0.18, "b")
+					_ghost(Vector2(sx - 26.0 * (k + 1), y), 0.0)
 			_ship(Vector2(sx, y), 0.0)
 			if tt >= d0 and tt < d0 + 0.16:
 				_immune_ship(Vector2(sx, y), 0.0)
@@ -507,7 +506,7 @@ class Stage extends Control:
 			var dashing := u >= d0 and u < hit
 			if dashing:
 				for k in 3:
-					_ship(pos - Vector2(26.0 * (k + 1), -2.0 * (k + 1)), (tgt - sp).angle(), 0.18, "b")
+					_ghost(pos - Vector2(26.0 * (k + 1), -2.0 * (k + 1)), (tgt - sp).angle())
 			_target(tgt, _smooth(hit, hit + 0.1, u) * (1.0 - _smooth(hit + 0.1, hit + 0.5, u)), 1 if u >= hit else 0)
 			_ship(pos, (tgt - sp).angle() if u < hit else -PI * 0.5)
 			if u < d0:
@@ -551,33 +550,29 @@ class Stage extends Control:
 		_target(tgt, _smooth(4.25, 4.5, tt) * (1.0 - _smooth(4.5, 4.9, tt)), 3 if tt >= 4.25 else 0)
 		if dashing:
 			for k in 3:
-				_ship(ship_pos - Vector2.from_angle(heading) * 24.0 * (k + 1), heading, 0.2, "r")
-		_ship(ship_pos, heading, 1.0, "r" if dashing else "b")
+				_ghost(ship_pos - Vector2.from_angle(heading) * 24.0 * (k + 1), heading)
+		_ship(ship_pos, heading)
 		if tt < 4.0:
-			_flame(ship_pos, heading, 14.0)
+			_flame(ship_pos, heading, 2)
 		if tt < fire_at:
 			var end := aim_point + Vector2(0, 42.0 * (1.0 - tt / fire_at))
-			var charge := minf(tt / first_at, 1.0)
-			var tick := Snipe.warning_pulse((tt - first_at) / Snipe.TICK_FLASH) if tt >= first_at else 0.0
-			draw_line(muzzle, end, Color(GOLD, lerpf(0.22, 0.82, charge)), lerpf(1.0, 3.0, charge) + 2.0 * tick)
-			draw_circle(muzzle, 6.0, GOLD)
+			var hot := Snipe.warning_pulse((tt - first_at) / Snipe.TICK_FLASH) * 0.6 if tt >= first_at else 0.0
 			if flashing:
-				var pulse := Snipe.warning_pulse((tt - flash_at) / Snipe.FLASH)
-				draw_line(muzzle, end, Color(Snipe.FLASH_RIM, pulse), 6.0)
-				draw_line(muzzle, end, Color(Snipe.FLASH_CORE, pulse), 3.0)
-				draw_circle(muzzle, 11.0, Color(Snipe.FLASH_CORE, pulse))
+				hot = maxf(hot, Snipe.warning_pulse((tt - flash_at) / Snipe.FLASH))
+			Snipe.draw_aim(self, muzzle, end, minf(tt / first_at, 1.0), hot, D)
+			CombatArt.glow(self, muzzle, 2.0 + 2.0 * hot, P.AMBER)
 		elif not parried:
 			var dir := muzzle.direction_to(aim_point)
 			if tt < fire_at + Snipe.MUZZLE_FLASH:
 				var k := (tt - fire_at) / Snipe.MUZZLE_FLASH
-				draw_arc(muzzle, lerpf(8.0, 24.0, k), 0.0, TAU, 20, Color(Snipe.FLASH_RIM, 1.0 - k), 2.0)
-				draw_circle(muzzle, 10.0 * (1.0 - k), Snipe.FLASH_CORE)
+				draw_arc(muzzle, lerpf(8.0, 24.0, k), 0.0, TAU, 20, P.AMBER[4], 2.0)
+				draw_circle(muzzle, 10.0 * (1.0 - k), P.AMBER[6])
 			var bullet := muzzle.lerp(aim_point, bolt_k)
-			CombatArt.tail(self, bullet, dir, 43.2, 11.8, Color(GOLD, 0.82))
-			CombatArt.stamp(self, "homing_round_contrast", bullet, Vector2.ONE * 36.0)
+			_tail(bullet, dir, 44.0, 12.0)
+			DotFx.put(self, DotFx.Dots.HOMING[0][0][DotFx.turn(dir.angle())], bullet.round(), Color.WHITE, D)
 		if tt >= first_at and tt <= hit_at:                         # 락온 조준경
 			var k := clampf((tt - first_at) / (press_at - first_at), 0.0, 1.0)
-			Snipe.draw_lock(self, sp, k, 72.0, 34.0, Color(Snipe.LOCK_COLOR.lerp(Snipe.LOCK_FLASH, 1.0 if flashing or k >= 1.0 else 0.0), 0.75 + 0.25 * k), 2.0)
+			Snipe.draw_lock(self, sp, k, 72.0, 34.0, flashing or k >= 1.0, D)
 		if holding:
 			var pr := 40.0 + (4.0 if int(t * 10.0) % 2 == 0 else 0.0)
 			_ring(sp, pr, Color(1.0, 0.95, 0.75, 0.9), 2.5)
@@ -591,7 +586,7 @@ class Stage extends Control:
 			draw_line(ship_pos + aim * 30.0, ship_pos + aim * 360.0, Color(0.75, 0.92, 1.0, 0.8), 2.0)
 			_txt(Loc.t("방향 지정 (슬로우)"), Vector2(sp.x + 40.0, sp.y + 54.0), 16, Color(0.8, 0.92, 1.0))
 		if tt >= 4.2 and tt < 5.8:
-			_txt(Loc.t("적중!"), Vector2(tgt.x - 30.0, tgt.y - 50.0), 20, GOLD)
+			_txt(Loc.t("적중!"), Vector2(tgt.x - 24.0, tgt.y + 78.0), 20, GOLD)
 			_impact(tgt, _smooth(4.25, 4.8, tt), Color(1.0, 0.85, 0.5), 12, 60.0)
 		_mouse(Vector2(size.x - 40.0, 60.0), false, holding)
 		if holding:
@@ -625,12 +620,12 @@ class Stage extends Control:
 		var ship_x := lerpf(sx, 565.0, _smooth(release, drive_end, tt))
 		if dashing:
 			for k in 3:
-				_ship(Vector2(sx - 26.0 * (k + 1), y), 0.0, 0.18, "b")
+				_ghost(Vector2(sx - 26.0 * (k + 1), y), 0.0)
 			_immune_ship(Vector2(sx, y), 0.0)
 		if driving:
 			for k in 3:
-				_ship(Vector2(ship_x - 24.0 * (k + 1), y), 0.0, 0.2, "r")
-		_ship(Vector2(ship_x, y), 0.0, 1.0, "r" if driving else "b")
+				_ghost(Vector2(ship_x - 24.0 * (k + 1), y), 0.0)
+		_ship(Vector2(ship_x, y), 0.0)
 		if tt < d0:
 			_flame(Vector2(sx, y), 0.0)
 		if tt >= d0 - 0.5 and tt < release + 0.35:
@@ -655,7 +650,6 @@ class Stage extends Control:
 			var sp := Vector2(120, 170)
 			var tgt := Vector2(560, 170)
 			var pos := sp
-			var col := "b"
 			var held := false
 			# 일반 돌진
 			if tt < 1.4:
@@ -678,16 +672,10 @@ class Stage extends Control:
 					var f := u / 1.1
 					shake = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (0.6 + 1.6 * f)
 					pos = sp + shake
-					if f >= 1.0 - 0.001:
-						col = "r"
 				elif u < 1.4:
 					pos = sp.lerp(tgt - Vector2(40, 0), _smooth(1.1, 1.4, u))
-					col = "r"
 				else:
 					pos = tgt - Vector2(40, 0)
-					col = "r"
-				if u >= 1.0 and u < 1.1:
-					col = "r"
 				_target(tgt, _smooth(1.4, 1.55, u) * (1.0 - _smooth(1.55, 1.9, u)), 3 if u >= 1.4 else 0)
 				if u >= 1.4 and u < 2.2:
 					_impact(tgt - Vector2(34, 0), _smooth(1.4, 1.9, u), Color(1.0, 0.7, 0.3), 14, 56.0)
@@ -695,7 +683,7 @@ class Stage extends Control:
 				_mouse(Vector2(size.x - 40.0, 60.0), held, false)
 				if held:
 					_txt(Loc.t("꾹"), Vector2(size.x - 52.0, 100.0), 15, GOLD)
-			_ship(pos, 0.0, 1.0, col)
+			_ship(pos, 0.0)
 		else:
 			_caption(Loc.t("멈춘 근접 공격에 차지 강습으로 부딪히면 요격!"), Color(1.0, 0.8, 0.6))
 			# 근접공격(그림은 대검): 떠오름(요격 불가) → 자세 고정·붉게 점멸(지금!) → 차지 강습으로 부딪힘 → 공격이 튕겨 나간다
@@ -737,7 +725,7 @@ class Stage extends Control:
 				pos = mid + Vector2(14, 22) + Vector2(60.0, 30.0) * _smooth(2.4, 3.2, u)
 			if u >= 1.6 and u < 1.9:
 				pos += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 2.0
-			_ship(pos, (mid - spx).angle() if u < 2.4 else (mid - spx).angle(), 1.0, "r" if u >= 1.6 else "b")
+			_ship(pos, (mid - spx).angle() if u < 2.4 else (mid - spx).angle())
 			if dashing:
 				_ring(pos, 40.0, Color(1.0, 0.6, 0.2, 0.6), 2.0)
 			if u >= 2.4 and u < 3.6:
@@ -807,7 +795,7 @@ class Stage extends Control:
 			pos = sp.lerp(tip + Vector2(0, 26), _smooth(0.85, 1.0, u))
 		elif not cut and tt >= t0 and u >= 1.0 and u < 1.4:
 			pos = (tip + Vector2(0, 26)).lerp(sp, _smooth(1.0, 1.4, u))
-		_ship(pos, -PI * 0.5, 1.0, "r" if charging or (u >= 0.85 and u < 1.0) else "b")
+		_ship(pos, -PI * 0.5)
 		var done := mini(n, int((tt - t0 - 1.0) / gap) + 1) if tt >= t0 + 1.0 else 0
 		for q in n:                                      # 이번 연속 공격의 타 (요격한 타는 금빛)
 			var c := Vector2(40.0 + q * 30.0, 195.0)
@@ -836,7 +824,6 @@ class Stage extends Control:
 		var reach := 1.2 + (ship.x - gem.x) / SPEED                  # 고리가 기체에 닿는 시각
 		var r := (tt - 1.2) * SPEED
 		if tt >= 1.2 and r < 620.0:
-			draw_arc(gem, r, -1.1, 1.1, 48, Color(UNP, 0.45), 22.0)
 			CombatArt.arc(self, gem, r, -1.1, 1.1, 48, 9.0)
 		var dash_t0 := reach - 0.14                                   # 닿기 직전, 고리가 오는 쪽(왼쪽)으로 달려든다
 		var dashing := tt >= dash_t0 and tt < dash_t0 + 0.28
@@ -845,8 +832,10 @@ class Stage extends Control:
 			pos = ship + Vector2(-90.0, 0.0) * _smooth(dash_t0, dash_t0 + 0.28, tt)
 		if dashing:
 			for k in 3:
-				_ship(pos + Vector2(22.0 * (k + 1), 0), PI, 0.18, "b")
+				_ghost(pos + Vector2(22.0 * (k + 1), 0), PI)
 		var strong := tt >= dash_t0 + 0.15
+		if strong and tt < 6.6:          # 금빛 꼬리 (기체 뒤 = 오른쪽)
+			_tail(pos + Vector2(26, 0), Vector2.LEFT, 90.0 + 6.0 * sin(t * 30.0), 24.0)
 		_ship(pos, PI)
 		if dashing:
 			_immune_ship(pos, PI)
@@ -855,20 +844,13 @@ class Stage extends Control:
 			_mouse(Vector2(size.x - 40.0, 70.0), tt >= dash_t0 - 0.1, false)
 		if strong and tt < 6.6:
 			var f := _smooth(dash_t0 + 0.15, dash_t0 + 0.6, tt)
-			var tl := 90.0 + 6.0 * sin(t * 30.0)          # 금빛 꼬리 (기체 뒤 = 오른쪽)
-			var b0 := pos + Vector2(16, 0)
-			for L in [[16.0, 1.0, Color(1.0, 0.72, 0.2)], [10.0, 0.75, Color(1.0, 0.86, 0.38)], [5.0, 0.5, Color(1.0, 0.97, 0.78)]]:
-				var w: float = L[0]
-				var c0: Color = L[2]
-				draw_polygon(PackedVector2Array([b0 + Vector2(0, w), b0 + Vector2(0, -w), b0 + Vector2(tl * float(L[1]), 0)]),
-					PackedColorArray([Color(c0, 0.85), Color(c0, 0.85), Color(c0, 0.0)]))
 			_txt(Loc.t("완전 동조!"), Vector2(pos.x - 50.0, pos.y - 70.0 - 6.0 * f), 20, GOLD)
 			_txt(Loc.t("다음 차지 크게 강화 · 무적"), Vector2(pos.x - 90.0, pos.y + 78.0), 16, Color(1.0, 0.95, 0.75))
 
 	## 잔탄: 작고 뾰족한 주황 별 (게임과 같은 모양)
 	func _small(p: Vector2, v := Vector2.LEFT) -> void:
-		CombatArt.tail(self, p, v, 16.0, 5.0, Color(SMALL_C, 0.72))
-		CombatArt.stamp(self, "small_contrast", p, Vector2.ONE * 24.0, Color(1, 1, 1, 1.0 if int(t * 14.0) % 2 == 0 else 0.94))
+		_tail(p, v, 16.0, 6.0)
+		DotFx.put(self, DotFx.Dots.ONE["small"], p.round(), Color.WHITE, D)
 
 	## 게임의 과열 링 (player._draw_heat_ring 과 같은 모양): 기체 둘레 세 칸, 맞을 때마다 한 칸씩 차오른다. brk = 셀이 깨진 순간 붉게 깜빡임
 	func _heat_ring(p: Vector2, filled: int, flash_k := -1, flash := 0.0, brk := 0.0) -> void:
@@ -886,15 +868,14 @@ class Stage extends Control:
 	## 게임의 좌상단 실드 셀 (hud._draw_life 처럼): 기체 아이콘 셋. 깨진 셀은 어둡게 + 금, 다음에 깨질 셀은 과열만큼 달아오른다
 	func _lives(alive: int, heat := 0.0) -> void:
 		for i in 3:
-			var o := Vector2(30.0 + i * 34.0, 62.0)
+			var o := Vector2(30.0 + i * 44.0, 62.0)
 			if i < alive:
 				if i == alive - 1 and heat > 0.0:
 					draw_circle(o, 19.0, Color(1.0, 0.4, 0.1, 0.12 + 0.3 * heat))
-				_ship(o, -PI * 0.5, 1.0, "b", 34.0)
+				_ship(o)
 			else:
-				_ship(o, -PI * 0.5, 0.3, "b", 34.0)
-				draw_line(o + Vector2(-5, -12), o + Vector2(2, -2), Color(0.05, 0.05, 0.07), 2.0)
-				draw_line(o + Vector2(2, -2), o + Vector2(-3, 10), Color(0.05, 0.05, 0.07), 2.0)
+				DotFx.put(self, DotFx.Dots.SHIP[0], o, DEAD, D)
+				DotFx.put(self, DotFx.Dots.CRACK[1][0], o, P.STEEL[0], D)
 
 	func _barrage() -> void:
 		var T := 9.0
@@ -905,7 +886,7 @@ class Stage extends Control:
 			_lives(3)
 			var holding := tt >= 0.5 and tt < 2.5
 			_ship(sp, 0.0)
-			_flame(sp, 0.0, 14.0)
+			_flame(sp, 0.0, 2)
 			for k in 4:
 				var bx := 760.0 - (tt - 0.2 - k * 0.32) * 420.0
 				if bx > sp.x + 42.0 and bx < 760.0:
@@ -952,8 +933,8 @@ class Stage extends Control:
 			_target(tgt, _smooth(0.9, 1.1, u) * (1.0 - _smooth(1.1, 1.6, u)), 3 if u >= 0.9 else 0)
 			if u >= 0.6 and u < 0.9:
 				for k in 3:
-					_ship(pos - Vector2.from_angle(heading) * 24.0 * (k + 1), heading, 0.2, "r")
-			_ship(pos, heading, 1.0, "r" if u >= 0.6 and u < 0.9 else "b")
+					_ghost(pos - Vector2.from_angle(heading) * 24.0 * (k + 1), heading)
+			_ship(pos, heading)
 			_heat_ring(pos, n, 1, 1.0 - _smooth(0.9, 1.3, u) if u >= 0.9 else 0.0)
 			if u >= 0.9:
 				_impact(tgt, _smooth(0.9, 1.4, u), Color(1.0, 0.85, 0.5), 12, 60.0)

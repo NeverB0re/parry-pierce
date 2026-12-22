@@ -113,7 +113,7 @@ func melee_warning() -> bool:
 
 ## 예고: 멈춘 뒤(set·warn)에만 감아칠 부채꼴 (따라다니는 준비 동작 중엔 경고 없음, v0.124)
 func draw() -> void:
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	if phase != "set" and phase != "warn":
 		return
 	var level := 1 if phase == "set" else 2

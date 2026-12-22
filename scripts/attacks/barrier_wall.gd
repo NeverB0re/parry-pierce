@@ -9,7 +9,7 @@ const MOVE := 3.6                    # 끝에서 끝까지
 const HALF := 30.0                   # 판정 반폭 (돌진 무적 0.16초 안에 지나갈 두께)
 const WALL := 1150.0
 const TOP := -3080.0
-const C_UNPARRY := Color(0.6, 0.08, 0.36)
+const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
 const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
 
 var x0 := -WALL
@@ -67,26 +67,22 @@ func beam_hit(p: Vector2, r: float) -> Vector2:
 func draw() -> void:
 	if dodged:                                   # 퍼펙트 회피로 빨아들였다: 사라진다
 		return
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var dir := signf(x1 - x0)
 	if phase == "wait":
 		return
 	if phase == "wind":
 		var kk := clampf(t / WIND, 0.0, 1.0)
 		var blink := 0.6 + 0.4 * sin(boss.t * 22.0)
-		c.draw_rect(Rect2(x0 - HALF, TOP, HALF * 2.0, -TOP), Color(C_UNPARRY, 0.12 + 0.2 * kk))
-		c.draw_line(Vector2(x0, TOP), Vector2(x0, 0), Color(C_UNPARRY_CORE, (0.3 + 0.5 * kk) * blink), 3.0 + 5.0 * kk)
+		c.draw_rect(Rect2(x0 - HALF, TOP, HALF * 2.0, -TOP), Color(C_UNPARRY, 0.12 + 0.16 * kk))
+		c.draw_line(Vector2(x0, TOP), Vector2(x0, 0), Color(C_UNPARRY_CORE, 0.35 + 0.5 * kk * blink), 4.0 + 5.0 * kk)
 		for j in 6:                                       # 밀려올 방향 화살표
 			var y := TOP * (j + 0.5) / 6.0
 			var tip := Vector2(x0 + dir * (90.0 + 60.0 * kk), y)
-			c.draw_colored_polygon(PackedVector2Array([tip, tip - Vector2(dir * 40.0, 22.0), tip - Vector2(dir * 40.0, -22.0)]), Color(C_UNPARRY_CORE, 0.2 + 0.45 * kk))
+			c.draw_colored_polygon(PackedVector2Array([tip, tip - Vector2(dir * 40.0, 22.0), tip - Vector2(dir * 40.0, -22.0)]), Color(C_UNPARRY_CORE, 0.35 + 0.45 * kk))
 		return
-	var fl := 0.9 + 0.2 * sin(boss.t * 30.0)
-	c.draw_rect(Rect2(x - 220.0 * fl, TOP, 440.0 * fl, -TOP), Color(C_UNPARRY, 0.07))      # 넓은 빛무리 (판정 없음)
-	c.draw_rect(Rect2(x - HALF * 3.0, TOP, HALF * 6.0, -TOP), Color(C_UNPARRY, 0.14))
-	CombatArt.beam(c, Vector2(x, TOP), Vector2(x, 0), HALF * 2.0, 0.95)
-
+	CombatArt.beam(c, Vector2(x, TOP), Vector2(x, 0), HALF * 2.0)
 	var y := fposmod(boss.t * 400.0, 260.0) + TOP         # 벽을 타고 흐르는 결계 무늬
 	while y < 0.0:
-		c.draw_line(Vector2(x - HALF, y), Vector2(x + HALF, y + 40.0), Color(1, 0.85, 0.95, 0.35), 3.0)
+		c.draw_line(Vector2(x - HALF * 0.5, y), Vector2(x + HALF * 0.5, y + 24.0), CombatArt.P.VIOLET[4], 4.0)
 		y += 260.0

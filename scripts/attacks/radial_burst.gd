@@ -12,7 +12,6 @@ const SPIN := 0.3                    # 회전 (rad/s)
 const HALF := 14.0                   # 판정 반폭 (보이는 빛무리보다 훨씬 가늘다)
 const WALL := 1150.0
 const TOP := -3080.0
-const C_UNPARRY := Color(0.6, 0.08, 0.36)
 const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
 
 var origin := Vector2.ZERO
@@ -120,15 +119,14 @@ func mark_dodged(p: Vector2, r: float) -> void:
 
 
 func draw() -> void:
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var br: float = _inner()
 	if phase == "wind":
 		var kk := clampf(t / WIND, 0.0, 1.0)
 		var blink := 0.6 + 0.4 * sin(boss.t * 22.0)
 		for i in n:
 			var a := _angle(i)
-			c.draw_line(origin + Vector2.from_angle(a) * br, end_at(a), Color(C_UNPARRY_CORE, (0.15 + 0.35 * kk) * blink), 2.0 + 2.0 * kk)
-			c.draw_line(origin + Vector2.from_angle(a) * br, end_at(a), Color(C_UNPARRY, 0.08 * kk), 90.0 * kk)
+			c.draw_line(origin + Vector2.from_angle(a) * br, end_at(a), Color(C_UNPARRY_CORE, 0.32 + 0.35 * kk * blink), 4.0)
 			MeleeWarn.arc_trace(c, origin, TRACE_R, a, a + spin * active, t / MeleeWarn.TRACE_TIME)   # 회전 방향: 줄기가 쓸고 갈 길이 한 번 그어지고 끝에 화살표
 		return
 	var fl := 0.9 + 0.2 * sin(boss.t * 36.0)
@@ -138,8 +136,5 @@ func draw() -> void:
 		var e := end_at(a)
 		if dodged_beams.has(i):                       # 퍼펙트 회피로 빨아들인 줄기는 사라진다
 			continue
-		c.draw_line(s, e, Color(C_UNPARRY, 0.08), 180.0 * fl)          # 넓은 빛무리 (판정 없음)
-		c.draw_line(s, e, Color(C_UNPARRY, 0.18), 70.0 * fl)
 		CombatArt.beam(c, s, e, 24.0)
-		CombatArt.stamp(c, "beam_end", e, Vector2.ONE * 28.0, Color.WHITE, (e - s).angle())
-		c.draw_circle(e, 40.0 * fl, Color(C_UNPARRY, 0.3))
+		CombatArt.node(c, e, 32.0 * fl)

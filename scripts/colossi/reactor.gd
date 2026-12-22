@@ -306,9 +306,8 @@ func _draw() -> void:
 	_draw_barrier()
 	_draw_plates()
 	_draw_shards()
-	for a in active_attacks():
-		a.draw()
-	shots.draw(self)
+	if ink == self:
+		draw_front(self)
 	if dead:
 		_draw_meltdown()
 

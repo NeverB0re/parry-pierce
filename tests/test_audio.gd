@@ -112,6 +112,7 @@ func _run() -> void:
 	var Snipe = load("res://scripts/attacks/snipe.gd")
 	_check(absf(sfx.streams["sniper_warn"].get_length() - Snipe.FIRE_AT) < 0.02, "sniper charge lasts from the first beat to the shot")
 	var sniping = Snipe.new(0)
+	sniping.boss = main.boss
 	sniping.beat_t = 0.0
 	main.boss.lingering.append(sniping)
 	main.boss.emit(main.Ev.SNIPER_WARN, Vector2.ZERO)

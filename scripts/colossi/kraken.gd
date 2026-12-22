@@ -860,9 +860,8 @@ func _draw() -> void:
 	_draw_zaps()
 	_draw_debris()
 	_draw_shards()
-	for a in active_attacks():
-		a.draw()
-	shots.draw(self)
+	if ink == self:
+		draw_front(self)
 
 
 ## 탄을 쏘기 전 촉수 끝·배경 다리 끝이 달아오른다
@@ -1015,7 +1014,7 @@ func _draw_mantle() -> void:
 	# 분사구 (먹물 포)
 	draw_circle(SIPHON, 46.0, C_BODY_DARK)
 	draw_arc(SIPHON, 46.0, 0.0, PI, 18, C_RIM, 4.0)
-	draw_circle(SIPHON + Vector2(0, 14), 18.0 + 14.0 * siphon_glow, Color(C_GLOW, 0.2 + 0.6 * siphon_glow))
+	draw_circle(SIPHON, 18.0 + 14.0 * siphon_glow, Color(C_GLOW, 0.2 + 0.6 * siphon_glow))
 
 
 ## 동력선: 촉수 뿌리마다 자기 방어막 판으로 빛나는 선이 이어진다 (페이즈 1). 상처 입은 촉수의 선은 깜빡이고, 끊긴 선은 늘어진 채 불꽃이 튄다

@@ -14,6 +14,8 @@ const SET := 0.3
 const WARN := 1.0                    # 멈춘 뒤 경고를 충분히 (요격 대비)
 const TIME := 0.6                    # 긋기
 const HOLD := 0.25
+const SLASH_FADE := 0.18             # 다 그은 뒤 참격이 칼날 쪽으로 빨려 들어가는 시간
+const SLASH_SPAN := 1.5              # 칼날 뒤로 남는 참격의 길이 (라디안)
 const SPAN := 2.4                    # 긋는 각도 (라디안, 약 140도)
 const PIV_D := 560.0                 # 회전축 ~ 플레이어 거리 (플레이어가 날 가운데쯤에 오게)
 const RECOIL_ANGLE := 0.5
@@ -213,11 +215,43 @@ func area() -> PackedVector2Array:
 
 
 func draw() -> void:
+	if phase == "swing":
+		_draw_slash(1.0)
+	elif phase == "hold" and t < SLASH_FADE:
+		_draw_slash(1.0 - t / SLASH_FADE)
 	if phase != "set" and phase != "warn":                  # 날아오르는 준비 동작(rise) 중엔 경고 없음
 		return
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var level := 1 if phase == "set" else 2
 	MeleeWarn.zone(c, area(), level, boss.t)
 	var mid := (th0 + th1) * 0.5
 	MeleeWarn.tag(c, piv + Vector2.from_angle(mid) * (boss.HILT_GAP + boss.BLADE_L * 0.55), level, boss.t)
 	MeleeWarn.arc_trace(c, piv, (boss.HILT_GAP + boss.BLADE_L) * 0.8, th0, th1, trace_t / MeleeWarn.TRACE_TIME)
+
+
+## 참격: 칼끝이 지나온 자리를 따라 꼬리로 갈수록 얇아지는 초승달. 앞쪽은 칼날 뒷면에 붙는다 (keep: 1 = 전부, 0 = 사라짐)
+func _draw_slash(keep: float) -> void:
+	var dir := signf(th1 - th0)
+	var span := minf(absf(boss.sword_ang - th0), SLASH_SPAN) * keep
+	if span < 0.05:
+		return
+	var outer: float = boss.HILT_GAP + boss.BLADE_L
+	var widest: float = boss.BLADE_L * 0.62 * (0.4 + 0.6 * keep)
+	const STEPS := 24
+	const TIP := 104.0                     # 날 끝이 좁아지는 길이 (observer.gd _sword_runs 의 14 큰 도트)
+	for band in [[1.0, 2], [0.68, 4], [0.36, 5], [0.16, 6]]:                # [폭 비율, 진홍 단계]
+		var points := PackedVector2Array()
+		var colors := PackedColorArray()
+		var indices := PackedInt32Array()
+		for j in STEPS + 1:
+			var q := j / float(STEPS)
+			var inner: float = outer - widest * band[0] * pow(q, 1.35)
+			for r: float in [outer, maxf(inner, outer - TIP), inner]:    # 날이 좁아지기 시작하는 자리에서 한 번 꺾인다
+				var back := asin(clampf(boss.BLADE_W * clampf((outer - r) / TIP, 0.0, 1.0) / r, 0.0, 1.0))
+				points.append(boss.sword_piv + Vector2.from_angle(boss.sword_ang - dir * (back + (1.0 - q) * span)) * r)
+				colors.append(MeleeWarn.R[band[1]])
+			if j > 0:
+				var n := j * 3
+				for k in [n, n + 1]:
+					indices.append_array([k - 3, k - 2, k, k - 2, k + 1, k])
+		RenderingServer.canvas_item_add_triangle_array(boss.ink.get_canvas_item(), indices, points, colors)

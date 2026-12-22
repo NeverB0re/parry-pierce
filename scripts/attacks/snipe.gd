@@ -3,6 +3,8 @@ extends "res://scripts/attacks/attack.gd"
 ## (보스가 사나워지거나 움찔해도 간격이 같다). 탄은 거리·이동과 상관없이 정해진 시각에 패리 범위에 닿는다. 피하려면 돌진 무적뿐.
 ## 연발(shots_total > 1): 패리해도 끊기지 않는다. 다음 발의 1박은 리버스 드라이브(조준·돌진)가 끝나고 VOLLEY_GAP 뒤에 시작한다.
 const Projectiles := preload("res://scripts/projectiles.gd")
+const DotFx := CombatArt.DotFx
+const P := CombatArt.P
 const TRACK := 0.86                  # 1박 전의 따라오는 조준 (보스 패턴 속도를 따른다)
 const BEAT := 0.38                   # 박자 간격. 누를 박자(3박)는 1박에서 2 × BEAT 뒤
 const LAG := 0.035                   # 3박보다 이만큼 늦게 닿는다: 박자에 맞춰 누르면 PERFECT 판정(0.07초) 한가운데
@@ -16,14 +18,10 @@ const DOT_GAP := 24.0                # 연발: 기체 아래 남은 발수 점 (
 const DOT_DROP := 74.0
 const RING_FROM := 130.0             # 기체를 향해 돌며 조여 드는 락온 조준경: 3박에 패리 범위에서 맞물려 멈춘다
 const RING_TO := 38.0
-const LOCK_COLOR := Color(1.0, 0.12, 0.08)  # 저격 락온 (색 규칙의 예외: 탄·조준선은 금색 그대로)
-const LOCK_FLASH := Color(1.0, 0.55, 0.46)  # 박자마다 번쩍임
 const LOCK_SPIN := PI * 1.5          # 조준경이 1박부터 3박까지 도는 각도 (점점 느려진다)
 const ARC_HALF := 0.54                 # 원호 한 조각의 반각 (조각 사이 틈은 약 28도)
 const TICK_FLASH := 0.14             # 1박의 점멸
 const MUZZLE_FLASH := 0.12
-const FLASH_RIM := Color(1.0, 0.70, 0.20)
-const FLASH_CORE := Color(1.0, 0.98, 0.82)
 
 var origin := Vector2.ZERO
 var direction := Vector2.DOWN
@@ -132,42 +130,42 @@ static func warning_pulse(progress: float) -> float:
 
 
 func draw() -> void:
-	var canvas: CanvasItem = boss
+	var canvas: CanvasItem = boss.ink
 	if not fired:
-		var end := origin + direction * 3800.0
 		var charge := clampf(t / TRACK, 0.0, 1.0)
 		var tick := warning_pulse(beat_t / TICK_FLASH) if beat_t >= 0.0 else 0.0
 		var pulse := warning_pulse((beat_t - BEAT) / FLASH) if prefire_warning() else 0.0
-		var width := lerpf(2.5, 6.0, charge)
-		canvas.draw_line(origin, end, Color(0.09, 0.07, 0.10, lerpf(0.32, 0.9, charge)), width + 4.0 + 9.0 * pulse)
-		canvas.draw_line(origin, end, Color(Projectiles.C_BOLT, lerpf(0.22, 0.82, charge)), width + 4.0 * tick)
-		if tick > 0.0:
-			canvas.draw_circle(origin, 30.0, Color(FLASH_RIM, 0.55 * tick))
-		if pulse > 0.0:
-			canvas.draw_line(origin, end, Color(FLASH_RIM, pulse), 12.0)
-			canvas.draw_line(origin, end, Color(FLASH_CORE, pulse), 6.0)
-			canvas.draw_circle(origin, 40.0, Color(FLASH_RIM, 0.62 * pulse))
-			canvas.draw_circle(origin, 24.0, Color(FLASH_CORE, pulse))
+		draw_aim(canvas, origin, origin + direction * 3800.0, charge, maxf(tick * 0.6, pulse))
+		var hot := maxf(tick * 0.7, pulse)
+		if hot > 0.05:
+			CombatArt.glow(canvas, origin, 11.0 * hot, P.AMBER)
 	elif beat_t < FIRE_AT + MUZZLE_FLASH:
 		var k := clampf((beat_t - FIRE_AT) / MUZZLE_FLASH, 0.0, 1.0)
-		var fade := 1.0 - k
-		canvas.draw_arc(origin, lerpf(26.0, 72.0, k), 0.0, TAU, 24, Color(FLASH_RIM, fade), 4.0)
-		canvas.draw_line(origin, origin + direction * 96.0, Color(FLASH_RIM, fade), 17.0 * fade)
-		canvas.draw_circle(origin, 23.0 * fade, Color(FLASH_CORE, fade))
+		DotFx.arc(canvas, DotFx.snap(origin), lerpf(26.0, 72.0, k), P.AMBER[5 - int(k * 3.0)], 1.0)
+		DotFx.taper(canvas, origin, origin + direction * 110.0, 6.0 * (1.0 - k) * DotFx.U, 0.0, P.AMBER[5])
+		if k < 0.8:
+			CombatArt.glow(canvas, origin, 7.0 * (1.0 - k), P.AMBER)
 	_draw_ring(canvas)
 	if shots_total > 1:
 		_draw_count(canvas)
 
 
+## 조준선: 어두운 테두리 안에 금색 한 줄. 차지할수록 밝아지고, 박자(hot)마다 굵고 하얗게 번쩍인다
+static func draw_aim(canvas: CanvasItem, from: Vector2, to: Vector2, charge: float, hot: float, u := DotFx.U) -> void:
+	var core := 1.0 + roundf(4.0 * hot)
+	canvas.draw_line(from, to, P.AMBER[0], (core + 2.0) * u)
+	canvas.draw_line(from, to, P.AMBER[2 if charge < 0.35 else (3 if charge < 0.7 else 4)], core * u)
+	if core >= 3.0:
+		canvas.draw_line(from, to, P.AMBER[6], (core - 2.0) * u)
+
+
 ## 연발: 기체 아래의 점 = 발수. 채워진 점 = 아직 남은 발
 func _draw_count(canvas: CanvasItem) -> void:
+	var middle := DotFx.snap(ship - boss.position)
 	for i in shots_total:
-		var at: Vector2 = ship - boss.position + Vector2((i - (shots_total - 1) * 0.5) * DOT_GAP, DOT_DROP)
-		canvas.draw_circle(at, 10.0, Color(0.09, 0.07, 0.10, 0.85))
-		if i >= shots_total - shots_left():
-			canvas.draw_circle(at, 7.0, FLASH_RIM)
-		else:
-			canvas.draw_arc(at, 6.0, 0.0, TAU, 16, Color(FLASH_RIM, 0.5), 2.0)
+		var at := DotFx.snap(middle + Vector2((i - (shots_total - 1) * 0.5) * DOT_GAP, DOT_DROP))
+		DotFx.pip(canvas, at, 3, P.STEEL[0])
+		DotFx.pip(canvas, at, 2, P.AMBER[4 if i >= shots_total - shots_left() else 1])
 
 
 ## 락온 조준경: 1박에 나타나 돌며 조여 들고, 3박에 패리 범위에서 바로 선 모양으로 맞물린다
@@ -175,28 +173,25 @@ func _draw_ring(canvas: CanvasItem) -> void:
 	if beat_t < 0.0 or beat_t > CONTACT_AT:
 		return
 	var k := clampf(beat_t / (2.0 * BEAT), 0.0, 1.0)
-	var at: Vector2 = ship - boss.position                  # 몸 떨림(boss.position)을 상쇄해 기체에 맞춘다
+	var at := DotFx.snap(ship - boss.position)              # 몸 떨림(boss.position)을 상쇄해 기체에 맞춘다
 	var lit := maxf(warning_pulse(beat_t / TICK_FLASH), warning_pulse((beat_t - BEAT) / FLASH))
-	if k >= 1.0:
-		lit = 1.0                                           # 맞물린 순간
-	draw_lock(canvas, at, k, RING_FROM, RING_TO, Color(LOCK_COLOR.lerp(LOCK_FLASH, lit), 0.75 + 0.25 * k), 3.8 + 2.2 * lit)
+	draw_lock(canvas, at, k, RING_FROM, RING_TO, k >= 1.0 or lit > 0.4)
 
 
 ## 조준경 그림 (튜토리얼도 쓴다). k: 0 = 1박, 1 = 누를 박자. 원호 네 조각 + 안쪽을 가리키는 눈금 네 개.
-## 적의 조준경은 둥글고, 네모는 내 조준경(player.gd _reticle)이다
-static func draw_lock(canvas: CanvasItem, at: Vector2, k: float, from: float, to: float, color: Color, width: float) -> void:
-	var r := lerpf(from, to, k)
-	var scale := to / RING_TO
+## 색은 진홍 (색 규칙의 예외: 탄·조준선은 금색 그대로). 적의 조준경은 둥글고, 네모는 내 조준경(player.gd _reticle)이다. u = 도트 한 칸의 크기
+static func draw_lock(canvas: CanvasItem, at: Vector2, k: float, from: float, to: float, lit: bool, u := DotFx.U) -> void:
+	var r := roundf(lerpf(from, to, k) / u) * u
 	var spin := LOCK_SPIN * pow(1.0 - k, 2.0)               # 3박에 0: 점점 느려지다 멈춘다
-	var shade := Color(0.09, 0.07, 0.10, 0.75 * color.a)
-	canvas.draw_arc(at, to, 0.0, TAU, 32, Color(color, 0.18 + 0.22 * k), 1.5)    # 맞물릴 자리 (패리 범위)
-	for i in 4:
-		var turn := spin + i * PI * 0.5
-		var mid := turn + PI * 0.25                          # 눈금 사이에 원호, 눈금 자리는 비운다
-		canvas.draw_arc(at, r, mid - ARC_HALF, mid + ARC_HALF, 14, shade, width + 4.0)
-		canvas.draw_arc(at, r, mid - ARC_HALF, mid + ARC_HALF, 14, color, width)
-		var dir := Vector2.from_angle(turn)
-		var outer := at + dir * (r + 10.0 * scale)
-		var inner := at + dir * (r - 7.0 * scale)
-		canvas.draw_line(outer, inner, shade, width + 3.0)
-		canvas.draw_line(outer, inner, color, width * 0.8)
+	var tick := maxf(3.0, roundf(to / u * 0.2)) * u
+	canvas.draw_arc(at, roundf(to / u) * u, 0.0, TAU, 48, P.BLOOD[2], u)          # 맞물릴 자리 (패리 범위)
+	for shade in 2:
+		var w := (4.0 if shade == 0 else 2.0) * u
+		var edge := u if shade == 0 else 0.0
+		for i in 4:
+			var turn := spin + i * PI * 0.5
+			var mid := turn + PI * 0.25                      # 눈금 사이에 원호, 눈금 자리는 비운다
+			var half := ARC_HALF + edge / r
+			canvas.draw_arc(at, r, mid - half, mid + half, 20, P.BLOOD[0] if shade == 0 else P.BLOOD[6 if lit else 4], w)
+			var dir := Vector2.from_angle(turn)
+			canvas.draw_line(at + dir * (r + tick + edge), at + dir * (r - tick * 0.7 - edge), P.BLOOD[0] if shade == 0 else P.BLOOD[7 if lit else 5], w - u)

@@ -6,6 +6,8 @@ const Loc := preload("res://scripts/loc.gd")
 const Player := preload("res://scripts/player.gd")
 const Ev := preload("res://scripts/ev.gd")
 const Fx := preload("res://scripts/fx.gd")
+const DotLayer := preload("res://scripts/dot_layer.gd")
+const DrawView := preload("res://scripts/draw_view.gd")
 const Ground := preload("res://scripts/ground.gd")
 const Background := preload("res://scripts/background.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -54,6 +56,7 @@ enum State { PLAY, WON, DEAD, RESPAWN }
 
 var player
 var boss
+var boss_front: Node2D            # 보스 위의 공격 예고 층 (도트 판 안). 보스를 바꿔도 그대로 쓴다
 var fx
 var hud
 var save_notice: Label
@@ -143,14 +146,24 @@ func _ready() -> void:
 	add_child(lava)
 	boss = load(Stages.LIST[stage_idx]["script"]).new()
 	add_child(boss)
+	# 그리는 층: 보스 → 공격 예고(도트 판) → 탄 → 효과·기체 둘레 표시(도트 판) → 기체 → 앞쪽 용암
+	var warn_layer := DotLayer.new()
+	add_child(warn_layer)
+	boss_front = _draw_view(warn_layer, "boss", "draw_front")
+	boss.ink = boss_front
+	_draw_view(self, "boss", "draw_shots")
+	var fx_layer := DotLayer.new()
+	fx_layer.z_index = 4
+	add_child(fx_layer)
+	fx = Fx.new()
+	fx_layer.add_child(fx)
 	player = Player.new()
-	player.z_index = 5                       # 공용 효과(4) 위에서 몸체·무적 테두리를 보장. 앞쪽 용암(5)은 뒤에 추가되어 계속 가린다.
 	player.main = self
 	player.boss = boss
-	add_child(player)
-	fx = Fx.new()
+	fx_layer.add_child(player)
 	fx.absorb_target = player
-	add_child(fx)
+	player.ship_view = _draw_view(self, "player", "draw_ship")
+	player.ship_view.z_index = 5             # 효과(4) 위에서 몸체·무적 테두리를 보장. 앞쪽 용암(5)은 뒤에 추가되어 계속 가린다.
 	lava_front = Ground.new()
 	lava_front.front = true
 	add_child(lava_front)
@@ -319,6 +332,15 @@ func _apply_loadout() -> void:
 	player.stats = Upgrades.build(Player.BASE_STATS, profile.equipped)
 
 
+func _draw_view(parent: Node, whose: String, paint: String) -> DrawView:
+	var v := DrawView.new()
+	v.main = self
+	v.whose = whose
+	v.paint = paint
+	parent.add_child(v)
+	return v
+
+
 ## 스테이지 시작: 콜로서스가 다르면 바꿔 끼우고, 개조를 반영해 처음부터
 func start_stage(i: int, stage_script: Script = null) -> void:
 	stage_idx = i
@@ -332,6 +354,7 @@ func start_stage(i: int, stage_script: Script = null) -> void:
 		boss = stage_script.new()
 		add_child(boss)
 		move_child(boss, at)
+		boss.ink = boss_front
 		player.boss = boss
 	boss.level = i
 	_apply_theme()

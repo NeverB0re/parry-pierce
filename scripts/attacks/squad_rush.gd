@@ -251,7 +251,7 @@ func melee_warning() -> bool:
 
 ## 예고: 멈춘(warn) 기체의 돌진 줄 (진홍 띠). 겨누는 준비 동작(aim) 중엔 그리지 않는다. chain 은 순번 표지
 func draw() -> void:
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	for k in runs.size():
 		var r: Dictionary = runs[k]
 		if r["phase"] != "warn" or not r.has("from"):

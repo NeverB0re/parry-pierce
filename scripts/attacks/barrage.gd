@@ -145,8 +145,8 @@ func _ring() -> void:
 
 
 func draw() -> void:
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	if mode == "ring" and t < WIND + 0.2:
 		var o: Vector2 = boss.emitter_pos(-1)
 		var k := clampf(t / WIND, 0.0, 1.0)
-		c.draw_arc(o, 120.0 + 80.0 * k, 0.0, TAU, 32, Color(C_WARN, 0.15 + 0.35 * k), 2.0)
+		c.draw_arc(o, 120.0 + 80.0 * k, 0.0, TAU, 32, CombatArt.DotFx.fade(C_WARN, 0.15 + 0.35 * k), 4.0)

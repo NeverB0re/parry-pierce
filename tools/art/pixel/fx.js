@@ -9,19 +9,19 @@ const chk=(x,y)=>(x+y)&1;
 
 // ---- 탄 ---- pal: 'amber'(적) | 'cyan'(내 것)
 const tone=(p,i)=>R[p][Math.min(i,R[p].length-1)];
-function bolt(cv,L,c,p='amber',ph=0){const O=R.steel[0];paint(cv,L,c,9,(i,j)=>{const d=Math.hypot(i,j);if(d>8.4)return;if(d>7.3)return O;const l=d-(i+j)*-.13;if(d<3.3+ph*.6)return tone(p,6);if(d<4.6+ph*.6)return tone(p,5);return l>7.0?tone(p,2):l>5.4?tone(p,3):tone(p,4);});}
+function bolt(cv,L,c,p='amber',ph=0){const O=R.steel[0];paint(cv,L,c,8,(i,j)=>{const d=Math.hypot(i,j);if(d>7.4)return;if(d>6.3)return O;const l=d-(i+j)*-.13;if(d<2.9+ph*.6)return tone(p,6);if(d<4.1+ph*.6)return tone(p,5);return l>6?tone(p,2):l>4.7?tone(p,3):tone(p,4);});}
 function small(cv,L,c,p='amber'){const a=p==='amber'?R.blood[5]:R.cyan[3],b=p==='amber'?R.blood[4]:R.cyan[2],w=tone(p,6),y=p==='amber'?R.blood[6]:R.cyan[4],O=R.steel[0];
- spr(cv,L,c,['.....ooo.....','.....obo.....','.....oao.....','....ooaoo....','...ooyyyoo...','ooooyywyyoooo','obaaywwwyaabo','ooooyywyyoooo','...ooyyyoo...','....ooaoo....','.....oao.....','.....obo.....','.....ooo.....'],{o:O,a,b,w,y});}
-function homing(cv,L,c,ang=0,p='enemy'){const P=p==='enemy'?R.blood:null,t=i=>P?P[i]:tone('cyan',Math.max(0,i-1)),O=R.steel[0],ca=Math.cos(ang),sa=Math.sin(ang);
- paint(cv,L,c,22,(i,j,x,y)=>{const u=i*ca+j*sa,v=-i*sa+j*ca,d=Math.hypot(i,j);
-  if(d<=12.5){if(d>11.3)return O;const e=Math.hypot(u-2.5,v);if(e<2.2)return t(7);if(e<4)return t(6);if(e<5.4)return t(5);if(u<-3.5&&Math.abs(Math.abs(v)-4.2-(u+9)*.25)<1.1)return t(1);const l=d+(i+j)*.2;return l>11?t(2):l>7?t(3):t(4);}
-  if(u<-8&&u>-22){const w=(22+u)*.66*(0.7+.3*Math.sin(u*1.7));if(Math.abs(v)<w)return Math.abs(v)<w*.4?t(6):Math.abs(v)<w*.72?t(5):t(3);}
+ spr(cv,L,c,['....ooo....','....obo....','...ooaoo...','..ooyyyoo..','oooyywyyooo','obaywwwyabo','oooyywyyooo','..ooyyyoo..','...ooaoo...','....obo....','....ooo....'],{o:O,a,b,w,y});}
+function homing(cv,L,c,ang=0,p='enemy',ph=0){const P=p==='enemy'?R.blood:null,t=i=>P?P[i]:tone('cyan',Math.max(0,i-1)),O=R.steel[0],ca=Math.cos(ang),sa=Math.sin(ang);
+ paint(cv,L,c,20,(i,j,x,y)=>{const u=i*ca+j*sa,v=-i*sa+j*ca,d=Math.hypot(i,j);
+  if(d<=10.4){if(d>9.3)return O;const e=Math.hypot(u-2.1,v);if(e<1.9)return t(7);if(e<3.4)return t(6);if(e<4.6)return t(5);if(u<-2.9&&Math.abs(Math.abs(v)-3.5-(u+7.5)*.25)<.95)return t(1);const l=d+(i+j)*.2;return l>9.1?t(2):l>5.8?t(3):t(4);}
+  if(u<-6.6&&u>-19){const n=[12,9.5,7][ph],w=3.9*Math.sqrt(Math.max(0,(u+6.6+n)/n));if(Math.abs(v)<w)return Math.abs(v)<w*.4?t(6):Math.abs(v)<w*.72?t(5):t(3);}
   });}
-function shell(cv,L,c,ang=.6,p='amber'){const O=R.steel[0];paint(cv,L,c,20,(i,j,x,y)=>{const d=Math.hypot(i,j);if(d>19.4)return;if(d>18.2)return O;const a=Math.atan2(j,i)-ang,s=((a/TAU*8)%1+1)%1,l=(i+j)/19;
-  if(d<8.4){if(d>7.2)return O;const e=Math.hypot(i+1,j+1);return e<2.6?tone(p,6):e<4.2?tone(p,5):e<5.8?tone(p,4):tone(p,3);}
-  if(d>9.6&&d<16&&s>.42&&s<.58)return tone(p,d<13?4:3);
-  if(d>16.6)return l<-.5?R.steel[5]:l<.3?R.steel[4]:R.steel[2];if(d>15.6)return R.steel[1];
-  const t=3-l*1.6+(vn(x,y,4,2)-.5);return R.steel[cl(Math.round(t),1,6)];});}
+function shell(cv,L,c,ang=.6,p='amber'){const O=R.steel[0];paint(cv,L,c,16,(i,j)=>{const d=Math.hypot(i,j);if(d>15.4)return;if(d>14.3)return O;const a=Math.atan2(j,i)-ang,s=((a/TAU*8)%1+1)%1,l=(i+j)/15;
+  if(d<7.4){if(d>6.3)return O;return d<2.3?tone(p,6):d<3.6?tone(p,5):d<5?tone(p,4):tone(p,3);}
+  if(d>8.3&&d<12.3&&s>.41&&s<.59)return tone(p,d<10.4?4:3);
+  if(d>13)return l<-.5?R.steel[6]:l<.3?R.steel[5]:R.steel[3];if(d>12)return R.steel[1];
+  return R.steel[l<-.45?5:l<.45?4:3];});}
 
 // ---- 기체: 21×23 도트, 위를 본다. 왼쪽 절반과 가운데 줄만 적고, 오른쪽은 한 단계 어둡게 뒤집는다 ----
 const HALF=[
@@ -40,54 +40,72 @@ const cache={};
 function ship(cv,L,c,ang=0){const k=Math.round(ang/(TAU/32));const g=cache[k]??(cache[k]=k%32===0?SHIP.map(r=>[...r].map(ch=>SMAP[ch]||0)):rot(SHIP,SMAP,k*TAU/32));const h=g.length>>1,w=g[0].length>>1;g.forEach((r,y)=>r.forEach((v,x)=>{const X0=Math.floor(c[0])+x-w,Y0=Math.floor(c[1])+y-h;if(v&&X0>=0&&Y0>=0&&X0<cv.W&&Y0<cv.H)L[Y0*cv.W+X0]=v;}));}
 function flame(cv,L,c,ang,n=12,p='cyan'){const d=[-Math.sin(ang),Math.cos(ang)];for(const e of [-3,3])for(let k=0;k<n;k++){const w=(1-k/n)*1.7;for(const q of [0,-w/2,w/2,-w,w]){const x=Math.floor(c[0]+.5+d[0]*(11+k)+d[1]*(q+e)),y=Math.floor(c[1]+.5+d[1]*(11+k)-d[0]*(q+e));if(x>=0&&y>=0&&x<cv.W&&y<cv.H&&(k<n*.7||chk(x,y)))L[y*cv.W+x]=tone(p,k<n*.3?5:k<n*.55?4:k<n*.8?3:2);}}}
 
-// ---- 폭발: 덩어리가 부풀다 → 속이 비고 → 그을린 조각으로 흩어진다. f = 0..5 ----
+// 달아오른 선체의 금: [줄, 칸]. 앞의 것은 약한 단계, 심한 단계는 전부
+const HULL_CRACKS=[[[13,4],[14,5],[15,4],[16,5],[17,4]],[[12,15],[13,16],[14,15],[15,16],[16,17],[16,15],[17,16],[11,10],[12,11],[13,10],[15,6]]];
+function cracked(severe){const g=SHIP.map(r=>[...r]);HULL_CRACKS.slice(0,severe?2:1).flat().forEach(([y,x],i)=>{if(!'.o'.includes(g[y][x]))g[y][x]=i%3===1?'Y':'X';});return g.map(r=>r.join(''));}
+const CMAP={...SMAP,X:R.blood[5],Y:R.blood[6]};
+// 호위기 9×9: 기체와 같은 크림색 몸통에 청록 창
+function wingman(cv,L,c,f=0){spr(cv,L,c,['..ooooo..','.owcccso.','owcccccso','oooooooo'+'o',f?'ohhgggggo':'oghhggggo','ooooooooo','.occccso.','..ofrfo..','...ooo...'],{...SMAP});}
+
+// ---- 폭발: 섬광 → 덩어리가 부풀고 → 속이 비고 → 어두운 조각으로 흩어진다. f = 0..5 ----
 function boom(cv,L,c,size=24,f=2,seed=1,pal='fire'){
- const ramp=pal==='fire'?[R.brass[0],R.ember[3],R.blood[2],R.blood[4],R.blood[5],R.blood[6],R.blood[7]]:[R.violet[0],R.violet[1],R.violet[2],R.violet[3],R.violet[4],R.violet[5],R.violet[6]];
- if(f===0){paint(cv,L,c,size,(i,j)=>{const a=Math.abs(i),b=Math.abs(j),s=size*.95,k=(a+1)*(b+1)<s*.55&&a+b<s*.8,d=Math.hypot(i,j);if(d<size*.34)return ramp[6];if(k)return ramp[d<size*.5?6:5];});return;}
- // 가운데 큰 덩어리 + 둘레 9덩어리(고르게) + 바깥 작은 덩어리
- const g=[0,.6,.82,.96,1.06,1.14][f],sh=[0,.95,1.05,1.0,.82,.5][f],lift=f>2?(f-2)*1.8:0,B=[[0,-lift,size*.62*[0,1,1,1,.7,0][f]]];
- for(let i=0;i<9;i++){const a=i/9*TAU+(hash(i,seed)-.5)*.5,q=.6+(hash(i,seed+3)-.5)*.16;B.push([Math.cos(a)*size*q*g,Math.sin(a)*size*q*g-lift,size*(.32+hash(i,seed+7)*.14)*sh]);}
- for(let i=0;i<5;i++){const a=i/5*TAU+hash(i,seed+11)*1.2,q=.98+hash(i,seed+13)*.2;B.push([Math.cos(a)*size*q*g,Math.sin(a)*size*q*g-lift,size*(.12+hash(i,seed+17)*.1)*sh]);}
- const cool=[0,-.5,.5,1.5,2.9,3.7][f],eat=[0,0,0,.36,.52,.5][f],fr=Math.max(3,size*.3);
- paint(cv,L,c,Math.ceil(size*1.7),(i,j,x,y)=>{let best=-9,bl=null;for(const b of B){const dx=i-b[0],dy=j-b[1],r=b[2],d=r-Math.hypot(dx,dy);if(d>0&&d/r+r*.012>best){best=d/r+r*.012;bl=[dx/r,dy/r,d];}}
-  if(!bl)return;const n=vn(i+200,j+200+f*3,fr,seed)*.7+vn(i+90,j+90,fr*.5,seed+2)*.3;const m=cl(1-Math.hypot(i,j+lift)/size,0,1); // 가운데부터 타들어 간다
-  if(eat&&n<eat*(.55+m*.9))return;const rim=bl[2]<1.2||(eat&&n<eat*(.55+m*.9)+.07);if(rim&&f<5)return ramp[f<3?2:f<4?1:0];
-  const t=5.4-cool+cl(best,0,1)*1.3-(bl[0]+bl[1])*1.05-.6+m*(f<4?1.2:0);return ramp[cl(Math.round(t+(chk(x,y)?.1:-.1)),f>3?0:1,6)];});}
+ const P=pal==='fire'?R.blood:Array.isArray(pal)?pal:R[pal],T=i=>P[Math.round(i/7*(P.length-1))];
+ if(f===0){paint(cv,L,c,size,(i,j)=>{const a=Math.abs(i),b=Math.abs(j),d=Math.hypot(i,j),k=(a+1)*(b+1)<size*.95&&a+b<size*.92;if(d<size*.32)return T(7);if(d<size*.44||k)return T(d<size*.5?6:5);});return;}
+ // 덩어리는 뒤에서 앞으로 겹친다. 덩어리마다 밝은 면(왼쪽 위)·바탕·그늘 세 색만 쓴다
+ const g=[0,.58,.72,.9,1.08,1.2][f],s=[0,.92,1.06,.9,.6,.34][f],B=[];
+ for(let i=0;i<8;i++){const o=(i*3)%8,a=(o+.5)/8*TAU+(hash(o,seed)-.5)*.3,q=size*(o&1?.66:.56)*g;B.push([Math.cos(a)*q,Math.sin(a)*q,size*(o&1?.3:.4)*(1+(hash(o,seed+7)-.5)*.3)*s]);}
+ if(f<3)B.push([0,0,size*.6*g]);
+ const [lit,base,dark,rim]=[0,[7,6,5,4],[6,5,4,2],[5,4,3,1],[4,2,1,0],[3,1,1,0]][f];
+ paint(cv,L,c,Math.ceil(size*1.7),(i,j)=>{let h=null,edge=-9;for(const b of B){const dx=i-b[0],dy=j-b[1],e=b[2]-Math.hypot(dx,dy);if(e>0)h=[Math.hypot(dx/b[2]+.38,dy/b[2]+.42)];edge=Math.max(edge,e);}
+  if(!h)return;if(edge<1.1)return T(rim);const d=Math.hypot(i,j)/size;if(f<3&&d<[0,.34,.2][f])return T(7);if(f===2&&d<.36)return T(6);
+  return T(h[0]<.5?lit:h[0]<1.12?base:dark);});}
 function shards(cv,L,c,n,r,seed,pal='steel'){for(let k=0;k<n;k++){const a=k/n*TAU+hash(k,seed)*1.1,q=r*(.75+hash(k,seed+1)*.55),x=c[0]+Math.cos(a)*q,y=c[1]+Math.sin(a)*q,s=1.6+hash(k,seed+2)*2.6,w=a+hash(k,seed+4)*3;const tri=[0,2.3,4.1].map(d=>[x+Math.cos(w+d)*s*1.3,y+Math.sin(w+d)*s*1.3]);
   paint(cv,L,[x,y],5,(i,j,X0,Y0)=>{if(X.inside(tri,X0+.5,Y0+.5))return R[pal][i+j<0?6:i+j<2?4:2];});
   for(let t=2;t<6;t++){const X0=Math.floor(x-Math.cos(a)*(t+s)),Y0=Math.floor(y-Math.sin(a)*(t+s));if(X0>0&&Y0>0&&X0<cv.W&&Y0<cv.H&&t%2===0)L[Y0*cv.W+X0]=R.blood[t<4?6:4];}}}
 // 충격파 고리: 반지름·두께가 정수 칸, 뒤로 갈수록 끊긴다
-function ringfx(cv,L,c,r,w,cols,gap=0,seed=1){paint(cv,L,c,Math.ceil(r+w+1),(i,j)=>{const d=Math.hypot(i,j);if(Math.abs(d-r)>w/2)return;if(gap&&vn((Math.atan2(j,i)+4)*r*.9,seed*31,5,seed)<gap)return;const k=cl((d-(r-w/2))/w,0,.999);return cols[Math.floor(k*cols.length)];});}
-// 패리 성공: 십자 섬광 + 방사 불티 + 고리
-function parry(cv,L,c,f=1){const S=[9,17,22,25][f],w=[4,3,2,1][f],Y=R.cyan;
- if(f>0)ringfx(cv,L,c,[0,13,21,28][f],[0,3,2,1][f],f===1?[Y[4],Y[5],Y[3]]:f===2?[Y[4],Y[3]]:[Y[2]],[0,0,.25,.5][f],3);
- for(let k=0;k<12;k++){const a=k/12*TAU+.26,r0=[8,17,26,33][f],r1=r0+[4,8,7,3][f]*(k%3===0?1.5:.8);for(let r=r0;r<r1;r++){const x=Math.floor(c[0]+Math.cos(a)*r),y=Math.floor(c[1]+Math.sin(a)*r);if(x>=0&&y>=0&&x<cv.W&&y<cv.H)L[y*cv.W+x]=Y[r-r0<2?5:r-r0<5?4:3];}}
- paint(cv,L,c,S+4,(i,j)=>{const a=Math.abs(i),b=Math.abs(j),th=(q)=>w*(1-q/(S+3));if((a<=th(b)&&b<=S+2)||(b<=th(a)&&a<=S+2)){return a+b<S*.55?Y[5]:a+b<S*.85?Y[4]:Y[3];}const d=Math.hypot(i,j);if(d<[7,6,3,0][f])return Y[5];if(d<[8,7,4,0][f])return Y[4];});}
+function ringfx(cv,L,c,r,w,cols,gap=0,seed=1){paint(cv,L,c,Math.ceil(r+w+1),(i,j)=>{const d=Math.hypot(i,j);if(Math.abs(d-r)>w/2)return;if(gap){const q=((Math.atan2(j,i)/TAU*8+.5)%1+1)%1;if(Math.min(q,1-q)<gap*.5)return;}const k=cl((d-(r-w/2))/w,0,.999);return cols[Math.floor(k*cols.length)];});}
+// 패리 성공: 십자 섬광 + 방사 불티 + 고리. q = 크기 배율
+function parry(cv,L,c,f=1,q=1,pal='cyan'){const S=Math.round([9,17,22,25][f]*q),w=Math.max(1,[4,3,2,1][f]*q),Y=pal==='cyan'?R.cyan:R[pal].slice(1);
+ if(f>0)ringfx(cv,L,c,Math.round([0,13,21,28][f]*q),Math.max(1,Math.round([0,3,2,1][f]*q)),f===1?[Y[4],Y[5],Y[3]]:f===2?[Y[4],Y[3]]:[Y[2]],[0,0,.25,.5][f],3);
+ for(let k=0;k<12;k++){const a=k/12*TAU+.26,r0=Math.round([8,17,26,33][f]*q),r1=r0+[4,8,7,3][f]*(k%3===0?1.5:.8)*q;for(let r=r0;r<r1;r++){const x=Math.floor(c[0])+Math.round(Math.cos(a)*r),y=Math.floor(c[1])+Math.round(Math.sin(a)*r);if(x>=0&&y>=0&&x<cv.W&&y<cv.H)L[y*cv.W+x]=Y[r-r0<2?5:r-r0<5?4:3];}}
+ paint(cv,L,c,S+4,(i,j)=>{const a=Math.abs(i),b=Math.abs(j),th=(q)=>w*(1-q/(S+3));if((a<=th(b)&&b<=S+2)||(b<=th(a)&&a<=S+2)){return a+b<S*.55?Y[5]:a+b<S*.85?Y[4]:Y[3];}const d=Math.hypot(i,j);if(d<[7,6,3,0][f]*q)return Y[5];if(d<[8,7,4,0][f]*q)return Y[4];});}
+// 적중 불꽃: 여덟 갈래 별 → 튀는 토막 → 점. f = 0..3
+function hit(cv,L,c,f=1,pal='amber'){const Y=pal==='cyan'?R.cyan:R[pal].slice(1);
+ if(f<2){const S=[5,9][f];paint(cv,L,c,S+2,(i,j)=>{const a=Math.abs(i),b=Math.abs(j),d=Math.hypot(i,j),m=Math.max(a,b),n=Math.min(a,b),t=n*2.6+m,g=Math.abs(m-n)*1.5+(m+n)*.8;const e=Math.min(t/S,g/(S*.92),d/(S*.62));return e<=.55?Y[5]:e<=.8?Y[4]:e<=1?Y[3]:e<=1.22?Y[1]:undefined;});return;}
+ for(let k=0;k<8;k++){const a=(k+.5)/8*TAU,r=[0,0,8,12][f]+(k&1)*2,n=f===2?(k&1?3:5):2;for(let t=0;t<n;t++){const x=Math.floor(c[0])+Math.round(Math.cos(a)*(r+t)),y=Math.floor(c[1])+Math.round(Math.sin(a)*(r+t));for(const [u,v] of f===2&&t<n-1?[[0,0],[1,0],[0,1]]:[[0,0]])L[(y+v)*cv.W+x+u]=Y[f===2?(t<2?3:5):2];}}}
+// 요격 성공: 네 날 별(청록·주황) → 네 쐐기가 흩어진다
+function intercept(cv,L,c,f=1){const A=R.amber,B=R.cyan,O=R.steel[0];
+ if(f<2){const S=[7,13][f];paint(cv,L,c,S+2,(i,j)=>{const u=Math.abs(i+j)*.7071,v=Math.abs(i-j)*.7071,m=Math.max(u,v),n=Math.min(u,v),e=(m+n*3.4)/S;if(e>1.16)return;if(e>1)return O;const P=v>u?A:B,d=Math.hypot(i,j);if(d<[3.2,2.2][f])return f?O:A[6];if(d<3.6)return A[6];return P[(i+j*(v>u?-1:1))*(i<0?1:-1)>0?P.length-2:P.length-3];});return;}
+ for(let k=0;k<4;k++){const a=k*TAU/4+TAU/8,r=[0,0,12,17][f],s=[0,0,4.5,2.6][f],P=k&1?A:B;const d=[Math.cos(a),Math.sin(a)];paint(cv,L,[c[0]+d[0]*r,c[1]+d[1]*r],7,(i,j)=>{const u=i*d[0]+j*d[1],v=Math.abs(-i*d[1]+j*d[0]),w=(s-u)*.6;if(u<-s||u>s||v>w)return;return P[P.length-(f===2?2:4)];});}}
+// 기운 조각·회복 반짝임
+function twinkle(cv,L,c,f=1,pal='cyan'){const Y=R[pal],n=Y.length,S=[3,6,4,2][f];paint(cv,L,c,9,(i,j)=>{const a=Math.abs(i),b=Math.abs(j),m=Math.max(a,b),k=Math.min(a,b);if(m+k*1.9<=S)return m+k<=S*.45?Y[n-1]:i+j<0?Y[n-2]:Y[n-3];if(f>0&&k===0&&m===S+2)return Y[n-3];});}
+// 위험 표시 세모 25×23
+function warn(cv,L,c,pal='blood'){const Y=R[pal],O=R.steel[0],T=(q,oy)=>[[0,-13.5+q*1.9+oy],[13.8-q*1.7,10.8-q],[-13.8+q*1.7,10.8-q]];paint(cv,L,c,14,(i,j)=>{const at=q=>X.inside(T(q,0),i,j+.01);if(!at(0))return;if(!at(1))return O;if(!at(3))return pal==='violet'?Y[i<0?4:3]:Y[i<0?4:3];if(!at(3.9))return O;if(Math.abs(i)<=1&&((j>=-4&&j<=3)||(j>=5&&j<=6)))return Y[Y.length-1];return R.steel[1];});}
+// 연기: 어두운 강철색 뭉치. f = 0..3
+function smoke(cv,L,c,size,f,seed=2){const S=R.steel;boom(cv,L,c,size,[1,2,3,4][f],seed,[S[0],S[0],S[1],S[2],S[3],S[4],S[4],S[5]]);}
 
 // ---- 저격 ----
 function sniperLine(cv,L,a,b,t=0){const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),n=Math.ceil(l*1.4);const px=[-dy/l,dx/l];
  for(let pass=0;pass<2;pass++)for(let i=0;i<=n;i++){const x=a[0]+dx*i/n,y=a[1]+dy*i/n,m=i/n*l;if(pass===0)for(const s of [-1,1]){const X0=Math.floor(x+px[0]*s),Y0=Math.floor(y+px[1]*s);if(X0>=0&&Y0>=0&&X0<cv.W&&Y0<cv.H)L[Y0*cv.W+X0]=R.amber[0];}
   else{const X0=Math.floor(x),Y0=Math.floor(y);if(X0>=0&&Y0>=0&&X0<cv.W&&Y0<cv.H)L[Y0*cv.W+X0]=((m+t)%26)<5?R.amber[6]:R.amber[4];}}}
-function reticle(cv,L,c,r,ang,hot=0){const O=R.blood[0],A=hot?R.blood[6]:R.blood[3],B=hot?R.blood[7]:R.blood[4],w=r>24?2:2;
- const arc=(rr,th,col,lim)=>paint(cv,L,c,Math.ceil(rr+th+1),(i,j)=>{const d=Math.hypot(i,j);if(Math.abs(d-rr)>th)return;const a=(((Math.atan2(j,i)-ang)/TAU*4)%1+1)%1;if(a>lim&&a<1-lim)return col;});
- arc(r,2.1,O,.1);arc(r,1.05,A,.125);
- for(let k=0;k<4;k++){const a=ang+k*TAU/4,d=[Math.cos(a),Math.sin(a)],L0=Math.max(4,r*.3);for(const [ww,col,e] of [[1.6,O,1],[.7,B,0]])for(let q=-e;q<L0+e;q+=.4)for(let s=-ww;s<=ww;s+=.4){const x=Math.floor(c[0]+.5+d[0]*(r+2-q)-d[1]*s),y=Math.floor(c[1]+.5+d[1]*(r+2-q)+d[0]*s);if(x>=0&&y>=0&&x<cv.W&&y<cv.H)L[y*cv.W+x]=col;}}
- }
+function reticle(cv,L,c,r,ang,hot=0){const O=R.blood[0],A=hot?R.blood[6]:R.blood[3],B=hot?R.blood[7]:R.blood[4],n=Math.max(4,r*.3);
+ paint(cv,L,c,Math.ceil(r+5),(i,j)=>{const d=Math.hypot(i,j);let v=null;
+  const q=(((Math.atan2(j,i)-ang)/TAU*4)%1+1)%1,gap=Math.min(q,1-q);if(Math.abs(d-r)<=2.1&&gap>.1)v=O;if(Math.abs(d-r)<=1.05&&gap>.125)v=A;
+  for(let k=0;k<4;k++){const a=ang+k*TAU/4,u=i*Math.cos(a)+j*Math.sin(a),w=Math.abs(-i*Math.sin(a)+j*Math.cos(a));if(u>r+2-n-1&&u<r+3.5&&w<1.7)v=O;}
+  for(let k=0;k<4;k++){const a=ang+k*TAU/4,u=i*Math.cos(a)+j*Math.sin(a),w=Math.abs(-i*Math.sin(a)+j*Math.cos(a));if(u>r+2-n&&u<r+2.5&&w<.71)v=B;}
+  return v;});}
 function muzzle(cv,L,c,ang,f=2){ // 0..2 = 모이는 빛, 3 = 섬광
- if(f<3){const r=[3,5,8][f];for(let k=0;k<9;k++){const a=k/9*TAU+f*.5+hash(k,2),q=[20,14,11][f]+hash(k,5)*7,n=[2,4,5][f];for(let t=0;t<n;t++){const x=Math.floor(c[0]+Math.cos(a)*(q+t)),y=Math.floor(c[1]+Math.sin(a)*(q+t));if(x>=0&&y>=0&&x<cv.W&&y<cv.H)L[y*cv.W+x]=R.amber[t<1?5:t<3?4:2];}}
-  paint(cv,L,c,r+3,(i,j,x,y)=>{const d=Math.hypot(i,j);if(d<r*.5)return R.amber[6];if(d<r*.8)return R.amber[5];if(d<r)return R.amber[4];if(d<r+2&&chk(x,y))return R.amber[3];});return;}
+ if(f<3){const r=[3,5,8][f];for(let k=0;k<8;k++){const a=(k+.5)/8*TAU,q=[20,14,11][f]+(k&1)*5,n=[2,4,5][f];for(let t=0;t<n;t++){const x=Math.floor(c[0])+Math.round(Math.cos(a)*(q+t)),y=Math.floor(c[1])+Math.round(Math.sin(a)*(q+t));if(x>=0&&y>=0&&x<cv.W&&y<cv.H)L[y*cv.W+x]=R.amber[t<1?5:t<3?4:2];}}
+  paint(cv,L,c,r+3,(i,j,x,y)=>{const d=Math.hypot(i,j);if(d<r*.5)return R.amber[6];if(d<r*.8)return R.amber[5];if(d<r)return R.amber[4];if(d<r+1.2)return R.amber[2];});return;}
  const d=[Math.cos(ang),Math.sin(ang)];paint(cv,L,c,32,(i,j)=>{const u=i*d[0]+j*d[1],v=Math.abs(-i*d[1]+j*d[0]);if(u>-3&&u<30){const w=u<8?3+u*.55:7.4*(1-(u-8)/22);if(v<w*.45)return R.amber[6];if(v<w*.75)return R.amber[5];if(v<w)return R.amber[4];}
   const s=Math.abs(u-2);if(v<15&&s<2.4*(1-v/15))return R.amber[v<7?6:4];const e=Math.hypot(i,j);if(e<6)return R.amber[6];});}
 
-// ---- 보라 파동 고리: 판정 폭 11칸은 꽉 채우고, 바깥 번짐은 바둑판 두 칸뿐 ----
-function wave(cv,L,c,r,seed=1){paint(cv,L,c,Math.ceil(r+11),(i,j,x,y)=>{const d=Math.hypot(i,j),e=d-r,ae=Math.abs(e),an=Math.atan2(j,i),n=(vn((an+4)*r*.55,seed*17+r,6,seed)-.5)*2.4;
-  if(ae>8.4)return;if(ae>5.4)return (x&1)===0&&(y&1)===0?R.violet[1]:ae<6.6&&chk(x,y)?R.violet[2]:undefined;
-  const z=vn((an+4)*r*.5,seed*5,9,seed+3),k=Math.abs(e+n*1.1);if(k<1.6&&z>.42)return R.violet[6];if(k<2.5)return z>.42?R.violet[5]:R.violet[4];if(k<3.6)return R.violet[z>.3?4:3];return ae>4.4?R.violet[2]:R.violet[3];});
- for(let k=0;k<Math.round(r/5);k++){const a=hash(k,seed)*TAU,q=r+(hash(k,seed+1)>.5?1:-1)*(7+hash(k,seed+2)*4),x=Math.floor(c[0]+Math.cos(a)*q),y=Math.floor(c[1]+Math.sin(a)*q);for(const [i,j] of [[0,0],[1,0],[0,1]])if(x+i>=0&&y+j>=0&&x+i<cv.W&&y+j<cv.H)L[(y+j)*cv.W+x+i]=R.violet[hash(k,seed+5)>.5?4:5];}}
+// ---- 보라 파동 고리: 판정 폭 11칸 + 외곽선 한 칸. 띠마다 단색 ----
+function wave(cv,L,c,r){paint(cv,L,c,Math.ceil(r+8),(i,j)=>{const e=Math.abs(Math.hypot(i,j)-r);return e<1.1?R.violet[6]:e<2.4?R.violet[5]:e<4?R.violet[3]:e<5.5?R.violet[2]:e<6.5?R.violet[0]:undefined;});}
 
-// ---- 붉은 검풍: 회전축 중심의 부채꼴 띠. a0 → a1 이 진행 방향 ----
+// ---- 붉은 검풍: 회전축 중심의 초승달. a0 → a1 이 진행 방향, 검날과 같은 평평한 색면 ----
 // 참격: c = 검의 회전축, r0 = 날밑까지, r1 = 칼끝까지의 거리. 호의 끝이 칼끝과 정확히 만난다
-function slash(cv,L,c,r0,r1,a0,a1){const sg=Math.sign(a1-a0),span=Math.abs(a1-a0);paint(cv,L,c,Math.ceil(r1+3),(i,j,x,y)=>{const d=Math.hypot(i,j);if(d<r0||d>r1)return;let a=Math.atan2(j,i);let q=(a-a0)*sg;q=((q%TAU)+TAU)%TAU;if(q>span)return;const u=q/span,v=(d-r0)/(r1-r0),edge=1-Math.pow(1-u,1.6)*.75;const in0=1-edge;if(v<in0*.95)return;
-  const str=vn((v*60),u*3,3,4),h=u*4.6+(v>.93?1.6:0)+(str-.5)*2.2-1.0;if(u<.4&&!(u*3.2+str*.8>1.0||(chk(x,y)&&u>.12)))return;if(h<.3&&!chk(x,y))return;return R.blood[cl(Math.round(h)+1,1,v>.93?7:6)];});}
+function slash(cv,L,c,r0,r1,a0,a1){const sg=Math.sign(a1-a0),span=Math.abs(a1-a0);paint(cv,L,c,Math.ceil(r1+2),(i,j)=>{const d=Math.hypot(i,j);if(d<r0||d>r1)return;const q=(((Math.atan2(j,i)-a0)*sg)%TAU+TAU)%TAU;if(q>span)return;
+  const w=(r1-r0)*.62*Math.pow(q/span,1.35),v=(r1-d)/w;return v>1?undefined:v<.16?R.blood[6]:v<.36?R.blood[5]:v<.68?R.blood[4]:R.blood[2];});}
 function trail(cv,L,a,b){for(let k=0;k<5;k++){const t=k/5,c=[lerp(b[0],a[0],t),lerp(b[1],a[1],t)],r=5-k;paint(cv,L,c,r,(i,j,x,y)=>{if(Math.hypot(i,j)<r&&(k<2||chk(x,y)))return R.cyan[k<1?4:k<3?3:2];});}}
-module.exports={paint,bolt,small,homing,shell,ship,flame,boom,shards,ringfx,parry,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,rot};
+module.exports={paint,HULL_CRACKS,cracked,wingman,bolt,small,homing,shell,ship,flame,boom,shards,ringfx,parry,hit,intercept,twinkle,warn,smoke,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,CMAP,rot};

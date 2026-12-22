@@ -10,11 +10,11 @@ const GAP := 0.85                    # 고리 사이 간격 (초)
 const SPEED := 430.0
 const HALF := 20.0                   # 판정 반폭
 const MAX_R := 3400.0                # 경기장을 다 덮으면 끝
-const C_UNPARRY := Color(0.6, 0.08, 0.36)
-const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
+const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
 
 var dodged_rings: Array[int] = []      # 퍼펙트 회피로 빨아들인 고리 번호 (사라진다)
 var origin := Vector2.ZERO
+var source := Callable()            # 흔들리는 발생원(관측자 방패 보석): 마지막 고리가 나갈 때까지 중심이 따라간다
 var started := 0
 var count := COUNT
 var wind := WIND
@@ -32,6 +32,8 @@ func _radius(k: int) -> float:
 
 func step(_dt: float, _ppos: Vector2) -> void:
 	if started < count:
+		if source.is_valid():
+			origin = source.call()
 		boss.set_glow(-4, minf(1.0, t / wind))
 	while started < count and _radius(started) >= 0.0:
 		boss.emit(Ev.RING, origin)
@@ -82,19 +84,17 @@ func mark_dodged(p: Vector2, r: float) -> void:
 
 
 func draw() -> void:
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var bt: float = boss.t
 	if t < wind:                                  # 예고: 심장부에서 보라 고리가 맥동하며 모인다
 		var k := t / wind
-		CombatArt.charge(c, origin, k, C_UNPARRY_CORE)
-		var blink := 0.6 + 0.4 * sin(bt * 22.0)
-		c.draw_circle(origin, 60.0 + 80.0 * k, Color(C_UNPARRY, 0.2 * k))
-		c.draw_arc(origin, 300.0 * (1.0 - k) + 70.0, 0.0, TAU, 64, Color(C_UNPARRY_CORE, (0.3 + 0.5 * k) * blink), 4.0)
+		CombatArt.muzzle_warn(c, origin, k, t, CombatArt.P.VIOLET)
+		var lit := clampi(int(3.0 + 2.0 * k + sin(bt * 22.0)), 2, 5)      # 밝기는 보라 단계로만 깜빡인다
+		c.draw_arc(origin, 300.0 * (1.0 - k) + 70.0, 0.0, TAU, 64, CombatArt.P.VIOLET[lit], 4.0)
 	for k in count:
 		var rr := _radius(k)
 		if rr < 0.0 or rr > MAX_R or dodged_rings.has(k):   # 빨아들인 고리는 사라진다
 			continue
-		c.draw_arc(origin, rr, 0.0, TAU, 160, Color(C_UNPARRY, 0.07), 140.0)        # 넓은 빛무리 (판정 없음)
 		CombatArt.arc(c, origin, rr, 0.0, TAU, 160, HALF * 2.0, 0.95)
 
-		c.draw_arc(origin, rr + SPEED * 0.25, 0.0, TAU, 160, Color(C_UNPARRY, 0.15), 3.0)   # 앞쪽 희미한 예고선
+		c.draw_arc(origin, rr + SPEED * 0.25, 0.0, TAU, 160, Color(C_UNPARRY, 0.6), 4.0)   # 앞쪽 희미한 예고선

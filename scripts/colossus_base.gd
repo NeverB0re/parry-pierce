@@ -72,6 +72,19 @@ var flinch_t := 0.0
 var flinch_cd := 0.0
 var flinch_on_hit := true            # false 면 피해로는 움찔하지 않는다 (위성: 결계에 금이 갈 때만)
 
+var ink: CanvasItem = self           # 공격 예고·탄을 그릴 판. 전투에서는 main 이 도트 판을 넣어 준다 (시험에서는 보스 몸 위)
+
+
+func draw_front(on: CanvasItem) -> void:
+	for a in active_attacks():
+		a.draw()
+	shots.draw_tails(on)
+	if on == self: shots.draw_bodies(self)
+
+
+func draw_shots(on: CanvasItem) -> void:
+	shots.draw_bodies(on)
+
 
 func reset() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST      # 탄·광선·손상 도트가 카메라 축소에서도 번지지 않게
@@ -875,7 +888,7 @@ func _draw_part_damage(i: int, p: Vector2, r: float, pulse: float) -> void:
 		for k in 4:
 			var life := fmod(t * 0.6 + k * 0.25 + i * 0.13, 1.0)
 			var sp := p + Vector2(sin(t + k * 1.7) * 14.0 + (k - 1.5) * 10.0, -r * 0.5 - life * 160.0)
-			CombatArt.stamp(self, "smoke", sp, Vector2.ONE * (24.0 + life * 52.0), Color(1, 1, 1, 0.45 * (1.0 - life)))
+			CombatArt.DotFx.put(self, CombatArt.DotFx.seq("smoke_7" if life < 0.5 else "smoke_11", life), sp)
 
 
 # ── 콜로서스마다 채울 것 ───────────────────────────────

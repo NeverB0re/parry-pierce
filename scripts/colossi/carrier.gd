@@ -673,9 +673,8 @@ func _draw() -> void:
 	_draw_drones()
 	_draw_part_marks()
 	_draw_shards()
-	for a in active_attacks():
-		a.draw()
-	shots.draw(self)
+	if ink == self:
+		draw_front(self)
 
 
 ## 부서져 날아가는 드론의 불꽃 꼬리: 지나온 길을 따라 불덩이 → 검은 연기로 (모함에 꽂히는 길이 눈에 보이게)

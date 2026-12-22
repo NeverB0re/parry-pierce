@@ -13,7 +13,7 @@ signal back_requested               # 타이틀에서 열었을 때만 (allow_ba
 
 const Upgrades := preload("res://scripts/upgrades.gd")
 const Stages := preload("res://scripts/stages.gd")
-const Sprites := preload("res://scripts/sprites.gd")
+const DotFx := preload("res://scripts/dot_fx.gd")
 const C_TAKEN := UiStyle.C_GOLD
 const C_LOCKED := UiStyle.C_DIM
 const C_INFO := UiStyle.C_TEXT
@@ -467,8 +467,8 @@ class MapView extends Control:
 		var i1 := clampi(i0 + 1, 0, n - 1)
 		var f := ship_at - i0
 		var sp2 := node_pos(i0).lerp(node_pos(i1), f) + Vector2(0, -8.0 + 3.0 * sin(t * 3.0))
-		draw_texture_rect(Sprites.ship("b", 0.0), Rect2(sp2 - Vector2(20, 20), Vector2(40, 40)), false)
-		draw_colored_polygon(PackedVector2Array([sp2 + Vector2(-4, 21), sp2 + Vector2(4, 21), sp2 + Vector2(0, 28.0 + 3.0 * sin(t * 20.0))]), Color(1.0, 0.6, 0.2))
+		DotFx.put(self, DotFx.Dots.FLAME[1 + int(t * 10.0) % 2][0], sp2.round(), Color.WHITE, 2.0)
+		DotFx.put(self, DotFx.Dots.SHIP[0], sp2.round(), Color.WHITE, 2.0)
 
 	## 은하 하나: 깬 곳은 푸른 소용돌이, 고를 수 있는 다음 곳은 깜빡이는 금빛 테두리, 그 밖은 회색. 모양은 은하마다 다르다 (LOOK)
 	func _galaxy(p: Vector2, i: int, pr) -> void:
@@ -567,10 +567,10 @@ class BlueprintView extends Control:
 			y += g
 		var c := size * 0.5 + Vector2(0, 10)
 		var s := _ship_size()
-		var tex: Texture2D = Sprites.ship("b", 0.0)
-		var r := Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s))
-		draw_texture_rect(tex, r, false)
-		var top := r.position.y + s * 0.08                          # 치수선
+		var dot := maxf(1.0, floorf(s / 23.0))                       # 기체 그림 21×23 도트를 정수배로
+		var r := Rect2(c - Vector2(21, 23) * dot * 0.5, Vector2(21, 23) * dot)
+		DotFx.put(self, DotFx.Dots.SHIP[0], c.round(), Color.WHITE, dot)
+		var top := r.position.y - 4.0                          # 치수선
 		draw_line(Vector2(r.position.x, r.end.y + 8), Vector2(r.end.x, r.end.y + 8), Color(C_LINE, 0.5), 1.0)
 		for ex in [r.position.x, r.end.x]:
 			draw_line(Vector2(ex, r.end.y + 2), Vector2(ex, r.end.y + 14), Color(C_LINE, 0.5), 1.0)

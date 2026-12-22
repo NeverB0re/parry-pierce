@@ -2,7 +2,8 @@ extends Node2D
 ## 플레이어: 작은 로켓. 머리는 평소 마우스 방향, 노즐 화염 길이가 추진 상태(활공/낙하)를 보여준다.
 ## 시뮬레이션은 main.gd 가 step() 으로 직접 호출한다(히트스톱/슬로모션 제어 때문).
 
-const Sprites := preload("res://scripts/sprites.gd")
+const DotFx := preload("res://scripts/dot_fx.gd")
+const P := DotFx.P
 const HexShield := preload("res://scripts/hex_shield.gd")
 const PlayerStats := preload("res://scripts/player_stats.gd")
 const BASE_STATS := preload("res://data/player_stats.tres")
@@ -80,11 +81,6 @@ const CEILING := -3080.0         # 보이는 천장 아랫면 (뿔 끝 -3030 바
 const PLAT_CENTER := Vector2(650, -40)   # 시작 발판 윗면 중앙
 const PLAT_HALF := 90.0
 
-const C_BODY := Color(0.93, 0.94, 0.96)
-const C_TRIM := Color(0.45, 0.8, 1.0)
-const C_SYNC := Color(0.35, 1.0, 0.95)    # 완전 동조 (청록)
-const C_EVADE := Color(0.6, 0.85, 1.0)
-const C_ATTACK := Color(1.0, 0.55, 0.2)
 
 var main: Node
 var boss: Node
@@ -158,13 +154,12 @@ var facing := -PI * 0.5
 var trail: Array[Vector2] = []
 var parry_flash := 0.0
 var frozen := false              # 승리/용암 연출 중 정지
-var bank := 0.0                  # 기체 좌우 기울임 (회전 중 -1..1)
-var _ship_col := "b"             # 평상 / 공격 패널 발광 (기존 호출 규약 b/r)
+var ship_view: CanvasItem        # 기체를 대신 그리는 맨 앞 층 (main.gd). 없으면 _draw 가 직접 그린다
+var _jitter := Vector2.ZERO      # 차지 중 떨림 (그림만)
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST      # 도트가 번지지 않게
-	Sprites.warm_player()
 
 
 func reset(pos: Vector2, platform := false) -> void:
@@ -218,7 +213,6 @@ func reset(pos: Vector2, platform := false) -> void:
 	facing = -PI * 0.5
 	frozen = false
 	visible = true
-	bank = 0.0
 	trail.clear()
 	queue_redraw()
 
@@ -691,8 +685,6 @@ func step(dt: float) -> void:
 		var tdir := aim
 		if (dash_t > 0.0 or launch_t > 0.0 or bouncing) and vel.length() > 60.0:
 			tdir = vel.normalized()
-		var turn := wrapf(tdir.angle() - facing, -PI, PI)
-		bank = lerpf(bank, clampf(turn / 0.9, -1.0, 1.0), 1.0 - exp(-14.0 * dt))
 		facing = lerp_angle(facing, tdir.angle(), 1.0 - exp(-ROT_SPEED * dt))
 
 	trail.push_front(position)
@@ -994,8 +986,6 @@ func _assisted(a: Vector2, reach: float, extra_r: float) -> Vector2:
 
 
 # ── 그리기 ─────────────────────────────────────────────
-const C_RETICLE := Color(1.0, 0.3, 0.24)
-const MARK_DIM := 0.75         # 아직 조준이 안 맞은 요격 표적의 조준점 진하기
 const MARK_MATCH := 80.0       # 어시스트 조준점과 이만큼 가까운 표적은 같은 것으로 본다
 
 ## 지금 조준점을 띄울 요격 표적 {pos, r, locked}. 차지 완료·패리 조준 중에만, 연타의 대기 중인 타는 뺀다.
@@ -1019,96 +1009,41 @@ func intercept_marks() -> Array[Dictionary]:
 	return out
 
 
-## 조준점: 표적을 감싼 네 모서리 꺾쇠(천천히 돌며 숨쉬듯 조였다 풀림) + 안쪽을 가리키는 눈금 넷 + 가운데 십자. 붉은 선만으로
-func _reticle(c: Vector2, r: float, alpha := 1.0) -> void:
-	var tm := Time.get_ticks_msec() * 0.001
-	var ap := 0.5 + 0.5 * sin(tm * 9.0)
-	var rr := r + 14.0 + 6.0 * ap
-	var rot := tm * 0.8
-	var arm := maxf(14.0, rr * 0.35)
-	for k in 4:                                    # 모서리 꺾쇠
-		var a := rot + PI * 0.25 + k * PI * 0.5
-		var corner := c + Vector2.from_angle(a) * rr * 1.18
-		Sprites.CombatArt.stamp(self, "corner", corner - Vector2.from_angle(a) * arm * 0.5, Vector2.ONE * arm * 1.5, Color(1, 1, 1, alpha), a + PI * 0.25)
-	for k in 4:                                    # 안쪽 눈금
-		var d := Vector2.from_angle(rot + k * PI * 0.5)
-		draw_line(c + d * (rr + 10.0), c + d * (rr - 10.0), Color(C_RETICLE, alpha), 2.5)
-	_status_arc(c, rr, 0.0, TAU, 40, Color(C_RETICLE, 0.35 * alpha), 1.5)
-	draw_line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(1.0, 0.75, 0.7, 0.9 * alpha), 2.0)
-	draw_line(c + Vector2(0, -9), c + Vector2(0, 9), Color(1.0, 0.75, 0.7, 0.9 * alpha), 2.0)
-
-
-## 흐린 조준점의 어두운 바탕: 붉은 근접 구역 위에서도 붉은 선이 읽히게 (_reticle 과 같은 배치)
-func _reticle_shade(c: Vector2, r: float) -> void:
-	var tm := Time.get_ticks_msec() * 0.001
-	var rr := r + 14.0 + 6.0 * (0.5 + 0.5 * sin(tm * 9.0))
-	var shade := Color(0.09, 0.07, 0.10, 0.7)
+## 내 조준점: 표적을 감싼 네모 꺾쇠 넷(숨쉬듯 조였다 풀림) + 안쪽 눈금 넷 + 가운데 십자. 적의 둥근 조준경과 모양으로 구분한다
+func _reticle(c: Vector2, r: float, ramp := P.BLOOD, step := 4) -> void:
+	c = DotFx.snap(position + c) - position
+	var u := DotFx.U
+	var rr := roundf((r + 14.0 + 6.0 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.009))) / u) * u
+	var arm := maxf(roundf(rr * 0.35 / u), 4.0) * u
 	for k in 4:
-		var d := Vector2.from_angle(tm * 0.8 + k * PI * 0.5)
-		draw_line(c + d * (rr + 12.0), c + d * (rr - 12.0), shade, 7.0)
-	_status_arc(c, rr, 0.0, TAU, 40, shade, 6.0)
+		var d := Vector2(1 if k % 2 == 0 else -1, 1 if k < 2 else -1)
+		var corner := c + d * rr
+		DotFx.line(self, corner - Vector2(d.x * arm, 0), corner, ramp[0], 4.0, 0.0)
+		DotFx.line(self, corner - Vector2(0, d.y * arm), corner + Vector2(0, d.y * u * 1.5), ramp[0], 4.0, 0.0)
+		DotFx.line(self, corner - Vector2(d.x * (arm - u), 0), corner, ramp[step], 2.0, 0.0)
+		DotFx.line(self, corner - Vector2(0, d.y * (arm - u)), corner + Vector2(0, d.y * u), ramp[step], 2.0, 0.0)
+	for k in 4:
+		var d := Vector2.from_angle(k * PI * 0.5)
+		DotFx.line(self, c + d * (rr + 2.0 * u), c + d * (rr - 2.0 * u), ramp[step])
+		DotFx.line(self, c, c + d * 2.5 * u, ramp[mini(step + 2, 6)])
 
 
-## 레이저 같은 실선 사거리 표시 (끝으로 갈수록 옅어짐)
-func _laser(dir: Vector2, reach: float, c: Color) -> void:
-	var n := 14
-	for i in n:
-		var t0 := float(i) / n
-		var t1 := float(i + 1) / n
-		var fade := lerpf(1.0, 0.35, t0)
-		var p0 := dir * lerpf(40.0, reach, t0)
-		var p1 := dir * lerpf(40.0, reach, t1)
-		draw_line(p0, p1, Color(c, 0.16 * fade), 8.0)
-		draw_line(p0, p1, Color(c, 0.5 * fade), 3.2)
-		draw_line(p0, p1, Color(1, 1, 1, 0.9 * fade), 1.3)
-	var tip := dir * reach
-	draw_circle(tip, 5.0, Color(c, 0.9))
-	draw_circle(tip, 3.0, Color(1, 1, 1))
-	_status_arc(tip, 12.0, 0.0, TAU, 16, Color(c, 0.7), 2.0)
+## 사거리 선: 색 띠 가운데 밝은 심. 끝에는 작은 고리
+func _laser(dir: Vector2, reach: float, ramp: Array) -> void:
+	var tip := DotFx.snap(position + dir * reach) - position
+	DotFx.line(self, dir * SHIP_NOSE, tip - dir * 4.0 * DotFx.U, ramp[ramp.size() - 3], 3.0, 0.0)
+	DotFx.line(self, dir * SHIP_NOSE, tip - dir * 4.0 * DotFx.U, ramp[-1], 1.0, 0.0)
+	DotFx.arc(self, tip, 4.0 * DotFx.U, ramp[-2], 2.0)
+	DotFx.spark(self, tip, 1.5, ramp[-1])
 
 
-## 기체 스프라이트 (64×64, 기수가 위쪽이라 +x 기준 각도에서 90도 더 돌린다)
-const SHIP_SIZE := 80.0           # 표시만 약 11% 확대. 판정 반지름은 그대로다.
-const NOZZLE_BACK := SHIP_SIZE * 17.0 / 64.0
+## 기체 그림의 치수 (fx_dots.gd SHIP: 가운데에서 노즐까지 11도트, 기수까지 12도트). 판정 반지름은 그대로다
+const NOZZLE_BACK := 11.0 * DotFx.U
+const SHIP_NOSE := 14.0 * DotFx.U
 
 
-func _status_arc(center: Vector2, radius: float, start: float, end: float, points: int, color: Color, width: float) -> void:
-	var zoom := maxf(0.1, absf(get_global_transform_with_canvas().get_scale().x))
-	var stroke := maxf(width, 1.4 / zoom)
-	draw_arc(center, radius, start, end, points, Color(0.01, 0.02, 0.04, color.a), stroke + 3.0 / zoom)
-	draw_arc(center, radius, start, end, points, color, stroke)
-
-
-func _effect(name: String, at: Vector2, size: Vector2, tint := Color.WHITE, angle := 0.0) -> void:
-	draw_set_transform(at, angle)
-	if name in ["parry", "charge", "aura", "hook"]:
-		var edge := 1.2 / maxf(0.1, absf(get_global_transform_with_canvas().get_scale().x))
-		for offset in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-			draw_texture_rect(Sprites.player_tex(name), Rect2(-size * 0.5 + offset * edge, size), false, Color(0.01, 0.02, 0.04, tint.a))
-	draw_texture_rect(Sprites.player_tex(name), Rect2(-size * 0.5, size), false, tint)
-	draw_set_transform(Vector2.ZERO)
-
-
-func _draw_rocket(off: Vector2, ang: float, tint: Color, edged := true) -> void:
-	var tex := Sprites.ship(_ship_col, bank)
-	draw_set_transform(off, ang + PI * 0.5)
-	if edged:
-		var rect := Rect2(-Vector2.ONE * SHIP_SIZE * 0.5, Vector2.ONE * SHIP_SIZE)
-		if is_immune() and not frozen:
-			var opacity := 1.0 if _immune_left() > 0.3 or int(Time.get_ticks_msec() / 60) % 2 == 0 else 0.4
-			Sprites.draw_immune_edge(self, rect, bank, opacity * tint.a)
-		else:
-			draw_texture_rect(Sprites.outline(bank, true), rect, false, Color(0.015, 0.025, 0.045, tint.a * 0.95))
-			draw_texture_rect(Sprites.outline(bank, false), rect, false, Color(0.92, 0.98, 1.0, tint.a * 0.9))
-	draw_texture_rect(tex, Rect2(Vector2(-SHIP_SIZE, -SHIP_SIZE) * 0.5, Vector2(SHIP_SIZE, SHIP_SIZE)), false, tint)
-	draw_set_transform(Vector2.ZERO, 0.0)
-
-
-## 노즐 화염: 기체 뒤쪽 중심선에서 나오는 주황·호박색·크림색 도트 애니메이션.
-## 마우스를 위로(활공·역추진) 두고 떨어지는 중이면 낙하를 상쇄하느라 불꽃이 크게 솟고 불똥이 튄다.
-func _draw_flame(off: Vector2) -> void:
-	if stun > 0.0 or frozen:
-		return
+## 노즐 불꽃의 세기 {power, retro}. 마우스를 위로(활공·역추진) 두고 떨어지는 중이면 낙하를 상쇄하느라 불꽃이 크게 솟는다
+func _thrust() -> Vector2:
 	var power := 0.35
 	var retro := 0.0                    # 역추진 강도 0~1: 위를 향해 낙하 속도를 줄이는 중
 	if dash_t > 0.0 or launch_t > 0.0:
@@ -1125,50 +1060,73 @@ func _draw_flame(off: Vector2) -> void:
 		power = 0.35 - 0.2 * aim.y
 	if dash_cd > 0.0 and dash_t <= 0.0:   # 돌진 쿨다운 중엔 화염이 약하다
 		power *= 0.6
+	return Vector2(power, retro)
+
+
+## 불꽃 길이 (유닛)
+func _flame_length(power: float) -> float:
+	var t := Time.get_ticks_msec() * 0.001
+	return (14.0 + 52.0 * power) * (0.85 + 0.15 * sin(t * 60.0) + 0.08 * sin(t * 37.0))
+
+
+## 기체: 불꽃 → 무적 테두리 → 몸체 → 달아오른 금. 전투 중에는 맨 앞 층이 대신 그린다 (main.gd ship_view)
+func draw_ship(ci: CanvasItem) -> void:
+	var turn := DotFx.turn(facing + PI * 0.5)
+	if stun <= 0.0 and not frozen and not _attacking():      # 공격 돌진은 꼬리가 불꽃을 대신한다
+		var length := _flame_length(_thrust().x) / DotFx.U
+		var step := 0
+		for i in DotFx.Dots.FLAME_LEN.size():
+			if absf(DotFx.Dots.FLAME_LEN[i] - length) < absf(DotFx.Dots.FLAME_LEN[step] - length): step = i
+		DotFx.put(ci, DotFx.Dots.FLAME[step][turn], _jitter)
+	if is_immune() and not frozen and (_immune_left() > 0.3 or int(Time.get_ticks_msec() / 60) % 2 == 0):
+		DotFx.put(ci, DotFx.Dots.EDGE[turn], _jitter)
+	DotFx.put(ci, DotFx.Dots.SHIP[turn], _jitter)
+	var heat: float = main.heat_level() if main != null else 0.0
+	if heat > 0.3:                                 # 달아오른 선체의 금 (HUD 셀의 금과 같은 모양)
+		DotFx.put(ci, DotFx.Dots.CRACK[1 if heat >= 0.75 else 0][turn], _jitter)
+
+
+func _attacking() -> bool:
+	return dash_t > 0.0 and (dash_kind == "charge" or dash_kind == "power")
+
+
+## 기체 뒤로 튀는 불똥과 낙하 속도선
+func _draw_thrust() -> void:
+	if stun > 0.0 or frozen:
+		return
+	var thrust := _thrust()
 	var back := Vector2.from_angle(facing + PI)      # 기체 뒤쪽 (기수 반대)
 	var side := back.orthogonal()
-	var base := off + back * NOZZLE_BACK
 	var t := Time.get_ticks_msec() * 0.001
-	var flick := 0.85 + 0.15 * sin(t * 60.0) + 0.08 * sin(t * 37.0)
-	var len := (14.0 + 52.0 * power) * flick
-	var w := (5.0 + 5.0 * minf(power, 1.3)) * 0.5 * SHIP_SIZE / 64.0
-	var strength := 0 if power < 0.55 else (1 if power < 1.2 else 2)
-	var height := len * 48.0 / float([10, 21, 39][strength])
-	var width := w * 4.8
-	draw_set_transform(base, facing + PI * 0.5)
-	draw_texture_rect(Sprites.flame(strength, int(t * 12.0)), Rect2(-width * 0.5, -height / 48.0, width, height), false)
-	draw_set_transform(Vector2.ZERO)
-	if retro > 0.15:                     # 역추진: 불똥이 뒤로 튄다
+	if thrust.y > 0.15:                  # 역추진: 불똥이 뒤로 튄다
+		var length := _flame_length(thrust.x)
 		for k in 6:
 			var ph := fmod(t * (3.0 + k * 0.7) + k * 0.37, 1.0)
-			var sp := base + back * (len * (0.4 + ph * 0.9)) + side * sin(k * 2.3 + t * 8.0) * w * (1.0 + ph * 2.5)
-			_effect("spark", sp, Vector2.ONE * (8.0 - 5.0 * ph), Color(1.0, 0.7, 0.3, 0.9 * (1.0 - ph)))
+			var at := back * (NOZZLE_BACK + length * (0.4 + ph * 0.9)) + side * sin(k * 2.3 + t * 8.0) * 5.0 * (1.0 + ph * 2.5)
+			DotFx.spark(self, at, 2.0 - 1.2 * ph, P.CYAN[4 if ph < 0.4 else (3 if ph < 0.75 else 2)])
 	# 아래로 향해 낙하 중: 몸 주변 속도선
 	if aim.y > 0.3 and dash_t <= 0.0 and vel.y > 200.0:
-		var a := clampf((aim.y - 0.3) * 1.4, 0.0, 0.7)
 		var vd := vel.normalized()
 		for k in [-1.0, 0.0, 1.0]:
-			var st: Vector2 = off + vd.orthogonal() * k * 14.0 - vd * 18.0
-			draw_line(st, st - vd * (26.0 + 14.0 * absf(float(k))), Color(0.85, 0.92, 1.0, a), 2.0)
+			var st: Vector2 = vd.orthogonal() * k * 26.0 - vd * 34.0
+			DotFx.line(self, st, st - vd * (26.0 + 14.0 * absf(float(k))), P.CYAN[3 if aim.y > 0.6 else 2], 1.0, 0.0)
 
 
-## 금빛 꼬리: 기체 뒤쪽(기수 반대)으로 길게 늘어지는 금빛 불꽃 (완전 동조 · 리버스 드라이브 중). k = 크기 배율
-func _draw_gold_tail(k: float, sync := false) -> void:
+## 긴 꼬리: 기체 뒤쪽(기수 반대)으로 길게 늘어지는 불꽃 (완전 동조는 청록 · 리버스 드라이브는 금색). k = 크기 배율
+func _draw_long_tail(k: float, ramp: Array) -> void:
 	var back := Vector2.from_angle(facing + PI)
 	var side := back.orthogonal()
 	var t := Time.get_ticks_msec() * 0.001
 	var flick := 0.9 + 0.1 * sin(t * 52.0) + 0.05 * sin(t * 29.0)
 	var base := back * NOZZLE_BACK
-	var length := 145.0 * k * flick
-	var color := Color(0.45,1.0,0.9) if sync else Color(1.0,0.85,0.4)
-	Sprites.CombatArt.ribbon(self,PackedVector2Array([base,base+back*length]),24.0+12.0*k,color)
+	DotFx.ribbon(self, PackedVector2Array([base, base + back * 145.0 * k * flick]), 26.0 + 12.0 * k, ramp)
 	for j in 5:                                     # 뒤로 흩날리는 불똥
 		var ph := fmod(t * (1.6 + j * 0.37) + j * 0.31, 1.0)
-		var sp := base + back * (30.0 + 120.0 * k * ph) + side * sin(j * 2.1 + t * 9.0) * 12.0 * k * (0.4 + ph)
-		_effect("spark", sp, Vector2.ONE * (9.0 - 6.0 * ph), Color(0.7, 1.0, 1.0, 0.9 * (1.0 - ph)) if sync else Color(1.0, 0.9, 0.5, 0.9 * (1.0 - ph)))
+		var at := base + back * (30.0 + 120.0 * k * ph) + side * sin(j * 2.1 + t * 9.0) * 14.0 * k * (0.4 + ph)
+		DotFx.spark(self, at, 2.2 - 1.4 * ph, ramp[ramp.size() - (2 if ph < 0.5 else 3)])
 
 
-func _draw_move_trail(color: Color, evade: bool, attack: bool) -> void:
+func _draw_move_trail(ramp: Array, evade: bool, attack: bool) -> void:
 	if trail.size()<2: return
 	var path := PackedVector2Array([trail[0]-position])
 	var left := 480.0 if attack and perfect_dash else (340.0 if attack else (280.0 if evade else 180.0))
@@ -1181,24 +1139,45 @@ func _draw_move_trail(color: Color, evade: bool, attack: bool) -> void:
 			break
 		path.append(next)
 		left -= distance
-	Sprites.CombatArt.ribbon(self,path,26.0 if attack else (18.0 if evade else 12.0),Color(color,0.95 if attack else (0.9 if evade else 0.8)))
+	DotFx.ribbon(self, path, 40.0 if attack else (20.0 if evade else 11.0), ramp)
+
+
+## 기체 둘레를 도는 갈고리: 호 한 토막 끝에 앞을 가리키는 촉
+func _draw_hooks(count: int, r: float, ramp: Array, speed: float) -> void:
+	var c := DotFx.snap(position) - position
+	for k in count:
+		var a := Time.get_ticks_msec() * speed + k * TAU / count
+		DotFx.arc(self, c, r, ramp[-2], 2.0, a - 0.75, a)
+		var tip := c + Vector2.from_angle(a) * r
+		var ahead := Vector2.from_angle(a + PI * 0.5) * 5.0 * DotFx.U
+		var wide := Vector2.from_angle(a) * 3.0 * DotFx.U
+		draw_colored_polygon(PackedVector2Array([tip - wide, tip + ahead, tip + wide]), ramp[-2])
+
+
+## 기체 아래 막대의 한 칸 (x·폭은 도트 수)
+func _bar(x: float, y: float, w: float, h: float, col: Color) -> void:
+	if w > 0.0:                                       # 폭 0 인 사각형은 도트 판 전체를 안 그려지게 한다
+		draw_rect(Rect2(DotFx.snap(position) - position + Vector2(x, y) * DotFx.U, Vector2(w, h) * DotFx.U), col)
 
 
 ## 잔탄 누적 표시: 기존 3칸 정보·회복·피격 점멸을 기체 아래 막대로 유지한다.
-func _draw_heat_ring() -> void:
+func _draw_heat_bar() -> void:
 	# 실드가 사라진 뒤 원형 게이지가 실드로 오인되지 않게 작은 3칸 막대로 표시한다.
-	var alpha := clampf(heat_vis / HEAT_RING_FADE, 0.0, 1.0)
-	for k in int(main.HEAT_MAX):
-		var rect := Rect2(-23.0 + k * 16.0, 54.0, 13.0, 5.0)
-		draw_rect(rect.grow(2.0), Color(0.01, 0.02, 0.04, alpha))
-		var color := Color(0.25, 0.2, 0.14, alpha)
+	if heat_vis < HEAT_RING_FADE * 0.5 and int(Time.get_ticks_msec() / 80) % 2 == 0:
+		return                                       # 사라지기 직전에는 깜빡인다
+	var cells := int(main.HEAT_MAX)
+	var full := cells * 6.0 - 1.0
+	_bar(-full * 0.5 - 1.0, BAR_ROW - 1.0, full + 2.0, 4.0, P.STEEL[0])
+	for k in cells:
+		var color: Color = P.STEEL[3]
 		if heat_break > 0.0:
-			color = Color(1.0, 0.25, 0.15, alpha * (0.4 + 0.6 * float(int(heat_break * 10.0) % 2)))
+			color = P.BLOOD[4 if int(heat_break * 10.0) % 2 else 2]
 		elif k < heat_cells:
-			color = Color(1.0, 0.65, 0.2, alpha)
-			if k == heat_flash_k:
-				color = color.lerp(Color(1, 1, 1, alpha), heat_flash)
-		draw_rect(rect, color)
+			color = P.AMBER[6 if k == heat_flash_k and heat_flash > 0.35 else 4]
+		_bar(-full * 0.5 + k * 6.0, BAR_ROW, 5.0, 2.0, color)
+
+
+const BAR_ROW := 18.5                    # 기체 아래 막대가 놓이는 줄 (도트)
 
 
 func _immune_left() -> float:
@@ -1209,100 +1188,77 @@ func _immune_left() -> float:
 
 
 func _draw() -> void:
-	if main != null and main.wingman_t > 0.0:   # 호위기: 활성 루프와 종료 직전 점멸, 궤도·사격은 기존 그대로
-		var wp: Vector2 = main.wingman_pos() - position
-		var wa := 1.0 if main.wingman_t > 1.0 or int(main.wingman_t * 10.0) % 2 == 0 else 0.35
-		_effect("wingman_%d" % (int(Time.get_ticks_msec() * 0.01) % 4), wp, Vector2.ONE * 28.0, Color(1, 1, 1, wa))
-	var jitter := Vector2.ZERO
+	var now := Time.get_ticks_msec()
+	var c := DotFx.snap(position) - position          # 기체 둘레 고리의 가운데
+	if main != null and main.wingman_t > 0.0 and (main.wingman_t > 1.0 or int(main.wingman_t * 10.0) % 2 == 0):   # 호위기: 종료 직전 점멸, 궤도·사격은 기존 그대로
+		DotFx.put(self, DotFx.seq("wingman", fmod(now * 0.005, 1.0)), main.wingman_pos() - position)
+	_jitter = Vector2.ZERO
 	if is_hovering_charge():           # 차지 중엔 몸이 떨린다 (완료되면 더)
 		var amp := 0.8 if is_charged() else 0.6 + 1.6 * clampf(charge_t / charge_need(), 0.0, 1.0)
-		jitter = Vector2(randf_range(-amp, amp), randf_range(-amp, amp))
+		_jitter = Vector2(randf_range(-amp, amp), randf_range(-amp, amp))
 	var evade := dash_t > 0.0 and dash_kind == "dash"
-	var attack := dash_t > 0.0 and (dash_kind == "charge" or dash_kind == "power")
+	var attack := _attacking()
 
-	# 꼬리: 일반 돌진은 청백(무적·잔상), 차지·패리 돌진은 주황
-	var tc := (Color(0.5, 1.0, 0.88) if power_boost else C_ATTACK) if attack else C_EVADE   # 돌진패리 리버스 드라이브는 청록 꼬리
-	_draw_move_trail(tc,evade,attack)
+	# 꼬리: 일반 돌진은 청백(무적·잔상), 차지·패리 돌진은 주황. 돌진패리 리버스 드라이브는 청록
+	_draw_move_trail(P.AMBER if attack and not power_boost else P.CYAN, evade, attack)
 	# 일반 돌진: 잔상
 	if evade:
-		for k in [3, 6, 9, 12]:
+		for k in [12, 9, 6, 3]:
 			if k < trail.size():
-				_draw_rocket(trail[k] - position, facing, Color(C_EVADE, 0.28 - k * 0.018), false)
+				DotFx.put(self, DotFx.Dots.MASK[DotFx.turn(facing + PI * 0.5)], trail[k] - position, P.CYAN[3 - k / 4])
 
-	# 퍼펙트 회피 버프(동조): 다음 공격이 강화됐음을 알리는 청백 오라. 패리 불가 공격을 피해 얻은 강한 버프(완전 동조, 4배)와
-	# 리버스 드라이브 중에는 기체 뒤로 금빛 꼬리가 길게 늘어진다
-	var fade_ok := buff_t > 1.0 or dash_t > 0.0 or int(Time.get_ticks_msec() / 90) % 2 == 0   # 마지막 1초는 깜빡인다
+	# 퍼펙트 회피 버프(동조): 다음 공격이 강화됐음을 알리는 청백 고리. 패리 불가 공격을 피해 얻은 강한 버프(완전 동조, 4배)와
+	# 리버스 드라이브 중에는 기체 뒤로 긴 꼬리가 늘어진다
+	var fade_ok := buff_t > 1.0 or dash_t > 0.0 or int(now / 90) % 2 == 0   # 마지막 1초는 깜빡인다
 	if buffed and not buff_strong and fade_ok:
-		var bp := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
-		_effect("aura", Vector2.ZERO, Vector2.ONE * (64.0 + 6.0 * bp), Color(0.8, 0.97, 1.0, 0.55 + 0.35 * bp), Time.get_ticks_msec() * 0.002)
+		DotFx.dashes(self, c, 52.0, P.CYAN[3], 6, 0.5, now * 0.002)
 		for k in 3:
-			var ba := Time.get_ticks_msec() * 0.006 + k * TAU / 3.0
-			_effect("spark", Vector2(cos(ba), sin(ba)) * 34.0, Vector2.ONE * 7.0, Color(1, 1, 1, 0.9))
+			DotFx.spark(self, c + Vector2.from_angle(now * 0.006 + k * TAU / 3.0) * 52.0, 2.0, P.CYAN[5])
 	if dash_t > 0.0 and dash_kind == "power":
-		_draw_gold_tail((2.2 if perfect_dash else 0.9) * (1.3 if power_boost else 1.0), power_boost)   # 돌진패리 강화는 청록, 일반 패리 드라이브는 금색
+		_draw_long_tail((2.2 if perfect_dash else 0.9) * (1.3 if power_boost else 1.0), P.CYAN if power_boost else P.AMBER)   # 돌진패리 강화는 청록, 일반 패리 드라이브는 금색
 	elif sync_charge and dash_t > 0.0:
-		_draw_gold_tail(2.2, true)                   # 완전 동조 차지: 굵은 청록 꼬리
+		_draw_long_tail(2.2, P.CYAN)                   # 완전 동조 차지: 굵은 청록 꼬리
 	elif buffed and buff_strong and fade_ok:
-		_draw_gold_tail(1.2, true)
-	if buffed and buff_strong and fade_ok:           # 완전 동조: 청록 빛 + 맥동 링 + 도는 갈고리 셋 (요격 성공의 주황 갈고리와 같은 모양, 색으로 구분)
-		var sp := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.018)
-		_effect("aura", Vector2.ZERO, Vector2.ONE * (94.0 + 8.0 * sp), Color(C_SYNC, 0.45 + 0.4 * sp))
-		var sa := Time.get_ticks_msec() * 0.014
-		for k in 3:
-			var a0 := sa + k * TAU / 3.0
-			_effect("hook", Vector2.ZERO, Vector2.ONE * 80.0, Color(C_SYNC, 0.95), a0)
+		_draw_long_tail(1.2, P.CYAN)
+	if buffed and buff_strong and fade_ok:           # 완전 동조: 맥동 고리 + 도는 갈고리 셋 (요격 성공의 주황 갈고리와 같은 모양, 색으로 구분)
+		DotFx.arc(self, c, 66.0 + 8.0 * sin(now * 0.018), P.CYAN[2])
+		_draw_hooks(3, 52.0, P.CYAN, 0.014)
 
-	_ship_col = "r" if attack else "b"
-	_draw_flame(jitter)
-	# 잔탄 긁힘: 기체가 주황빛으로 달아오르고 불똥이 튄다 (쌓일수록 더, 식으면 서서히 사라진다)
-	var hl: float = main.heat_level()
+	_draw_thrust()
+	# 잔탄 긁힘: 기체에서 불똥이 튄다 (쌓일수록 더, 식으면 서서히 사라진다)
+	var hl: float = main.heat_level() if main != null else 0.0
 	if hl > 0.0:
-		var ht := Time.get_ticks_msec() * 0.001
-		var hp := 0.5 + 0.5 * sin(ht * (7.0 + 12.0 * hl))
-		draw_circle(Vector2.ZERO, 30.0 + 4.0 * hp, Color(1.0, 0.4, 0.1, (0.07 + 0.2 * hl) * (0.7 + 0.3 * hp)))
+		var ht := now * 0.001
 		for j in 1 + int(5.0 * hl):
 			var ph := fmod(ht * (1.6 + j * 0.6) + j * 0.37, 1.0)
-			var sp := Vector2(sin(j * 2.3 + ht * 3.0) * 14.0, -8.0 - 46.0 * ph)
-			_effect("spark", sp, Vector2.ONE * (8.0 - 5.0 * ph), Color(1.0, 0.65, 0.25, 0.9 * (1.0 - ph)))
-	_draw_rocket(jitter, facing, Color(1.0, 1.0 - 0.12 * hl, 1.0 - 0.3 * hl))
-	if hl > 0.3:                                 # 달아오른 선체의 금 (HUD 셀의 금과 같은 모양)
-		var hq := 0.5 + 0.5 * sin(Time.get_ticks_msec() * (0.006 + 0.012 * hl))
-		var rot := facing + PI * 0.5
-		draw_set_transform(jitter, rot)
-		draw_texture_rect(Sprites.damage(bank, hl >= 0.75), Rect2(-Vector2.ONE * SHIP_SIZE * 0.5, Vector2.ONE * SHIP_SIZE), false, Color(1, 1, 1, 0.6 + 0.4 * hq))
-		draw_set_transform(Vector2.ZERO)
+			DotFx.spark(self, Vector2(sin(j * 2.3 + ht * 3.0) * 24.0, -14.0 - 58.0 * ph), 2.2 - 1.4 * ph, P.EMBER[7 if ph < 0.35 else (6 if ph < 0.7 else 5)])
 
-	# 원형 실드는 잔탄 피격 단계 전용. 무적은 위에서 몸체 외곽으로 표시한다.
+	# 원형 실드는 잔탄 피격 단계 전용. 무적은 기체 외곽으로 표시한다.
 	if not frozen:
-		HexShield.draw_damage(self, Vector2.ZERO, 44.0, int(main.heat), graze_flash, Time.get_ticks_msec() * 0.001)
+		HexShield.draw_damage(self, c, 52.0, int(main.heat) if main != null else 0, graze_flash, now * 0.001)
 	if attack:
-		_effect("parry", Vector2.ZERO, Vector2.ONE * 80.0, Color(C_ATTACK, 0.8))
+		DotFx.dashes(self, c, 55.0, P.CYAN[4] if power_boost else P.AMBER[4], 4, 0.6, facing + PI * 0.25, 2.0)
 
 	# 스턴: 연기
 	if stun > 0.0:
-		var tt := Time.get_ticks_msec() * 0.006
 		for k in 3:
-			var a := tt + k * TAU / 3.0
-			_effect("smoke_%d" % ((int(tt * 2.0) + k) % 2), Vector2(cos(a), sin(a)) * 18.0 + Vector2(0, -6), Vector2.ONE * (20.0 + 4.0 * sin(tt * 2.0 + k)), Color(1, 1, 1, 0.55))
+			DotFx.put(self, DotFx.seq("smoke_7", 0.25 if (int(now * 0.012) + k) % 2 else 0.0), Vector2.from_angle(now * 0.006 + k * TAU / 3.0) * 30.0 + Vector2(0, -8))
 
 	# 조준
 	if aim_phase:
-		var total := stats.aim_time_perfect if aim_perfect else stats.aim_time
-		var c := Color(0.5, 1.0, 0.88, 0.95) if aim_boost else Color(0.75, 0.92, 1.0, 0.95)   # 돌진패리: 청록
-		_effect("parry", Vector2.ZERO, Vector2.ONE * 76.0, Color(c, 0.5))
-		_status_arc(Vector2.ZERO, 46.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(aim_left / total, 0.0, 1.0), 40, c, 4.0)
-		_laser(aim, parry_dash_reach(), c)
-	elif is_hovering_charge():
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.03)
-		if is_charged():               # 차지 완료: 몸이 살짝 빛나고 공격 사거리 레이저. (차지 중엔 떨림만)
-			_effect("charge", Vector2.ZERO, Vector2.ONE * (62.0 + 4.0 * pulse), Color(C_SYNC if buffed and buff_strong else C_ATTACK, 0.5 + 0.4 * pulse))
-			_laser(aim, charge_reach(), C_SYNC if buffed and buff_strong else C_ATTACK)
+		var total: float = stats.aim_time_perfect if aim_perfect else stats.aim_time
+		DotFx.arc(self, c, 59.0, P.CYAN[1])
+		DotFx.arc(self, c, 59.0, P.CYAN[3] if aim_boost else P.CYAN[4], 2.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(aim_left / total, 0.001, 1.0))   # 돌진패리: 청록
+		_laser(aim, parry_dash_reach(), P.CYAN)
+	elif is_hovering_charge() and is_charged():      # 차지 완료: 몸을 감싼 고리와 공격 사거리 선. (차지 중엔 떨림만)
+		var ramp: Array = P.CYAN if buffed and buff_strong else P.AMBER
+		DotFx.dashes(self, c, 52.0 + 4.0 * float(int(now / 100) % 2), ramp[-3], 4, 0.6, aim.angle() + PI * 0.25, 2.0)
+		_laser(aim, charge_reach(), ramp)
 
-	# 요격 표적: 차지·조준 중이면 겨누기 전에도 흐린 조준점으로 노릴 곳을 보여준다
+	# 요격 표적: 차지·조준 중이면 겨누기 전에도 어두운 조준점으로 노릴 곳을 보여준다
 	for m in intercept_marks():
 		if not m["locked"]:
-			_reticle_shade(m["pos"] - position, m["r"])
-			_reticle(m["pos"] - position, m["r"], MARK_DIM)
+			_reticle(m["pos"] - position, m["r"], P.BLOOD, 3)
 
 	# 에임 어시스트: 붙은 표적에 붉은 조준점 (표적은 평소 윤곽선 없이, 겨눌 때만 드러난다)
 	if assist_lock and (aim_phase or is_charged()):
@@ -1310,51 +1266,45 @@ func _draw() -> void:
 
 	# 돌진 쿨다운: 플레이어 주변 얇은 링이 차오른다 (다 차면 다시 돌진)
 	if dash_cd > 0.0 and dash_t <= 0.0:
-		var ca := 1.0 if charging or pending_kind != "" else 0.7   # 누르고 기다리는 중이면 또렷하게
-		_status_arc(Vector2.ZERO, 54.0, 0.0, TAU, 48, Color(C_EVADE, 0.15), 3.0)      # 실드·패리 자세 바깥 (차지 쿨다운 막대와 겹치지 않게)
-		_status_arc(Vector2.ZERO, 54.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - dash_cd / stats.dash_cooldown), 48, Color(C_EVADE, ca), 3.0)
+		DotFx.arc(self, c, 66.0, P.STEEL[2])      # 실드·패리 자세 바깥
+		DotFx.arc(self, c, 66.0, P.CYAN[4 if charging or pending_kind != "" else 3], 1.0, -PI * 0.5, -PI * 0.5 + TAU * maxf(0.001, 1.0 - dash_cd / stats.dash_cooldown), 0.0)   # 누르고 기다리는 중이면 또렷하게
 
-	# 잔탄 체력 링: 3칸. 잔탄에 맞으면 깎인 모습이 보이고, 식어서 다 차면 잠시 뒤 사라진다
+	# 잔탄 체력 막대: 3칸. 잔탄에 맞으면 깎인 모습이 보이고, 식어서 다 차면 잠시 뒤 사라진다
 	if heat_vis > 0.0:
-		_draw_heat_ring()
+		_draw_heat_bar()
 
 	# 강습 코어: 연쇄 요격 단계만큼 기체 둘레를 도는 주황 불씨 (최대 3, 시간이 지나면 하나씩 꺼진다)
-	if chain > 0 and not aim_phase:
-		var qa := Time.get_ticks_msec() * 0.008
+	if chain > 0 and not aim_phase and (chain_t > 1.0 or int(now / 90) % 2 == 0):   # 끝나기 전 깜빡임
 		for k in chain:
-			var qp := Vector2.from_angle(qa + k * TAU / float(chain)) * 30.0
-			var qf := 1.0 if chain_t > 1.0 else 0.4 + 0.6 * float(int(Time.get_ticks_msec() / 90) % 2)   # 끝나기 전 깜빡임
-			_effect("spark", qp, Vector2.ONE * 14.0, Color(C_ATTACK, 0.9 * qf))
+			var at := c + Vector2.from_angle(now * 0.008 + k * TAU / float(chain)) * 48.0
+			DotFx.spark(self, at, 3.5, P.AMBER[0])
+			DotFx.spark(self, at, 2.5, P.AMBER[4])
 
-	# 빠른 차지(요격 성공): 기체 둘레를 도는 주황 갈고리 둘 (동조의 청백 고리와 구분). 끝나기 전 깜빡임
-	if quick_t > 0.0 and (quick_t > 0.8 or int(Time.get_ticks_msec() / 90) % 2 == 0):
-		var qa2 := Time.get_ticks_msec() * 0.012
-		for k in 2:
-			var a0 := qa2 + k * PI
-			_effect("hook", Vector2.ZERO, Vector2.ONE * 76.0, Color(C_ATTACK, 0.85), a0)
+	# 빠른 차지(요격 성공): 기체 둘레를 도는 주황 갈고리 둘 (동조의 청록 갈고리와 구분). 끝나기 전 깜빡임
+	if quick_t > 0.0 and (quick_t > 0.8 or int(now / 90) % 2 == 0):
+		_draw_hooks(2, 52.0, P.AMBER, 0.012)
 
-	# 차지 쿨다운: 기체 아래의 주황 막대가 차오른다 (다 차야 다음 차지가 완료된다). 돌진 쿨다운 링과 겹치지 않게 따로 둔다
+	# 차지 쿨다운: 기체 아래의 주황 막대가 차오른다 (다 차야 다음 차지가 완료된다). 잔탄 막대 바로 아래에 따로 둔다
 	if charge_cd > 0.0:
-		var fr := 1.0 - charge_cd / stats.charge_cooldown
-		var ba := 0.9 if charging else 0.55
-		var br := Rect2(-28.0, 68.0, 56.0, 6.0)
-		draw_rect(br, Color(0, 0, 0, 0.35))
-		draw_rect(Rect2(br.position, Vector2(br.size.x * fr, br.size.y)), Color(C_ATTACK, ba))
-		draw_rect(br, Color(C_ATTACK, 0.5 * ba), false, 1.5)
+		var fill := ceilf(17.0 * (1.0 - charge_cd / stats.charge_cooldown))
+		_bar(-9.5, BAR_ROW + 4.0, 19.0, 4.0, P.STEEL[0])
+		_bar(-8.5, BAR_ROW + 5.0, 17.0, 2.0, P.STEEL[2])
+		_bar(-8.5, BAR_ROW + 5.0, fill, 2.0, P.AMBER[4 if charging else 3])
 
 	# 돌진패리: 돌진하는 동안 패리 자세를 잡으면 청록 고리가 겹쳐 뜬다 (이때 막으면 드라이브 뒤 돌진·차지 쿨다운 회복)
+	var guard: float = RADIUS + stats.parry_reach
 	if parry_active and is_dash_parry():
-		var dpp := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.03)
-		_effect("parry", Vector2.ZERO, Vector2.ONE * (RADIUS + stats.parry_reach + 8.0) * 2.0, Color(0.5, 1.0, 0.88, 0.7 + 0.3 * dpp))
+		DotFx.dashes(self, c, guard + 5.0 * DotFx.U, P.CYAN[3 if int(now / 60) % 2 else 4], 8, 0.6, 0.0, 2.0)
 
 	# 반사 코어: 리버스 드라이브 중 반사 범위
 	if is_reflecting():
-		_effect("parry", Vector2.ZERO, Vector2.ONE * REFLECT_RADIUS * 2.0, Color(0.75, 1.0, 1.0, 0.55))
+		DotFx.dashes(self, c, REFLECT_RADIUS, P.CYAN[3], 12, 0.7, now * 0.004, 2.0)
 
 	# 패리 자세
 	if parry_active:
-		var perfect_phase := parry_t <= PERFECT_WINDOW
-		var c2 := Color(1.0, 0.95, 0.75, 0.9) if perfect_phase else Color(0.8, 0.85, 1.0, 0.55)
-		_effect("parry", Vector2.ZERO, Vector2.ONE * (RADIUS + stats.parry_reach) * 2.0, c2)
+		DotFx.arc(self, c, guard, P.AMBER[6] if parry_t <= PERFECT_WINDOW else P.CYAN[3], 2.0)
 	if parry_flash > 0.0:
-		_effect("flash", Vector2.ZERO, Vector2.ONE * (28.0 + (1.0 - parry_flash) * 88.0), Color(1, 1, 1, parry_flash * 0.75))
+		var k := 1.0 - parry_flash
+		DotFx.arc(self, c, 20.0 + k * 50.0, P.CYAN[5 if k < 0.35 else (4 if k < 0.7 else 3)], ceilf(3.0 * parry_flash), 0.0, TAU, 0.0)
+	if ship_view == null:                            # 전투 화면이 아니면 스스로 그린다
+		draw_ship(self)

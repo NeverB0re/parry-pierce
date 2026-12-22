@@ -80,8 +80,6 @@ const BLADE_COL := [
 	[Pal.IRON[0], Pal.BLOOD[4], Pal.BLOOD[2], Pal.BLOOD[6], Pal.BLOOD[1]],
 	[Pal.IRON[0], Pal.BLOOD[5], Pal.BLOOD[3], Pal.BLOOD[7], Pal.BLOOD[1]]]
 const HILT_COL := [Pal.IRON[0], Pal.IRON[3], Pal.BONE[0], Pal.BONE[3], Pal.BONE[4], Pal.BONE[0], Pal.BONE[3], Pal.BONE[4]]
-const C_UNPARRY := Color(0.6, 0.08, 0.36)       # 패리 불가 = 검붉은 보라 (회피 돌진으로만 피한다)
-const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
 
 var feet: Array[Vector2] = []
 var fists: Array[Vector2] = []
@@ -247,12 +245,10 @@ func sword_tip() -> Vector2:
 	return sword_piv + Vector2.from_angle(sword_ang) * (HILT_GAP + BLADE_L)
 
 
-func shield_dir() -> Vector2:
-	return (fists[0] - SHOULDERS[0]).normalized()
-
-
+## 방패 보석의 한가운데 = 그림이 실제로 찍히는 칸 (손이 들썩이면 함께 움직인다)
 func shield_center() -> Vector2:
-	return fists[0] + shield_dir() * SHIELD_OFF
+	var h := _hand(0)
+	return Dot.corner(h + (h - SHOULDERS[0]).normalized() * SHIELD_OFF) * Dot.D
 
 
 func _sword_busy() -> bool:
@@ -370,6 +366,7 @@ func _choose(ppos: Vector2) -> void:
 			shot.start(ppos)
 		"rings":
 			var rings := Rings.new(shield_center())
+			rings.source = shield_center
 			rings.count = 2
 			rings.gap = 0.45
 			start_attack(rings)
@@ -486,9 +483,8 @@ func _draw() -> void:
 	_draw_gauge()
 	_draw_debris()
 	_draw_shards()
-	for a in active_attacks():
-		a.draw()
-	shots.draw(self)
+	if ink == self:
+		draw_front(self)
 
 
 ## 부위 그림 한 장 (o = 기준 칸). v 를 주면 단계·각도별 그림에서 고른다
@@ -665,7 +661,7 @@ func _draw_arms() -> void:
 		_put("cuff" + side, fc, ang)
 		_put("elbow", Dot.cell(el))
 		if a == 0:
-			_draw_shield(f + (f - sh).normalized() * SHIELD_OFF)
+			_draw_shield()
 		_put("shoulder" + side)
 		_draw_cannon(a)
 
@@ -735,8 +731,8 @@ static func _moved(runs: PackedVector2Array, by: Vector2) -> PackedVector2Array:
 
 
 ## 탑 방패: 언제나 똑바로 선다. 동심원을 모으면 수정이 보라로 차오르고 빛이 빨려 들며, 탄막을 쏠 때는 금빛
-func _draw_shield(p: Vector2) -> void:
-	var c := Dot.corner(p)
+func _draw_shield() -> void:
+	var c := Dot.corner(shield_center())
 	_put("shield", c)
 	var g := shield_glow
 	if g > 0.05 and g >= eye_glow:

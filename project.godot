@@ -46,5 +46,6 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_2d=2
+viewport/transparent_background=true
 environment/defaults/default_clear_color=Color(0.03, 0.035, 0.05, 1)
 anti_aliasing/quality/msaa_2d.mobile=0

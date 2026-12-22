@@ -1,7 +1,7 @@
 extends RefCounted
 ## 관측자 부품의 그림만 담당한다. 관절·표적·발사점·공격 상태는 보스 코드가 소유한다.
+static var QUAD := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
 const BASE := "res://art/original/observer/"
-const CombatArt := preload("res://scripts/combat_art.gd")
 const SWORD_GUARD_OFFSET := 220.0 # Master cutout guard at cell row 110, two world units per pixel.
 const NAMES := ["head","torso","pauldron","pedestal","cannon_housing","cannon_housing_damaged","barrel","cannon_broken","bezel","upper_arm","forearm","thigh","shin","hand_open","boot","shield","sword","cloak","cloak_edge","joint","halo_segment","hand_closed","lens","heart","heart_inner","hand_grip","hand_control"]
 static var cache := {}
@@ -24,7 +24,7 @@ static func fixed(ci: CanvasItem, name: String, rect: Rect2, tint := Color.WHITE
 static func torso(ci: CanvasItem, lean: float) -> void:
 	# 가슴의 중심은 고정하고 외장만 조금 비튼다.
 	var points := PackedVector2Array([Vector2(-640+lean,-2462),Vector2(640+lean,-2462),Vector2(640-lean*0.35,-926),Vector2(-640-lean*0.35,-926)])
-	ci.draw_primitive(points,PackedColorArray([Color.WHITE]),CombatArt.quad_uvs,tex("torso"))
+	ci.draw_primitive(points,PackedColorArray([Color.WHITE]),QUAD,tex("torso"))
 
 ## 사용 영역의 중심을 at에 놓는다. 투명 여백을 부품 크기에 포함하지 않는다.
 static func fit(ci: CanvasItem, name: String, at: Vector2, extent: Vector2, angle := 0.0, tint := Color.WHITE) -> void:
@@ -33,7 +33,7 @@ static func fit(ci: CanvasItem, name: String, at: Vector2, extent: Vector2, angl
 	var scale := extent / used.size
 	var size := texture.get_size() * scale
 	var offset := (texture.get_size()*0.5-used.get_center())*scale
-	CombatArt.stamp_texture(ci,texture,at+offset.rotated(angle),size,tint,angle)
+	_stamp(ci,texture,at+offset.rotated(angle),size,tint,angle)
 
 static func limb(ci: CanvasItem, name: String, a: Vector2, b: Vector2, width: float) -> void:
 	fit(ci,name,(a+b)*0.5,Vector2(width,a.distance_to(b)+width*0.35),(b-a).angle()-PI*0.5)
@@ -61,7 +61,7 @@ static func hand(ci: CanvasItem, wrist: Vector2, grip: bool, angle: float) -> vo
 	var extent := hand_size(grip)
 	var center := wrist+((Vector2.ONE*0.5-hand_pivot(grip))*extent).rotated(angle)
 	# The master cutouts already include the transparent registration margins.
-	CombatArt.stamp_texture(ci,tex("hand_grip" if grip else "hand_control"),center,extent,Color.WHITE,angle)
+	_stamp(ci,tex("hand_grip" if grip else "hand_control"),center,extent,Color.WHITE,angle)
 
 static func cannon(ci: CanvasItem, name: String, base: Vector2, muzzle: Vector2) -> void:
 	var direction := (muzzle-base).normalized()
@@ -84,5 +84,11 @@ static func sword(ci: CanvasItem, guard: Vector2, direction: Vector2, tint: Colo
 
 static func cloak(ci: CanvasItem, sway: float, edge_tint: Color) -> void:
 	var points := PackedVector2Array([Vector2(-768,-2452),Vector2(768,-2452),Vector2(768+sway,-788),Vector2(-768-sway,-788)])
-	ci.draw_primitive(points,PackedColorArray([Color.WHITE]),CombatArt.quad_uvs,tex("cloak"))
-	ci.draw_primitive(points,PackedColorArray([edge_tint]),CombatArt.quad_uvs,tex("cloak_edge"))
+	ci.draw_primitive(points,PackedColorArray([Color.WHITE]),QUAD,tex("cloak"))
+	ci.draw_primitive(points,PackedColorArray([edge_tint]),QUAD,tex("cloak_edge"))
+
+
+static func _stamp(ci: CanvasItem, texture: Texture2D, at: Vector2, size: Vector2, tint: Color, angle: float) -> void:
+	var d := Vector2.from_angle(angle) * size.x * 0.5
+	var n := Vector2(-d.y, d.x).normalized() * size.y * 0.5
+	ci.draw_primitive(PackedVector2Array([at - d - n, at + d - n, at + d + n, at - d + n]), PackedColorArray([tint]), QUAD, texture)

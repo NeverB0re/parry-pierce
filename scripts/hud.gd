@@ -4,7 +4,7 @@ const UiFont := preload("res://scripts/ui_font.gd")
 
 const Loc := preload("res://scripts/loc.gd")
 const Player := preload("res://scripts/player.gd")
-const Sprites := preload("res://scripts/sprites.gd")
+const DotFx := preload("res://scripts/dot_fx.gd")
 const UiStyle := preload("res://scripts/ui_style.gd")
 
 const BossHpBar := preload("res://scripts/boss_hp_bar.gd")
@@ -122,16 +122,11 @@ func _draw() -> void:
 	if not boss.dead and boss.melee_warning():         # 근접공격 예고: 화면 위 ⚠ (글자 없이 위험구간·표지와 같은 진홍. 화면 밖 공격도 알린다)
 		var mb := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.024)
 		var wc := Vector2(s.x * 0.5, 42.0)
-		var wt := PackedVector2Array([wc + Vector2(0, -24), wc + Vector2(-28, 18), wc + Vector2(28, 18)])
-		draw_colored_polygon(wt, Color(1.0, 0.16, 0.12, 0.45 + 0.3 * mb))
-		var wo := wt.duplicate()
-		wo.append(wt[0])
-		draw_polyline(wo, Color(1.0, 0.85, 0.8, 0.55 + 0.35 * mb), 3.0)
-		draw_rect(Rect2(wc.x - 3.0, wc.y - 10.0, 6.0, 15.0), Color(1, 1, 1, 0.85))
-		draw_circle(wc + Vector2(0, 12.0), 3.5, Color(1, 1, 1, 0.85))
+		DotFx.put(self, DotFx.Dots.ONE["warning"], wc.round(), Color(1, 1, 1, 0.6 + 0.4 * mb), 2.0)
 	if s.x >= 300.0 and s.y >= 300.0:                  # 패리 불가 공격이 화면 밖에서 다가오면 가장자리에 보라 ⚠ + 화살표
+		var marked := PackedVector2Array()
 		for q in boss.unparry_points(pl.position):
-			_unparry_edge(s, (main.get_viewport().get_canvas_transform() * q) / ui_k)
+			_unparry_edge(s, (main.get_viewport().get_canvas_transform() * q) / ui_k, marked)
 
 	# 상태 정보
 	_text(Vector2(20,77),caption,12,UiStyle.C_TEXT,HORIZONTAL_ALIGNMENT_CENTER,width)
@@ -196,42 +191,46 @@ func _draw_boss_bar(s: Vector2) -> void:
 
 ## 다음 표적(부위 또는 심장)이 화면 밖이면 가장자리에 방향 표시
 ## 화면 밖의 패리 불가 공격(sp) 쪽 가장자리: 보라 ⚠ 표지 + 그쪽을 가리키는 화살표 (글자 없음, 점멸)
-func _unparry_edge(s: Vector2, sp: Vector2) -> void:
+## marked = 이번 화면에 이미 찍은 표지. 거의 같은 자리에는 겹쳐 찍지 않는다 (겹치면 표지가 번져 보인다)
+func _unparry_edge(s: Vector2, sp: Vector2, marked: PackedVector2Array) -> void:
 	if Rect2(Vector2.ZERO, s).has_point(sp):
 		return
 	var m := 30.0
 	var center := s * 0.5
 	var d := sp - center
 	var k := minf((s.x * 0.5 - m) / maxf(absf(d.x), 0.001), (s.y * 0.5 - m) / maxf(absf(d.y), 0.001))
-	var p := center + d * k
+	var p := ((center + d * k) * 0.5).floor() * 2.0 + Vector2.ONE   # 두 픽셀 칸의 한가운데 (화살표 위아래가 똑같게)
+	for q in marked:
+		if q.distance_to(p) < 48.0:
+			return
+	marked.append(p)
 	var dir := d.normalized()
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
 	var core := Color(1.0, 0.62, 0.86)
 	var a := dir * 18.0                                     # 화살표 (바깥 = 공격 쪽)
 	var o := dir.orthogonal() * 13.0
-	draw_colored_polygon(PackedVector2Array([p + a, p - a * 0.6 + o, p - a * 0.2, p - a * 0.6 - o]), Color(core, 0.75 + 0.25 * pulse))
+	DotFx.fill(self, PackedVector2Array([p + a, p - a * 0.6 + o, p - a * 0.2, p - a * 0.6 - o]), Color(core, 0.75 + 0.25 * pulse), 2.0)
 	var wc := p - dir * 44.0                                # ⚠ 표지 (화살표 안쪽)
-	Sprites.CombatArt.stamp(self, "warning_purple", wc, Vector2.ONE * 52.0, Color(1, 1, 1, 0.75 + 0.25 * pulse))
+	DotFx.put(self, DotFx.Dots.ONE["warning_violet"], wc.round(), Color(1, 1, 1, 0.75 + 0.25 * pulse), 2.0)
 
 
 ## 목숨 아이콘: 플레이어 기체 스프라이트. 잃은 목숨은 어둡게 식은 회색 + 금 간 모양
 ## 실드 셀 아이콘. heat(0~1): 잔탄 긁힘이 쌓이면 이 셀이 달아오르고 금이 간다 (깨질 셀)
 func _draw_life(o: Vector2, alive: bool, heat := 0.0) -> void:
-	var sz := Vector2(46, 46)
-	var r := Rect2(o - sz * 0.5, sz)
-	var tex := Sprites.ship("b", 0.0)
-	draw_texture_rect(Sprites.outline(0.0,true),r,false,UiStyle.C_INK)
+	const DOT := 2.0
+	o = o.round()
 	if alive:
 		if heat <= 0.0:
-			draw_texture_rect(tex, r, false)
+			DotFx.put(self, DotFx.Dots.SHIP[0], o, Color.WHITE, DOT)
 			return
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * (0.006 + 0.012 * heat))
-		draw_circle(o, 27.0, Color(1.0, 0.4, 0.1, (0.1 + 0.28 * heat) * (0.6 + 0.4 * pulse)))
-		draw_texture_rect(tex, r, false, Color(1.0, 1.0 - 0.12 * heat, 1.0 - 0.3 * heat))
-		draw_texture_rect(Sprites.damage(0.0, heat >= 0.75), r, false, Color(1, 1, 1, 0.6 + 0.4 * pulse))
+		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:                       # 달아오른 테두리 1도트
+			DotFx.put(self, DotFx.Dots.MASK[0], o + d * DOT, DotFx.P.EMBER[3 + int(heat * 2.0 + pulse)], DOT)
+		DotFx.put(self, DotFx.Dots.SHIP[0], o, Color(1.0, 1.0 - 0.12 * heat, 1.0 - 0.3 * heat), DOT)
+		DotFx.put(self, DotFx.Dots.CRACK[1 if heat >= 0.75 else 0][0], o, Color(1, 1, 1, 0.6 + 0.4 * pulse), DOT)
 		return
-	draw_texture_rect(tex, r, false, Color(0.28, 0.29, 0.33, 0.8))
-	draw_texture_rect(Sprites.damage(0.0, true), r, false, Color(0.2, 0.2, 0.2, 0.9))
+	DotFx.put(self, DotFx.Dots.SHIP[0], o, Color(0.3, 0.31, 0.36), DOT)
+	DotFx.put(self, DotFx.Dots.CRACK[1][0], o, DotFx.P.STEEL[0], DOT)
 
 
 func _draw_vignette(s: Vector2) -> void:

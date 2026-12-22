@@ -105,8 +105,8 @@ func draw() -> void:
 	if t >= wind + 0.3:
 		return
 	if pair.is_empty():
-		CombatArt.muzzle_warn(boss, origin, boss.glow_of(cannon), t)
+		CombatArt.muzzle_warn(boss.ink, origin, boss.glow_of(cannon), t)
 		return
 	for e in pair:
 		if _live(e[0]):
-			CombatArt.muzzle_warn(boss, e[1], boss.glow_of(e[0]), t)
+			CombatArt.muzzle_warn(boss.ink, e[1], boss.glow_of(e[0]), t)

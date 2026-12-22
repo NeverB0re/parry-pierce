@@ -144,7 +144,7 @@ func _warning_pos(tent: int) -> Vector2:
 func draw() -> void:
 	if not melee_warning():
 		return
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var level := 1 if phase == "set" else 2
 	var rr: float = r * (1.0 + COIL_IN * 0.5) + boss.width_at(boss.N - 1) * 0.5
 	# zone()이 윤곽을 닫으므로 꼭짓점 목록에는 중심점과 중복 끝점을 넣지 않는다.

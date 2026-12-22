@@ -18,7 +18,6 @@ const DOT := 40.0                    # 빈틈 없이 (기체가 사이로 못 �
 const X0 := -1130.0
 const X1 := 1130.0
 const LIFE := 10.0
-const C_UNPARRY := Color(0.6, 0.08, 0.36)
 const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
 
 var ropes := 0
@@ -76,7 +75,7 @@ func unparry_point(ppos: Vector2) -> Vector2:
 
 
 func draw() -> void:
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var top: float = boss.SPAWN_Y
 	var bot: float = boss.FLOOR_Y + 60.0
 	var bt: float = boss.t
@@ -84,19 +83,18 @@ func draw() -> void:
 		"warn":                                          # 광선 자리: 양쪽 테두리 점선이 점점 짙어진다
 			var k := clampf(t / WARN, 0.0, 1.0)
 			var blink := 0.6 + 0.4 * sin(bt * 18.0)
-			c.draw_rect(Rect2(-HALF, top, HALF * 2.0, bot - top), Color(C_UNPARRY, 0.06 + 0.12 * k))
+			c.draw_rect(Rect2(-HALF, top, HALF * 2.0, bot - top), Color(CombatArt.P.VIOLET[3], 0.12 + 0.12 * k))
 			var y := top
 			while y < bot:
-				c.draw_line(Vector2(-HALF, y), Vector2(-HALF, y + 40.0), Color(C_UNPARRY_CORE, (0.3 + 0.5 * k) * blink), 4.0)
-				c.draw_line(Vector2(HALF, y), Vector2(HALF, y + 40.0), Color(C_UNPARRY_CORE, (0.3 + 0.5 * k) * blink), 4.0)
+				c.draw_line(Vector2(-HALF, y), Vector2(-HALF, y + 40.0), CombatArt.DotFx.fade(C_UNPARRY_CORE, (0.3 + 0.5 * k) * blink), 4.0)
+				c.draw_line(Vector2(HALF, y), Vector2(HALF, y + 40.0), CombatArt.DotFx.fade(C_UNPARRY_CORE, (0.3 + 0.5 * k) * blink), 4.0)
 				y += 80.0
 		"on", "fade":
 			var a := 1.0 if phase == "on" else 1.0 - clampf(t / FADE, 0.0, 1.0)
-			var fl := 0.92 + 0.08 * sin(bt * 40.0)
-			c.draw_rect(Rect2(-HALF * 1.6 * fl, top, HALF * 3.2 * fl, bot - top), Color(C_UNPARRY, 0.12 * a))
 			CombatArt.beam(c, Vector2(0, top), Vector2(0, bot), HALF * 2.0, a)
-
-
-			for q in 6:                                  # 광선을 타고 흐르는 빛 덩어리
-				var yy := top + fposmod(bt * 900.0 + q * 420.0, bot - top)
-				c.draw_circle(Vector2(0, yy), HALF * 0.7, Color(C_UNPARRY_CORE, 0.25 * a))
+			for q in 5:                                  # 광선을 타고 흐르는 빛 덩어리: 테두리 없이 심만 불룩해진다
+				var at := CombatArt.DotFx.snap(Vector2(0, top + fposmod(bt * 900.0 + q * (bot - top) / 5.0, bot - top)))
+				for s in [Vector2(0.62, 1.3), Vector2(0.4, 0.85)]:
+					var r: Vector2 = s * HALF * a
+					if a > 0.1:
+						c.draw_colored_polygon(PackedVector2Array([at - Vector2(0, r.y), at + Vector2(r.x, 0), at + Vector2(0, r.y), at - Vector2(r.x, 0)]), CombatArt.P.VIOLET[5 if s.x > 0.5 else 6])

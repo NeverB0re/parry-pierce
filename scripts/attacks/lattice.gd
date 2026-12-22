@@ -12,7 +12,7 @@ const STEP := 520.0                  # 마지막 칸 크기 (처음 두 차례�
 const HALF := 14.0
 const WALL := 1150.0
 const TOP := -3080.0
-const C_UNPARRY := Color(0.6, 0.08, 0.36)
+const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
 const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
 
 var lines: Array[Dictionary] = []    # {vert, at, round}
@@ -92,8 +92,7 @@ func unparry_point(ppos: Vector2) -> Vector2:
 
 
 func draw() -> void:
-	var c: CanvasItem = boss
-	var fl := 0.9 + 0.1 * sin(boss.t * 30.0)
+	var c: CanvasItem = boss.ink
 	for i in lines.size():
 		if absorbed.has(i):
 			continue
@@ -107,16 +106,15 @@ func draw() -> void:
 		if t < _on_at(i):                                   # 예고: 옅게 나타나 짙어진다
 			var kk := (t - start) / WARN
 			c.draw_line(a, b, Color(C_UNPARRY, 0.05 + 0.12 * kk), 60.0 * kk)
-			c.draw_line(a, b, Color(C_UNPARRY_CORE, 0.12 + 0.4 * kk), 2.0)
+			c.draw_line(a, b, Color(C_UNPARRY_CORE, 0.32 + 0.4 * kk), 4.0)
 			continue
 		var pop := maxf(0.0, 1.0 - (t - _on_at(i)) / 0.25)    # 켜지는 순간 번쩍
-		c.draw_line(a, b, Color(C_UNPARRY, 0.1 + 0.15 * pop), 110.0 * fl)    # 넓은 빛무리 (판정 없음)
 		CombatArt.beam(c, a, b, 20.0 + 10.0 * pop, 0.95)
-		CombatArt.stamp(c, "beam_end", b, Vector2.ONE * 24.0, Color.WHITE, (b - a).angle())
+		CombatArt.node(c, b, 16.0)
 
 	# 두 줄기가 실제로 켜져 있는 교점만 강조한다. 흡수된 줄기에는 남지 않는다.
 	for i in lines.size():
 		if absorbed.has(i) or t < _on_at(i) or not lines[i]["vert"]: continue
 		for j in lines.size():
 			if absorbed.has(j) or t < _on_at(j) or lines[j]["vert"]: continue
-			CombatArt.stamp(c, "beam_cross", Vector2(lines[i]["at"], lines[j]["at"]), Vector2.ONE * 28.0)
+			CombatArt.node(c, Vector2(lines[i]["at"], lines[j]["at"]), 18.0)

@@ -69,10 +69,10 @@ func _placement_direction(origin: Vector2) -> Vector2:
 func draw() -> void:
 	if fired:
 		return
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var k := clampf(t / WIND, 0.0, 1.0)
 	var blink := 0.5 + 0.5 * sin(boss.t * 22.0)
 	for o in boss.homing_origins():
 		var p: Vector2 = o[1]
-		CombatArt.charge(c, p, k, Color(1.0, 0.88, 0.35))
-		c.draw_arc(p, 60.0 - 24.0 * k, 0.0, TAU, 28, Color(1.0, 0.95, 0.7, (0.3 + 0.6 * k) * blink), 3.0)
+		CombatArt.charge(c, p, k, CombatArt.P.AMBER)
+		c.draw_arc(p, 60.0 - 24.0 * k, 0.0, TAU, 28, CombatArt.DotFx.fade(Color(1.0, 0.95, 0.7), (0.3 + 0.6 * k) * blink), 4.0)

@@ -28,7 +28,7 @@ const PULSE_WIND := 0.8
 const PULSE_GAP := 1.3
 const PULSE_SPEED := 470.0
 const PULSE_MAX := 1500.0
-const C_UNPARRY := Color(0.6, 0.08, 0.36)
+const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
 const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
 
 var squad := 0
@@ -296,16 +296,13 @@ func unparry_point(ppos: Vector2) -> Vector2:
 
 
 # ── 그리기 ─────────────────────────────────────────────
-func _line(cv: CanvasItem, a: Vector2, b: Vector2, k: float, fl: float) -> void:
-	cv.draw_line(a, b, Color(C_UNPARRY, 0.08 * k), 170.0 * fl)     # 넓은 빛무리 (판정 없음)
-	cv.draw_line(a, b, Color(C_UNPARRY, 0.18 * k), 64.0 * fl)
+func _line(cv: CanvasItem, a: Vector2, b: Vector2, k: float) -> void:
 	CombatArt.beam(cv, a, b, 22.0, k)
-	CombatArt.stamp(cv, "beam_end", b, Vector2.ONE * 24.0, Color(1, 1, 1, k), (b - a).angle())
+	CombatArt.node(cv, b, 16.0 * k)
 
 
 func draw() -> void:
-	var cv: CanvasItem = boss
-	var fl := 0.9 + 0.2 * sin(boss.t * 36.0)
+	var cv: CanvasItem = boss.ink
 	var blink := 0.6 + 0.4 * sin(boss.t * 22.0)
 	match mode:
 		"net":
@@ -314,30 +311,29 @@ func draw() -> void:
 				var kk := clampf(t / FORM, 0.0, 1.0)
 				for e in es:
 					var b: Vector2 = Vector2(e[0]).lerp(e[1], kk)
-					cv.draw_line(e[0], b, Color(C_UNPARRY_CORE, (0.25 + 0.4 * kk) * blink), 3.0)
-					cv.draw_line(e[0], b, Color(C_UNPARRY, 0.1 * kk), 60.0 * kk)
+					cv.draw_line(e[0], b, Color(C_UNPARRY_CORE, 0.32 + 0.4 * kk * blink), 4.0)
+					cv.draw_line(e[0], b, Color(C_UNPARRY, 0.05 + 0.12 * kk), 60.0 * kk)
 				return
 			var a := 1.0 if phase == "fire" else 1.0 - clampf(t / FADE, 0.0, 1.0)
 			for k in es.size():
 				if not dodged_edges.has(k):
-					_line(cv, es[k][0], es[k][1], a, fl)
+					_line(cv, es[k][0], es[k][1], a)
 		"cross":
 			for l in lances:
 				if not l.has("from") or l["dodged"]:
 					continue
 				match l["phase"]:
 					"aim", "lock":                                # 겨누는 가는 선 (따라온다), 멈추면 빠르게 깜빡인다
-						var w := 2.0 if l["phase"] == "aim" else 4.0
-						cv.draw_line(l["from"], l["to"], Color(C_UNPARRY_CORE, (0.3 if l["phase"] == "aim" else 0.7) * blink), w)
-						cv.draw_line(l["from"], l["to"], Color(C_UNPARRY, 0.08), 50.0)
+						var w := 4.0 if l["phase"] == "aim" else 7.0
+						cv.draw_line(l["from"], l["to"], CombatArt.DotFx.fade(C_UNPARRY_CORE, (0.45 if l["phase"] == "aim" else 0.8) * blink), w)
 					"fire":
-						_line(cv, l["from"], l["to"], 1.0, fl)
+						_line(cv, l["from"], l["to"], 1.0)
 		"pulse":
 			var l: int = boss.leader_of(squad)
 			if boss.part_alive(l) and pulse_n < 2:              # 모으는 고리
 				var next_at := PULSE_WIND + pulse_n * PULSE_GAP
 				var kk := clampf(1.0 - (next_at - t) / PULSE_WIND, 0.0, 1.0)
-				cv.draw_arc(boss.drone_pos(l), 240.0 * (1.0 - kk) + 60.0, 0.0, TAU, 48, Color(C_UNPARRY_CORE, (0.25 + 0.5 * kk) * blink), 4.0)
+				cv.draw_arc(boss.drone_pos(l), 240.0 * (1.0 - kk) + 60.0, 0.0, TAU, 48, CombatArt.DotFx.fade(C_UNPARRY_CORE, (0.25 + 0.5 * kk) * blink), 4.0)
 			for p in pulses:
 				if p["dodged"]:
 					continue
@@ -345,5 +341,4 @@ func draw() -> void:
 				if rr > PULSE_MAX:
 					continue
 				var fade := 1.0 - maxf(0.0, rr - PULSE_MAX * 0.8) / (PULSE_MAX * 0.2)
-				cv.draw_arc(p["o"], rr, 0.0, TAU, 96, Color(C_UNPARRY, 0.08 * fade), 130.0)
 				CombatArt.arc(cv, p["o"], rr, 0.0, TAU, 96, 36.0, fade)

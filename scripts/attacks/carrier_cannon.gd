@@ -10,8 +10,7 @@ const FIRE := 0.5
 const FADE := 0.35
 const HALF := 110.0                  # 판정 반폭 (굵다)
 const LEN := 4200.0
-const C_UNPARRY := Color(0.6, 0.08, 0.36)
-const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
+const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
 
 var origin := Vector2.ZERO
 var aim_pt := Vector2.INF
@@ -80,31 +79,27 @@ func unparry_point(_ppos: Vector2) -> Vector2:
 func draw() -> void:
 	if t < 0.0 or aim_pt == Vector2.INF:            # 아직 첫 진행 전
 		return
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var e := _end()
 	var blink := 0.6 + 0.4 * sin(boss.t * 24.0)
+	var lit: Color = CombatArt.P.VIOLET[5 if blink > 0.6 else 4]
 	match phase:
 		"aim":                                           # 가는 조준선 + 플레이어 쪽 조준 고리
-			c.draw_line(origin, e, Color(C_UNPARRY_CORE, 0.35 * blink), 2.0)
-			c.draw_line(origin, e, Color(C_UNPARRY, 0.06), 40.0)
-			c.draw_arc(aim_pt, 70.0, 0.0, TAU, 32, Color(C_UNPARRY_CORE, 0.6 * blink), 3.0)
-			c.draw_line(aim_pt + Vector2(-95, 0), aim_pt + Vector2(-50, 0), Color(C_UNPARRY_CORE, 0.6), 3.0)
-			c.draw_line(aim_pt + Vector2(95, 0), aim_pt + Vector2(50, 0), Color(C_UNPARRY_CORE, 0.6), 3.0)
+			var at := CombatArt.DotFx.snap(aim_pt)
+			CombatArt.DotFx.line(c, origin, e, lit)
+			CombatArt.DotFx.arc(c, at, 70.0, lit)
+			for d in [Vector2.LEFT, Vector2.RIGHT]:
+				CombatArt.DotFx.line(c, at + d * 13.5 * CombatArt.U, at + d * 25.5 * CombatArt.U, CombatArt.P.VIOLET[5])
 		"lock":                                          # 멈춤: 쏠 굵기만큼의 테두리가 빠르게 깜빡인다
-			CombatArt.charge(c, origin, clampf(t / LOCK, 0.0, 1.0), C_UNPARRY_CORE)
 			var n := dir.orthogonal() * HALF
 			c.draw_colored_polygon(PackedVector2Array([origin + n, e + n, e - n, origin - n]), Color(C_UNPARRY, 0.1 + 0.12 * blink))
-			c.draw_line(origin + n, e + n, Color(C_UNPARRY_CORE, 0.8 * blink), 3.0)
-			c.draw_line(origin - n, e - n, Color(C_UNPARRY_CORE, 0.8 * blink), 3.0)
-			c.draw_circle(origin, 60.0 + 30.0 * t / LOCK, Color(C_UNPARRY_CORE, 0.5))
+			CombatArt.DotFx.line(c, origin + n, e + n, lit)
+			CombatArt.DotFx.line(c, origin - n, e - n, lit)
+			CombatArt.muzzle_warn(c, origin, clampf(t / LOCK, 0.0, 1.0), t, CombatArt.P.VIOLET)
 		"fire", "fade":
 			if dodged:                                   # 퍼펙트 회피로 빨아들였다
 				return
 			var a := 1.0 if phase == "fire" else 1.0 - clampf(t / FADE, 0.0, 1.0)
 			var fl := 0.92 + 0.16 * sin(boss.t * 40.0)
-			c.draw_line(origin, e, Color(C_UNPARRY, 0.1 * a), HALF * 5.0 * fl)       # 넓은 빛무리
-			c.draw_line(origin, e, Color(C_UNPARRY, 0.25 * a), HALF * 3.0 * fl)
 			CombatArt.beam(c, origin, e, HALF * 2.0, a)
-
-
-			c.draw_circle(origin, HALF * 1.6 * fl, Color(C_UNPARRY_CORE, 0.6 * a))
+			CombatArt.node(c, origin, HALF * 1.6 * fl * a)

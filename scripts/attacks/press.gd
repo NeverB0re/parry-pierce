@@ -18,7 +18,6 @@ const STOP_Y := -900.0               # 판이 멈추는 높이 (이 아래가 �
 const HALF_W := 1260.0
 const C_STEEL := Color(0.16, 0.16, 0.18)
 const C_HAZARD := Color(1.0, 0.35, 0.18)
-const C_WARN := Color(1.0, 0.3, 0.25)
 
 var bottom := START                  # 판 아랫변 y
 var speed := 0.0                     # 이번 프레임에 판이 내려오는 속도 (px/s)
@@ -91,7 +90,7 @@ func on_parried(_hb: Dictionary) -> void:
 
 
 func draw() -> void:
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var bt: float = boss.t
 	if phase == "warn" or phase == "drop":       # 위험구간(판이 쓸고 지나갈 곳 전체) + 정지선: 이 아래로!
 		var level := 1 if phase == "warn" and t < WARN * 0.5 else 2
@@ -110,7 +109,7 @@ func draw() -> void:
 	for k in 6:
 		var x := -1050.0 + k * 420.0
 		c.draw_rect(Rect2(x - 30.0, TOP - 200.0, 60.0, bottom - TOP + 120.0), Color(0.1, 0.1, 0.11))
-		c.draw_line(Vector2(x - 30.0, TOP), Vector2(x - 30.0, bottom - 80.0), Color(0.5, 0.48, 0.44, 0.5), 3.0)
+		c.draw_line(Vector2(x - 30.0, TOP), Vector2(x - 30.0, bottom - 80.0), Color(0.5, 0.48, 0.44, 0.5), 4.0)
 	c.draw_rect(Rect2(-HALF_W, bottom - 60.0, HALF_W * 2.0, 60.0), Color(0.22, 0.2, 0.18))
 	for k in 26:
 		var x := -HALF_W + k * 100.0

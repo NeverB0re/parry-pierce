@@ -142,7 +142,7 @@ func melee_warning() -> bool:
 func draw() -> void:
 	if queued() or not (phase == "set" or phase == "warn"):   # 연타 대기 중인 타는 예고를 그리지 않는다 (다음 타만). 준비 동작(prep) 중엔 경고 없음
 		return
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var level := _warn_level(1 if phase == "set" else 2)
 	var area := _area if not _area.is_empty() else _sector()
 	MeleeWarn.zone(c, area, level, boss.t)

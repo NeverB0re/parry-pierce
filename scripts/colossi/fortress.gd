@@ -711,9 +711,8 @@ func _draw() -> void:
 	_draw_gauge()
 	_draw_debris()
 	_draw_shards()
-	for a in active_attacks():
-		a.draw()
-	shots.draw(self)
+	if ink == self:
+		draw_front(self)
 
 
 ## ── 대기 모션 (그림만, 판정·발사점은 그대로) ──
@@ -901,7 +900,7 @@ func _draw_sponsons() -> void:
 				draw_arc(p, 62.0 - ti * 6.0, 0.0, TAU, 20, Color(C_RIM, 0.55), 4.0)
 				draw_circle(p, 18.0, C_HULL_DARK)
 				if not dead and ph < 0.06:
-					draw_circle(b0 + Vector2.from_angle(a) * (len + 20.0), 34.0, Color(1.0, 0.82, 0.45, 0.8))
+					CombatArt.DotFx.put(self, CombatArt.DotFx.seq("fire_18", ph / 0.06), b0 + Vector2.from_angle(a) * (len + 20.0))
 
 
 ## 지붕: 함교(불 켜진 창) + 회전 포탑(나선 포화 = SPIRE_TOP) + 레이더 + 안테나 돛대 (천장 너머로)
@@ -1217,7 +1216,7 @@ func _draw_ciws() -> void:
 			draw_circle(p, 24.0, C_HULL)
 			draw_arc(p, 24.0, PI, TAU, 12, Color(C_RIM, 0.6), 3.0)
 			if not dead and int(t * 9.0 + k * 3.0 + ti * 5.0) % 23 == 0:
-				draw_circle(p + Vector2.from_angle(a) * 52.0, 12.0, Color(1.0, 0.85, 0.45, 0.8))
+				CombatArt.DotFx.put(self, CombatArt.DotFx.seq("fire_8", 0.2), p + Vector2.from_angle(a) * 52.0)
 
 
 ## 굴뚝 둘: 3층 지붕 양옆으로 높이 솟고, 끝에서 불꽃이 일렁인다 (연기는 _draw_smoke)

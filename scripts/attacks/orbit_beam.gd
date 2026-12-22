@@ -11,7 +11,7 @@ const SIDE := 0.15                   # 수평에서 이만큼 아래부터 (양 
 const HALF := 16.0                   # 판정 반폭
 const WALL := 1150.0
 const TOP := -3080.0
-const C_UNPARRY := Color(0.6, 0.08, 0.36)
+const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
 const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
 
 var beams: Array = []                # [{from, to, th, prev}]
@@ -101,14 +101,14 @@ func beam_hit(p: Vector2, r: float) -> Vector2:
 func draw() -> void:
 	if dodged:                                   # 퍼펙트 회피로 빨아들였다: 사라진다
 		return
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var br: float = boss.BARRIER_R
 	if phase == "wind":
 		var kk := clampf(t / WIND, 0.0, 1.0)
 		var blink := 0.65 + 0.35 * sin(boss.t * 24.0)
 		for bm in beams:
 			var s := origin + Vector2.from_angle(bm["from"]) * br
-			c.draw_line(s, end_at(bm["from"]), Color(C_UNPARRY_CORE, (0.25 + 0.55 * kk) * blink), 2.0 + 6.0 * kk)   # 시작선
+			c.draw_line(s, end_at(bm["from"]), Color(C_UNPARRY_CORE, 0.32 + 0.55 * kk * blink), 4.0 + 4.0 * kk)   # 시작선
 			MeleeWarn.arc_trace(c, origin, 820.0, bm["from"], bm["to"], t / MeleeWarn.TRACE_TIME)       # 쓸어 오는 방향 (옅은 점선, 한 번)
 		return
 	for bm in beams:
@@ -116,11 +116,8 @@ func draw() -> void:
 		var s := origin + Vector2.from_angle(th) * br
 		var e := end_at(th)
 		var fl := 0.9 + 0.2 * sin(boss.t * 40.0)
-		c.draw_line(s, e, Color(C_UNPARRY, 0.22), 64.0 * fl)
 		CombatArt.beam(c, s, e, 28.0 * fl, 0.95)
-		CombatArt.stamp(c, "beam_end", e, Vector2.ONE * 30.0, Color.WHITE, (e - s).angle())
-		c.draw_circle(e, 50.0 * fl, Color(C_UNPARRY, 0.35))
-		c.draw_circle(e, 22.0, Color(C_UNPARRY_CORE, 0.9))
+		CombatArt.node(c, e, 40.0 * fl)
 		var rest := absf(bm["to"] - th)                      # 남은 길 (옅게)
 		if rest > 0.02:
-			c.draw_arc(origin, 820.0, minf(th, bm["to"]), maxf(th, bm["to"]), 24, Color(C_UNPARRY, 0.18), 3.0)
+			c.draw_arc(origin, 820.0, minf(th, bm["to"]), maxf(th, bm["to"]), 24, Color(C_UNPARRY, 0.6), 4.0)

@@ -81,4 +81,4 @@ func step(_dt: float, ppos: Vector2) -> void:
 func draw() -> void:
 	if t >= WIND + 0.4:
 		return
-	CombatArt.muzzle_warn(boss, origin, boss.glow_of(cannon), t)
+	CombatArt.muzzle_warn(boss.ink, origin, boss.glow_of(cannon), t)

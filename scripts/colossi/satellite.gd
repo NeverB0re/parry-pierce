@@ -327,9 +327,8 @@ func _draw() -> void:
 	_draw_nodes()
 	_draw_gauge()
 	_draw_shards()
-	for a in active_attacks():
-		a.draw()
-	shots.draw(self)
+	if ink == self:
+		draw_front(self)
 
 
 ## 고리: 뒤쪽 절반(back) → 몸통 → 앞쪽 절반. 마디판과 이음매가 돈다

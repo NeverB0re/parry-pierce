@@ -71,18 +71,18 @@ func draw() -> void:
 		return
 	if target == Vector2.INF or phase == "after":
 		return
-	var c: CanvasItem = boss
+	var c: CanvasItem = boss.ink
 	var blink := 0.6 + 0.4 * sin(boss.t * 20.0)
 	var k := clampf(t / FLY, 0.0, 1.0) if phase == "fly" else 0.0
 	var r := BLAST_R * (1.8 - 0.8 * k)
 	c.draw_circle(target, r, Color(1.0, 0.6, 0.25, 0.05 + 0.12 * k))                 # 떨어질 자리 (금빛 표적 고리, 좁혀 든다)
-	c.draw_arc(target, r, 0.0, TAU, 40, Color(1.0, 0.8, 0.45, (0.4 + 0.5 * k) * blink), 4.0)
-	c.draw_line(target + Vector2(-26, 0), target + Vector2(26, 0), Color(1.0, 0.85, 0.5, 0.7), 3.0)
-	c.draw_line(target + Vector2(0, -26), target + Vector2(0, 26), Color(1.0, 0.85, 0.5, 0.7), 3.0)
+	CombatArt.DotFx.arc(c, target, r, CombatArt.DotFx.fade(CombatArt.P.AMBER[5], (0.4 + 0.5 * k) * blink))
+	for j in 4:                                                                        # 고리 안쪽 눈금 넷
+		var d := Vector2.from_angle(j * TAU / 4.0)
+		CombatArt.DotFx.line(c, target + d * (r - 34.0), target + d * r, CombatArt.P.AMBER[5])
 	if phase != "fly":
 		return
 	var q := origin.lerp(target, k * k)                                                # 원근으로 다가오는 포탄: 점점 커진다
 	var sz := lerpf(18.0, 70.0, k * k)
-	c.draw_line(origin.lerp(target, maxf(0.0, k * k - 0.1)), q, Color(1.0, 0.65, 0.3, 0.35), sz * 0.8)
-	c.draw_circle(q, sz * 1.5, Color(1.0, 0.6, 0.25, 0.25))
-	CombatArt.stamp(c, "shell", q, Vector2.ONE * sz * 2.28)
+	CombatArt.DotFx.ribbon(c, PackedVector2Array([q, origin.lerp(target, maxf(0.0, k * k - 0.1))]), sz, CombatArt.P.AMBER)
+	CombatArt.DotFx.put(c, CombatArt.DotFx.Dots.ONE["small" if sz < 28.0 else ("bolt" if sz < 44.0 else "shell")], q)
