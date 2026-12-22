@@ -107,5 +107,9 @@ function wave(cv,L,c,r){paint(cv,L,c,Math.ceil(r+8),(i,j)=>{const e=Math.abs(Mat
 // 참격: c = 검의 회전축, r0 = 날밑까지, r1 = 칼끝까지의 거리. 호의 끝이 칼끝과 정확히 만난다
 function slash(cv,L,c,r0,r1,a0,a1){const sg=Math.sign(a1-a0),span=Math.abs(a1-a0);paint(cv,L,c,Math.ceil(r1+2),(i,j)=>{const d=Math.hypot(i,j);if(d<r0||d>r1)return;const q=(((Math.atan2(j,i)-a0)*sg)%TAU+TAU)%TAU;if(q>span)return;
   const w=(r1-r0)*.62*Math.pow(q/span,1.35),v=(r1-d)/w;return v>1?undefined:v<.16?R.blood[6]:v<.36?R.blood[5]:v<.68?R.blood[4]:R.blood[2];});}
+// 깨진 껍질 조각: 울퉁불퉁한 볼록 다각형 하나. 돌아도 빛은 늘 왼쪽 위에서 온다 (탄이 아니므로 강철·뼈색만)
+function chunk(cv,L,c,r,ang,p,seed){const n=5+(seed&1),v=[...Array(n)].map((_,i)=>{const a=ang+TAU*(i+.3*hash(seed,i))/n,q=r*(.72+.4*hash(i,seed));return[Math.cos(a)*q,Math.sin(a)*q];}),k=p==='bone'?[0,2,3,4,5]:[0,3,5,6,7];
+ paint(cv,L,c,Math.ceil(r*1.2)+1,(i,j)=>{let m=1e9,e=0;for(let s=0;s<n;s++){const a=v[s],b=v[(s+1)%n],x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y),d=(x*(j-a[1])-y*(i-a[0]))/l;if(d<m){m=d;e=(y-x)/l;}}
+  if(m<-.35)return;if(m<.65)return R[p][k[0]];const lit=e*-1;return R[p][m<1.65?(lit>.25?k[4]:lit<-.25?k[1]:k[3]):(i+j<0?k[3]:k[2])];});}
 function trail(cv,L,a,b){for(let k=0;k<5;k++){const t=k/5,c=[lerp(b[0],a[0],t),lerp(b[1],a[1],t)],r=5-k;paint(cv,L,c,r,(i,j,x,y)=>{if(Math.hypot(i,j)<r&&(k<2||chk(x,y)))return R.cyan[k<1?4:k<3?3:2];});}}
-module.exports={paint,HULL_CRACKS,cracked,wingman,bolt,small,homing,shell,ship,flame,boom,shards,ringfx,parry,hit,intercept,twinkle,warn,smoke,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,CMAP,rot};
+module.exports={paint,chunk,HULL_CRACKS,cracked,wingman,bolt,small,homing,shell,ship,flame,boom,shards,ringfx,parry,hit,intercept,twinkle,warn,smoke,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,CMAP,rot};

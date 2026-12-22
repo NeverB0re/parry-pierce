@@ -13,7 +13,10 @@ var absorbs: Array[Dictionary] = []    # 흡수 빛알 {from, delay, life, max} 
 var marks: Array[Dictionary] = []      # 짧은 도트 섬광·튕김·회수 (판정 없음)
 var ghosts: Array[Dictionary] = []     # 회피 잔상 {pos, turn, life} — 지나간 자리에 남아 가라앉는다
 var absorb_target: Node2D              # 빨려 들 곳 (main 이 플레이어를 넣는다)
+var chunks: Array[Dictionary] = []     # 맞은 자리에서 튄 껍질 조각 {pos, vel, turn, spin, size, skin, life, max}
 const GHOST_LIFE := 0.2
+const CHUNK_R := [3, 5, 8]             # 조각 크기 단계 (도트 반지름)
+const MAX_CHUNKS := 60
 const ABSORB_FLY := 0.16               # 빛알이 기체까지 날아가는 시간 (짧게: 회피 직후 버프와 함께 끝나 있게, v0.126)
 const ABSORB_UNZIP := 9000.0           # 닿은 곳에서 멀어질수록 아주 조금 늦게 풀린다 (px/초)
 
@@ -31,6 +34,7 @@ func clear() -> void:
 	absorbs.clear()
 	marks.clear()
 	ghosts.clear()
+	chunks.clear()
 
 
 ## 회피 잔상 하나: 그 자리에 남은 기체 실루엣. rot = 기체 그림의 각도
@@ -78,6 +82,18 @@ func shards_burst(pos: Vector2, n: int, color: Color, length: float, life := 0.4
 		parts.append({"pos":pos,"vel":Vector2.from_angle(a)*speed,"life":life,"max":life,"color":steel,"size":width*0.8,"grav":900.0,"debris":true})
 
 
+## 충격 반대쪽(dir)으로 튀는 껍질 조각 n 개: 큰 것(크기 단계 big)은 적고 묵직하게, 작은 것은 많고 빠르게. 돌면서 떨어진다
+func debris(pos: Vector2, dir: Vector2, n: int, big: int) -> void:
+	for i in n:
+		var size: int = big if i % 4 == 0 else maxi(big - 1 - i % 2, 0)
+		var v := dir.normalized().rotated(randf_range(-0.85, 0.85)) * randf_range(900.0, 2700.0) * (1.0 - 0.2 * size)
+		var life := randf_range(0.5, 0.9)
+		chunks.append({"pos": pos + v * 0.02, "vel": v + Vector2(0, -260), "turn": randf() * 8.0, "spin": randf_range(8.0, 22.0) * (1.0 if randf() < 0.5 else -1.0),
+			"size": size, "skin": "bone" if i % 3 == 1 else "steel", "life": life, "max": life})
+	if chunks.size() > MAX_CHUNKS:
+		chunks = chunks.slice(chunks.size() - MAX_CHUNKS)
+
+
 func burst(pos: Vector2, n: int, color: Color, speed: float, life := 0.45, size := 3.0, grav := 0.0, dir := Vector2.ZERO, spread := PI) -> void:
 	for i in n:
 		var a := randf_range(-spread, spread) + (dir.angle() if dir != Vector2.ZERO else 0.0)
@@ -117,6 +133,12 @@ func step(dt: float) -> void:
 		i -= 1
 	if parts.size() > MAX_PARTS:
 		parts = parts.slice(parts.size() - MAX_PARTS)
+	for c in chunks:
+		var v: Vector2 = c["vel"] * (1.0 - 1.6 * dt) + Vector2(0, 2600.0 * dt)
+		c["vel"] = v
+		c["pos"] += v * dt
+		c["turn"] += float(c["spin"]) * dt
+	_tick(chunks, dt)
 	for g in ghosts: g["life"] = float(g["life"]) - dt
 	while not ghosts.is_empty() and float(ghosts[0]["life"]) <= 0.0: ghosts.pop_front()   # 겹치는 순서가 보여 앞(오래된 것)에서만 뺀다
 	_tick(rings, dt)
@@ -199,6 +221,10 @@ func _draw() -> void:
 		var v: Vector2 = p["vel"]
 		var w := maxf(float(p["size"]) * (1.0 + k), DotFx.U)
 		DotFx.dash(self, p["pos"], v * 0.035, maxi(roundi(w / DotFx.U), 1), DotFx.fade(p["color"], k))
+	for c in chunks:                                   # 껍질 조각: 끝날 무렵 한 단계씩 잘게 부서진다
+		var left := float(c["life"]) / float(c["max"])
+		var r: int = CHUNK_R[maxi(int(c["size"]) - (0 if left > 0.4 else 1 if left > 0.18 else 2), 0)]
+		DotFx.put(self, DotFx.Dots.SEQ["chunk_%s_%d" % [c["skin"], r]][posmod(int(c["turn"]), 8)], c["pos"])
 	for r in rays:
 		var k := 1.0 - float(r["life"]) / float(r["max"])
 		var d: Vector2 = r["dir"]

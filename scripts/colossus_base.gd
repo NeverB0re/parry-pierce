@@ -72,6 +72,11 @@ var flinch_t := 0.0
 var flinch_cd := 0.0
 var flinch_on_hit := true            # false 면 피해로는 움찔하지 않는다 (위성: 결계에 금이 갈 때만)
 
+# 반동: 맞은 쪽으로 몸이 밀렸다 돌아오고 잠깐 밝아진다. 그림만 움직인다 (판정·탄·발사 위치는 상수 좌표라 그대로)
+const RECOIL_BACK := 11.0            # 돌아오는 빠르기 (클수록 빨리)
+const DOT := 1.0 / 0.27              # 도트 한 칸: 밀린 거리를 여기에 맞춰 도트가 어긋나지 않게 한다
+var recoil := Vector2.ZERO
+
 var ink: CanvasItem = self           # 공격 예고·탄을 그릴 판. 전투에서는 main 이 도트 판을 넣어 준다 (시험에서는 보스 몸 위)
 
 
@@ -97,7 +102,9 @@ func reset() -> void:
 	next_t = 2.5
 	flinch_t = 0.0
 	flinch_cd = 0.0
+	recoil = Vector2.ZERO
 	position = Vector2.ZERO
+	self_modulate = Color.WHITE
 	part_hp.clear()
 	part_flash.clear()
 	part_stage.clear()
@@ -238,6 +245,10 @@ func step(dt: float, ppos: Vector2) -> void:
 	for i in part_flash.size():
 		part_flash[i] = maxf(0.0, part_flash[i] - dt * 4.0)
 	_step_effects(dt)
+	recoil *= exp(-RECOIL_BACK * dt)
+	if recoil.length() < DOT * 0.5:
+		recoil = Vector2.ZERO
+	_apply_recoil()
 	if dead:
 		death_t += dt
 		queue_redraw()
@@ -256,7 +267,7 @@ func step(dt: float, ppos: Vector2) -> void:
 	flinch_t = maxf(0.0, flinch_t - dt)
 	flinch_cd = maxf(0.0, flinch_cd - dt)
 	var fk := flinch_t / FLINCH_TIME             # 몸 떨림 (그림만: 판정은 상수 좌표라 그대로)
-	position = Vector2(sin(t * 71.0), cos(t * 53.0)) * 9.0 * fk * fk
+	position += Vector2(sin(t * 71.0), cos(t * 53.0)) * 9.0 * fk * fk
 	for a in lingering.duplicate():
 		_stepping_linger = a
 		a.t += adt
@@ -274,6 +285,18 @@ func step(dt: float, ppos: Vector2) -> void:
 		atk.t += adt
 		atk.step(adt, ppos)
 	queue_redraw()
+
+
+## 맞은 쪽(dir)으로 몸을 amount 만큼 민다. 바로 밀린 자리에 서서, 멈춤이 풀리면 돌아온다
+func knock(dir: Vector2, amount: float) -> void:
+	if amount > recoil.length():
+		recoil = dir.normalized() * amount
+	_apply_recoil()
+
+
+func _apply_recoil() -> void:
+	position = (recoil / DOT).round() * DOT
+	self_modulate = Color.WHITE * (1.0 + recoil.length() / 90.0)
 
 
 ## 움찔: 몸이 떨리고 패턴이 잠깐 느려진다 (FLINCH_CD 안에는 다시 안 함, force = 쿨다운 무시)

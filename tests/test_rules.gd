@@ -46,6 +46,7 @@ func _process(_d: float) -> bool:
 	_v0125_test()
 	_reactor_test()
 	_feedback_art_test()
+	_impact_test()
 	print("FAILS ", fails)
 	quit(fails)
 	return false
@@ -84,6 +85,36 @@ func _feedback_art_test() -> void:
 	main.boss.damage_part(1,999)
 	main._drain_boss_events()
 	_check("part destruction does not use parry rays",main.fx.rays.is_empty() and not main.fx.sprites.is_empty())
+
+
+## 타격감: 멈춤 중에도 불꽃은 움직이고, 밀림·흔들림·반동은 그림만 움직였다가 정확히 제자리로 돌아온다
+func _impact_test() -> void:
+	main.start_stage(0)
+	var p = main.player
+	var b = main.boss
+	_air(Vector2(0, -1500))
+	b.shots.spawn(Vector2(600, -1500), Vector2(-100, 0), 9.0)
+	var hit := {"kind": "part", "idx": 0, "n": Vector2.UP}
+	var last := 0.0
+	for k in [["dash", false], ["charge", false], ["power", true]]:
+		main.hitstop = 0.0
+		p.perfect_dash = k[1]
+		main.on_strike(hit, 1, Vector2(0, -1700), Vector2.RIGHT, k[0])
+		_check("stronger %s hit stops longer (%.2f)" % [k[0], main.hitstop], main.hitstop > last and main.hitstop <= 0.15)
+		last = main.hitstop
+	var boxes := str(b.part_pos(0)) + str(b.target_pos(p.position))
+	var ship: Vector2 = p.position
+	var bt: float = b.t
+	var shot: Vector2 = b.shots.pos[0]
+	var chunk: Vector2 = main.fx.chunks[0]["pos"]
+	_step(4)
+	_check("hitstop freezes ship, boss and bullets", p.position == ship and b.t == bt and b.shots.pos[0] == shot)
+	_check("debris keeps flying through hitstop, away from the hit", (main.fx.chunks[0]["pos"] as Vector2).x < chunk.x - 20.0)
+	_check("camera is pushed along the hit (%s)" % main.kick, main.kick.x > 20.0)
+	_check("boss picture recoils but its hit spots do not move (%s)" % b.position, b.position.x > 20.0 and boxes == str(b.part_pos(0)) + str(b.target_pos(p.position)))
+	_step(120)
+	_check("kick, shake and recoil return to exactly zero", main.cam.offset == Vector2.ZERO and main.kick == Vector2.ZERO and main.shake == 0.0 and b.recoil == Vector2.ZERO and b.self_modulate == Color.WHITE)
+	_check("debris is gone", main.fx.chunks.is_empty())
 
 
 func _air(pos: Vector2) -> void:
@@ -371,9 +402,12 @@ func _run() -> void:
 	p.buff_strong = true
 	_dash_dir("charge", Vector2.RIGHT)
 	var hp_a: int = b.part_hp[0]
-	_step(6)
+	var hit_stop := 0.0
+	for i in 6:
+		_step(1)
+		hit_stop = maxf(hit_stop, main.hitstop)
 	_check("strong buffed charge: x4 = 12 (hp %d -> %d)" % [hp_a, b.part_hp[0]], b.part_hp[0] == hp_a - 12 and not p.buff_strong and not p.buffed)
-	_check("strong hit gets perfect-parry level impact (hitstop %.2f shake %.0f)" % [main.hitstop, main.shake], main.hitstop >= 0.1 and main.shake >= 20.0)
+	_check("strong hit gets perfect-parry level impact (hitstop %.2f zoom %.1f)" % [hit_stop, main.zoom_punch], hit_stop >= 0.14 and main.zoom_punch > 0.5 and main.slowmo > 0.0)
 	_air(pp2 + Vector2(-160, 0))
 	p.buffed = true
 	p.buff_strong = false

@@ -35,6 +35,7 @@ for(const [n,p] of [['hit','amber'],['hit_mine','cyan']])SEQ[n]=each(4,f=>make(L
 SEQ.parry=each(4,f=>make(L=>F.parry(cv,L,C,f,.45)));SEQ.parry_big=each(4,f=>make(L=>F.parry(cv,L,C,f,.75)));
 SEQ.intercept=each(4,f=>make(L=>F.intercept(cv,L,C,f)));SEQ.twinkle=each(4,f=>make(L=>F.twinkle(cv,L,C,f)));
 for(const s of [7,11,24])SEQ['smoke_'+s]=each(4,f=>make(L=>F.smoke(cv,L,C,s,f)));
+for(const [r,q] of [[3,1],[5,4],[8,7]])for(const p of ['steel','bone'])SEQ[`chunk_${p}_${r}`]=each(8,f=>make(L=>F.chunk(cv,L,C,r,f*TAU/8,p,q+(p==='bone'?2:0))));   // 맞은 자리에서 튀는 껍질 조각 (여덟 방향으로 돈다)
 // ---- 그림판 ----
 const AW=1024,seen=new Map();let x=1,y=1,row=0;
 for(const s of [...sprites].sort((a,b)=>b.h-a.h||b.w-a.w)){const key=s.w+'|'+s.h+'|'+Buffer.from(s.d).toString('latin1'),o=seen.get(key);if(o){s.x=o.x;s.y=o.y;continue;}
