@@ -94,6 +94,7 @@ func _append_md(d: Dictionary) -> void:
 	lines.append("- 빌드 %s · 남은 실드 %d · 끝난 페이즈 %s · 코어 %s · 외부 시스템 %s" % [build, int(d["lives_left"]), str(d.get("phase", "?")), str(d.get("armor_hp", "?")), str(d.get("part_hp", "?"))])
 	lines.append("- 피격: %s" % _fmt(d["hurt"]))
 	lines.append("- 준 피해: %s" % _fmt(d["damage"]))
+	lines.append("- 콤보: 최대 %d · 끊김 시간 초과 %d번, 피격 %d번" % [int(d.get("combo_best", 0)), int(d["counts"].get("combo_timeout", 0)), int(d["counts"].get("combo_hurt", 0))])
 	if d.has("core_dealt"):
 		lines.append("- 딜 측정: %s" % deal_line(int(d["core_dealt"]), int(d["core_max"]), gt, float(d["deal_time"])))
 	var pats := {}

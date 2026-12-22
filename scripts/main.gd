@@ -104,6 +104,11 @@ const IMPACT := [
 const KICK_W := 26.0                  # 화면 밀림 용수철의 빠르기 (약 0.05초에 끝까지 밀리고 0.3초 안에 돌아온다)
 const KICK_DAMP := 0.5
 const KICK_V := 47.6                  # 밀리는 거리 1 만큼 가려면 필요한 처음 속도 (위 두 값에서 나온다)
+# 콤보: 피해가 들어간 공격·패리·요격을 이어 간 횟수. 표시만 하고 피해량은 바꾸지 않는다 (docs/RULES.md)
+const COMBO_TIME := 5.0               # 이 시간(월드 시간) 동안 성공이 없으면 끊긴다. 맞아도 끊긴다
+var combo := 0
+var combo_t := 0.0
+var combo_best := 0
 const FX_SLOW := 0.5                  # 세상이 느려져도 불꽃·파편은 이보다 느려지지 않는다 (조준 중에 얼어붙어 화면을 가리지 않게)
 var kick := Vector2.ZERO              # 지금 화면이 밀린 거리 (그림이 밀리는 쪽)
 var kick_v := Vector2.ZERO
@@ -335,6 +340,8 @@ func reset_run() -> void:
 	zoom_punch = 0.0
 	kick = Vector2.ZERO
 	kick_v = Vector2.ZERO
+	combo = 0
+	combo_best = 0
 	_raise_platform(true)
 	player.reset(spawn, spawn_on_platform)
 	hud.clear_banner()
@@ -656,6 +663,7 @@ func _physics_body(delta: float) -> void:
 		slowmo -= delta
 	if state == State.PLAY:
 		run_time += dt
+		_step_combo(dt)
 		if boss.core_damageable():
 			deal_time += dt
 	elif state == State.WON:
@@ -700,8 +708,31 @@ func _physics_body(delta: float) -> void:
 	fx.step(delta * maxf(world_scale(), FX_SLOW))
 
 
+## 콤보 +1: 피해가 들어간 돌진·차지·드라이브, 패리 성공, 요격에서만 부른다
+func _combo_up() -> void:
+	combo += 1
+	combo_t = COMBO_TIME
+	combo_best = maxi(combo_best, combo)
+	hud.combo_pop = 1.0
+
+
+func _combo_break(why: String) -> void:
+	if combo >= 2:
+		tele.add("combo_" + why)
+	combo = 0
+
+
+## 남은 시간은 조준 중이거나 보스를 칠 수 없는 연출 중에는 흐르지 않는다 (히트스톱·일시정지 중에는 불리지 않는다)
+func _step_combo(dt: float) -> void:
+	if combo == 0 or player.aim_phase or player.frozen or boss.core_sealed():
+		return
+	combo_t -= dt
+	if combo_t <= 0.0:
+		_combo_break("timeout")
+
+
 func _tele_extra() -> Dictionary:
-	return {"stage": Stages.LIST[stage_idx]["id"], "cores": Array(profile.equipped),
+	return {"combo_best": combo_best, "stage": Stages.LIST[stage_idx]["id"], "cores": Array(profile.equipped),
 		"phase": boss.phase, "part_hp": boss.part_hp.duplicate(), "armor_hp": boss.core.armor_hp,
 		"core_max": boss.ARMOR_HP, "core_dealt": boss.ARMOR_HP - boss.core.armor_hp, "deal_time": snappedf(deal_time, 0.01)}
 
@@ -946,6 +977,7 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	if kind == "power":
 		_cure_heat(at)                           # 리버스 드라이브 성공: 긁힘 한 칸 치료
 	_buzz(80)
+	_combo_up()
 	_blow(Hit.MAX if player.last_hit_strong else Hit.HEAVY, at, dir)
 	hud.flash(0.22, Color(1.0, 0.85, 0.55))
 	sfx.play("hit_drive", 4.0, 0.03, "intercept")
@@ -972,6 +1004,7 @@ func hurt_player(push: Vector2, cause := "attack", damage := true) -> void:
 		cause = "unparry"                          # 자리를 내준(진행 중 공격이 없는) 패리 불가 판정
 	tele.hurt_by(cause if boss.attack_kind() == "" or cause == boss.attack_kind() else "%s(%s)" % [cause, boss.attack_kind()])   # 맞은 판정(진행 중이던 패턴)
 	_tele_after_strike()
+	_combo_break("hurt")
 	var p: Vector2 = player.position
 	player.on_hurt(push)
 	hitstop = 0.07
@@ -1085,6 +1118,7 @@ func _heat_cool(dt: float) -> void:
 
 func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 	tele.add("parry_perfect" if perfect else "parry")
+	_combo_up()
 	if perfect and player.stats.wingman:         # 호위기 코어: 호위기가 나와 곁을 돈다 (다시 PERFECT 면 시간 갱신)
 		wingman_t = WINGMAN_TIME
 	var hp_pos: Vector2 = hb["pos"]
@@ -1435,6 +1469,7 @@ func on_lava(pos: Vector2) -> void:
 		player.vel.y = -1400.0
 		return
 	tele.hurt_by("lava_fall")
+	_combo_break("hurt")
 	player.frozen = true
 	player.visible = false
 	lives -= 1
@@ -1554,6 +1589,7 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 	elif buffed or kind != "dash":
 		tier = Hit.MEDIUM
 	_blow(tier, contact, dir)
+	_combo_up()
 	if strong:                                 # 완전 동조(패리 불가 공격을 퍼펙트 회피) 4배 일격: 퍼펙트 패리와 같은 연출, 청록
 		_perfect_impact(contact, dir, true)
 	elif buffed:                               # 퍼펙트 회피 버프가 실린 차지 일격

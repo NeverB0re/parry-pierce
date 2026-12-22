@@ -47,6 +47,7 @@ func _process(_d: float) -> bool:
 	_reactor_test()
 	_feedback_art_test()
 	_impact_test()
+	_combo_test()
 	print("FAILS ", fails)
 	quit(fails)
 	return false
@@ -85,6 +86,45 @@ func _feedback_art_test() -> void:
 	main.boss.damage_part(1,999)
 	main._drain_boss_events()
 	_check("part destruction does not use parry rays",main.fx.rays.is_empty() and not main.fx.sprites.is_empty())
+
+
+## 콤보: 피해·패리·요격으로 오르고, 5초 비거나 맞으면 끊긴다. 막힌 공격은 세지 않고, 조준·멈춤 중에는 시간이 멈춘다
+func _combo_test() -> void:
+	main.start_stage(2)
+	var p = main.player
+	var b = main.boss
+	_air(Vector2(0, -1500))
+	var hit := {"kind": "part", "idx": 0, "n": Vector2.UP}
+	_check("combo starts at zero", main.combo == 0)
+	main.on_strike(hit, 1, Vector2(0, -1700), Vector2.RIGHT, "dash")
+	main._parry_feedback(p.position, false, {"pos": p.position + Vector2(40, 0), "r": 10.0})
+	_check("strike and parry each add one (%d)" % main.combo, main.combo == 2)
+	main.on_strike({"kind": "shield", "n": Vector2.UP}, 1, Vector2(0, -1700), Vector2.RIGHT, "dash")
+	_check("blocked strike does not count", main.combo == 2)
+	var left: float = main.combo_t
+	main.hitstop = 0.1
+	_step(5)
+	_check("combo time stands still in hitstop", main.combo_t == left)
+	main.hitstop = 0.0
+	p.aim_phase = true
+	p.aim_left = 1.0
+	_step(5)
+	_check("combo time stands still while aiming", main.combo_t == left)
+	p.aim_phase = false
+	b.phase = 2
+	main._step_combo(1.0)
+	_check("combo time stands still while the core is sealed", main.combo_t == left)
+	b.phase = 1
+	main._step_combo(4.9)
+	_check("combo survives 4.9 s", main.combo == 2)
+	main._step_combo(0.2)
+	_check("combo breaks after 5 s", main.combo == 0 and main.combo_best == 2)
+	for i in 3:
+		main.on_strike(hit, 1, Vector2(0, -1700), Vector2.RIGHT, "dash")
+	main.hurt_player(Vector2.UP)
+	_check("getting hit breaks the combo", main.combo == 0 and main.combo_best == 3)
+	main.reset_run()
+	_check("a new run clears the combo", main.combo == 0 and main.combo_best == 0)
 
 
 ## 타격감: 멈춤 중에도 불꽃은 움직이고, 밀림·흔들림·반동은 그림만 움직였다가 정확히 제자리로 돌아온다

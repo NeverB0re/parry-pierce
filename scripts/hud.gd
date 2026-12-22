@@ -53,7 +53,11 @@ func warp(t: float) -> void:
 	warp_max = t
 
 
+var combo_pop := 0.0                  # 콤보가 오른 순간 1 → 0: 숫자가 커졌다 돌아온다
+
+
 func step(dt: float) -> void:
+	combo_pop = maxf(0.0, combo_pop - dt * 6.0)
 	if main!=null and main.boss!=null:
 		boss_bar.step(dt,main.boss.get_instance_id(),main.boss.gauge_values())
 	flash_a = maxf(0.0, flash_a - dt * 3.0)
@@ -169,6 +173,26 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(flash_c, flash_a))
 
 	_draw_boss_bar(s)
+	_draw_combo(s)
+
+
+## 콤보 (2부터): 오른쪽 위에 숫자 · 이름 · 남은 시간 막대
+func _draw_combo(s: Vector2) -> void:
+	if main.combo < 2 or main.state != main.State.PLAY:
+		return
+	var cyan := DotFx.P.CYAN
+	var top := 72.0 if main.touch_ui != null else 16.0      # 터치: 메뉴 단추 아래
+	var right := s.x - 20.0
+	var n := str(main.combo)
+	var size := 60 if combo_pop > 0.5 else 48 if combo_pop > 0.0 else 36
+	_text(Vector2(right - _line(n, size).get_size().x, top + 36.0 + (size - 36) * 0.25), n, size, cyan[5] if combo_pop > 0.5 else cyan[4])
+	var word := Loc.t("콤보")
+	_text(Vector2(right - _line(word, 12).get_size().x, top + 56.0), word, 12, cyan[3])
+	var k := clampf(main.combo_t / main.COMBO_TIME, 0.0, 1.0)
+	draw_rect(Rect2(right - 82.0, top + 62.0, 84.0, 8.0), UiStyle.C_INK)
+	draw_rect(Rect2(right - 80.0, top + 64.0, 80.0, 4.0), cyan[1])
+	draw_rect(Rect2(right - roundf(80.0 * k), top + 64.0, roundf(80.0 * k), 4.0), cyan[3])
+
 
 func _draw_boss_bar(s: Vector2) -> void:
 	if main.state!=main.State.PLAY or banner_title!="" or main.stage_idx>=4: return
