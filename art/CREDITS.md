@@ -71,3 +71,8 @@ in v0.153. Source atlas generated with the built-in image tool; exact prompt and
 provenance: `art/source/fortress_stage/`. Subdued role-specific palettes and offline
 registration: `tools/art/export_fortress_stage.gd`. Rendering and checks:
 `design/FORTRESS_v0153.md`. Gameplay geometry and warnings remain code-owned.
+
+`art/pixel/observer.png` — Observer boss parts in the shared pixel spec (`docs/ART_PIXEL.md`).
+Drawn entirely by project code (`tools/art/pixel/observer.js`, `export_observer.js`);
+no image generation or third-party assets. The user supplied a retro knight picture as a
+style reference only.
