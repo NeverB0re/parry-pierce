@@ -179,7 +179,7 @@ func _run() -> void:
 
 	# 메뉴 소리: 전투음을 걷어내는 장면 전환에도 남고, 한 프레임에 하나만 난다
 	main.menu.open()
-	await _wait(0.1)
+	await _wait(0.05)   # 소리 길이가 0.15초라 0.1초에 세면 이미 끝난 것으로 잡힐 때가 있다
 	_check(_ui_voices() == 1, "opening the pause menu makes one sound")
 	main.menu.resume()
 	await _wait(0.4)
