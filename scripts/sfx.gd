@@ -30,9 +30,9 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		players.append(p)
-	# 패리는 접촉 프레임에 단발 금속음. PERFECT는 같은 순간에 저역을 겹친다.
+	# 패리는 접촉 프레임에 금속음·쿵·맑은 울림을 함께 낸다. PERFECT는 같은 순간에 깊은 저역과 올라가는 반짝임을 겹친다.
 	streams["parry"] = _parry_clang()
-	streams["parry_weight"] = _chip_hit(0.23, 140.0, 430.0, 14.0, 0.20)
+	streams["parry_weight"] = _parry_weight()
 	streams["parry_minor"] = _chip_sweep(0.058, 1180.0, 540.0, 0.12)
 	streams["perfect"] = _chip_notes([784.0, 1175.0, 1568.0], 0.037, 0.28)
 	streams["sync"] = _chip_notes([988.0, 1319.0, 1976.0, 2637.0], 0.051, 0.42)
@@ -204,13 +204,28 @@ func _chip_noise(t: float) -> float:
 
 
 func _parry_clang() -> AudioStreamWAV:
-	return _build(0.15, func(t: float) -> float:
-		# 몸통과 비정수 배음이 한 번에 시작하고, 높을수록 빨리 감쇠한다.
+	return _build(0.40, func(t: float) -> float:
+		# "챙": 몸통과 비정수 배음이 한 번에 시작하고, 높을수록 빨리 감쇠한다.
 		var p := TAU * 765.0 * t
 		var body := (0.93 * _pulse(p) + 0.55 * sin(p * 1.58)) * exp(-t * 43.0)
 		var ring := 0.49 * sin(p * 2.53) * exp(-t * 23.0) + 0.37 * sin(p * 4.17) * exp(-t * 40.0)
 		var snap := (0.56 * _chip_noise(t) + 0.35 * sin(p * 6.02)) * exp(-t * 240.0)
-		return tanh(body + ring + snap))
+		# "쿵": 200 → 70Hz 로 떨어지는 짧은 저역. 그 뒤에 5도로 어울리는 두 음이 맑게 남는다
+		var thud := 0.85 * sin(TAU * (70.0 * t + 130.0 / 34.0 * (1.0 - exp(-34.0 * t)))) * exp(-t * 20.0)
+		var tail := (0.26 * sin(TAU * 1568.0 * t) + 0.17 * sin(TAU * 2349.0 * t)) * exp(-t * 8.5)
+		return tanh(body + ring + snap + thud + tail))
+
+
+## PERFECT 의 받침: 깊은 "쿵" 위로 네 음이 빠르게 올라가며 남는다
+func _parry_weight() -> AudioStreamWAV:
+	return _build(0.55, func(t: float) -> float:
+		var boom := 1.1 * sin(TAU * (48.0 * t + 105.0 / 24.0 * (1.0 - exp(-24.0 * t)))) * exp(-t * 11.0)
+		var sparkle := 0.0
+		for i in 4:
+			var age := t - 0.04 - 0.036 * i
+			if age > 0.0:
+				sparkle += 0.42 * sin(TAU * [1568.0, 1976.0, 2349.0, 3136.0][i] * age) * exp(-age * (18.0 if i < 3 else 8.0)) * minf(1.0, age * 500.0)
+		return tanh(boom + sparkle))
 
 
 func _chip_notes(notes: Array[float], spacing: float, duration: float) -> AudioStreamWAV:
