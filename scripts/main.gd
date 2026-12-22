@@ -1137,8 +1137,8 @@ func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 		fx.rays_burst(contact, 9, Color(1.0, 0.6, 0.3), 340.0, 0.35, 5.0)
 		fx.ring(contact, Color(1, 0.95, 0.8), 300.0, 0.5, 10.0)
 		fx.ring(contact, Color(1, 0.6, 0.3), 190.0, 0.4, 7.0)
-		sfx.play("perfect", 4.0, 0.04, "parry_weight")
-		sfx.play("parry", 0.0)
+		sfx.play("perfect", 4.0, 0.0, "parry_weight")      # 두 겹이 한 소리로 울리게 음높이를 흔들지 않는다
+		sfx.play("parry", 2.0, 0.0)
 	else:
 		hud.flash(0.15)
 		fx.burst(contact, 34, Color(0.85, 0.92, 1.0), 1400.0, 0.5, 3.5, 0.0, back, 0.9)

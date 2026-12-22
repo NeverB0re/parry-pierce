@@ -88,7 +88,7 @@ const TRIM := {
 	"beam": -4.0, "bolt": -13.0, "break": -6.5, "charged": -6.0, "crack": -6.5,
 	"dash": -10.0, "dash_big": -7.0, "deflect": -7.0, "graze": -12.0, "heal": -10.0,
 	"hit_charge": -3.0, "hit_drive": -2.0, "hit_light": -5.0, "hit_perfect": -4.5,
-	"hurt": -5.0, "land": -11.0, "open": -5.0, "parry": -1.0, "parry_weight": -9.5, "parry_minor": -2.0, "perfect": -8.0,
+	"hurt": -5.0, "land": -11.0, "open": -5.0, "parry": -1.0, "parry_weight": -6.5, "parry_minor": -2.0, "perfect": -8.0,
 	"stomp": -8.5, "sync": -7.0, "win": -5.5, "intercept": -3.0,
 	"sniper_warn": -1.5, "sniper_fire": 0.0, "cannon_fire": -5.5, "carrier_fire": -7.0,
 	"danger": -6.0, "gate_block": -5.0, "drive_launch": -5.0, "jump": -4.0, "defeat": -5.0,
@@ -216,16 +216,14 @@ func _parry_clang() -> AudioStreamWAV:
 		return tanh(body + ring + snap + thud + tail))
 
 
-## PERFECT 의 받침: 깊은 "쿵" 위로 네 음이 빠르게 올라가며 남는다
+## PERFECT 의 겹: 기본 패리음과 같은 쇳소리의 높은 배음이 "쨍" 하고 크게 터져 길게 울린다 (새 가락은 없다)
 func _parry_weight() -> AudioStreamWAV:
-	return _build(0.55, func(t: float) -> float:
-		var boom := 1.1 * sin(TAU * (48.0 * t + 105.0 / 24.0 * (1.0 - exp(-24.0 * t)))) * exp(-t * 11.0)
-		var sparkle := 0.0
-		for i in 4:
-			var age := t - 0.04 - 0.036 * i
-			if age > 0.0:
-				sparkle += 0.42 * sin(TAU * [1568.0, 1976.0, 2349.0, 3136.0][i] * age) * exp(-age * (18.0 if i < 3 else 8.0)) * minf(1.0, age * 500.0)
-		return tanh(boom + sparkle))
+	return _build(0.80, func(t: float) -> float:
+		var p := TAU * 765.0 * t
+		var strike := (-0.50 * sin(p * 4.17) + 0.45 * sin(p * 6.02) + 0.25 * sin(p * 8.9)) * exp(-t * 30.0)
+		var ring := (0.46 * sin(TAU * 1568.0 * t) + 0.40 * sin(TAU * 2349.0 * t)) * exp(-t * 5.5) \
+			+ (0.42 * sin(TAU * 3136.0 * t) + 0.20 * sin(TAU * 4698.0 * t)) * exp(-t * 8.0)
+		return tanh(strike + ring) * minf(1.0, (0.80 - t) * 40.0))
 
 
 func _chip_notes(notes: Array[float], spacing: float, duration: float) -> AudioStreamWAV:
