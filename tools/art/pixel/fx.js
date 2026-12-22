@@ -38,7 +38,7 @@ function rot(rows,map,ang){let W=rows[0].length+4,H=rows.length+4;const S=Math.m
  const O=map.o;return out.map((r,y)=>r.map((v,x)=>v?v:([[0,1],[1,0],[0,-1],[-1,0]].some(([a,b])=>{const q=out[y+a]?.[x+b];return q&&q!==O;})?O:0)));}
 const cache={};
 function ship(cv,L,c,ang=0){const k=Math.round(ang/(TAU/32));const g=cache[k]??(cache[k]=k%32===0?SHIP.map(r=>[...r].map(ch=>SMAP[ch]||0)):rot(SHIP,SMAP,k*TAU/32));const h=g.length>>1,w=g[0].length>>1;g.forEach((r,y)=>r.forEach((v,x)=>{const X0=Math.floor(c[0])+x-w,Y0=Math.floor(c[1])+y-h;if(v&&X0>=0&&Y0>=0&&X0<cv.W&&Y0<cv.H)L[Y0*cv.W+X0]=v;}));}
-function flame(cv,L,c,ang,n=12,p='cyan'){const d=[-Math.sin(ang),Math.cos(ang)];for(const e of [-3,3])for(let k=0;k<n;k++){const w=(1-k/n)*1.7;for(let q=-w;q<=w;q+=.5){const x=Math.floor(c[0]+.5+d[0]*(11+k)+d[1]*(q+e)),y=Math.floor(c[1]+.5+d[1]*(11+k)-d[0]*(q+e));if(x>=0&&y>=0&&x<cv.W&&y<cv.H&&(k<n*.7||chk(x,y)))L[y*cv.W+x]=tone(p,k<n*.3?5:k<n*.55?4:k<n*.8?3:2);}}}
+function flame(cv,L,c,ang,n=12,p='cyan'){const d=[-Math.sin(ang),Math.cos(ang)];for(const e of [-3,3])for(let k=0;k<n;k++){const w=(1-k/n)*1.7;for(const q of [0,-w/2,w/2,-w,w]){const x=Math.floor(c[0]+.5+d[0]*(11+k)+d[1]*(q+e)),y=Math.floor(c[1]+.5+d[1]*(11+k)-d[0]*(q+e));if(x>=0&&y>=0&&x<cv.W&&y<cv.H&&(k<n*.7||chk(x,y)))L[y*cv.W+x]=tone(p,k<n*.3?5:k<n*.55?4:k<n*.8?3:2);}}}
 
 // ---- 폭발: 덩어리가 부풀다 → 속이 비고 → 그을린 조각으로 흩어진다. f = 0..5 ----
 function boom(cv,L,c,size=24,f=2,seed=1,pal='fire'){
@@ -86,7 +86,8 @@ function wave(cv,L,c,r,seed=1){paint(cv,L,c,Math.ceil(r+11),(i,j,x,y)=>{const d=
  for(let k=0;k<Math.round(r/5);k++){const a=hash(k,seed)*TAU,q=r+(hash(k,seed+1)>.5?1:-1)*(7+hash(k,seed+2)*4),x=Math.floor(c[0]+Math.cos(a)*q),y=Math.floor(c[1]+Math.sin(a)*q);for(const [i,j] of [[0,0],[1,0],[0,1]])if(x+i>=0&&y+j>=0&&x+i<cv.W&&y+j<cv.H)L[(y+j)*cv.W+x+i]=R.violet[hash(k,seed+5)>.5?4:5];}}
 
 // ---- 붉은 검풍: 회전축 중심의 부채꼴 띠. a0 → a1 이 진행 방향 ----
-function slash(cv,L,c,r0,r1,a0,a1){const sg=Math.sign(a1-a0),span=Math.abs(a1-a0);paint(cv,L,c,Math.ceil(r1+3),(i,j,x,y)=>{const d=Math.hypot(i,j);if(d<r0||d>r1+2)return;let a=Math.atan2(j,i);let q=(a-a0)*sg;q=((q%TAU)+TAU)%TAU;if(q>span)return;const u=q/span,v=(d-r0)/(r1-r0),edge=1-Math.pow(1-u,1.6)*.75;const in0=1-edge;if(v<in0*.95)return;
+// 참격: c = 검의 회전축, r0 = 날밑까지, r1 = 칼끝까지의 거리. 호의 끝이 칼끝과 정확히 만난다
+function slash(cv,L,c,r0,r1,a0,a1){const sg=Math.sign(a1-a0),span=Math.abs(a1-a0);paint(cv,L,c,Math.ceil(r1+3),(i,j,x,y)=>{const d=Math.hypot(i,j);if(d<r0||d>r1)return;let a=Math.atan2(j,i);let q=(a-a0)*sg;q=((q%TAU)+TAU)%TAU;if(q>span)return;const u=q/span,v=(d-r0)/(r1-r0),edge=1-Math.pow(1-u,1.6)*.75;const in0=1-edge;if(v<in0*.95)return;
   const str=vn((v*60),u*3,3,4),h=u*4.6+(v>.93?1.6:0)+(str-.5)*2.2-1.0;if(u<.4&&!(u*3.2+str*.8>1.0||(chk(x,y)&&u>.12)))return;if(h<.3&&!chk(x,y))return;return R.blood[cl(Math.round(h)+1,1,v>.93?7:6)];});}
 function trail(cv,L,a,b){for(let k=0;k<5;k++){const t=k/5,c=[lerp(b[0],a[0],t),lerp(b[1],a[1],t)],r=5-k;paint(cv,L,c,r,(i,j,x,y)=>{if(Math.hypot(i,j)<r&&(k<2||chk(x,y)))return R.cyan[k<1?4:k<3?3:2];});}}
 module.exports={paint,bolt,small,homing,shell,ship,flame,boom,shards,ringfx,parry,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,rot};
