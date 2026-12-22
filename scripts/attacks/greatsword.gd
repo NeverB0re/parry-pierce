@@ -257,7 +257,7 @@ func _draw_slash(keep: float) -> void:
 	var outer: float = boss.HILT_GAP + boss.BLADE_L
 	var widest: float = boss.BLADE_L * 0.62 * (0.4 + 0.6 * keep)
 	const STEPS := 24
-	const TIP := 104.0                     # 날 끝이 좁아지는 길이 (observer.gd _sword_runs 의 14 큰 도트)
+	const TIP := 104.0                     # 날 끝이 좁아지는 길이 (observer.gd _sword_runs 의 28 도트)
 	for band in [[1.0, 2], [0.68, 4], [0.36, 5], [0.16, 6]]:                # [폭 비율, 진홍 단계]
 		var points := PackedVector2Array()
 		var colors := PackedColorArray()

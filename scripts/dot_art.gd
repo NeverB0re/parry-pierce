@@ -1,8 +1,8 @@
 extends RefCounted
-## 보스 도트 그리기 도구 (docs/ART_PIXEL.md): 모든 그림을 큰 도트 격자에 맞춰 찍는다.
+## 보스 도트 그리기 도구 (docs/ART_PIXEL.md): 모든 그림을 기준 도트 격자에 맞춰 찍는다 (기체·탄과 같은 크기).
 ## 격자 = 보스 기준 좌표를 D 로 나눈 칸. 색은 dot_palette.gd 의 단색만 쓴다 (반투명·번짐 없음)
 
-const D := 2.0 / 0.27                        # 큰 도트 한 칸 (화면 640×360 도트의 2칸 = 720p 에서 4픽셀)
+const D := 1.0 / 0.27                        # 도트 한 칸 (화면 640×360 의 1칸 = 720p 에서 2픽셀)
 
 
 ## 이 점이 든 칸 (공·렌즈·눈처럼 가운데 칸이 있는 그림)
@@ -59,14 +59,16 @@ static func poly(pts: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
-## 한 칸 굵기 선
-static func line(a: Vector2, b: Vector2) -> PackedVector2Array:
+## 굵기 w 칸 선
+static func line(a: Vector2, b: Vector2, w := 1) -> PackedVector2Array:
 	var out := PackedVector2Array()
+	var flat := absf(b.x - a.x) >= absf(b.y - a.y)                    # 눕는 선은 아래로, 서는 선은 옆으로 굵어진다
 	var n := maxi(1, ceili(maxf(absf(b.x - a.x), absf(b.y - a.y))))
 	for i in n + 1:
 		var q := a.lerp(b, float(i) / n).floor()
-		out.append(Vector2(q.x, q.y + 0.5) * D)
-		out.append(Vector2(q.x + 1.0, q.y + 0.5) * D)
+		for k in (w if flat else 1):
+			out.append(Vector2(q.x, q.y + k + 0.5) * D)
+			out.append(Vector2(q.x + (1 if flat else w), q.y + k + 0.5) * D)
 	return out
 
 
@@ -80,11 +82,11 @@ static func disc(r: float) -> PackedVector2Array:
 	return out
 
 
-## 한 칸 굵기 원 (가운데 칸 = 0,0)
-static func ring(r: float) -> PackedVector2Array:
+## 굵기 w 칸 원 (가운데 칸 = 0,0)
+static func ring(r: float, w := 1.0) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	var ro := r + 0.5
-	var ri := r - 0.5
+	var ro := r + w * 0.5
+	var ri := r - w * 0.5
 	for y in range(-floori(ro), floori(ro) + 1):
 		var xo := floorf(sqrt(ro * ro - y * y))
 		var xi := ceilf(sqrt(ri * ri - y * y)) if absf(y) < ri else 0.0
