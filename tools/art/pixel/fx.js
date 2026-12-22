@@ -23,9 +23,13 @@ function shell(cv,L,c,ang=.6,p='amber'){const O=R.steel[0];paint(cv,L,c,20,(i,j,
   if(d>16.6)return l<-.5?R.steel[5]:l<.3?R.steel[4]:R.steel[2];if(d>15.6)return R.steel[1];
   const t=3-l*1.6+(vn(x,y,4,2)-.5);return R.steel[cl(Math.round(t),1,6)];});}
 
-// ---- 기체: 15×16 도트, 위를 본다 ----
-const SHIP=['.......o.......','......oro......','......oco......','.....occso.....','.....ohgso.....','.....oggso.....','....ocggsso....','....occrsso....','...otccrssto...','..octccrsstso..','.occtccrsstsso.','.ocrotcrstorso.','ocr.ottttto.rso','oro..orrro..oro','oo....ofo....oo','.......o.......'];
-const SMAP={o:R.steel[0],c:R.brass[6],s:R.brass[5],t:R.cyan[1],g:R.cyan[2],h:R.cyan[4],r:R.amber[3],f:R.amber[5]};
+// ---- 기체: 21×23 도트, 위를 본다. 왼쪽 절반과 가운데 줄만 적고, 오른쪽은 한 단계 어둡게 뒤집는다 ----
+const HALF=[
+ '..........o','.........or','.........or','........ocr','........occ','.......owcc','.......ochg','......owcgg','......ocihg','......octgg',
+ '.oo..owctgg','.omo.occttt','.om.owcrccr','.omoowcrccr','.omowccrtcr','oomwccttttc','owccccttttc','owccccotnnt','ocrrccotnnt','orrooootnnt','ooo..oommmo','......offfo','.......ooo.'];
+const SMAP={o:R.iron[0],w:R.blood[7],c:R.bone[5],s:R.bone[4],d:R.bone[3],t:R.cyan[1],u:R.steel[2],g:R.cyan[2],G:R.cyan[1],h:R.cyan[4],i:R.cyan[1],r:R.amber[3],q:R.amber[2],m:R.iron[7],n:R.iron[5],k:R.iron[4],f:R.amber[5]};
+const RIGHT={w:'c',c:'s',s:'d',t:'u',r:'q',h:'g',g:'G',m:'n',n:'k'};
+const SHIP=HALF.map(r=>r+[...r.slice(0,10)].reverse().map(c=>RIGHT[c]||c).join(''));
 // 회전 프레임: Scale2x 세 번으로 키운 뒤 돌려서 다시 한 칸씩 고른다 (격자를 지키는 회전)
 function rot(rows,map,ang){let W=rows[0].length+4,H=rows.length+4;const S=Math.max(W,H)+3|1;let g=Array.from({length:S},()=>new Array(S).fill(0));const ox=(S-rows[0].length)>>1,oy=(S-rows.length)>>1;rows.forEach((r,y)=>[...r].forEach((ch,x)=>{if(map[ch])g[y+oy][x+ox]=map[ch];}));
  const up=g=>{const n=g.length,o=Array.from({length:n*2},()=>new Array(n*2).fill(0)),at=(x,y)=>g[y]?.[x]??0;for(let y=0;y<n;y++)for(let x=0;x<n;x++){const p=at(x,y),A=at(x,y-1),B=at(x+1,y),C=at(x-1,y),D=at(x,y+1);let a=p,b=p,c=p,d=p;if(C===A&&C!==D&&A!==B)a=A;if(A===B&&A!==C&&B!==D)b=B;if(D===C&&D!==B&&C!==A)c=C;if(B===D&&B!==A&&D!==C)d=D;o[y*2][x*2]=a;o[y*2][x*2+1]=b;o[y*2+1][x*2]=c;o[y*2+1][x*2+1]=d;}return o;};
@@ -34,7 +38,7 @@ function rot(rows,map,ang){let W=rows[0].length+4,H=rows.length+4;const S=Math.m
  const O=map.o;return out.map((r,y)=>r.map((v,x)=>v?v:([[0,1],[1,0],[0,-1],[-1,0]].some(([a,b])=>{const q=out[y+a]?.[x+b];return q&&q!==O;})?O:0)));}
 const cache={};
 function ship(cv,L,c,ang=0){const k=Math.round(ang/(TAU/32));const g=cache[k]??(cache[k]=k%32===0?SHIP.map(r=>[...r].map(ch=>SMAP[ch]||0)):rot(SHIP,SMAP,k*TAU/32));const h=g.length>>1,w=g[0].length>>1;g.forEach((r,y)=>r.forEach((v,x)=>{const X0=Math.floor(c[0])+x-w,Y0=Math.floor(c[1])+y-h;if(v&&X0>=0&&Y0>=0&&X0<cv.W&&Y0<cv.H)L[Y0*cv.W+X0]=v;}));}
-function flame(cv,L,c,ang,n=12,p='cyan'){const d=[-Math.sin(ang),Math.cos(ang)];for(let k=0;k<n;k++){const w=(1-k/n)*2.6;for(let q=-w;q<=w;q+=.5){const x=Math.floor(c[0]+d[0]*(8+k)+d[1]*-q),y=Math.floor(c[1]+d[1]*(8+k)+d[0]*q);if(x>=0&&y>=0&&x<cv.W&&y<cv.H&&(k<n*.6||chk(x,y)))L[y*cv.W+x]=tone(p,k<n*.25?5:k<n*.5?4:k<n*.75?3:2);}}}
+function flame(cv,L,c,ang,n=12,p='cyan'){const d=[-Math.sin(ang),Math.cos(ang)];for(const e of [-3,3])for(let k=0;k<n;k++){const w=(1-k/n)*1.7;for(let q=-w;q<=w;q+=.5){const x=Math.floor(c[0]+.5+d[0]*(11+k)+d[1]*(q+e)),y=Math.floor(c[1]+.5+d[1]*(11+k)-d[0]*(q+e));if(x>=0&&y>=0&&x<cv.W&&y<cv.H&&(k<n*.7||chk(x,y)))L[y*cv.W+x]=tone(p,k<n*.3?5:k<n*.55?4:k<n*.8?3:2);}}}
 
 // ---- 폭발: 덩어리가 부풀다 → 속이 비고 → 그을린 조각으로 흩어진다. f = 0..5 ----
 function boom(cv,L,c,size=24,f=2,seed=1,pal='fire'){
