@@ -8,6 +8,7 @@ const CoreIcon := preload("res://scripts/core_icon.gd")
 
 const Loc := preload("res://scripts/loc.gd")
 signal jump_requested
+signal ui_cue(name: String)          # 버튼이 아닌 조작의 소리 (ui_sound.gd)
 signal back_requested               # 타이틀에서 열었을 때만 (allow_back)
 
 const Upgrades := preload("res://scripts/upgrades.gd")
@@ -220,6 +221,7 @@ func back() -> void:
 	if not visible or not allow_back:
 		return
 	close()
+	ui_cue.emit("ui_back")
 	back_requested.emit()
 
 
@@ -227,6 +229,7 @@ func jump() -> void:
 	if not visible:
 		return
 	close()
+	ui_cue.emit("ui_ok")
 	jump_requested.emit()
 
 
@@ -235,19 +238,23 @@ func open_cores() -> void:
 		return
 	cores_view.visible = true
 	focus_core = ""
+	ui_cue.emit("ui_open")
 	refresh()
 
 
 func close_cores() -> void:
 	cores_view.visible = false
+	ui_cue.emit("ui_back")
 	refresh()
 
 
 ## 코어 장착·교체 (얻은 코어만)
 func equip(id: String) -> bool:
 	if not profile.toggle_equip(id):
+		ui_cue.emit("ui_deny")
 		refresh()
 		return false
+	ui_cue.emit("ui_on" if id in profile.equipped else "ui_off")
 	refresh()
 	return true
 
@@ -255,7 +262,9 @@ func equip(id: String) -> bool:
 ## 월드 맵에서 스테이지를 고른다 (고를 수 없는 곳이면 false)
 func select(i: int) -> bool:
 	if not profile.select_stage(i):
+		ui_cue.emit("ui_deny")
 		return false
+	ui_cue.emit("ui_move")
 	refresh()
 	return true
 

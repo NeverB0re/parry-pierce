@@ -11,6 +11,8 @@ const Background := preload("res://scripts/background.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Music := preload("res://scripts/music.gd")
+const DangerCue := preload("res://scripts/danger_cue.gd")
+const UiSound := preload("res://scripts/ui_sound.gd")
 const AudioSettings := preload("res://scripts/audio_settings.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
 const TitleMenu := preload("res://scripts/title_menu.gd")
@@ -57,7 +59,8 @@ var hud
 var save_notice: Label
 var sfx
 var music                            # 배경음악 (music.gd)
-var melee_audio := false
+var danger_keys := {}                # 지금 예고 중인 위험 공격 (danger_cue.gd)
+var charge_cue := []                 # 울리는 중인 보스 차지음 [큐, 공격 id]
 var bg
 var lava_front                       # 앞쪽 바닥 (용암 표면 / 대기권 경계)
 var cam: Camera2D
@@ -199,6 +202,11 @@ func _ready() -> void:
 	title.tutorial = tutorial
 	title.ui_scale = menu.ui_scale
 	add_child(title)
+	var ui_sound := UiSound.new()
+	ui_sound.sfx = sfx
+	add_child(ui_sound)
+	for screen in [menu, world, tutorial, title]:
+		ui_sound.watch(screen)
 	menu.title = title
 	menu.title_requested.connect(func() -> void: _open_title(state == State.PLAY))
 	title.start_requested.connect(_on_title_start)
@@ -276,7 +284,8 @@ func reset_run() -> void:
 		tele.finish("restart", run_time, lives, _tele_extra())
 		tele.begin()
 	sfx.fade_combat()
-	melee_audio = false
+	danger_keys = {}
+	charge_cue = []
 	boss.reset()
 	fx.clear()
 	state = State.PLAY
@@ -624,10 +633,7 @@ func _physics_body(delta: float) -> void:
 		if kd != "" and state == State.PLAY:
 			tele.pattern(kd, run_time)                     # 보스 패턴 사용 횟수·순서
 		tele_kd = kd
-	var melee_now: bool = state == State.PLAY and not boss.dead and boss.melee_warning()
-	if melee_now and not melee_audio:
-		sfx.play_cue("melee_warn")
-	melee_audio = melee_now
+	_sync_danger_audio()
 	_drain_boss_events()
 	_sync_charge_audio()
 	player.step(delta)
@@ -1108,6 +1114,23 @@ func _parry_push_feedback(at: Vector2, away := Vector2.UP, sound := "deflect") -
 	fx.ring(at, Color(0.55, 0.6, 0.68, 0.9), 90.0, 0.3, 3.0, true)
 
 
+## 새 위험 예고가 시작되면 "삐빅", 보스의 큰 포가 모으는 동안은 그 보스의 차지음
+func _sync_danger_audio() -> void:
+	var now: Dictionary = DangerCue.warnings(boss) if state == State.PLAY else {}
+	for key in now:
+		if not danger_keys.has(key):
+			sfx.play_cue("danger")
+			break
+	danger_keys = now
+	var charge: Array = DangerCue.charge(boss) if state == State.PLAY else []
+	if charge != charge_cue:
+		if not charge_cue.is_empty():
+			sfx.stop_cue(charge_cue[0])
+		if not charge.is_empty():
+			sfx.play_cue(charge[0])
+		charge_cue = charge
+
+
 ## 차지음을 화면의 박자에 맞춘다: 월드가 느려지면 같이 늘어지고,
 ## 발사 전 박자에 든 저격이 없으면 끊는다 (발사 전에 취소됐거나 이미 쐈음)
 func _sync_charge_audio() -> void:
@@ -1116,6 +1139,11 @@ func _sync_charge_audio() -> void:
 		if a.kind == "snipe" and a.beat_t >= 0.0 and not a.fired:
 			return
 	sfx.stop_cue("sniper_warn")
+
+
+## 같은 사건도 보스마다 다른 소리 (sfx_boss.gd). 전용 소리가 없으면 공통 소리
+func _boss_sound(kind: String) -> String:
+	return sfx.boss_variant(Stages.LIST[stage_idx]["id"], kind)
 
 
 func _drain_boss_events() -> void:
@@ -1139,14 +1167,14 @@ func _drain_boss_events() -> void:
 				sfx.play("stomp", 2.0)
 			Ev.BEAM:                             # 패리 불가 레이저 발사
 				shake = maxf(shake, 16.0)
-				sfx.play("beam", 2.0, 0.0)
+				sfx.play("beam", 2.0, 0.0, _boss_sound("beam"))
 				hud.flash(0.12, Color(0.6, 0.1, 0.4))
 			Ev.ERUPT:
 				sfx.play("bolt", -6.0)
 				shake = maxf(shake, 5.0)
 			Ev.SWING:
 				shake = maxf(shake, 10.0)
-				sfx.play("dash_big", 0.0, 0.0)
+				sfx.play("dash_big", 0.0, 0.0, _boss_sound("swing"))
 				sfx.play("stomp", -4.0)
 				fx.ring(pos, Color(0.9, 0.5, 0.4, 0.7), 260.0, 0.3, 6.0)
 			Ev.BOLT:
@@ -1256,11 +1284,11 @@ func _drain_boss_events() -> void:
 			Ev.PRESS:                           # 프레스가 정지선에 닿음
 				shake = maxf(shake, 26.0)
 				sfx.play("stomp", 6.0)
-				sfx.play("break", 0.0)
+				sfx.play("break", 0.0, 0.06, _boss_sound("press"))
 				fx.burst(Vector2(player.position.x, pos.y), 30, Color(0.7, 0.68, 0.64), 900.0, 0.6, 5.0, 1200.0, Vector2.DOWN, PI * 0.4)
 			Ev.RING:                            # 동심원 파동 하나가 퍼지기 시작
 				shake = maxf(shake, 8.0)
-				sfx.play("beam", -4.0, 0.0)
+				sfx.play("beam", -4.0, 0.0, _boss_sound("ring"))
 				hud.flash(0.06, Color(0.6, 0.1, 0.4))
 			Ev.MINE:                            # 기뢰 폭발
 				shake = maxf(shake, 8.0)

@@ -53,6 +53,7 @@ run test_boss_hp_bar.gd
 run test_ui.gd
 run test_ui_input.gd
 run test_audio.gd
+run test_danger_cue.gd
 run smoke.gd
 run smoke_stages.gd
 run smoke.gd -- --stage=1

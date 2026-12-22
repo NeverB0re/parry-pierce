@@ -157,12 +157,51 @@ func _run() -> void:
 	main._drain_boss_events()
 	_check(_voices(sfx.streams["cannon_fire"]) == 1, "cannon event plays its distinct firing cue")
 	await _wait(0.7)
+	# 전투 음악의 겹: 원래 곡과 같이 돌고 체력이 줄 때만 들린다
+	var rise: AudioStreamPlayer = music.layers[music.active]["rise"]
+	var peak: AudioStreamPlayer = music.layers[music.active]["peak"]
+	for id in ["observer", "fortress", "kraken", "satellite", "carrier", "reactor"]:
+		var whole: float = load("res://assets/music/tension/%s.wav" % id).get_length()
+		for layer in music.LAYERS:
+			var track: AudioStreamWAV = load("res://assets/music/layers/%s-%s.wav" % [id, layer])
+			_check(track.loop_mode == AudioStreamWAV.LOOP_FORWARD and absf(track.get_length() * 2.0 - whole) < 0.001,
+				"%s %s layer loops in step with the track" % [id, layer])
+	var offset := fmod(combat.get_playback_position(), rise.stream.get_length()) - rise.get_playback_position()
+	_check(rise.playing and peak.playing and absf(offset) < 0.03, "layers run in time with the combat track")
+	_check(rise.volume_db < -60.0 and peak.volume_db < -60.0, "layers stay silent at full gauge")
+	main.boss.part_hp[main.boss.BIG] = main.boss.BIG_HP * 0.5
+	await _wait(1.5)
+	_check(rise.volume_db > -4.0 and peak.volume_db < -60.0, "the first layer joins below two thirds")
+	main.boss.part_hp[main.boss.BIG] = main.boss.BIG_HP * 0.2
+	await _wait(1.5)
+	_check(rise.volume_db > -4.0 and peak.volume_db > -4.0, "both layers play below one third")
+
+	# 메뉴 소리: 전투음을 걷어내는 장면 전환에도 남고, 한 프레임에 하나만 난다
+	main.menu.open()
+	await _wait(0.1)
+	_check(_ui_voices() == 1, "opening the pause menu makes one sound")
+	main.menu.resume()
+	await _wait(0.4)
+	sfx.play_cue("ui_ok")
+	sfx.play_cue("danger")
+	sfx.fade_combat()
+	await _wait(0.03)
+	_check(_ui_voices() >= 1 and _voices(sfx.streams["ui_ok"]) == 1, "menu sounds survive the combat fade")
+	for stage in main.Stages.LIST:
+		var own := 0
+		for kind in ["beam", "swing", "press", "ring", "charge"]:
+			if sfx.boss_variant(stage["id"], kind) != "":
+				own += 1
+		_check(own >= 1, "%s has its own sounds" % stage["id"])
+
 	main._die()
 	await _wait(0.35)
 	_check(combat.volume_db < -32.0 and _voices(sfx.streams["defeat"]) == 1, "loss fades music behind defeat cue")
 	main.reset_run()
 	await _wait(0.55)
 	_check(combat.playing and combat.volume_db > -3.0, "retry brings combat music back")
+	await _wait(1.0)
+	_check(rise.volume_db < -60.0 and peak.volume_db < -60.0, "retry drops the layers")
 	main._core_destroyed(Vector2.ZERO)
 	await _wait(0.4)
 	_check(combat.volume_db < -32.0 and _voices(sfx.streams["win"]) == 1, "victory fades music behind victory cue")
@@ -188,6 +227,13 @@ func _voices(stream: AudioStream) -> int:
 	for voice in main.sfx.players:
 		if voice.playing and voice.stream == stream:
 			count += 1
+	return count
+
+
+func _ui_voices() -> int:
+	var count := 0
+	for cue in main.sfx.UI_CUES:
+		count += _voices(main.sfx.streams[cue])
 	return count
 
 

@@ -4,7 +4,8 @@ extends Node
 
 const RATE := 22050
 const Snipe := preload("res://scripts/attacks/snipe.gd")
-const HELD_CUES := ["sniper_warn"]   # 화면의 박자와 맞물리는 긴 소리: 일시정지·슬로우를 같이 따른다
+const BossVoices := preload("res://scripts/sfx_boss.gd")
+const HELD_CUES := ["sniper_warn", "fortress_charge", "carrier_charge"]   # 화면의 박자와 맞물리는 긴 소리: 일시정지·슬로우를 같이 따른다
 
 var streams := {}
 var charge_rate := 1.0      # 긴 소리(HELD_CUES)의 재생 속도 = 월드 시간 배율. 0 = 멈춤 (main이 정한다)
@@ -13,12 +14,14 @@ var serial := 0
 var last_played_ms := {}
 var music_duck_until_ms := 0
 
-const MIN_INTERVAL_MS := {"bolt": 80, "hit_light": 40, "gate_block": 120}
+const MIN_INTERVAL_MS := {"bolt": 80, "hit_light": 40, "gate_block": 120, "danger": 180, "ui_move": 45}
 
 const BACKGROUND := ["bolt", "land", "graze", "dash", "hit_light", "parry_minor"]
-const FRONT_CUES := ["parry", "hit_charge", "hit_drive", "hit_perfect", "intercept", "sniper_fire"]
+const UI_CUES := ["ui_move", "ui_ok", "ui_back", "ui_open", "ui_on", "ui_off", "ui_deny"]   # 메뉴 소리: 메뉴가 전투를 가려도 끊지 않는다
+const FRONT_CUES := ["parry", "hit_charge", "hit_drive", "hit_perfect", "intercept", "sniper_fire", "danger"]
 const CRITICAL := ["parry", "parry_weight", "perfect", "hit_drive", "hit_perfect", "intercept", "win", "defeat", "jump",
-	"sniper_warn", "sniper_fire", "cannon_fire", "melee_warn", "beam"]
+	"sniper_warn", "sniper_fire", "cannon_fire", "danger", "beam",
+	"satellite_beam", "kraken_beam", "carrier_beam", "reactor_beam"]
 
 
 func _ready() -> void:
@@ -64,7 +67,20 @@ func _ready() -> void:
 	streams["drive_launch"] = _chip_sweep(0.22, 160.0, 1490.0, 0.23)
 	streams["jump"] = _chip_sweep(1.45, 54.0, 850.0, 0.26)
 	streams["sniper_warn"] = _charge_up(Snipe.FIRE_AT)   # 1박부터 발사까지 차오른다
-	streams["melee_warn"] = _chip_notes([470.0, 416.0], 0.060, 0.19)
+	streams["danger"] = _alarm()
+
+	# 메뉴는 전투보다 작고 짧은 순음. 확인은 올라가고 취소는 내려간다.
+	streams["ui_move"] = _chip_notes([880.0], 0.03, 0.045)
+	streams["ui_ok"] = _chip_notes([659.0, 988.0], 0.038, 0.13)
+	streams["ui_back"] = _chip_notes([659.0, 440.0], 0.042, 0.13)
+	streams["ui_open"] = _chip_notes([440.0, 659.0], 0.045, 0.15)
+	streams["ui_on"] = _chip_notes([523.0, 784.0, 1047.0], 0.040, 0.20)
+	streams["ui_off"] = _chip_notes([784.0, 523.0, 392.0], 0.040, 0.18)
+	streams["ui_deny"] = _chip_notes([196.0, 185.0], 0.060, 0.15)
+
+	var voices := BossVoices.voices()
+	for name in voices:
+		streams[name] = _build(voices[name][0], voices[name][1])
 
 
 ## 큐별 재생 게인. 패리와 타격의 첫 순간을 가장 앞으로 두고 연사음은 낮춘다.
@@ -75,7 +91,14 @@ const TRIM := {
 	"hurt": -5.0, "land": -11.0, "open": -5.0, "parry": -1.0, "parry_weight": -9.5, "parry_minor": -2.0, "perfect": -8.0,
 	"stomp": -8.5, "sync": -7.0, "win": -5.5, "intercept": -3.0,
 	"sniper_warn": -1.5, "sniper_fire": 0.0, "cannon_fire": -5.5, "carrier_fire": -7.0,
-	"melee_warn": -7.0, "gate_block": -5.0, "drive_launch": -5.0, "jump": -4.0, "defeat": -5.0,
+	"danger": -6.0, "gate_block": -5.0, "drive_launch": -5.0, "jump": -4.0, "defeat": -5.0,
+	"ui_move": -20.0, "ui_ok": -14.0, "ui_back": -14.0, "ui_open": -14.0, "ui_on": -13.0, "ui_off": -14.0, "ui_deny": -12.0,
+	"observer_swing": -6.0, "observer_ring": -3.0,
+	"fortress_charge": -13.0, "fortress_press": -6.5,
+	"kraken_swing": -6.0, "kraken_beam": -2.5,
+	"satellite_beam": -4.0, "satellite_ring": -2.5,
+	"carrier_charge": -13.0, "carrier_beam": -5.5, "carrier_swing": -6.0, "carrier_ring": -3.5,
+	"reactor_beam": -5.5, "reactor_swing": -7.0, "reactor_press": -6.0,
 }
 const CALL_K := 0.5                  # 부르는 쪽이 더한 강조(+db)는 반만 쓴다 (+6 이 겹쳐 튀지 않게). 일부러 줄인 것(-db)은 그대로
 
@@ -84,6 +107,12 @@ func play(name: String, db := 0.0, pitch_jitter := 0.06, variant := "") -> void:
 	# 기존 호출의 난수 소비 순서를 유지한다. 새 큐는 play_cue로 고정 피치를 쓴다.
 	var pitch := 1.0 + randf_range(-pitch_jitter, pitch_jitter)
 	_play(variant if variant != "" else name, db, pitch)
+
+
+## 지금 보스의 전용 소리 이름 (없으면 "" → play 가 공통 소리를 쓴다)
+func boss_variant(stage: String, kind: String) -> String:
+	var name := stage + "_" + kind
+	return name if streams.has(name) else ""
 
 
 func play_cue(name: String) -> void:
@@ -119,7 +148,7 @@ func _play(name: String, db: float, pitch: float) -> void:
 	serial += 1
 	voice.set_meta("priority", priority)
 	voice.set_meta("serial", serial)
-	voice.set_meta("transition", name in ["jump", "win", "defeat"])
+	voice.set_meta("transition", name in ["jump", "win", "defeat"] or name in UI_CUES)
 	voice.stream_paused = false
 	voice.stream = streams[name]
 	voice.volume_db = float(TRIM[name]) + (db * CALL_K if db > 0.0 else db)
@@ -161,7 +190,7 @@ func _process(_delta: float) -> void:
 			if charge_rate > 0.0:
 				p.pitch_scale = charge_rate
 			p.stream_paused = hold
-			if p.playing and not hold:      # 차지음이 나는 동안 음악이 자리를 비켜 준다
+			if name == "sniper_warn" and p.playing and not hold:      # 차지음이 나는 동안 음악이 자리를 비켜 준다
 				music_duck_until_ms = Time.get_ticks_msec() + 85
 
 
@@ -237,6 +266,18 @@ func _charge_up(duration: float) -> AudioStreamWAV:
 		var wobble := 0.74 + 0.26 * sin(TAU * (9.0 * t + 8.5 * t * t / duration))
 		var gate := minf(1.0, t * 40.0) * minf(1.0, (duration - t) * 80.0) * lerpf(0.34, 1.0, x)
 		return 0.62 * gate * wobble * (_pulse(phase) + 0.36 * sin(phase * 0.5)))
+
+
+## "삐빅!": 같은 높이의 짧은 음 둘. 살짝 어긋난 두 음이 맞부딪혀 거칠다.
+## 보상음은 여러 음으로 올라가는 맑은 가락이라 같은 높이를 끊어 치는 것만으로 구별된다.
+func _alarm() -> AudioStreamWAV:
+	return _build(0.215, func(t: float) -> float:
+		var second := t >= 0.105
+		var age := t - 0.105 if second else t
+		var length := 0.105 if second else 0.070
+		var gate := minf(1.0, age * 900.0) * clampf((length - age) * 260.0, 0.0, 1.0)
+		var tone := signf(sin(TAU * 1175.0 * t)) * 0.55 + 0.5 * _pulse(TAU * 1245.0 * t)
+		return tanh(1.1 * gate * tone))
 
 
 ## "뿅!": 높은 음이 순식간에 미끄러져 내려오는 발사음. 첫 순간에 짧은 타격감
