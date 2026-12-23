@@ -1,7 +1,7 @@
 # Parry Pierce
 
 적의 탄을 **패리**한 에너지로 거대 병기 콜로서스에 돌진해 부수는 2D 보스 러시 액션. 사거리 무기는 없다.
-Windows PC, 키보드·마우스 전용이다. 화면은 640×360 도트 규격으로 그리고, 소리와 음악은 직접 합성한다.
+Windows PC, 키보드·마우스 전용이다. 화면은 720×450 도트 규격으로 그리고, 소리와 음악은 직접 합성한다.
 
 - 바로 플레이: [Releases](../../releases)에서 Windows 실행 파일을 받는다. itch.io 배포 방법은 [itch/UPLOAD.md](itch/UPLOAD.md).
 - 소스 실행: Godot **4.7**에서 이 폴더(`project.godot`)를 열고 F5.

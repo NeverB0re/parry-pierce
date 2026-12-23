@@ -45,7 +45,7 @@ Windows 다운로드는 그대로 두고, 같은 페이지에 웹판을 하나 �
 2. **Uploads** → `ParryPierce-v0.127-web.zip` 올리기 → 그 파일에 **This file will be played in the browser** 체크.
    (Windows zip 은 체크하지 않고 **Windows** 표시만 그대로.)
 3. **Embed options**
-   - *Viewport dimensions*: `1280 × 720`
+   - *Viewport dimensions*: `1440 × 900` (v0.210 이하 웹판은 `1280 × 720`)
    - *Fullscreen button* 켜기 · *Automatically start on page load* 끄기 (첫 클릭이 소리 재생 허용도 겸한다)
    - *SharedArrayBuffer support* 는 **끈다** (스레드 없는 빌드라 필요 없음)
    - *Mobile friendly* 끄기 (마우스 필수)
