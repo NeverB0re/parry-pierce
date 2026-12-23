@@ -48,6 +48,7 @@ func _process(_d: float) -> bool:
 	_feedback_art_test()
 	_impact_test()
 	_combo_test()
+	_score_test()
 	print("FAILS ", fails)
 	quit(fails)
 	return false
@@ -125,6 +126,71 @@ func _combo_test() -> void:
 	_check("getting hit breaks the combo", main.combo == 0 and main.combo_best == 3)
 	main.reset_run()
 	_check("a new run clears the combo", main.combo == 0 and main.combo_best == 0)
+
+
+## 점수: 행동 기본점 × 콤보 배율, 방어만 이어 가면 세 번까지, 처리하면 보너스. 전투에는 영향이 없다
+func _score_test() -> void:
+	var Score = main.Score
+	main.start_stage(2)
+	var p = main.player
+	var b = main.boss
+	_air(Vector2(0, -1500))
+	var hit := {"kind": "part", "idx": 0, "n": Vector2.UP}
+	var at := Vector2(0, -1700)
+	var hb := {"pos": p.position + Vector2(40, 0), "r": 10.0}
+	_check("score starts at zero", main.score == 0 and main.score_total == 0)
+	main.on_strike(hit, 1, at, Vector2.RIGHT, "dash")
+	_check("a dash gives 50 (%d)" % main.score, main.score == 50)
+	main.on_strike(hit, 1, at, Vector2.RIGHT, "charge")
+	_check("a charge gives 200 (%d)" % main.score, main.score == 250)
+	main.on_strike({"kind": "shield", "n": Vector2.UP}, 1, at, Vector2.RIGHT, "dash")
+	_check("a blocked strike gives nothing", main.score == 250)
+	p.perfect_dash = false
+	main.on_strike(hit, 1, at, Vector2.RIGHT, "power")
+	p.perfect_dash = true
+	main.on_strike(hit, 1, at, Vector2.RIGHT, "power")
+	p.perfect_dash = false
+	_check("a drive gives 400 and a PERFECT drive 800 (%d)" % main.score, main.score == 250 + 400 + 800 and main.combo == 4)
+	main.on_strike(hit, 1, at, Vector2.RIGHT, "dash")
+	_check("the fifth combo doubles its own points (%d)" % main.score, main.score == 1450 + 100)
+	var now: int = main.score
+	for i in 5: main._parry_feedback(p.position, false, hb)
+	_check("defence alone is paid three times in a row, the combo still rises (%d, combo %d)" % [main.score - now, main.combo], main.score - now >= 3 * 400 and main.score - now <= 3 * 600 and main.combo == 10)
+	now = main.score
+	main.on_perfect_evade(p.position, false)
+	_check("an evade counts as defence too", main.score == now)
+	main.on_strike(hit, 1, at, Vector2.RIGHT, "dash")
+	now = main.score
+	main._parry_feedback(p.position, true, hb)
+	_check("a hit opens defence points again: PERFECT parry 500 at x3 (%d)" % (main.score - now), main.score - now == 1500)
+	now = main.score
+	var held: int = main.combo
+	main.on_perfect_evade(p.position, true)
+	_check("a strong evade pays 400 at x3 and leaves the combo alone", main.score - now == 1200 and main.combo == held)
+	now = main.score
+	main.hurt_player(Vector2.UP)
+	_check("getting hit keeps the score and drops the multiplier", main.score == now and Score.mult(main.combo) == 1)
+	_check("multiplier steps", [0, 4, 5, 9, 10, 19, 20, 29, 30, 200].map(func(n: int) -> int: return Score.mult(n)) == [1, 1, 2, 2, 3, 3, 4, 4, 5, 5])
+	var e: Dictionary = Score.bonus(90.0, 2, 3)
+	var full: Dictionary = Score.bonus(200.0, 3, 3)
+	_check("clear bonus: time, shields, no damage (%s / %s)" % [e, full], e == {"time": 24000, "shield": 10000, "no_hit": 0} and full == {"time": 0, "shield": 15000, "no_hit": 20000})
+	_check("rank by stage", Score.rank("observer", 110000) == "S" and Score.rank("fortress", 110000) == "B" and Score.rank("kraken", 105000) == "A" and Score.rank("kraken", 1000) == "C")
+	_check("thousands separators", Score.comma(0) == "0" and Score.comma(950) == "950" and Score.comma(1234567) == "1,234,567")
+	main.reset_run()
+	_check("a new run clears the score", main.score == 0 and main.guard_n == 0 and main.hud.points.feed.is_empty() and main.hud.points.shown == 0.0)
+	main.hud.gain("dash", 50)
+	main.score = 50
+	for i in 200: main.hud.step(1.0 / 60.0)
+	_check("score effects return to rest", main.hud.points.shown == 50.0 and main.hud.points.feed.is_empty() and main.hud.points.hop == 0.0 and main.hud.points.up == 0.0)
+	var keep: Dictionary = main.profile.top.duplicate()
+	main.profile.top.clear()
+	main.run_time = 100.0
+	main.score = 5000
+	main._core_destroyed(at)
+	var want: int = 5000 + 20000 + main.lives * 5000 + 20000
+	_check("a clear adds the bonus and records the best score (%d / %d)" % [main.score_total, want], main.score_total == want and main.profile.best_score(2) == want and main.hud.result["total"] == want and main._tele_extra()["score_total"] == want)
+	main.profile.top = keep
+	main.start_stage(0)
 
 
 ## 타격감: 멈춤 중에도 불꽃은 움직이고, 밀림·흔들림·반동은 그림만 움직였다가 정확히 제자리로 돌아온다

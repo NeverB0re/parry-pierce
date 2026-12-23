@@ -29,6 +29,7 @@ const Upgrades := preload("res://scripts/upgrades.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
 const Ftl := preload("res://scripts/ftl.gd")
 const UiStyle := preload("res://scripts/ui_style.gd")
+const Score := preload("res://scripts/score.gd")
 
 const SPAWN := Vector2(650, -52)   # 시작 발판 위 (Player.PLAT_CENTER - 반지름)
 const CAM_ZOOM := 0.54             # 기본 줌아웃 (넓게 보여서 탄막 사이 빈틈이 보이게). v0.103: 0.6 → 0.54 (기체도 함께 작아진다 — 보스가 압도적으로 보이게)
@@ -109,6 +110,9 @@ const COMBO_TIME := 5.0               # 이 시간(월드 시간) 동안 성공�
 var combo := 0
 var combo_t := 0.0
 var combo_best := 0
+var score := 0                        # 전투 점수 (score.gd). 처리하면 보너스를 더해 score_total 이 된다
+var score_total := 0
+var guard_n := 0                      # 공격을 맞히지 않고 이어서 받은 방어 점수의 횟수
 const FX_SLOW := 0.5                  # 세상이 느려져도 불꽃·파편은 이보다 느려지지 않는다 (조준 중에 얼어붙어 화면을 가리지 않게)
 var kick := Vector2.ZERO              # 지금 화면이 밀린 거리 (그림이 밀리는 쪽)
 var kick_v := Vector2.ZERO
@@ -344,6 +348,10 @@ func reset_run() -> void:
 	kick_v = Vector2.ZERO
 	combo = 0
 	combo_best = 0
+	score = 0
+	score_total = 0
+	guard_n = 0
+	hud.clear_score()
 	_raise_platform(true)
 	player.reset(spawn, spawn_on_platform)
 	hud.clear_banner()
@@ -670,6 +678,8 @@ func _physics_body(delta: float) -> void:
 			deal_time += dt
 	elif state == State.WON:
 		win_t += delta
+		if win_t >= hud.COUNT_T and win_t - delta < hud.COUNT_T and not hud.result.is_empty():
+			sfx.play_cue({"S": "mult_5", "A": "mult_4", "B": "mult_3", "C": "mult_2"}[hud.result["rank"]])
 	_update_platform(dt)
 	boss.strike_glow = player.is_attacking()
 	boss.focus_glow = 1.0 if (player.aim_phase or player.is_charged()) else 0.0
@@ -710,17 +720,36 @@ func _physics_body(delta: float) -> void:
 	fx.step(delta * maxf(world_scale(), FX_SLOW))
 
 
-## 콤보 +1: 피해가 들어간 돌진·차지·드라이브, 패리 성공, 요격에서만 부른다
-func _combo_up() -> void:
+## 콤보 +1: 피해가 들어간 돌진·차지·드라이브, 패리 성공, 요격에서만 부른다. kind = 점수를 받는 행동 (score.gd)
+func _combo_up(kind: String) -> void:
 	combo += 1
+	var m := Score.mult(combo)
+	if m > Score.mult(combo - 1):
+		hud.mult_up()
+		sfx.play_cue("mult_%d" % m)
 	combo_t = COMBO_TIME
 	combo_best = maxi(combo_best, combo)
 	hud.combo_pop = 1.0
+	_gain(kind)
+
+
+## 행동 점수: 기본점 × 콤보 배율. 공격을 맞히지 않고 방어만 이어 가면 GUARD_MAX 번까지만 받는다
+func _gain(kind: String) -> void:
+	if kind in Score.GUARD:
+		if guard_n >= Score.GUARD_MAX:
+			return
+		guard_n += 1
+	else:
+		guard_n = 0
+	var n: int = Score.POINTS[kind] * Score.mult(combo)
+	score += n
+	hud.gain(kind, n)
 
 
 func _combo_break(why: String) -> void:
 	if combo >= 2:
 		tele.add("combo_" + why)
+		hud.combo_lost(combo)
 	combo = 0
 
 
@@ -734,7 +763,7 @@ func _step_combo(dt: float) -> void:
 
 
 func _tele_extra() -> Dictionary:
-	return {"combo_best": combo_best, "stage": Stages.LIST[stage_idx]["id"], "cores": Array(profile.equipped),
+	return {"combo_best": combo_best, "score": score, "score_total": score_total, "stage": Stages.LIST[stage_idx]["id"], "cores": Array(profile.equipped),
 		"phase": boss.phase, "part_hp": boss.part_hp.duplicate(), "armor_hp": boss.core.armor_hp,
 		"core_max": boss.ARMOR_HP, "core_dealt": boss.ARMOR_HP - boss.core.armor_hp, "deal_time": snappedf(deal_time, 0.01)}
 
@@ -965,6 +994,7 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	var at := p.lerp(contact, 0.4)
 	fx.mark("intercept", at, 120.0, 0.2, Color.WHITE, dir.angle())
 	last_strike_t = run_time
+	_combo_up("intercept")
 	if hb.has("part"):                           # 부위에 달린 공격(팔·촉수)이면 그 부위에 피해. 프레스는 끊기만 한다
 		tele.hit("intercept_power" if kind == "power" else "intercept", dmg)
 		boss.damage_part(int(hb["part"]), dmg)
@@ -979,7 +1009,6 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	if kind == "power":
 		_cure_heat(at)                           # 리버스 드라이브 성공: 긁힘 한 칸 치료
 	_buzz(80)
-	_combo_up()
 	_blow(Hit.MAX if player.last_hit_strong else Hit.HEAVY, at, dir)
 	hud.flash(0.22, Color(1.0, 0.85, 0.55))
 	sfx.play("hit_drive", 4.0, 0.03, "intercept")
@@ -1120,7 +1149,7 @@ func _heat_cool(dt: float) -> void:
 
 func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 	tele.add("parry_perfect" if perfect else "parry")
-	_combo_up()
+	_combo_up("parry_perfect" if perfect else "parry")
 	if perfect and player.stats.wingman:         # 호위기 코어: 호위기가 나와 곁을 돈다 (다시 PERFECT 면 시간 갱신)
 		wingman_t = WINGMAN_TIME
 	var hp_pos: Vector2 = hb["pos"]
@@ -1503,6 +1532,7 @@ func _respawn() -> void:
 func on_perfect_evade(pos: Vector2, strong := false) -> void:
 	fx.mark("energy", pos, 68.0 if strong else 40.0, 0.2)
 	tele.add("perfect_evade_strong" if strong else "perfect_evade")
+	_gain("evade_strong" if strong else "evade")
 	if player.stats.sync_clear:                  # 동조 코어: 기체 둘레의 적 탄이 사라진다
 		var n: int = boss.shots.clear_near(pos, SYNC_CLEAR_R)
 		if n > 0:
@@ -1591,7 +1621,11 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 	elif buffed or kind != "dash":
 		tier = Hit.MEDIUM
 	_blow(tier, contact, dir)
-	_combo_up()
+	var act := kind                            # 점수를 받는 행동
+	if strong: act = "sync_full"
+	elif kind == "power": act = "drive_perfect" if player.perfect_dash else "drive"
+	elif buffed: act = "sync"
+	_combo_up(act)
 	if strong:                                 # 완전 동조(패리 불가 공격을 퍼펙트 회피) 4배 일격: 퍼펙트 패리와 같은 연출, 청록
 		_perfect_impact(contact, dir, true)
 	elif buffed:                               # 퍼펙트 회피 버프가 실린 차지 일격
@@ -1635,6 +1669,8 @@ func _core_destroyed(pos: Vector2) -> void:
 	fx.sprite(pos, 1, 580.0, 0.65)
 	fx.mark("smoke", pos, 260.0, 0.8)
 	tele.mark("core", run_time)
+	var extra := Score.bonus(run_time, lives, player.stats.shield_cells)
+	score_total = score + extra["time"] + extra["shield"] + extra["no_hit"]
 	tele.finish("win", run_time, lives, _tele_extra())
 	state = State.WON
 	player.frozen = true
@@ -1650,9 +1686,11 @@ func _core_destroyed(pos: Vector2) -> void:
 	sfx.play("perfect", -6.0, 0.0)
 	sfx.play("win", 0.0, 0.0)
 	var before: float = profile.best_time(stage_idx)
-	var got: Dictionary = profile.record_clear(stage_idx, run_time)
+	var top: int = profile.best_score(stage_idx)
+	var got: Dictionary = profile.record_clear(stage_idx, run_time, score_total)
 	var record: bool = got["record"] and not got["first"]
-	hud.banner(Loc.t("코어 에너지 확보"), "win", {"time": run_time, "record": record, "best": before if record else profile.best_time(stage_idx), "lives": lives, "core": got["core"]})
+	hud.banner(Loc.t("코어 에너지 확보"), "win", {"time": run_time, "record": record, "best": before if record else profile.best_time(stage_idx), "lives": lives, "core": got["core"],
+		"score": score, "combo": combo_best, "bonus": extra, "total": score_total, "top": top, "score_record": got["score_record"], "rank": Score.rank(Stages.LIST[stage_idx]["id"], score_total)})
 
 func _die() -> void:
 	tele.finish("dead", run_time, lives, _tele_extra())

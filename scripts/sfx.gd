@@ -78,6 +78,12 @@ func _ready() -> void:
 	streams["ui_off"] = _chip_notes([784.0, 523.0, 392.0], 0.040, 0.18)
 	streams["ui_deny"] = _chip_notes([196.0, 185.0], 0.060, 0.15)
 
+	# 콤보 배율이 오를 때: 단계마다 더 높고 길어진다 (×2 ~ ×5)
+	streams["mult_2"] = _chip_notes([784.0, 1047.0], 0.045, 0.16)
+	streams["mult_3"] = _chip_notes([784.0, 1047.0, 1319.0], 0.045, 0.21)
+	streams["mult_4"] = _chip_notes([784.0, 1047.0, 1319.0, 1568.0], 0.045, 0.27)
+	streams["mult_5"] = _chip_notes([1047.0, 1319.0, 1568.0, 2093.0, 2637.0], 0.045, 0.36)
+
 	var voices := BossVoices.voices()
 	for name in voices:
 		streams[name] = _build(voices[name][0], voices[name][1])
@@ -93,6 +99,7 @@ const TRIM := {
 	"sniper_warn": -1.5, "sniper_fire": 0.0, "cannon_fire": -5.5, "carrier_fire": -7.0,
 	"danger": -6.0, "gate_block": -5.0, "drive_launch": -5.0, "jump": -4.0, "defeat": -5.0,
 	"ui_move": -20.0, "ui_ok": -14.0, "ui_back": -14.0, "ui_open": -14.0, "ui_on": -13.0, "ui_off": -14.0, "ui_deny": -12.0,
+	"mult_2": -12.0, "mult_3": -11.0, "mult_4": -10.0, "mult_5": -9.0,
 	"observer_swing": -6.0, "observer_ring": -3.0,
 	"fortress_charge": -13.0, "fortress_press": -6.5,
 	"kraken_swing": -6.0, "kraken_beam": -2.5,

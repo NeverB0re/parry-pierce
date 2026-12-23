@@ -8,13 +8,17 @@ const Ui := preload("res://scripts/pixel_ui.gd")
 const P := preload("res://scripts/dot_palette.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 
+const Score := preload("res://scripts/score.gd")
+const ScoreHud := preload("res://scripts/score_hud.gd")
+var points := ScoreHud.new()
+
 const BossHpBar := preload("res://scripts/boss_hp_bar.gd")
 var boss_bar := BossHpBar.new()
 
 var main: Node
 var banner_title := ""
 var banner_kind := ""                # "win" · "loss"
-var result := {}                     # 승리: time, record (기록 경신), best (경신이면 이전 기록), lives, core (얻은 코어 id 또는 "")
+var result := {}                     # 승리: time, record (기록 경신), best (경신이면 이전 기록), lives, core (얻은 코어 id 또는 ""), 점수 칸은 main._core_destroyed
 var flash_a := 0.0
 var flash_c := Color.WHITE
 var warp_t := 0.0                    # 퍼펙트 회피 '시간 정지' 틴트 남은 시간
@@ -50,8 +54,25 @@ func warp(t: float) -> void:
 var combo_pop := 0.0                  # 콤보가 오른 순간 1 → 0: 숫자가 커졌다 돌아온다
 
 
+func clear_score() -> void:
+	points.clear()
+
+
+func gain(kind: String, n: int) -> void:
+	points.gain(kind, n, Score.mult(main.combo))
+
+
+func mult_up() -> void:
+	points.mult_up()
+
+
+func combo_lost(n: int) -> void:
+	points.combo_lost(n)
+
+
 func step(dt: float) -> void:
 	combo_pop = maxf(0.0, combo_pop - dt * 6.0)
+	if main != null: points.step(dt, main.score)
 	if main!=null and main.boss!=null:
 		boss_bar.step(dt,main.boss.get_instance_id(),main.boss.gauge_values())
 	flash_a = maxf(0.0, flash_a - dt * 3.0)
@@ -148,29 +169,12 @@ func _draw_status(s: Vector2) -> void:
 	Ui.write(self, Loc.t("메뉴"), x + 4, y, P.BONE[4], false, 0.0, P.IRON[0])
 
 
-## 콤보 (2부터): 오른쪽 위에 숫자 · 이름 · 남은 시간 막대
+## 점수와 콤보: 오른쪽 위
 func _draw_combo(s: Vector2) -> void:
-	if main.combo < 2 or main.state != main.State.PLAY:
+	if main.state != main.State.PLAY:
 		return
-	var right := floorf(s.x * 0.5)
 	var top := 28.0 if main.touch_ui != null else 0.0       # 터치: 메뉴 단추 아래
-	var word := Loc.t("콤보")
-	var edge := right - 18.0 - Ui.width(word, true)         # 숫자의 오른쪽 끝
-	var n := str(main.combo)
-	if combo_pop > 0.5:                                     # 오른 순간: 한 번 더 크게
-		var f := Ui.font(true)
-		var at := Vector2(edge + 1.0 - Ui.width(n, true) * 3.0, top + 38.0) * Ui.U
-		for o in [Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1), Vector2(0, 2)]:
-			draw_string(f, at + o * Ui.U, n, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.FONT_SIZE * 3, P.IRON[0])
-		draw_string(f, at, n, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.FONT_SIZE * 3, P.CYAN[5])
-	else:
-		Ui.head(self, n, edge, top + 10, P.CYAN[5], 1.0, true, P.CYAN[4])
-	Ui.write(self, word, edge + 6, top + 20, P.BONE[5], true, 0.0, P.IRON[0])
-	var k := roundf(86.0 * clampf(main.combo_t / main.COMBO_TIME, 0.0, 1.0))
-	Ui.box(self, right - 100, top + 38, 88, 6, P.IRON[0])
-	Ui.box(self, right - 99, top + 39, 86, 4, P.IRON[2])
-	Ui.box(self, right - 99, top + 39, k, 4, P.CYAN[3])
-	Ui.box(self, right - 99, top + 39, k, 1, P.CYAN[4])
+	points.draw(self, floorf(s.x * 0.5), top, main.score, main.combo, main.combo_t / main.COMBO_TIME, combo_pop)
 
 
 func _draw_boss_bar(s: Vector2) -> void:
@@ -252,8 +256,8 @@ func _draw_banner(s: Vector2) -> void:
 	var w := ceilf(s.x / Ui.U)
 	var cx := floorf(w * 0.5)
 	var win := banner_kind == "win"
-	var h := 126.0 if win else 72.0
-	var y := floorf(s.y / Ui.U * 0.5) - (72.0 if win else 36.0)
+	var h := 190.0 if win else 72.0
+	var y := floorf(s.y / Ui.U * 0.5) - (99.0 if win else 36.0)
 	draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.5))
 	Ui.box(self, 0, y - 3, w, h + 6, P.IRON[0])
 	Ui.box(self, 0, y - 2, w, 1, P.BONE[4])
@@ -269,27 +273,69 @@ func _draw_banner(s: Vector2) -> void:
 	if not win:
 		_prompt(cx, y + 48, [["", Loc.t("잠시 후 재시작")]] if main.touch_ui != null else [["", Loc.t("잠시 후 재시작")], ["key", "R"], ["", Loc.t("바로")]])
 		return
-	if not result.is_empty(): _draw_result(cx, y + 46)
-	_prompt(cx, y + 104, [["bold", Loc.t("탭")], ["", Loc.t("항로도로")]] if main.touch_ui != null else [["bold", Loc.t("클릭")], ["", Loc.t("항로도로")], ["key", "R"], ["", Loc.t("다시")]])
+	if not result.is_empty(): _draw_result(cx, y + 44)
+	_prompt(cx, y + 171, [["bold", Loc.t("탭")], ["", Loc.t("항로도로")]] if main.touch_ui != null else [["bold", Loc.t("클릭")], ["", Loc.t("항로도로")], ["key", "R"], ["", Loc.t("다시")]])
 
 
+const COUNT_T := 1.2                   # 승리 뒤 총점이 다 굴러 오르고 등급이 찍히는 때 (초)
+const RANK_TONE := {"S": [P.AMBER[6], P.AMBER[5], P.AMBER[3], P.AMBER[4]], "A": [P.CYAN[5], P.CYAN[4], P.CYAN[2], P.CYAN[3]],
+	"B": [P.BONE[5], P.BONE[4], P.IRON[4], P.IRON[6]], "C": [P.IRON[8], P.IRON[7], P.IRON[2], P.IRON[4]]}
+
+
+## 총점과 등급, 그 아래 내역 네 칸
 func _draw_result(cx: float, y: float) -> void:
+	var t: float = main.win_t
+	var total: int = result["total"]
+	var k := 1.0 - pow(1.0 - clampf((t - 0.2) / (COUNT_T - 0.2), 0.0, 1.0), 3.0)
+	var wide := ScoreHud.digits_width(total)
+	var x := cx + roundf((wide - 48.0) * 0.5) if t >= COUNT_T else cx + roundf(wide * 0.5)
+	ScoreHud.digits(self, int(total * k), x, y, P.AMBER[6], P.AMBER[4], ScoreHud.HOP_T - (t - COUNT_T) if t >= COUNT_T and t < COUNT_T + ScoreHud.HOP_T else 0.0)
+	if t >= COUNT_T:
+		_draw_rank(x + 30.0, y + 18.0, result["rank"], t - COUNT_T)
+		var first: bool = result["top"] < 0
+		if result["score_record"] and not first: Ui.write(self, Loc.t("새 최고 점수"), x - roundf(wide * 0.5), y + 29, P.AMBER[4], true, 0.5)
+		elif not first: Ui.write(self, Loc.t("최고 점수 %s") % Score.comma(result["top"]), x - roundf(wide * 0.5), y + 29, P.IRON[7], false, 0.5)
 	var core: String = result["core"]
-	var names := ["새 최단 기록" if result["record"] else "시간", "남은 실드", "얻은 코어" if core != "" else "이전 기록" if result["record"] else "최단 기록"]
-	for i in 3:
-		var x := cx + (i - 1) * 170.0
-		Ui.plate(self, x - 75, y, 150, 50, false, false)
-		Ui.write(self, Loc.t(names[i]), x, y + 5, P.AMBER[4] if i == 0 and result["record"] else P.IRON[7], false, 0.5)
-	Ui.write(self, main.world.fmt_time(result["time"]), cx - 170, y + 26, P.AMBER[5], true, 0.5)
+	var extra: Dictionary = result["bonus"]
+	var safe: bool = extra["no_hit"] > 0
+	var names := ["전투 점수", "새 최단 기록" if result["record"] else "시간", "무피격" if safe else "남은 실드", "얻은 코어" if core != "" else "이전 기록" if result["record"] else "최단 기록"]
+	var top := y + 52.0
+	for i in 4:
+		var mid := cx + (i - 1.5) * 150.0
+		Ui.plate(self, mid - 71, top, 142, 66, false, false)
+		if i == 3 and core != "": continue
+		Ui.write(self, Loc.t(names[i]), mid, top + 6, P.AMBER[4] if (i == 1 and result["record"]) or (i == 2 and safe) else P.IRON[7], false, 0.5)
+	var at := cx - 225.0
+	Ui.write(self, Score.comma(result["score"]), at, top + 26, P.BONE[5], true, 0.5)
+	Ui.write(self, Loc.t("최대 콤보 %d") % result["combo"], at, top + 46, P.CYAN[4], false, 0.5)
+	at += 150.0
+	Ui.write(self, main.world.fmt_time(result["time"]), at, top + 26, P.BONE[5], true, 0.5)
+	Ui.write(self, "+" + Score.comma(extra["time"]), at, top + 46, P.AMBER[5], false, 0.5)
+	at += 150.0
 	for i in int(result["lives"]):
-		DotFx.put(self, DotFx.Dots.SHIP[0], (Vector2(cx + roundf((i - (result["lives"] - 1) * 0.5) * 22.0), y + 33) + Vector2(0.5, 0.5)) * Ui.U, Color.WHITE, Ui.U)
+		DotFx.put(self, DotFx.Dots.SHIP[0], (Vector2(at + roundf((i - (result["lives"] - 1) * 0.5) * 22.0), top + 31) + Vector2(0.5, 0.5)) * Ui.U, Color.WHITE, Ui.U)
+	Ui.write(self, "+" + Score.comma(extra["shield"] + extra["no_hit"]), at, top + 46, P.AMBER[5], false, 0.5)
+	at += 150.0
 	if core == "":
-		Ui.write(self, main.world.fmt_time(result["best"]), cx + 170, y + 26, P.BONE[5], true, 0.5)
+		Ui.write(self, main.world.fmt_time(result["best"]), at, top + 26, P.BONE[5], true, 0.5)
 		return
-	var word := Loc.t(Upgrades.CORES[core]["name"])
-	var left := cx + 170.0 - roundf((14.0 + Ui.width(word, true)) * 0.5)
-	Ui.put(self, "heart", left, y + 28)
-	Ui.write(self, word, left + 14, y + 26, P.BONE[5], true)
+	Ui.put(self, "core_" + core, at - 40, top + 33)
+	var words := [Loc.t(Upgrades.CORES[core]["name"])]
+	if Ui.width(words[0], true) > 80.0: words = Array(words[0].split(" "))          # 영어 이름은 두 줄로
+	var ty := top + 24.0 - words.size() * 8.0
+	Ui.write(self, Loc.t(names[3]), at + 25, ty, P.IRON[7], false, 0.5)
+	for i in words.size(): Ui.write(self, words[i], at + 25, ty + 18.0 + i * 16.0, P.BONE[5], true, 0.5)
+
+
+## 등급 패 (x, y = 가운데): 크게 찍히고 제자리로 돌아온다. t = 찍힌 뒤 흐른 시간
+func _draw_rank(x: float, y: float, rank: String, t: float) -> void:
+	var tone: Array = RANK_TONE[rank]
+	var k := clampf(1.0 - t / 0.5, 0.0, 1.0)
+	var grow := roundf(8.0 * maxf(0.0, k - 0.6) / 0.4)
+	if k > 0.0 and rank in ["S", "A"]: ScoreHud.sparks(self, Vector2(x, y), 1.0 - k, 20 if rank == "S" else 12, tone)
+	Ui.plate(self, x - 20 - grow, y - 21 - grow, 40 + grow * 2, 42 + grow * 2, false, false, tone[3] if k > 0.8 else tone[2])
+	var n := 4 if k > 0.6 else 3
+	ScoreHud.big(self, rank, x + 1.0 + floorf(Ui.width(rank, true) * n * 0.5), y + (21.0 if n == 4 else 16.0), tone[0], n)
 
 
 ## 가운데로 모은 조작 한 줄. parts = [["" 글 · "bold" 강조 · "key" 키 그림, 글], …]

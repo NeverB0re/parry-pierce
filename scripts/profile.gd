@@ -16,6 +16,7 @@ var cores: Array[String] = []        # 얻은 코어
 var equipped: Array[String] = []     # 장착한 코어 (작동하는 것은 이것뿐, slots() 개까지)
 var open_all := false                # 숨은 개발자 명령: 모든 스테이지를 고를 수 있다
 var best := {}                       # 콜로서스 id → 최단 클리어 시간(초)
+var top := {}                        # 콜로서스 id → 최고 점수
 const SLOT_BONUS_AFTER := 4          # 이 번호의 스테이지(5스테이지)를 깨면 장착 칸이 하나 늘어난다
 
 
@@ -29,6 +30,7 @@ func load_from_disk() -> void:
 	cleared.assign(cf.get_value("run", "cleared", []))
 	open_all = bool(cf.get_value("run", "open_all", false))
 	best = cf.get_value("run", "best", {})
+	top = cf.get_value("run", "top", {})
 	cores.clear()
 	for id in cf.get_value("upgrade", "cores", []):  # 없어진 코어(기동·파동 등)는 버린다
 		if Upgrades.CORES.has(id):
@@ -53,6 +55,7 @@ func save() -> Error:
 	cf.set_value("run", "cleared", Array(cleared))
 	cf.set_value("run", "open_all", open_all)
 	cf.set_value("run", "best", best)
+	cf.set_value("run", "top", top)
 	cf.set_value("upgrade", "cores", Array(cores))
 	cf.set_value("upgrade", "equip", Array(equipped))
 	var result := cf.save(path)
@@ -71,14 +74,17 @@ func reset() -> void:
 
 
 ## 스테이지 클리어: 처음이면 그 콜로서스의 코어를 얻는다 (빈 장착 칸이 있으면 바로 장착). 다음 스테이지로 넘어간다 (마지막이면 그대로).
-## time(초)이 그 스테이지의 최단 기록보다 짧으면 기록을 바꾼다. 보상 내용을 돌려준다
-func record_clear(stage_idx: int, time := -1.0) -> Dictionary:
+## time(초)이 그 스테이지의 최단 기록보다 짧으면 기록을 바꾼다. score 도 최고 점수보다 높으면 바꾼다. 보상 내용을 돌려준다
+func record_clear(stage_idx: int, time := -1.0, score := -1) -> Dictionary:
 	var st: Dictionary = Stages.LIST[stage_idx]
 	var id: String = st["id"]
-	var got := {"first": false, "core": "", "record": false}
+	var got := {"first": false, "core": "", "record": false, "score_record": false}
 	if time > 0.0 and (not best.has(id) or time < float(best[id])):
 		best[id] = time
 		got["record"] = true
+	if score > best_score(stage_idx):
+		top[id] = score
+		got["score_record"] = true
 	if not cleared.has(id):
 		cleared.append(id)
 		got["first"] = true
@@ -128,6 +134,13 @@ func best_time(i: int) -> float:
 	if i < 0 or i >= Stages.LIST.size():
 		return -1.0
 	return float(best.get(Stages.LIST[i]["id"], -1.0))
+
+
+## 최고 점수 (기록이 없으면 -1)
+func best_score(i: int) -> int:
+	if i < 0 or i >= Stages.LIST.size():
+		return -1
+	return int(top.get(Stages.LIST[i]["id"], -1))
 
 
 func is_cleared(i: int) -> bool:

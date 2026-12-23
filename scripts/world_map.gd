@@ -4,6 +4,7 @@ extends CanvasLayer
 ## 아래 명판: 고른 도약지 + [뒤로] [동력 코어] [FTL 도약]. 좌우 = 도약지, 위아래 = 단추. 동력 코어는 따로 장착 화면(BlueprintView + CoreTile)에서 끼운다
 const UiFont := preload("res://scripts/ui_font.gd")
 const UiStyle := preload("res://scripts/ui_style.gd")
+const Score := preload("res://scripts/score.gd")
 const CoreIcon := preload("res://scripts/core_icon.gd")
 
 const Loc := preload("res://scripts/loc.gd")
@@ -325,6 +326,11 @@ func _draw_panel(c: Control) -> void:
 	Ui.write(c, Loc.t("도약지 %d") % (i + 1), 88, 282, P.CYAN[4], true)
 	Ui.head(c, Loc.t(Stages.LIST[i]["name"]), 86, 300)
 	Ui.write(c, Loc.t("최단 %s") % fmt_time(best) if best > 0.0 else Loc.t("최단 기록 없음"), 89, 328, P.IRON[7])
+	var top: int = profile.best_score(i)
+	if top < 0: return
+	var id: String = Stages.LIST[i]["id"]
+	Ui.write(c, Loc.t("최고 점수 %s") % Score.comma(top), 200, 328, P.AMBER[5])
+	Ui.write(c, Score.rank(id, top), 208 + Ui.width(Loc.t("최고 점수 %s") % Score.comma(top)), 328, P.AMBER[6], true)
 
 
 ## 휘장 그림 이름 (ui_dots.gd)
