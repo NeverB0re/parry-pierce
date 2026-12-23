@@ -1,7 +1,7 @@
 // 탄막 요새 부위 도트 → art/pixel/fortress.png (1칸 = 기준 도트 1개) + scripts/fortress_dots.gd
 // 실행: node tools/art/pixel/export_fortress.js   (fortress.js 의 그림을 그대로 부위별로 잘라 낸다)
 const fs=require('fs'),path=require('path'),X=require('./pix.js'),O=require('./fortress.js');
-const {R,plot,line,tube}=X,{cv,z,Z,SD,GC,LC,ON,bar,round,ball,ring}=O,I=R.iron,B=R.bone,E=R.blood,ROOT=path.resolve(__dirname,'../../..'),DEG=Math.PI/180;
+const {R,plot,line}=X,{cv,z,Z,SD,GC,LC,ON,round,ball,ring}=O,I=R.iron,B=R.bone,E=R.blood,ROOT=path.resolve(__dirname,'../../..'),DEG=Math.PI/180;
 const W=cv.W,H=cv.H,sprites=[],one={},seq={};
 const AT=[0,-400/Z],AX=cv.CX,AY=cv.CY-400;                              // 회전 부위를 그리는 자리
 const LY=f=>{const L=cv.layer();f(L);return L;};
@@ -12,9 +12,9 @@ function trim(L,ax,ay,id){let x0=W,y0=H,x1=-1,y1=-1;for(let y=0;y<H;y++)for(let 
 const minus=(L,M)=>{const T=cv.layer();for(let i=0;i<T.length;i++)if(L[i]&&L[i]!==M[i])T[i]=L[i];return T;};
 const WHITE=255;                                                        // 팔레트 밖 흰색: 게임에서 색을 곱하는 윤곽선
 const near=(L,r)=>{const T=cv.layer();for(let y=r;y<H-r;y++)for(let x=r;x<W-r;x++){if(L[y*W+x])continue;let k=0;for(let j=-r;j<=r&&!k;j++)for(let i=-r;i<=r;i++)if(Math.abs(i)+Math.abs(j)<=r&&L[(y+j)*W+x+i]){k=1;break;}if(k)T[y*W+x]=WHITE;}return T;};
-const fixed=(id,L)=>one[id]=trim(L,cv.CX,cv.CY,id);                    // 바닥 원점 기준, 움직이지 않는 부위
+const fixed=(id,L)=>one[id]=trim(O.neat(L),cv.CX,cv.CY,id);            // 바닥 원점 기준, 움직이지 않는 부위
 const pin=(id,L)=>one[id]=trim(L,AX,AY,id);                            // 자기 가운데 기준
-const turn=(id,a0,a1,step,f)=>{const q=[];for(let a=a0;a<=a1+1e-6;a+=step)q.push(trim(LY(L=>f(L,[Math.cos(a*DEG),Math.sin(a*DEG)],a*DEG)),AX,AY,id+a));seq[id]={a0,step,f:q};};
+const turn=(id,a0,a1,step,f)=>{const q=[];for(let a=a0;a<=a1+1e-6;a+=step)q.push(trim(O.neat(LY(L=>f(L,[Math.cos(a*DEG),Math.sin(a*DEG)]))),AX,AY,id+a));seq[id]={a0,step,f:q};};
 const steps=(id,q,f)=>seq[id]={a0:0,step:1,f:q.map((v,k)=>trim(f(v,k),cv.CX,cv.CY,id+k))};
 const keep=(L,f)=>LY(T=>{for(let i=0;i<T.length;i++)if(L[i]&&f(i%W-cv.CX,(i/W|0)-cv.CY))T[i]=L[i];});
 const half=(L,s)=>keep(L,x=>s>0?x>=0:x<0),LR=[['l',-1],['r',1]];
@@ -30,29 +30,25 @@ steps('treads',[0,3,6,9,12,15,18,21,24,27],O.treads);fixed('ram',O.ram());
 // 굴뚝: 불꽃 네 장과 연기 덩어리. 12칸 그림을 두 배로 키우되 모서리를 다시 깎아 도트 크기를 지킨다
 const big=T=>{const h=T.length,w=T[0].length,g=(x,y)=>x<0||y<0||x>=w||y>=h?'.':T[y][x],o=[];
  for(let y=0;y<h;y++){let a='',b='';for(let x=0;x<w;x++){const p=g(x,y),u=g(x,y-1),r=g(x+1,y),l=g(x-1,y),d=g(x,y+1);a+=(l===u&&l!==d&&u!==r?u:p)+(u===r&&u!==l&&r!==d?r:p);b+=(d===l&&d!==r&&l!==u?l:p)+(r===d&&r!==u&&d!==l?r:p);}o.push(a,b);}return o;};
-steps('flame',[0,1,2,3],k=>LY(L=>big(O.FLAME).forEach((t,j)=>[...t].forEach((ch,i)=>{if(ch==='.')return;const u=k%2?23-i:i,w=Math.round(Math.sin(j*.45+k*1.6)*(1-j/24)*2.4);plot(cv,L,u-12+w+cv.CX,j-22+cv.CY-100,E[+ch]);}))));
+steps('flame',[0,1,2,3],k=>O.neat(LY(L=>big(O.FLAME).forEach((t,j)=>[...t].forEach((ch,i)=>{if(ch==='.')return;const u=k%2?23-i:i,w=Math.round(Math.sin(j*.45+k*1.6)*(1-j/24)*2.4);plot(cv,L,u-12+w+cv.CX,j-22+cv.CY-100,E[+ch]);})))));
 seq.flame.f.forEach(s=>s.oy+=100);
 const PUFF=[5,6.5,8,9.5,11,12.5];
 for(const [id,hi,lo] of [['puff',4,3],['puff_dark',3,2]])seq[id]={a0:0,step:1,f:PUFF.map((r,k)=>trim(LY(L=>round(L,AT,r,(i,j)=>I[Math.hypot(i+2.5,j+2.5)<r*.5?hi:lo])),AX,AY,id+k))};
 
 // 도는 포: 포신(각도별) + 몸(빛 방향 고정)
-const gun=(id,step,len,w,t=2.8,r0=0)=>turn(id,0,360-step,step,(L,d)=>{const at=along(AT,d);
- tube(cv,L,[at(r0),at(len)],w,bar({flat:1,t}));tube(cv,L,[at(len-w*1.7),at(len+1)],w+2,bar({flat:1,t:t+.5}));
- if(w>3.5)tube(cv,L,[at(len-w*.75),at(len-w*.75+1.6)],w+1,{r:'iron',t:1,a:0,edge:0,wear:0,d:0,flat:1,out:null});});
+const gun=(id,step,len,w,t)=>turn(id,0,360-step,step,(L,d)=>O.gunAt(L,AT,d,len,w,t));
 for(const [n,r,len,w] of [[0,14,48,5],[1,16,56,6],[2,18,62,7]]){gun('side_gun_'+n,4,len,w);
  pin('side_'+n,LY(L=>{ball(L,AT,r,2.6);ring(L,AT,r-3,I[1]);round(L,AT,r*.38,(i,j,d)=>d>r*.38-1.05?I[0]:i+j<-2?I[7]:I[5]);}));}
-turn('ciws',0,350,10,(L,d)=>{const at=along([AT[0],AT[1]-3],d);tube(cv,L,[at(0),at(15)],2.2,bar({flat:1,t:3.6}));tube(cv,L,[at(11),at(16)],4.2,bar({flat:1,t:4.1}));ball(L,AT,7,2.8);});
+turn('ciws',0,350,10,(L,d)=>O.ciwsAt(L,AT,d));
 gun('bg_gun',4,38,5);pin('bg',LY(L=>ball(L,AT,13,2.4)));
-turn('spire',0,87,3,(L,d)=>{for(const t of [d,[-d[1],d[0]],[-d[0],-d[1]],[d[1],-d[0]]]){const at=along(AT,t);tube(cv,L,[at(0),at(27)],4,bar({flat:1}));tube(cv,L,[at(20),at(28)],6,bar({flat:1,t:3.5}));}});
+turn('spire',0,87,3,(L,d)=>O.spireAt(L,AT,d));
 gun('spire_gun',4,46,6,3);
 pin('spire_cap',LY(L=>{ball(L,AT,19,2.8);ring(L,AT,15,I[1]);round(L,AT,7.5,(i,j,d)=>d>6.4?I[0]:i+j<-2?R.brass[5]:R.brass[4]);}));
-turn('port_gun',0,356,4,(L,d)=>{const at=along(AT,d);tube(cv,L,[at(0),at(20)],6,bar({t:3.4,flat:1}));tube(cv,L,[at(16),at(23)],8,bar({t:3.8,flat:1}));});
+turn('port_gun',0,356,4,(L,d)=>O.portAt(L,AT,d));
 pin('port',LY(L=>ball(L,AT,8,3)));
 
 // 부술 장치: 가시 → 포신·탄두 → 몸. 다친 자국은 몸 위에 덧그린다. 테두리(rim)는 흰 그림이라 게임에서 색을 곱한다
-turn('bat_gun',0,356,4,(L,d)=>{const n=[-d[1],d[0]];for(const k of [-7.5,7.5]){const at=v=>[AT[0]+n[0]*k+d[0]*v,AT[1]+n[1]*k+d[1]*v];
- tube(cv,L,[at(0),at(54)],5,bar({r:'bone',t:2.6,a:1.8,flat:1}));tube(cv,L,[at(26),at(31)],6.4,bar({r:'bone',t:3,a:1.8,flat:1}));
- tube(cv,L,[at(44),at(57)],7,bar({r:'bone',t:3.2,a:1.8,flat:1}));tube(cv,L,[at(48),at(52)],5.4,{r:'blood',t:4,a:0,edge:0,wear:0,d:0,flat:1,out:B[0]});}});
+turn('bat_gun',0,356,4,(L,d)=>O.twinAt(L,AT,d));
 const crack=(L,s,q,c=B[0])=>line(cv,L,q.map(([x,y])=>[x*s,y]),c);
 const cuts={bat:[[[[172,-622],[178,-614],[174,-607]],[[165,-588],[171,-581],[168,-574]]],[[[197,-624],[193,-615],[200,-609],[196,-600]],[[199,-589],[204,-583],[201,-574]],[[178,-590],[176,-580]]]],
  silo:[[[[218,-396],[224,-389],[221,-381],[227,-377]],[[246,-354],[251,-347],[249,-343]]],[[[257,-398],[250,-391],[254,-381],[249,-374]],[[219,-364],[225,-357],[223,-350]],[[232,-409],[236,-402],[233,-397]]]]};
@@ -74,7 +70,7 @@ for(const [id,on] of [['lock_on',ON],['lock_off',[0,0,0,0]]]){const L=LY(T=>O.lo
 steps('room',[0,1],b=>O.core(b,'r'));steps('gem',[0,1],b=>O.core(b,'g'));steps('shard',[0,1,2,3,4,5,6,7],i=>O.core(0,'s',[i]));
 fixed('gem_rim',near(O.core(1,'g'),2));
 // 떨어지는 장갑 조각
-turn('chunk',0,350,10,(L,d)=>{const at=along(AT,d),n=[-d[1],d[0]],q=[[-7,-5],[6,-6],[8,1],[1,6],[-8,4]].map(([a,b])=>{const p=at(a);return [p[0]+n[0]*b,p[1]+n[1]*b];});X.fill(cv,L,q,O.flat({t:3,out:I[0]}));line(cv,L,[q[0],q[1]].map(p=>[p[0]*.8+AT[0]*.2,p[1]*.8+AT[1]*.2]),I[6]);});
+turn('chunk',0,350,10,(L,d)=>{const at=along(AT,d),n=[-d[1],d[0]],q=[[-7,-5],[6,-6],[8,1],[1,6],[-8,4]].map(([a,b])=>{const p=at(a);return [p[0]+n[0]*b,p[1]+n[1]*b];});O.poly(L,q,{t:3,out:I[0]});line(cv,L,[q[0],q[1]].map(p=>[p[0]*.8+AT[0]*.2,p[1]*.8+AT[1]*.2]),I[6]);});
 
 // 한 장으로 모은다: 키 큰 것부터 줄지어, 사이 1칸
 const AW=2048,seen=new Map();let x=1,y=1,row=0;

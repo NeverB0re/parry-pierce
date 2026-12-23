@@ -688,7 +688,7 @@ static func _glow_idx(c: int) -> int:
 # ── 그리기 (통일 도트, docs/ART_PIXEL.md) ────────────────
 # 그림은 fortress_dots.gd 의 조각을 도트 격자에 맞춰 찍는다. 좌우 대칭 그림이라 기준은 늘 칸 모서리(Dot.corner)다
 const SIDE_GUNS := [[Vector2(633, -2227), -0.6, 0], [Vector2(803, -1540), 0.8, 1], [Vector2(977, -837), 0.82, 2], [Vector2(1000, -567), 0.62, 2]]   # 옆 포신: [오른쪽 자리, 쉴 때 올려다보는 각, 크기]
-const CIWS := [Vector2(500, -2467), Vector2(707, -1793), Vector2(160, -1080), Vector2(477, -1080), Vector2(797, -1080)]   # 근접 방공포 (오른쪽)
+const CIWS := [Vector2(500, -2467), Vector2(707, -1793), Vector2(148, -1080), Vector2(503, -1080), Vector2(770, -1080)]   # 근접 방공포 (오른쪽)
 const STACK_TOPS := Vector2(139, -770)       # 굴뚝 끝 (칸)
 const BAT_PLATE := -531                      # 포탑 받침 윗줄 (칸): 이 위는 둥근 몸통
 const LEAF_SLIDE := 52.0                     # 문짝이 열리며 옆으로 들어가는 칸 수
@@ -1062,14 +1062,18 @@ func _draw_core_marks() -> void:
 	_rim("gem_rim", maxf(core.flash, focus_glow * (1.0 if near else 0.35)), core.flash)
 
 
-## 떨어지는 장갑 조각: 칸에 맞춘 단색 조각 + 빛 받는 모서리 한 줄
+## 떨어지는 장갑 조각: 검은 테두리 한 겹 + 왼쪽 위에서 빛 받는 모서리
 func _draw_shards() -> void:
 	for sd in shards:
 		var pts := PackedVector2Array()
 		for q in sd["pts"]:
-			pts.append((sd["pos"] + q.rotated(sd["rot"])) / Dot.D)
-		Dot.paint(self, Dot.poly(pts), Pal.IRON[5])
-		Dot.paint(self, Dot.line(pts[0], pts[1], 2), Pal.IRON[7])
+			pts.append(((sd["pos"] as Vector2) / Dot.D).round() + q.rotated(sd["rot"]) / Dot.D)
+		for lit in Geometry2D.offset_polygon(pts, -1.2):
+			for edge in Geometry2D.offset_polygon(lit, 1.2):        # 다시 부풀려 뾰족한 꼬리를 자른다
+				Dot.paint(self, Dot.poly(edge), Pal.IRON[0])
+			Dot.paint(self, Dot.poly(lit), Pal.IRON[6])
+		for face in Geometry2D.offset_polygon(pts, -2.6):
+			Dot.paint(self, Dot.poly(Transform2D(0.0, Vector2(0.7, 0.7)) * face), Pal.IRON[4])
 
 
 ## 떨어져 나간 포신(긴 것)과 포드 조각
