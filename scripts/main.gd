@@ -6,6 +6,7 @@ const Loc := preload("res://scripts/loc.gd")
 const Player := preload("res://scripts/player.gd")
 const Ev := preload("res://scripts/ev.gd")
 const Fx := preload("res://scripts/fx.gd")
+const Pal := preload("res://scripts/dot_palette.gd")
 const DotLayer := preload("res://scripts/dot_layer.gd")
 const WarpRing := preload("res://scripts/warp_ring.gd")
 const DrawView := preload("res://scripts/draw_view.gd")
@@ -103,6 +104,9 @@ const IMPACT := [
 	{"stop": 0.12, "kick": 44.0, "shake": 22.0, "zoom": 0.6, "slow": 0.0, "knock": 36.0, "debris": [13, 2]},
 	{"stop": 0.15, "kick": 64.0, "shake": 28.0, "zoom": 1.0, "slow": 0.2, "knock": 56.0, "debris": [20, 2]},
 ]
+# 타격 효과의 색: 탄 색(금·주황·보라)은 쓰지 않는다. 동조가 실린 일격만 청록 (docs/RULES.md)
+const HOT := Pal.BONE[5]
+const ICE := Pal.CYAN[4]
 const KICK_W := 26.0                  # 화면 밀림 용수철의 빠르기 (약 0.05초에 끝까지 밀리고 0.3초 안에 돌아온다)
 const KICK_DAMP := 0.5
 const KICK_V := 47.6                  # 밀리는 거리 1 만큼 가려면 필요한 처음 속도 (위 두 값에서 나온다)
@@ -954,30 +958,34 @@ func _cure_heat(at: Vector2) -> void:
 	tele.add("heat_cure")
 	fx.mark("energy", at, 44.0, 0.25)
 	sfx.play("heal", -2.0, 0.0)
-	fx.ring(at, Color(1.0, 0.75, 0.35), 90.0, 0.35, 4.0, true)
-	fx.burst(at, 8, Color(1.0, 0.8, 0.45), 380.0, 0.3, 2.5)
+
+
+## 때린 자리의 그림 한 벌: 충격 모양 하나 + 고리 하나(ring_r 0 = 없음) + 충격 반대쪽으로만 튀는 불티.
+## 뒤늦게 이어지는 폭발은 두지 않는다. 껍질 조각은 _blow 가 튀긴다
+func _hit_fx(at: Vector2, dir: Vector2, size: float, ring_r: float, sparks: int, sync := false) -> void:
+	var c := ICE if sync else HOT
+	fx.mark("impact", at, clampf(size * 0.5, 90.0, 180.0), 0.18, c, dir.angle())
+	fx.sprite(at, 4, size, 0.2 + size * 0.0005, false, c)
+	if ring_r > 0.0:
+		fx.ring(at, c, ring_r, 0.35, 8.0)
+	fx.burst(at, sparks, c, 1000.0 + size * 2.0, 0.32, 4.0, 0.0, -dir, 0.6)
 
 
 ## 퍼펙트 패리 급 임팩트 (적에게 가하는 일격에 쓴다)
 ## sync = 완전 동조(퍼펙트 회피 버프) 일격: 같은 규모, 색만 청록 계열
 func _perfect_impact(at: Vector2, dir: Vector2, sync := false) -> void:
-	fx.mark("impact", at, 140.0, 0.18, Color(0.7, 1, 1) if sync else Color(1, 0.85, 0.5), dir.angle())
-	var hot := Color(0.75, 1.0, 0.95) if sync else Color(1.0, 0.9, 0.6)
-	var mid := Color(0.35, 0.9, 1.0) if sync else Color(1.0, 0.6, 0.3)
-	var pale := Color(0.85, 1.0, 1.0) if sync else Color(1.0, 0.95, 0.8)
 	hud.flash(0.28, Color(0.85, 1.0, 1.0) if sync else Color(1.0, 0.95, 0.85))
-	fx.burst(at, 36, hot, 1700.0, 0.6, 4.5, 0.0, -dir, 1.0)
-	fx.burst(at, 20, Color(1, 1, 1), 900.0, 0.4, 3.5)
-	fx.ring(at, pale, 300.0, 0.5, 10.0)
-	fx.ring(at, mid, 190.0, 0.4, 7.0)
-	fx.sprite(at, 3 if sync else 2, 480.0, 0.5)  # 강한 적중: 큰 파열과 짧게 이어지는 국소 폭발
-	var tint := Color(0.7,1.0,1.0) if sync else Color.WHITE
-	fx.sprite(at, 1, 360.0, 0.45, false, tint, 0.05)
-	var side := dir.normalized().orthogonal()
-	fx.sprite(at+side*85,1,160.0,0.3,false,tint,0.1)
-	fx.sprite(at-side*70,1,130.0,0.28,false,tint,0.16)
+	_hit_fx(at, dir, 380.0, 300.0, 24, sync)
 	sfx.play("hit_perfect", 6.0)
 	sfx.play("sync" if sync else "perfect", 0.0)
+
+
+## 요격의 그림: 네 날 별 + 흰 파열 + 고리 하나 + 반대쪽 불티
+func _clash_fx(at: Vector2, dir: Vector2) -> void:
+	fx.mark("intercept", at, 120.0, 0.2, Color.WHITE, dir.angle())
+	fx.sprite(at, 4, 320.0, 0.36, false, HOT)
+	fx.ring(at, HOT, 300.0, 0.4, 9.0)
+	fx.burst(at, 20, HOT, 1600.0, 0.32, 4.0, 0.0, -dir, 0.6)
 
 
 func _clash(hb: Dictionary, p: Vector2) -> void:
@@ -991,7 +999,6 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	hb["dmg"] = dmg                              # 관측자 대검: 쳐낸 검이 코어에 꽂혀 이만큼 피해 (도착할 때 REFLECT_HIT)
 	boss.on_parried(hb)                          # 팔: 휩쓸던 반대쪽으로 밀려나 잠시 멈춘다 (관절 노출) / 프레스: 걸려서 도로 올라간다
 	var at := p.lerp(contact, 0.4)
-	fx.mark("intercept", at, 120.0, 0.2, Color.WHITE, dir.angle())
 	last_strike_t = run_time
 	_combo_up("intercept")
 	if hb.has("part"):                           # 부위에 달린 공격(팔·촉수)이면 그 부위에 피해. 프레스는 끊기만 한다
@@ -1008,21 +1015,17 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	if kind == "power":
 		_cure_heat(at)                           # 리버스 드라이브 성공: 긁힘 한 칸 치료
 	_blow(Hit.MAX if player.last_hit_strong else Hit.HEAVY, at, dir)
-	hud.flash(0.22, Color(1.0, 0.85, 0.55))
+	hud.flash(0.22, Color(1.0, 0.95, 0.85))
 	sfx.play("hit_drive", 4.0, 0.03, "intercept")
 	sfx.play("hit_charge", -8.0)
-	fx.burst(at, 32, Color(1.0, 0.8, 0.45), 1500.0, 0.6, 4.5, 0.0, -dir, 1.1)
-	fx.burst(at, 18, Color(1.0, 0.55, 0.25), 900.0, 0.5, 3.5)
-	fx.ring(at, Color(1.0, 0.9, 0.6), 300.0, 0.45, 10.0)
-	fx.sprite(at, 2, 380.0, 0.45)
-	fx.sprite(at, 1, 240.0, 0.4, false, Color.WHITE, 0.05)
 	if hb.has("tent"):                           # 촉수 요격: 더 과장되게 (부딪힌 방향으로 쏟아지는 강철 불꽃 + 큰 흔들림)
 		shake = maxf(shake, 28.0)
-		fx.burst(at, 40, Color(0.8, 0.84, 0.9), 1900.0, 0.55, 4.0, 900.0, dir, 0.55)
-		fx.burst(at, 26, Color(1.0, 0.75, 0.35), 1500.0, 0.45, 3.5, 0.0, dir, 0.8)
+		fx.burst(at, 20, Pal.IRON[8], 1900.0, 0.45, 4.0, 900.0, dir, 0.5)
 		sfx.play("stomp", 2.0)
-	if player.last_hit_strong:                   # 4배 버프가 실린 받아치기: 퍼펙트 패리 급
+	if player.last_hit_strong:                   # 4배 버프가 실린 받아치기: 퍼펙트 패리 급 (그림은 이것 하나만)
 		_perfect_impact(at, dir, true)
+	else:
+		_clash_fx(at, dir)
 
 
 ## 피격 = 목숨 −1 + 스턴. 잠시 조작을 잃고 추락 → 용암 위험
@@ -1051,19 +1054,15 @@ func hurt_player(push: Vector2, cause := "attack", damage := true) -> void:
 			_die()
 
 
-## 돌진패리 전용 이펙트: 청록 충격파 + 진행 방향으로 쏟아지는 불꽃. 이어지는 리버스 드라이브는 사거리가 늘고 청록 꼬리를 단다
+## 돌진패리 전용 이펙트: 패리 그림에 더해 진행 방향으로 쏟아지는 청록 불꽃. 이어지는 리버스 드라이브는 사거리가 늘고 청록 꼬리를 단다
 func _dash_parry_feedback(p: Vector2, dir: Vector2) -> void:
 	tele.add("dash_parry")
-	var mint := Color(0.5, 1.0, 0.88)
 	hud.flash(0.18, Color(0.6, 1.0, 0.9))
 	hud.warp(0.4)
 	shake = maxf(shake, 20.0)
 	sfx.play("parry", 2.0)
 	sfx.play("dash", 0.0, 0.0)
-	fx.ring(p, mint, 240.0, 0.4, 7.0, true)
-	fx.ring(p, Color(1, 1, 1), 130.0, 0.25, 4.0)
-	fx.burst(p, 36, mint, 1700.0, 0.45, 3.5, 0.0, dir, 0.35)
-	fx.rays_burst(p, 10, Color(0.8, 1.0, 0.95), 600.0, 0.4, 6.0)
+	fx.burst(p, 18, ICE, 1700.0, 0.4, 3.5, 0.0, dir, 0.35)   # 고리와 빛줄기는 패리 쪽 하나로 충분하다
 
 
 ## 잔탄 피격: 실드 셀이 바로 깨지지 않고 과열 게이지가 한 칸 오른다. 제어 불능도, 동조·차지 취소도 없다.
@@ -1159,20 +1158,16 @@ func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 	_impact(Hit.HEAVY if perfect else Hit.MEDIUM, back)
 	if perfect:
 		hud.flash(0.28, Color(1.0, 0.95, 0.85))
-		fx.burst(contact, 48, Color(1.0, 0.9, 0.6), 1900.0, 0.6, 4.5, 0.0, back, 0.75)
-		fx.burst(contact, 24, Color(1, 1, 1), 900.0, 0.4, 3.5)
-		fx.rays_burst(contact, 18, Color(1.0, 0.95, 0.8), 520.0, 0.45, 7.0)
-		fx.rays_burst(contact, 9, Color(1.0, 0.6, 0.3), 340.0, 0.35, 5.0)
-		fx.ring(contact, Color(1, 0.95, 0.8), 300.0, 0.5, 10.0)
-		fx.ring(contact, Color(1, 0.6, 0.3), 190.0, 0.4, 7.0)
+		fx.burst(contact, 26, HOT, 1900.0, 0.4, 4.5, 0.0, back, 0.6)
+		fx.rays_burst(contact, 18, HOT, 520.0, 0.4, 7.0)
+		fx.ring(contact, HOT, 300.0, 0.45, 10.0)
 		sfx.play("perfect", 4.0, 0.0, "parry_weight")      # 두 겹이 한 소리로 울리게 음높이를 흔들지 않는다
 		sfx.play("parry", 2.0, 0.0)
 	else:
 		hud.flash(0.15)
-		fx.burst(contact, 34, Color(0.85, 0.92, 1.0), 1400.0, 0.5, 3.5, 0.0, back, 0.9)
-		fx.rays_burst(contact, 12, Color(0.85, 0.92, 1.0), 380.0, 0.4, 6.0)
-		fx.ring(contact, Color(0.85, 0.92, 1.0), 200.0, 0.4, 8.0)
-		fx.ring(contact, Color(0.6, 0.75, 1.0), 120.0, 0.3, 5.0)
+		fx.burst(contact, 16, HOT, 1400.0, 0.35, 3.5, 0.0, back, 0.6)
+		fx.rays_burst(contact, 12, HOT, 380.0, 0.35, 6.0)
+		fx.ring(contact, HOT, 200.0, 0.35, 8.0)
 		sfx.play("parry", 2.0)
 
 
@@ -1218,7 +1213,7 @@ func _parried_bullet(hb: Dictionary) -> void:
 func _absorb_feedback(at: Vector2) -> void:
 	tele.add("parry_absorb")
 	sfx.play("parry", -12.0, 0.06, "parry_minor")
-	fx.burst(at, 5, Color(1.0, 0.7, 0.3), 260.0, 0.18, 2.0)
+	fx.burst(at, 4, HOT, 260.0, 0.18, 2.0)
 
 
 ## 반사 코어: 리버스 드라이브로 돌진하는 동안만 기체 둘레의 탄을 표적으로 되돌린다
@@ -1245,9 +1240,8 @@ func _parry_push_feedback(at: Vector2, away := Vector2.UP, sound := "deflect") -
 	_kick(-d, 10.0)
 	var steel := Color(0.7, 0.75, 0.82)
 	fx.arc(at, Color(0.85, 0.95, 1.0), 64.0, d.angle(), 2.0, 0.32, 7.0)
-	fx.burst(at, 12, steel, 760.0, 0.3, 2.5, 700.0, d.orthogonal(), 0.3)
-	fx.burst(at, 12, steel, 760.0, 0.3, 2.5, 700.0, -d.orthogonal(), 0.3)
-	fx.ring(at, Color(0.55, 0.6, 0.68, 0.9), 90.0, 0.3, 3.0, true)
+	fx.burst(at, 7, steel, 760.0, 0.3, 2.5, 700.0, d.orthogonal(), 0.3)
+	fx.burst(at, 7, steel, 760.0, 0.3, 2.5, 700.0, -d.orthogonal(), 0.3)
 
 
 ## 새 위험 예고가 시작되면 "삐빅", 보스의 큰 포가 모으는 동안은 그 보스의 차지음
@@ -1326,7 +1320,7 @@ func _drain_boss_events() -> void:
 				if int(ev.get("beat", 1)) == 1:      # 차지음은 1박에 한 번: 발사까지 이어진다 (2박은 화면 점멸만)
 					sfx.play_cue("sniper_warn")
 			Ev.BOLT_POP:
-				fx.burst(pos, 8, Color(1.0, 0.78, 0.42), 300.0, 0.3)
+				fx.burst(pos, 5, HOT, 300.0, 0.25)
 			Ev.PART_BREAK:                       # 부위 파괴: 크게 터지고 떨어져 나간다
 				fx.mark("smoke", pos, 120.0, 0.7)
 				tele.mark("part_break", run_time)
@@ -1334,17 +1328,16 @@ func _drain_boss_events() -> void:
 				shake = 22.0
 				sfx.play("break", 4.0)
 				sfx.play("stomp", -2.0)
-				fx.burst(pos, 50, Color(1.0, 0.6, 0.3), 1200.0, 0.8, 5.0, 900.0)
-				fx.burst(pos, 24, Color(0.6, 0.62, 0.68), 700.0, 1.0, 6.0, 1400.0)
-				fx.shards_burst(pos, 12, Color(1.0, 0.8, 0.5), 380.0, 0.4, 6.0)
-				fx.ring(pos, Color(1.0, 0.8, 0.55), 240.0, 0.4, 8.0)
+				fx.burst(pos, 24, HOT, 1200.0, 0.6, 5.0, 900.0)
+				fx.burst(pos, 20, Color(0.6, 0.62, 0.68), 700.0, 1.0, 6.0, 1400.0)
+				fx.shards_burst(pos, 12, HOT, 380.0, 0.4, 6.0)
 				fx.sprite(pos, 1, 420.0, 0.55)
-				fx.sprite(pos, 2, 300.0, 0.5, false, Color.WHITE, 0.08)
+				fx.sprite(pos, 2, 340.0, 0.5)
 				hud.flash(0.12, Color(1.0, 0.8, 0.6))
 			Ev.PART_STAGE:                       # 부위 손상 단계 상승: 불꽃·파편이 튄다
 				shake = maxf(shake, 10.0)
 				sfx.play("crack", -4.0)
-				fx.burst(pos, 22, Color(1.0, 0.7, 0.35), 800.0, 0.5, 3.0)
+				fx.burst(pos, 8, HOT, 800.0, 0.35, 3.0)
 				fx.burst(pos, 10, Color(0.55, 0.58, 0.64), 500.0, 0.8, 5.0, 1200.0)
 			Ev.CORE_STAGE:                       # 코어 껍질이 한 단계 더 부서진다
 				fx.mark("crack_high" if int(ev.get("stage", 1)) >= 3 else "crack_low", pos, 150.0, 0.45)
@@ -1352,9 +1345,8 @@ func _drain_boss_events() -> void:
 				shake = maxf(shake, 18.0)
 				sfx.play("crack", 4.0)
 				sfx.play("stomp", -6.0)
-				fx.burst(pos, 28, Color(0.6, 0.64, 0.72), 800.0, 0.9, 5.0, 1300.0)
-				fx.burst(pos, 14, Color(1.0, 0.6, 0.3), 800.0, 0.45, 3.0)
-				fx.ring(pos, Color(1.0, 0.65, 0.35), 200.0, 0.4, 6.0)
+				fx.burst(pos, 24, Color(0.6, 0.64, 0.72), 800.0, 0.9, 5.0, 1300.0)
+				fx.ring(pos, HOT, 200.0, 0.35, 6.0)
 				hud.flash(0.1, Color(1.0, 0.75, 0.5))
 			Ev.ARMOR_BREAK:                      # 껍질이 완전히 부서짐: 코어가 드러난다 (한 발 더 필요)
 				tele.mark("armor_break", run_time)
@@ -1364,12 +1356,11 @@ func _drain_boss_events() -> void:
 				sfx.play("stomp", 2.0)
 				sfx.play("perfect", -2.0, 0.0)
 				hud.flash(0.3, Color(1.0, 0.7, 0.5))
-				fx.burst(pos, 70, Color(0.65, 0.68, 0.76), 1200.0, 1.0, 6.0, 1400.0)
-				fx.burst(pos, 40, Color(1.0, 0.6, 0.3), 1300.0, 0.7, 4.0)
-				fx.shards_burst(pos, 20, Color(1.0, 0.7, 0.4), 700.0, 0.6, 8.0)
-				fx.ring(pos, Color(1.0, 0.75, 0.45), 520.0, 0.6, 10.0)
+				fx.burst(pos, 44, Color(0.65, 0.68, 0.76), 1200.0, 1.0, 6.0, 1400.0)
+				fx.burst(pos, 18, HOT, 1300.0, 0.5, 4.0)
+				fx.shards_burst(pos, 16, HOT, 700.0, 0.6, 8.0)
+				fx.ring(pos, HOT, 520.0, 0.6, 10.0)
 				fx.sprite(pos, 1, 520.0, 0.6)
-				fx.sprite(pos, 2, 380.0, 0.55, false, Color.WHITE, 0.1)
 			Ev.DEBRIS_LAND:
 				shake = maxf(shake, 10.0)
 				sfx.play("land", 2.0)
@@ -1386,8 +1377,8 @@ func _drain_boss_events() -> void:
 				shake = 26.0
 				sfx.play("stomp", 4.0)
 				sfx.play("open", 2.0, 0.0)
-				fx.shards_burst(pos, 20, Color(1.0, 0.55, 0.3), 700.0, 0.8, 8.0)
-				fx.ring(pos, Color(1.0, 0.6, 0.35), 500.0, 0.7, 10.0)
+				fx.shards_burst(pos, 16, HOT, 700.0, 0.8, 8.0)
+				fx.ring(pos, HOT, 500.0, 0.6, 10.0)
 				hud.flash(0.2, Color(1.0, 0.6, 0.4))
 			Ev.REFLECT_HIT:                     # 반사된 탄이 표적에 닿음
 				if state != State.PLAY:
@@ -1406,8 +1397,8 @@ func _drain_boss_events() -> void:
 				reflect_carry -= dmg
 				shake = maxf(shake, 6.0 + rd * 2.0)
 				sfx.play("hit_light", -2.0)
-				fx.burst(pos, int(10 + rd * 4), Color(0.75, 1.0, 1.0), 600.0, 0.3, 2.5)
-				fx.sprite(pos, 1, 90.0 + rd * 40.0, 0.3)
+				fx.burst(pos, int(5 + rd * 2), ICE, 600.0, 0.3, 2.5)
+				fx.sprite(pos, 4, 90.0 + rd * 40.0, 0.25, false, ICE)
 				if ev["hit"].get("shell", false):        # 되돌린 주포 탄: 크게 폭발한다 (푸른빛)
 					hitstop = maxf(hitstop, 0.14)
 					shake = maxf(shake, 30.0)
@@ -1415,8 +1406,8 @@ func _drain_boss_events() -> void:
 					sfx.play("stomp", 0.0)
 					fx.shards_burst(pos, 18, Color(0.55, 0.85, 1.0), 900.0, 0.6, 9.0)
 					fx.ring(pos, Color(0.6, 0.9, 1.0), 520.0, 0.55, 12.0)
-					fx.burst(pos, 50, Color(0.6, 0.9, 1.0), 1300.0, 0.7, 5.0)
-					fx.sprite(pos, 1, 480.0, 0.6)
+					fx.burst(pos, 24, Color(0.6, 0.9, 1.0), 1300.0, 0.5, 5.0)
+					fx.sprite(pos, 1, 480.0, 0.6, false, ICE)
 					hud.flash(0.14, Color(0.7, 0.9, 1.0))
 				if dmg <= 0 or not boss.takes_reflect(ev["hit"]):
 					continue
@@ -1453,17 +1444,17 @@ func on_dash(pos: Vector2, dir: Vector2, kind := "dash") -> void:
 		sfx.play("sync", -4.0, 0.0)
 		shake = maxf(shake, 16.0)
 		hud.flash(0.14, Color(0.8, 1.0, 1.0))
-		fx.burst(pos, 40, Color(0.7, 1.0, 0.95), 1500.0, 0.45, 3.5, 0.0, -dir, 0.5)
+		fx.burst(pos, 20, ICE, 1500.0, 0.4, 3.5, 0.0, -dir, 0.4)
 		fx.ring(pos, Color(0.7, 1.0, 0.95), 200.0, 0.35, 7.0)
 		return
 	if kind == "charge":
 		sfx.play("dash_big", 0.0)
 		shake = maxf(shake, 8.0)
-		fx.burst(pos, 22, Color(1.0, 0.6, 0.3, 0.9), 700.0, 0.35, 3.0, 0.0, -dir, 0.5)
-		fx.ring(pos, Color(1.0, 0.6, 0.3), 160.0, 0.3, 5.0)
+		fx.burst(pos, 11, HOT, 700.0, 0.35, 3.0, 0.0, -dir, 0.4)
+		fx.ring(pos, HOT, 160.0, 0.3, 5.0)
 	else:
 		sfx.play("dash", -4.0)
-		fx.burst(pos, 12, Color(0.6, 0.85, 1.0, 0.6), 420.0, 0.25, 2.0, 0.0, -dir, 0.5)
+		fx.burst(pos, 6, Color(0.6, 0.85, 1.0, 0.6), 420.0, 0.25, 2.0, 0.0, -dir, 0.4)
 
 
 ## 차지 완료
@@ -1473,8 +1464,7 @@ func on_charged(pos: Vector2) -> void:
 	shake = maxf(shake, 4.0)
 	slowmo = maxf(slowmo, CHARGED_SLOW)
 	hud.warp(0.12)
-	fx.ring(pos, Color(1.0, 0.6, 0.3), 90.0, 0.25, 4.0)
-	fx.ring(pos, Color(1.0, 0.85, 0.55), 50.0, 0.2, 3.0, true)
+	fx.ring(pos, HOT, 90.0, 0.25, 4.0)
 
 
 ## 스턴에서 회복: 다시 조종할 수 있다는 신호
@@ -1553,9 +1543,7 @@ func on_perfect_evade(pos: Vector2, strong := false) -> void:
 	sfx.play("sync", 2.0, 0.0)
 	sfx.play("perfect", -4.0, 0.0)
 	fx.ring(pos, mint, 240.0, 0.45, 5.0, true)
-	fx.ring(pos, Color(1.0, 0.92, 0.55), 150.0, 0.4, 4.0, true)
-	fx.ring(pos, Color(1.0, 0.95, 0.75), 80.0, 0.5, 3.0)
-	fx.burst(pos, 16, Color(1.0, 0.92, 0.6), 600.0, 0.5, 2.5, 0.0, Vector2.ZERO, PI)
+	fx.burst(pos, 12, ICE, 600.0, 0.4, 2.5, 0.0, Vector2.ZERO, PI)
 
 
 ## 완전 동조로 보라 공격의 에너지를 빨아들임: 보라 → 청록 입자가 기체로 모여든다
@@ -1573,8 +1561,8 @@ func on_sync_charge_end() -> void:
 
 func on_power_dash_end(perfect := false) -> void:
 	boss.release_stagger()
-	if perfect:                                  # PERFECT 리버스 드라이브: 출발점부터 끝까지 금빛 잔상 궤적이 잠깐 남는다
-		fx.streak(drive_from, player.position, Color(1.0, 0.86, 0.45), 0.4)
+	if perfect:                                  # PERFECT 리버스 드라이브: 출발점부터 끝까지 뼈빛 잔상 궤적이 잠깐 남는다
+		fx.streak(drive_from, player.position, HOT, 0.4)
 
 
 func on_parry_launch(pos: Vector2, dir: Vector2) -> void:
@@ -1582,13 +1570,13 @@ func on_parry_launch(pos: Vector2, dir: Vector2) -> void:
 	if not player.perfect_dash:                 # 일반 패리 드라이브: 작게
 		sfx.play("dash_big", -2.0, 0.0, "drive_launch")
 		shake = maxf(shake, 6.0)
-		fx.burst(pos, 12, Color(0.8, 0.92, 1.0), 800.0, 0.3, 2.5, 0.0, -dir, 0.5)
+		fx.burst(pos, 6, HOT, 800.0, 0.3, 2.5, 0.0, -dir, 0.4)
 		return
 	sfx.play("dash_big", 4.0, 0.0, "drive_launch")
 	shake = maxf(shake, 16.0)
 	hud.flash(0.14, Color(1.0, 0.92, 0.75))
-	fx.burst(pos, 40, Color(1.0, 0.92, 0.7), 1500.0, 0.45, 3.5, 0.0, -dir, 0.5)
-	fx.ring(pos, Color(1.0, 0.92, 0.7), 200.0, 0.35, 7.0)
+	fx.burst(pos, 20, HOT, 1500.0, 0.4, 3.5, 0.0, -dir, 0.4)
+	fx.ring(pos, HOT, 200.0, 0.35, 7.0)
 
 
 ## 돌진 적중. kind: "dash"(피해 1, 가볍게) / "charge"(3, 주황) / "power"(패리 돌진 12·16, 크게)
@@ -1610,7 +1598,6 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 		boss.shield_hit_n = hit["n"]
 		_parry_push_feedback(contact, -dir, boss.block_sound())
 		return
-	fx.mark("impact", contact, 90.0 if kind == "dash" else 130.0, 0.18, Color(1.0, 0.9, 0.65), dir.angle())
 	tele.hit(kind, dmg)
 	if buffed:
 		tele.add("sync_strong_hit" if strong else "sync_hit")
@@ -1631,8 +1618,11 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 	elif buffed:                               # 퍼펙트 회피 버프가 실린 차지 일격
 		shake = maxf(shake, 20.0)
 		sfx.play("sync", -2.0, 0.0)
-		fx.ring(contact, Color(0.75, 0.96, 1.0), 240.0, 0.35, 8.0)
-		fx.burst(contact, 22, Color(0.8, 0.97, 1.0), 1100.0, 0.5, 3.5, 0.0, -dir, 1.0)
+	if not strong and tier != Hit.MAX:          # 가장 센 두 일격은 _perfect_impact 가 그린다
+		if kind == "dash" and not buffed:
+			_hit_fx(contact, dir, 110.0, 0.0, 7)
+		else:
+			_hit_fx(contact, dir, 240.0 if buffed else 200.0, 240.0 if buffed else 150.0, 12 if buffed else 9, buffed)
 	if boss.damage(hit, dmg):                  # 동력 코어가 부서짐 = 승리
 		_core_destroyed(contact)
 		return
@@ -1640,28 +1630,18 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 		"power" when not player.perfect_dash:    # 일반 패리 드라이브: 차지 강습 정도의 작은 타격
 			_cure_heat(contact)
 			sfx.play("hit_drive", 3.0)
-			fx.ring(contact, Color(1, 0.9, 0.7), 150.0, 0.3, 7.0)
-			fx.burst(contact, 18, Color(1.0, 0.8, 0.5), 900.0, 0.4, 3.0, 0.0, -dir, 1.1)
-			fx.sprite(contact, 1, 200.0, 0.35)
 		"power":                                 # PERFECT 리버스 드라이브: 가장 크게
 			_cure_heat(contact)
 			_perfect_impact(contact, dir)
 			sfx.play("break", 4.0)
 			sfx.play("perfect", 0.0)
 			hud.flash(0.1, Color(1.0, 0.9, 0.7))
-			fx.burst(contact, 30, Color(1.0, 0.8, 0.5), 1400.0, 0.9, 5.0, 1200.0, -dir, 1.4)
 		"charge":
-			hud.flash(0.08, Color(1.0, 0.8, 0.55))
+			hud.flash(0.08, Color(1.0, 0.95, 0.85))
 			sfx.play("hit_charge", 3.0)
-			fx.ring(contact, Color(1.0, 0.65, 0.3), 150.0, 0.3, 7.0)
-			fx.burst(contact, 18, Color(1.0, 0.7, 0.35), 900.0, 0.4, 3.0, 0.0, -dir, 1.1)
-			fx.sprite(contact, 1, 200.0, 0.35)
-		_:                                     # 일반 돌진: 피해가 들어가고 있다는 확실한 피드백 (파편·불꽃·작은 링·플래시)
+		_:                                     # 일반 돌진: 피해가 들어가고 있다는 확실한 피드백 (파열·파편·불꽃·플래시)
 			hud.flash(0.05, Color(0.85, 0.93, 1.0))
 			sfx.play("hit_light", 0.0)
-			fx.burst(contact, 14, Color(0.9, 0.95, 1.0), 800.0, 0.35, 3.0, 0.0, -dir, 1.1)
-			fx.ring(contact, Color(0.85, 0.92, 1.0), 100.0, 0.22, 4.0)
-			fx.sprite(contact, 1, 110.0, 0.28)
 
 
 ## 코어 파괴 = 승리
@@ -1680,9 +1660,8 @@ func _core_destroyed(pos: Vector2) -> void:
 	slowmo = 1.5
 	shake = 26.0
 	hud.flash(0.5, Color(1.0, 0.85, 0.7))
-	fx.burst(pos, 60, Color(1.0, 0.5, 0.25), 1400.0, 1.0, 5.0)
-	fx.burst(pos, 30, Color(1, 1, 1), 900.0, 0.6, 3.0)
-	fx.ring(pos, Color(1, 0.9, 0.7), 500.0, 0.8, 10.0)
+	fx.burst(pos, 40, HOT, 1400.0, 0.9, 5.0)
+	fx.ring(pos, HOT, 500.0, 0.8, 10.0)
 	sfx.play("perfect", -6.0, 0.0)
 	sfx.play("win", 0.0, 0.0)
 	var before: float = profile.best_time(stage_idx)

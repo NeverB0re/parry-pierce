@@ -65,7 +65,8 @@ func _feedback_art_test() -> void:
 	_check("normal parry retains radial rays",main.fx.rays.size()==12)
 	main.fx.clear()
 	main._parry_feedback(at,true,{"pos":at})
-	_check("perfect parry retains stronger radial rays",main.fx.rays.size()==27)
+	_check("perfect parry retains stronger radial rays",main.fx.rays.size()==18)
+	_check("parry art stays white and bone",_hit_art_ok(30))
 	var max_sizes: Array[float] = []
 	for kind in ["dash","charge","power"]:
 		_air(at)
@@ -73,16 +74,35 @@ func _feedback_art_test() -> void:
 		p.perfect_dash = kind=="power"
 		main.on_strike({"kind":"part","idx":0,"n":Vector2.UP},1,at,Vector2.RIGHT,kind)
 		_check(kind+" enemy hit does not use parry rays",main.fx.rays.is_empty())
+		_check(kind+" hit art is one shape, one ring, few sparks, no shot colours",_hit_art_ok(46) and main.fx.sprites.size()==1)
 		var max_size := 0.0
 		for sp in main.fx.sprites:
-			if sp["kind"]==1: max_size = maxf(max_size,sp["size"])
+			if sp["kind"]==4: max_size = maxf(max_size,sp["size"])
 		max_sizes.append(max_size)
 		_check(kind+" hit includes explosion",max_size>0)
 	_check("stronger hits have larger explosions",max_sizes[0]<max_sizes[1] and max_sizes[1]<max_sizes[2])
 	main.fx.clear()
+	main._clash_fx(at,Vector2.RIGHT)
+	_check("clash art is one shape and one ring",_hit_art_ok(20) and main.fx.sprites.size()==1)
+	main.fx.clear()
+	main._perfect_impact(at,Vector2.RIGHT,true)
+	_check("sync hit art is cyan",_hit_art_ok(24) and main.fx.sprites.size()==1 and main.fx.rings.all(func(r): return r["color"]==main.ICE))
+	main.fx.clear()
 	main.boss.damage_part(1,999)
 	main._drain_boss_events()
 	_check("part destruction does not use parry rays",main.fx.rays.is_empty() and not main.fx.sprites.is_empty())
+
+
+## 타격 그림 규칙(docs/RULES.md): 고리는 하나까지, 조각은 max_parts 까지, 탄 색(금·주황·보라)은 없다. 붉은 기가 푸른 기보다 뚜렷하면 금·주황으로 본다
+func _hit_art_ok(max_parts: int) -> bool:
+	var fx = main.fx
+	if fx.rings.size() > 1 or fx.parts.size() > max_parts:
+		return false
+	for e in fx.rings+fx.parts+fx.rays:
+		var c: Color = e["color"]
+		if c.r-c.b > 0.2 or (c.b-c.g > 0.12 and c.r > c.g):
+			return false
+	return fx.sprites.all(func(sp): return sp["kind"]!=2 and sp["delay"]==0.0)
 
 
 ## 콤보: 피해·패리·요격으로 오르고, 5초 비거나 맞으면 끊긴다. 막힌 공격은 세지 않고, 조준·멈춤 중에는 시간이 멈춘다

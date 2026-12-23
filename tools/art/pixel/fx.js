@@ -59,6 +59,17 @@ function boom(cv,L,c,size=24,f=2,seed=1,pal='fire'){
  paint(cv,L,c,Math.ceil(size*1.7),(i,j)=>{let h=null,edge=-9;for(const b of B){const dx=i-b[0],dy=j-b[1],e=b[2]-Math.hypot(dx,dy);if(e>0)h=[Math.hypot(dx/b[2]+.38,dy/b[2]+.42)];edge=Math.max(edge,e);}
   if(!h)return;if(edge<1.1)return T(rim);const d=Math.hypot(i,j)/size;if(f<3&&d<[0,.34,.2][f])return T(7);if(f===2&&d<.36)return T(6);
   return T(h[0]<.5?lit:h[0]<1.12?base:dark);});}
+// 때린 순간의 파열: 들쭉날쭉한 흰 조각별이 한 번에 벌어지고(f 0·1), 길이가 제각각인 날로 갈라져 바깥으로 날아가며 가늘어진다(f 2~5)
+function slam(cv,L,c,size=24,f=1,seed=1,pal='bone'){
+ const n=size<16?7:11,Y=pal==='cyan'?[R.cyan[1],R.cyan[3],R.cyan[4],R.cyan[5]]:[R.bone[2],R.bone[4],R.bone[5],R.cyan[5]];
+ const dir=k=>(k+(hash(k,seed)-.5)*.75)/n*TAU,len=k=>.62+hash(k,seed+5)*.5;
+ if(f<2){
+  const P=[],q=size*[.85,1.4][f];for(let k=0;k<n;k++){const a=dir(k),b=k<n-1?dir(k+1):dir(0)+TAU;P.push([a,len(k)],[(a+b)/2,.42+hash(k,seed+3)*.08]);}
+  const pts=P.map(([a,r])=>[Math.cos(a)*r*q,Math.sin(a)*r*q]),core=pts.map(p=>[p[0]*.66,p[1]*.66]);
+  paint(cv,L,c,Math.ceil(size*1.8),(i,j)=>{const at=(u,v)=>X.inside(pts,u,v);if(!at(i,j))return;if(!at(i-1,j)||!at(i+1,j)||!at(i,j-1)||!at(i,j+1))return Y[0];return X.inside(core,i,j)?Y[3]:Y[2];});return;}
+ const from=size*[0,0,.34,.72,1.02,1.22][f],to=size*[0,0,1.42,1.52,1.6,1.64][f],w=size*[0,0,.15,.1,.065,.04][f];
+ for(let k=0;k<n;k++){if(f>3&&k%3===2)continue;const a=dir(k),l=len(k),u=[Math.cos(a),Math.sin(a)],r0=from*(.75+l*.35),r1=Math.max(r0+2,to*l),m=r0+(r1-r0)*.3,h=Math.max(.7,w*(.7+hash(k,seed+9)*.7)),p=(r,s)=>[c[0]+u[0]*r-u[1]*s,c[1]+u[1]*r+u[0]*s],tri=[p(r0,0),p(m,h),p(r1,0),p(m,-h)];
+  paint(cv,L,c,Math.ceil(size*1.9),(i,j,x,y)=>X.inside(tri,x+.5,y+.5)?Y[f===2?(pal==='cyan'?2:3):f===3?2:f===4?2:1]:undefined);}}
 function shards(cv,L,c,n,r,seed,pal='steel'){for(let k=0;k<n;k++){const a=k/n*TAU+hash(k,seed)*1.1,q=r*(.75+hash(k,seed+1)*.55),x=c[0]+Math.cos(a)*q,y=c[1]+Math.sin(a)*q,s=1.6+hash(k,seed+2)*2.6,w=a+hash(k,seed+4)*3;const tri=[0,2.3,4.1].map(d=>[x+Math.cos(w+d)*s*1.3,y+Math.sin(w+d)*s*1.3]);
   paint(cv,L,[x,y],5,(i,j,X0,Y0)=>{if(X.inside(tri,X0+.5,Y0+.5))return R[pal][i+j<0?6:i+j<2?4:2];});
   for(let t=2;t<6;t++){const X0=Math.floor(x-Math.cos(a)*(t+s)),Y0=Math.floor(y-Math.sin(a)*(t+s));if(X0>0&&Y0>0&&X0<cv.W&&Y0<cv.H&&t%2===0)L[Y0*cv.W+X0]=R.blood[t<4?6:4];}}}
@@ -70,11 +81,11 @@ function parry(cv,L,c,f=1,q=1,pal='cyan'){const S=Math.round([9,17,22,25][f]*q),
  for(let k=0;k<12;k++){const a=k/12*TAU+.26,r0=Math.round([8,17,26,33][f]*q),r1=r0+[4,8,7,3][f]*(k%3===0?1.5:.8)*q;for(let r=r0;r<r1;r++){const x=Math.floor(c[0])+Math.round(Math.cos(a)*r),y=Math.floor(c[1])+Math.round(Math.sin(a)*r);if(x>=0&&y>=0&&x<cv.W&&y<cv.H)L[y*cv.W+x]=Y[r-r0<2?5:r-r0<5?4:3];}}
  paint(cv,L,c,S+4,(i,j)=>{const a=Math.abs(i),b=Math.abs(j),th=(q)=>w*(1-q/(S+3));if((a<=th(b)&&b<=S+2)||(b<=th(a)&&a<=S+2)){return a+b<S*.55?Y[5]:a+b<S*.85?Y[4]:Y[3];}const d=Math.hypot(i,j);if(d<[7,6,3,0][f]*q)return Y[5];if(d<[8,7,4,0][f]*q)return Y[4];});}
 // 적중 불꽃: 여덟 갈래 별 → 튀는 토막 → 점. f = 0..3
-function hit(cv,L,c,f=1,pal='amber'){const Y=pal==='cyan'?R.cyan:R[pal].slice(1);
+function hit(cv,L,c,f=1,pal='amber'){const Y=R[pal].length===6?R[pal]:R[pal].slice(1);
  if(f<2){const S=[5,9][f];paint(cv,L,c,S+2,(i,j)=>{const a=Math.abs(i),b=Math.abs(j),d=Math.hypot(i,j),m=Math.max(a,b),n=Math.min(a,b),t=n*2.6+m,g=Math.abs(m-n)*1.5+(m+n)*.8;const e=Math.min(t/S,g/(S*.92),d/(S*.62));return e<=.55?Y[5]:e<=.8?Y[4]:e<=1?Y[3]:e<=1.22?Y[1]:undefined;});return;}
  for(let k=0;k<8;k++){const a=(k+.5)/8*TAU,r=[0,0,8,12][f]+(k&1)*2,n=f===2?(k&1?3:5):2;for(let t=0;t<n;t++){const x=Math.floor(c[0])+Math.round(Math.cos(a)*(r+t)),y=Math.floor(c[1])+Math.round(Math.sin(a)*(r+t));for(const [u,v] of f===2&&t<n-1?[[0,0],[1,0],[0,1]]:[[0,0]])L[(y+v)*cv.W+x+u]=Y[f===2?(t<2?3:5):2];}}}
-// 요격 성공: 네 날 별(청록·주황) → 네 쐐기가 흩어진다
-function intercept(cv,L,c,f=1){const A=R.amber,B=R.cyan,O=R.steel[0];
+// 요격 성공: 네 날 별(청록·뼈색) → 네 쐐기가 흩어진다
+function intercept(cv,L,c,f=1){const A=[R.bone[0],...R.bone],B=R.cyan,O=R.steel[0];
  if(f<2){const S=[7,13][f];paint(cv,L,c,S+2,(i,j)=>{const u=Math.abs(i+j)*.7071,v=Math.abs(i-j)*.7071,m=Math.max(u,v),n=Math.min(u,v),e=(m+n*3.4)/S;if(e>1.16)return;if(e>1)return O;const P=v>u?A:B,d=Math.hypot(i,j);if(d<[3.2,2.2][f])return f?O:A[6];if(d<3.6)return A[6];return P[(i+j*(v>u?-1:1))*(i<0?1:-1)>0?P.length-2:P.length-3];});return;}
  for(let k=0;k<4;k++){const a=k*TAU/4+TAU/8,r=[0,0,12,17][f],s=[0,0,4.5,2.6][f],P=k&1?A:B;const d=[Math.cos(a),Math.sin(a)];paint(cv,L,[c[0]+d[0]*r,c[1]+d[1]*r],7,(i,j)=>{const u=i*d[0]+j*d[1],v=Math.abs(-i*d[1]+j*d[0]),w=(s-u)*.6;if(u<-s||u>s||v>w)return;return P[P.length-(f===2?2:4)];});}}
 // 기운 조각·회복 반짝임
@@ -112,4 +123,4 @@ function chunk(cv,L,c,r,ang,p,seed){const n=5+(seed&1),v=[...Array(n)].map((_,i)
  paint(cv,L,c,Math.ceil(r*1.2)+1,(i,j)=>{let m=1e9,e=0;for(let s=0;s<n;s++){const a=v[s],b=v[(s+1)%n],x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y),d=(x*(j-a[1])-y*(i-a[0]))/l;if(d<m){m=d;e=(y-x)/l;}}
   if(m<-.35)return;if(m<.65)return R[p][k[0]];const lit=e*-1;return R[p][m<1.65?(lit>.25?k[4]:lit<-.25?k[1]:k[3]):(i+j<0?k[3]:k[2])];});}
 function trail(cv,L,a,b){for(let k=0;k<5;k++){const t=k/5,c=[lerp(b[0],a[0],t),lerp(b[1],a[1],t)],r=5-k;paint(cv,L,c,r,(i,j,x,y)=>{if(Math.hypot(i,j)<r&&(k<2||chk(x,y)))return R.cyan[k<1?4:k<3?3:2];});}}
-module.exports={paint,chunk,HULL_CRACKS,cracked,wingman,bolt,small,homing,shell,ship,flame,boom,shards,ringfx,parry,hit,intercept,twinkle,warn,smoke,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,CMAP,rot};
+module.exports={slam,paint,chunk,HULL_CRACKS,cracked,wingman,bolt,small,homing,shell,ship,flame,boom,shards,ringfx,parry,hit,intercept,twinkle,warn,smoke,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,CMAP,rot};

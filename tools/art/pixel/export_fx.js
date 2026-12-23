@@ -31,7 +31,8 @@ one('warning',L=>F.warn(cv,L,C));one('warning_violet',L=>F.warn(cv,L,C,'violet')
 const SEQ={wingman:each(2,f=>make(L=>F.wingman(cv,L,C,f)))};
 const BOOM=[8,11,14,18,23,32,42,50];
 for(const s of BOOM)for(const [n,p] of [['fire','fire'],['blue','cyan']])SEQ[`${n}_${s}`]=each(6,f=>make(L=>{F.boom(cv,L,C,s,f,s,p);if(s>=18&&f>0&&f<5)F.shards(cv,L,C,s>30?12:8,s*(.7+f*.24),f+s);}));
-for(const [n,p] of [['hit','amber'],['hit_mine','cyan']])SEQ[n]=each(4,f=>make(L=>F.hit(cv,L,C,f,p)));
+for(const s of BOOM)for(const [n,p] of [['slam','bone'],['slam_mine','cyan']])SEQ[`${n}_${s}`]=each(6,f=>make(L=>F.slam(cv,L,C,s,f,s,p)));
+for(const [n,p] of [['hit','bone'],['hit_mine','cyan']])SEQ[n]=each(4,f=>make(L=>F.hit(cv,L,C,f,p)));
 SEQ.parry=each(4,f=>make(L=>F.parry(cv,L,C,f,.45)));SEQ.parry_big=each(4,f=>make(L=>F.parry(cv,L,C,f,.75)));
 SEQ.intercept=each(4,f=>make(L=>F.intercept(cv,L,C,f)));SEQ.twinkle=each(4,f=>make(L=>F.twinkle(cv,L,C,f)));
 for(const s of [7,11,24])SEQ['smoke_'+s]=each(4,f=>make(L=>F.smoke(cv,L,C,s,f)));

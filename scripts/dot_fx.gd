@@ -23,12 +23,12 @@ static func seq(name: String, k: float) -> Array:
 	return frames[clampi(int(k * frames.size()), 0, frames.size() - 1)]
 
 
-## 폭발. size = 화면에 보이는 지름
-static func boom(cool: bool, size: float, k: float) -> Array:
+## 폭발. skin = fire·blue(부서짐)·slam·slam_mine(때림), size = 화면에 보이는 지름
+static func boom(skin: String, size: float, k: float) -> Array:
 	var best: int = Dots.BOOM[0]
 	for r in Dots.BOOM:
 		if absf(r - size * BOOM_K) < absf(best - size * BOOM_K): best = r
-	return seq("%s_%d" % ["blue" if cool else "fire", best], k)
+	return seq("%s_%d" % [skin, best], k)
 
 
 const BOOM_K := 0.27 / 3.2

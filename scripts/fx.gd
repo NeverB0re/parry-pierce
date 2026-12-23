@@ -4,6 +4,7 @@ extends Node2D
 const DotFx := preload("res://scripts/dot_fx.gd")
 const P := DotFx.P
 
+var rng := RandomNumberGenerator.new()   # 불티·조각만 쓰는 난수: 효과를 더하고 빼도 보스 패턴의 난수가 달라지지 않는다
 var parts: Array[Dictionary] = []
 var rings: Array[Dictionary] = []
 var rays: Array[Dictionary] = []
@@ -46,7 +47,7 @@ func mark(name: String, at: Vector2, size: float, life := 0.2, tint := Color.WHI
 	marks.append({"name": name, "pos": at, "size": size, "life": life, "max": life, "color": tint, "angle": angle})
 
 
-## 도트 폭발 애니메이션. kind 1(주황 불꽃)/2(주황 링)/3(청록 링), size = 화면에서 보이는 지름(px).
+## 도트 폭발 애니메이션. kind 1(불꽃 폭발: 부서질 때, tint 가 청록이면 청록)/2(뼈색 링)/3(청록 링)/4(날 선 흰 파열: 때렸을 때, tint 가 청록이면 청록), size = 화면에서 보이는 지름(px).
 ## reverse = 거꾸로 재생(안으로 모이는 연출, 퍼펙트 회피). 퍼펙트 패리·회피 등 큰 이벤트에 쓴다.
 func sprite(pos: Vector2, kind: int, size: float, life := 0.45, reverse := false, tint := Color.WHITE, delay := 0.0) -> void:
 	sprites.append({"pos": pos, "kind": kind, "size": size, "life": life, "max": life, "reverse": reverse, "tint": tint, "delay": delay})
@@ -65,20 +66,20 @@ func absorb(points: PackedVector2Array, at: Vector2) -> void:
 
 ## 중심에서 사방으로 뻗는 빛줄기
 func rays_burst(pos: Vector2, n: int, color: Color, length: float, life := 0.4, width := 6.0) -> void:
-	var off := randf() * TAU
+	var off := rng.randf() * TAU
 	for i in n:
-		var a := off + TAU * i / n + randf_range(-0.12, 0.12)
-		rays.append({"pos": pos, "dir": Vector2.from_angle(a), "len": length * randf_range(0.7, 1.2), "life": life, "max": life, "color": color, "width": width})
+		var a := off + TAU * i / n + rng.randf_range(-0.12, 0.12)
+		rays.append({"pos": pos, "dir": Vector2.from_angle(a), "len": length * rng.randf_range(0.7, 1.2), "life": life, "max": life, "color": color, "width": width})
 
 
 ## 적중·파괴 전용: 빛줄기 대신 중력으로 떨어지는 금속 조각.
 ## 기존 rays_burst와 난수 소비 순서를 같게 유지해 보스 패턴 난수에 영향을 주지 않는다.
 func shards_burst(pos: Vector2, n: int, color: Color, length: float, life := 0.4, width := 6.0) -> void:
-	var off := randf()*TAU
+	var off := rng.randf()*TAU
 	var steel := color.lerp(Color("adc6c0"),0.65)
 	for i in n:
-		var a := off+TAU*i/n+randf_range(-0.12,0.12)
-		var speed := length*randf_range(0.7,1.2)*2.0
+		var a := off+TAU*i/n+rng.randf_range(-0.12,0.12)
+		var speed := length*rng.randf_range(0.7,1.2)*2.0
 		parts.append({"pos":pos,"vel":Vector2.from_angle(a)*speed,"life":life,"max":life,"color":steel,"size":width*0.8,"grav":900.0,"debris":true})
 
 
@@ -86,9 +87,9 @@ func shards_burst(pos: Vector2, n: int, color: Color, length: float, life := 0.4
 func debris(pos: Vector2, dir: Vector2, n: int, big: int) -> void:
 	for i in n:
 		var size: int = big if i % 4 == 0 else maxi(big - 1 - i % 2, 0)
-		var v := dir.normalized().rotated(randf_range(-0.85, 0.85)) * randf_range(900.0, 2700.0) * (1.0 - 0.2 * size)
-		var life := randf_range(0.5, 0.9)
-		chunks.append({"pos": pos + v * 0.02, "vel": v + Vector2(0, -260), "turn": randf() * 8.0, "spin": randf_range(8.0, 22.0) * (1.0 if randf() < 0.5 else -1.0),
+		var v := dir.normalized().rotated(rng.randf_range(-0.85, 0.85)) * rng.randf_range(900.0, 2700.0) * (1.0 - 0.2 * size)
+		var life := rng.randf_range(0.5, 0.9)
+		chunks.append({"pos": pos + v * 0.02, "vel": v + Vector2(0, -260), "turn": rng.randf() * 8.0, "spin": rng.randf_range(8.0, 22.0) * (1.0 if rng.randf() < 0.5 else -1.0),
 			"size": size, "skin": "bone" if i % 3 == 1 else "steel", "life": life, "max": life})
 	if chunks.size() > MAX_CHUNKS:
 		chunks = chunks.slice(chunks.size() - MAX_CHUNKS)
@@ -96,10 +97,10 @@ func debris(pos: Vector2, dir: Vector2, n: int, big: int) -> void:
 
 func burst(pos: Vector2, n: int, color: Color, speed: float, life := 0.45, size := 3.0, grav := 0.0, dir := Vector2.ZERO, spread := PI) -> void:
 	for i in n:
-		var a := randf_range(-spread, spread) + (dir.angle() if dir != Vector2.ZERO else 0.0)
-		var v := Vector2.from_angle(a) * speed * randf_range(0.35, 1.0)
-		var l := life * randf_range(0.6, 1.0)
-		parts.append({"pos": pos, "vel": v, "life": l, "max": l, "color": color, "size": size * randf_range(0.6, 1.2), "grav": grav})
+		var a := rng.randf_range(-spread, spread) + (dir.angle() if dir != Vector2.ZERO else 0.0)
+		var v := Vector2.from_angle(a) * speed * rng.randf_range(0.35, 1.0)
+		var l := life * rng.randf_range(0.6, 1.0)
+		parts.append({"pos": pos, "vel": v, "life": l, "max": l, "color": color, "size": size * rng.randf_range(0.6, 1.2), "grav": grav})
 
 
 func ring(pos: Vector2, color: Color, max_r: float, life := 0.35, width := 4.0, inward := false) -> void:
@@ -211,11 +212,13 @@ func _draw() -> void:
 		if sp["reverse"]:
 			k = 1.0 - k
 		var kind: int = sp["kind"]
-		if kind == 1:
+		if kind == 1 or kind == 4:
 			var tint: Color = sp["tint"]
-			DotFx.put(self, DotFx.boom(tint.g > tint.r + 0.1 and tint.b > tint.r + 0.1, sp["size"], k), sp["pos"])
+			var cool := tint.g > tint.r + 0.1 and tint.b > tint.r + 0.1
+			var skin: String = ("slam_mine" if cool else "slam") if kind == 4 else "blue" if cool else "fire"
+			DotFx.put(self, DotFx.boom(skin, sp["size"], k), sp["pos"])
 		else:
-			_draw_shock(sp["pos"], float(sp["size"]) * 0.5, k, P.CYAN if kind == 3 else P.AMBER)
+			_draw_shock(sp["pos"], float(sp["size"]) * 0.5, k, P.CYAN if kind == 3 else P.BONE)
 	for p in parts:                                     # 불티·조각: 나는 쪽으로 늘어난 네모
 		var k := float(p["life"]) / float(p["max"])
 		var v: Vector2 = p["vel"]
