@@ -64,10 +64,7 @@ func _initialize() -> void:
 	fx.free()
 	dot_rings()
 	if OS.get_cmdline_user_args().has("--packaged"):
-		check(not ResourceLoader.exists("res://art/SpaceRage/SpaceRage/Explosions/explosion_1_01.png"), "legacy pack excluded")
-		check(not FileAccess.file_exists("res://art/source/combat/combat-source.png"), "source excluded")
-		check(not FileAccess.file_exists("res://art/source/combat/homing-round-source.png"), "round source excluded")
-		check(not FileAccess.file_exists("res://art/source/effects/impact-source.png"), "effect source excluded")
+		check(not FileAccess.file_exists("res://design/pixel/effects.svg"), "design studies excluded")
 	print("COMBAT ART checked ", checks, " FAILS ", fails)
 	quit(0 if fails == 0 else 1)
 

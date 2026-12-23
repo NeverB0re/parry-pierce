@@ -136,7 +136,8 @@ func _capture(which: String) -> void:
 	_check_buttons(main)
 	if which in ["title","progress","confirm","resume","help","options"]: _check_menu_geometry()
 	var suffix := "-compact" if compact else ""
-	var err := root.get_texture().get_image().save_png("res://docs/art/%s-%s-%s%s.png"%[tag,which,language,suffix])
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://logs/ui"))
+	var err := root.get_texture().get_image().save_png("res://logs/ui/%s-%s-%s%s.png"%[tag,which,language,suffix])
 	print("UI CAPTURE ",which," ",language," ",err)
 	if err!=OK: bounds_fails+=1
 

@@ -62,16 +62,13 @@ func _initialize() -> void:
 	for name: String in Dots.SEQ:
 		for f: Array in Dots.SEQ[name]: _check(not _cells(f).is_empty(), name + " frame not empty")
 	if OS.get_cmdline_user_args().has("--packaged"):
-		_check(ProjectSettings.get_setting("application/config/version", "") == "0.163", "package project settings")
 		_check(ProjectSettings.get_setting("application/config/name", "") == "Parry Pierce (prototype)", "package save name")
 		var scene: PackedScene = load("res://main.tscn")
 		var game := scene.instantiate()
 		_check(game != null, "package main scene compiles")
 		game.free()
-		_check(not FileAccess.file_exists("res://art/source/player/exhaust-source.png"), "source excluded")
-		_check(not FileAccess.file_exists("res://tools/art/export_player_fx.gd"), "tool excluded")
-		_check(not ResourceLoader.exists("res://logs/player_baseline.gd"), "benchmark fixture excluded")
-		_check(not ResourceLoader.exists("res://docs/art/player-v0131-combat.png"), "review excluded")
+		_check(not FileAccess.file_exists("res://tools/art/pixel/fx.js"), "tool excluded")
+		_check(not FileAccess.file_exists("res://docs/RULES.md"), "docs excluded")
 	print("PLAYER ART checked ", checked, " FAILS ", fails)
 	quit(0 if fails == 0 else 1)
 

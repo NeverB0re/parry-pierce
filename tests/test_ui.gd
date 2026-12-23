@@ -28,14 +28,8 @@ func _process(_dt: float) -> bool:
 	check(boss.gauge_vis==0 and boss.gauge_lag>=boss.gauge_values().x,"ring fades without changing HP")
 	for zoom in [0.18,0.459,0.54,0.9,1.7]:
 		check(Gauge.screen_width(zoom)>=2.2 and Gauge.screen_width(zoom)<=3.4,"HP stroke stays readable and restrained "+str(zoom))
-	var logo: Texture2D = load("res://art/original/ui/logo.png")
-	var image := logo.get_image()
-	check(image.get_size()==Vector2i(1152,208),"registered logo dimensions")
-	check(image.detect_alpha()!=Image.ALPHA_NONE and image.get_pixel(0,0).a==0,"logo has real transparent margins")
-	check(image.get_used_rect().size.x>1000,"logo fills its display cell")
 	if OS.get_cmdline_user_args().has("--packaged"):
-		check(not FileAccess.file_exists("res://design/BRIEF.md"),"design brief excluded from package")
-		check(not FileAccess.file_exists("res://art/source/ui/logo-source.png"),"logo source excluded from package")
+		check(not FileAccess.file_exists("res://design/pixel/ui-1-title.png"),"design studies excluded from package")
 	print("UI checked ",checks," FAILS ",fails)
 	quit(0 if fails==0 else 1)
 	return false

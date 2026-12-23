@@ -1,4 +1,4 @@
-"""Alternate six boss arrangements for audition. Writes only to this folder."""
+"""전투용 긴장 편곡 6곡. assets/music/tension/ 에 쓴다. (사용: python design/audio-sf/boss_music.py)"""
 from math import pi, sqrt
 from pathlib import Path
 import sys
@@ -85,7 +85,7 @@ def compose(name, plan):
     bus = np.tanh(bus * (.115 / np.sqrt(np.mean(bus ** 2))))
     peak = np.abs(resample_poly(bus, 4, 1, axis=0)).max()
     bus *= min(1.0, 10 ** (-3.0 / 20) / peak)
-    sf.write(HERE / f"music/{name}-tension.wav", bus, RATE, subtype="PCM_16")
+    sf.write(HERE.parent.parent / f"assets/music/tension/{name}.wav", bus, RATE, subtype="PCM_16")
     print(f"{name}: {bpm} BPM / {frames / RATE:.2f} seconds")
 
 

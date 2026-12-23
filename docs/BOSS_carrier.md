@@ -107,7 +107,7 @@
 
 ## 10. 구현 메모
 
-- 새 모듈: `scripts/colossi/carrier.gd`(배경 정박 모함, 꽂힌 자리, 코어 공개), `scripts/squadron.gd`(편대: 드론 3기의 위치·체력·대형·패턴 진행, 부서진 드론의 튕김·원근 비행). part_count 등 ColossusBase 의 외부 시스템 경로에 드론 9기를 그대로 올린다.
+- 새 모듈: `scripts/colossi/carrier.gd`(배경 정박 모함, 꽂힌 자리, 코어 공개), `scripts/attacks/squad_*.gd`(편대: 드론 3기의 위치·체력·대형·패턴 진행, 부서진 드론의 튕김·원근 비행). part_count 등 ColossusBase 의 외부 시스템 경로에 드론 9기를 그대로 올린다.
 - 돌격 편대 근접은 `melee_warn.gd` 예고 + clash(요격) 경로, 결계 편대는 beam_hit·mark_beam_dodged 경로를 그대로 쓴다.
 - 튜토리얼 장은 늘리지 않는다 (이미 배운 동사만).
 - 로그 딜 측정: 이 보스는 "딜 가능 시간" 대신 드론 처치 시각을 흐름에 남긴다.
