@@ -289,8 +289,12 @@ func _choose(ppos: Vector2) -> void:
 			since_seed = 0
 			_seed()
 		return
-	var w := {"burst": 1.0, "orbit": 0.8, "lattice": 0.8, "wall": 0.7}
-	var kind := weighted_pick(w, last)
+	var kind := pick_move({                       # 박자와 비중은 그대로, 자리·상황으로 조금만 기울인다
+		"burst": {"zone": {"near": 0.8, "far": 1.2}, "sit": {"hurt": 1.3}},
+		"orbit": {"w": 0.8, "zone": {"corner": 1.3}, "sit": {"camp": 1.5}},
+		"lattice": {"w": 0.8, "zone": {"corner": 1.2}, "sit": {"camp": 1.3, "hurt": 0.7}},
+		"wall": {"w": 0.7, "zone": {"corner": 0.7}, "sit": {"dry": 1.5, "sync": 0.7, "hurt": 0.6}},   # 정석 완전 동조 기회: 딜이 막혔으면 자주, 이미 차 있으면 덜
+	}, ppos, last)
 	last = kind
 	match kind:
 		"burst":                                 # 결계 폭풍: 사방으로 도는 광선 (겉보기 압도적, 판정은 가는 심줄)

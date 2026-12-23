@@ -459,12 +459,15 @@ func _unlimited() -> bool:
 
 ## 돌진 경로(지금 위치 → 조준 방향 reach)에 요격할 수 있는 공격 판정이 걸려 있는가
 func _intercept_on_path(reach: float) -> bool:
-	var n := int(ceil(reach / 40.0))
-	for k in n + 1:
-		var q := position + aim * (reach * k / maxf(1.0, n))
+	var at := 0.0
+	while true:
+		var q := position + aim * at
 		var hb: Dictionary = boss.clash_box(q)
 		if not hb.is_empty() and boss.overlaps(hb, q, RADIUS + 30.0):
 			return true
+		if at >= reach:
+			break
+		at = minf(reach, at + maxf(40.0, float(hb.get("gap", 0.0)) - RADIUS - 30.0))   # 촉수는 판정까지 남은 거리(gap)를 안다: 그만큼은 건너뛴다 (매 프레임 그리는 조준선이 무겁지 않게)
 	return false
 
 

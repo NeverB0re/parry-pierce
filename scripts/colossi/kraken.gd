@@ -87,7 +87,9 @@ const SPECIAL_EVERY := 4                    # 눈알 쓸기(패리 불가)는 �
 const COMBO_HITS := 3                        # 연타 타수
 const SWEEPERS := [6, 7]                     # 휩쓸기는 사냥 촉수 둘이 맡는다, 항상 바깥 → 안쪽으로 (방향을 가늠하기 쉽게)
 const SNIPER_PAIRS := [[0, 1], [6, 7]]       # 저격 발사점: 치켜든 두 촉수, 못 쓰면 사냥 촉수
-const SNIPER_EVERY := 2                      # 저격은 탄막 이만큼에 한 번
+const SNIPE_LEAD := Snipe.TRACK + Snipe.CONTACT_AT   # 저격을 시작하고 탄이 닿기까지
+const CROWD_WAIT := 1.5                      # 탄이 많아도 이만큼만 기다린다 (탄막 차례였으면 근접으로 바꾼다)
+const EYE_SHOT_AT := 1.5                     # 눈알 쓸기: 광선이 이만큼 돈 뒤부터 저격이 끼어들 수 있다
 
 # ── 색 ─────────────────────────────────────────────────
 const C_BODY := Color(0.06, 0.08, 0.09)
@@ -112,7 +114,10 @@ var eye_charge := 0.0                         # 코어 단계: 눈알이 패리 
 var emit_glow: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # 발사점 발광 (0~5 촉수 끝, 6·7 배경 다리)
 var _ppos := Vector2(0, -400)
 var since_special := 0
-var barrage_n := 0                           # 지금까지 쓴 탄막 수 (저격 차례를 센다)
+var shot_due := false                        # 이번 탄막·눈알 쓸기의 저격(금색 한 발)을 아직 안 쐈다
+var crowd_t := 0.0                           # 탄이 걷히길 기다린 시간
+var last_fire := ""
+var last_melee := ""
 var snipe_turn := 0                          # 저격 발사점을 번갈아
 var zaps: Array[Dictionary] = []             # 코어로 흐르는 전류 줄기 {from, t}
 var shield_flash := 0.0                      # 방어막에 무언가 부딪힘 (번쩍)
@@ -174,7 +179,10 @@ func reset() -> void:
 	for k in 8:
 		emit_glow[k] = 0.0
 	since_special = 0
-	barrage_n = 0
+	shot_due = false
+	crowd_t = 0.0
+	last_fire = ""
+	last_melee = ""
 	snipe_turn = 0
 	zaps.clear()
 	shield_flash = 0.0
@@ -556,6 +564,8 @@ func _step_phase(dt: float) -> void:
 		if z["t"] >= ZAP_TIME:
 			zaps.erase(z)
 	siphon_glow = move_toward(siphon_glow, 0.0, dt * 2.0)
+	if shot_due and atk != null and atk.kind == "eye_beam" and atk.phase == "fire" and atk.t >= EYE_SHOT_AT and atk.t < atk.active - SNIPE_LEAD - Snipe.AFTER:
+		_golden_shot(_ppos)
 	pierce = maxf(0.0, pierce - dt * 2.5)
 
 
@@ -591,7 +601,9 @@ func _choose(ppos: Vector2) -> void:
 	var ready := fighters_ready()
 	if want != "":                                           # 근접 패턴이 탄이 걷히길 기다리는 중
 		want_t += 0.2
-		if not _shots_clear(ppos) and want_t < CLEAR_WAIT:
+		if is_lingering("snipe") or (not _shots_clear(ppos) and want_t < CLEAR_WAIT):
+			if want_t < CLEAR_WAIT:
+				_golden_shot(ppos)
 			next_t = 0.2
 			return
 		var w := want
@@ -599,39 +611,67 @@ func _choose(ppos: Vector2) -> void:
 		if w == "eye_beam" or _melee_ok(w, ready):
 			_start(w, ready, ppos, hard)
 			return
-	if shots_near(ppos, CROWD_R) > CROWD_CAP:                 # 앞 탄막이 아직 화면에 많으면 걷힐 때까지 다음 탄막을 미룬다 (쉴 공간)
+	var melee_turn := rot_k % ROTATION == ROTATION - 1
+	var crowded := shots_near(ppos, CROWD_R) > CROWD_CAP
+	if crowded and crowd_t < CROWD_WAIT:                      # 앞 탄막이 아직 화면에 많으면 잠깐 미룬다 (쉴 공간). 그사이 저격 한 발이 묻는다
+		crowd_t += 0.2
+		_golden_shot(ppos)
 		next_t = 0.2
 		return
+	var melee := "" if crowded and not melee_turn and is_lingering("snipe") else _pick_melee(ready, ppos)
+	if crowded and not melee_turn and melee == "":            # 탄막 차례인데 탄이 안 걷히고 쓸 근접도 없다: 더 기다린다
+		next_t = 0.2
+		return
+	crowd_t = 0.0
 	since_special += 1
 	var kind := ""
-	if since_special >= SPECIAL_EVERY and randf() < 0.55 and rot_k % ROTATION != ROTATION - 1:    # 드물게: 눈알 쓸기 (패리 불가, 탄막 차례 하나를 대신)
+	if crowded and not melee_turn:                            # 탄막을 더 얹지 않고 근접으로 바꾼다 (차례는 그대로: 다음이 다시 근접 차례가 되지 않게)
+		kind = melee
+	elif not melee_turn and since_special >= SPECIAL_EVERY and (since_special >= SPECIAL_EVERY + 2 or randf() < 0.55):    # 드물게, 그러나 너무 오래 빠지지는 않게: 눈알 쓸기 (패리 불가, 탄막 차례 하나를 대신)
 		since_special = 0
 		rot_k += 1
 		kind = "eye_beam"
+	elif melee_turn and melee != "":
+		rot_k += 1
+		kind = melee
 	else:
-		var fire: Array[String] = ["ink", "tips", "ring"]     # 탄막 두 번에 한 번 저격이 함께 날아온다 (_start)
-		var melee: Array[String] = []
-		for m in ["pound", "pound", "chase", "sweep", "constrict", "constrict"]:   # 시그니처: 연속 내려치기 · 조이기
-			if _melee_ok(m, ready):
-				melee.append(m)
-		var pool: Array[String] = fire
-		var melee_turn := rot_k % ROTATION == ROTATION - 1
-		if melee_turn and not melee.is_empty():
-			pool = melee
-			if first_melee and melee.has("pound"):          # 첫 근접은 연속 내려치기 (연속 요격을 처음 배우는 장면)
-				pool = ["pound"]
-		if not (melee_turn and melee.is_empty()):           # 근접 차례인데 쓸 촉수가 없으면 다음에도 근접 차례
+		if not melee_turn:                                    # 근접 차례인데 쓸 촉수가 없으면 다음에도 근접 차례
 			rot_k += 1
-		var w := {}                                          # 같은 패턴이 여러 번 들어 있으면 그만큼 자주 + 구역 가중치
-		for k in pool:
-			w[k] = float(w.get(k, 0.0)) + _zone_w(k, ppos)
-		kind = weighted_pick(w, last)
+		kind = _pick_fire(ppos)
 	if not RANGED_KINDS.has(kind) and kind != "eye" and kind != "eye_beam" and not _shots_clear(ppos):   # 근접·그물: 날아오는 탄이 걷힐 때까지 기다린다 (요격하려면 멈춰야 하므로)
 		want = kind
 		want_t = 0.0
 		next_t = 0.2
 		return
 	_start(kind, ready, ppos, hard)
+
+
+## 탄막 하나: 자리(_zone_w) × 상황. 직전 탄막은 피한다
+func _pick_fire(ppos: Vector2) -> String:
+	return pick_move({
+		"ink": {"w": _zone_w("ink", ppos), "sit": {"hurt": 1.3}},
+		"tips": {"w": _zone_w("tips", ppos), "sit": {"camp": 1.5, "hurt": 0.6}},
+		"ring": {"w": _zone_w("ring", ppos)},
+	}, ppos, last_fire)
+
+
+## 근접 하나 (쓸 촉수가 없으면 ""). 시그니처는 연속 내려치기·조이기: 동조가 차 있거나 딜이 막혔으면 연속 요격 기회를, 한자리에 머물면 쫓거나 감는 쪽을 자주
+func _pick_melee(ready: Array[int], ppos: Vector2) -> String:
+	if first_melee and _melee_ok("pound", ready):             # 첫 근접은 연속 내려치기 (연속 요격을 처음 배우는 장면)
+		return "pound"
+	return pick_move({
+		"pound": {"ok": _melee_ok("pound", ready), "w": 2.0 * _zone_w("pound", ppos), "sit": {"sync": 2.0, "dry": 1.5, "hurt": 0.6}},
+		"chase": {"ok": _melee_ok("chase", ready), "w": _zone_w("chase", ppos), "sit": {"camp": 2.0}},
+		"sweep": {"ok": _melee_ok("sweep", ready), "w": _zone_w("sweep", ppos), "sit": {"hurt": 1.3}},
+		"constrict": {"ok": _melee_ok("constrict", ready), "w": 2.0 * _zone_w("constrict", ppos), "sit": {"camp": 1.5, "hurt": 0.5}},
+	}, ppos, last_melee)
+
+
+## 다음 질문까지 빈 시간에 금색 저격 한 발 (탄막·눈알 쓸기마다 하나). 광선·고리가 닿는 순간과 겹치면 미룬다
+func _golden_shot(ppos: Vector2) -> void:
+	if shot_due and not is_lingering("snipe") and answer_clear(SNIPE_LEAD, ppos):
+		shot_due = false
+		_start_sniper(ppos)
 
 
 ## 이 근접 패턴을 지금 쓸 수 있는가
@@ -670,6 +710,13 @@ func _zone_w(kind: String, p: Vector2) -> float:
 
 
 func _start(kind: String, ready: Array[int], ppos: Vector2, hard: bool) -> void:
+	var fires := RANGED_KINDS.has(kind)
+	pick_note = "barrage" if fires else ("eye" if kind.begins_with("eye") else "melee")
+	shot_due = fires or kind == "eye_beam"
+	if fires:
+		last_fire = kind
+	elif pick_note == "melee":
+		last_melee = kind
 	match kind:
 		"eye_beam":                                          # 패리 불가: 외눈 광선이 한 바퀴 돌며 동심원 하나
 			_pick("eye_beam", EyeSweep.new(CORE_POS))
@@ -695,11 +742,8 @@ func _start(kind: String, ready: Array[int], ppos: Vector2, hard: bool) -> void:
 		"constrict":
 			var lr := _outer_pair(ready)
 			_grab_start("constrict", Constrict.new(lr[0], lr[1]))
-		_:                                                   # 고정 탄막. 두 번에 한 번은 그 사이로 저격 (탄막을 피하는 동안 압박)
+		_:                                                   # 고정 탄막. 다 쏘고 탄이 걷히는 동안 그 사이로 저격 한 발 (_golden_shot)
 			_pick(kind, _fire(kind, ppos, hard))
-			if barrage_n % SNIPER_EVERY == 0 and not is_lingering("snipe"):
-				_start_sniper(ppos)
-			barrage_n += 1
 
 
 ## 저격 (유일하게 겨누는 사격, snipe.gd): 치켜든 두 촉수가 번갈아 한 발

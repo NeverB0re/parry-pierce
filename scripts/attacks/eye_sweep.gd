@@ -29,6 +29,16 @@ func step(dt: float, ppos: Vector2) -> void:
 	super(dt, ppos)
 
 
+## 광선이 지금 플레이어가 있는 각도에 닿기까지 (이미 빨아들였거나 더 돌지 않으면 없음)
+func answer_times(ppos: Vector2) -> Array[float]:
+	if not dodged_beams.is_empty():
+		return []
+	var left := fposmod(((ppos - origin).angle() - _angle(0)) * signf(spin), TAU) / absf(spin)
+	if phase == "wind":
+		return [WIND - t + left]
+	return [left] if left <= active - t else []
+
+
 func _wind_glow(k: float) -> void:
 	boss.emit_glow_set(-4, k)
 

@@ -354,6 +354,17 @@ func _choose(ppos: Vector2) -> void:
 		if bag[0] == last:
 			bag.push_back(bag.pop_front())
 		list = bag
+	pick_note = "bag" if intro.is_empty() else "intro"
+	if intro.is_empty() and bag.size() > 1:                    # 한 바퀴에 한 번씩은 그대로, 순서만 자리·상황으로 고른다
+		var next := pick_move({
+			"snipe": {"ok": bag.has("snipe") and last != "snipe" and _sniper_cannon(ppos) >= 0 and not is_lingering("homing"),
+				"zone": {"far": 1.5, "near": 0.7}, "sit": {"dry": 1.5}},
+			"rings": {"ok": bag.has("rings") and last != "rings", "sit": {"camp": 2.0, "hurt": 0.6}},
+			"sword": {"ok": bag.has("sword") and last != "sword", "zone": {"near": 1.3}, "sit": {"sync": 2.0, "hurt": 0.6}},
+		}, ppos)
+		if next != "":
+			bag.erase(next)
+			bag.push_front(next)
 	var kind: String = list[0]
 	var cannon := -1
 	if kind == "snipe":

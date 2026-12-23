@@ -633,14 +633,18 @@ func clash_box(ppos: Vector2) -> Dictionary:
 	if dead:
 		return {}
 	var first := {}
+	var gap := INF                                       # 가장 가까운 판정까지 남은 거리 (모든 판정이 알려 줄 때만 남긴다)
 	for a in active_attacks():
 		var hb: Dictionary = a.clash_box(ppos)
 		if hb.is_empty():
 			continue
 		if overlaps(hb, ppos, 12.0):
 			return hb
+		gap = minf(gap, float(hb.get("gap", 0.0)))
 		if first.is_empty():
 			first = hb
+	if first.has("gap"):
+		first["gap"] = gap
 	return first
 
 

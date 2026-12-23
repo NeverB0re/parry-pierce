@@ -31,6 +31,8 @@ const SQUADS := 3
 const PER := 3                               # 편대당 기체 수 (0번 = 편대장)
 const SQUAD_KIND := ["gun", "rush", "veil"]
 const SQUAD_MODES := {"gun": ["fan", "stream", "snipe"], "rush": ["line", "chain", "lance"], "veil": ["net", "cross", "pulse"]}   # 마지막 = 편대장 패턴
+const SQUAD_ZONE := {"gun": {"far": 1.2}, "rush": {"near": 1.3}, "veil": {"corner": 0.8}}   # 자리·상황 배수 (docs/DESIGN_pattern_framework.md)
+const SQUAD_SIT := {"gun": {"dry": 1.5}, "rush": {"sync": 2.0, "hurt": 0.5}, "veil": {"camp": 1.5}}
 const SQUAD_COL := [Color(1.0, 0.8, 0.35), Color(1.0, 0.24, 0.18), Color(0.85, 0.3, 0.75)]   # 금 / 진홍 / 보라 (색 규칙)
 const LEADER_HP := 55                        # 편대장: PERFECT 리버스 드라이브 네 방쯤 (v0.108: 40 → 55, 첫 클리어 1:06 → 1:30 목표)
 const WING_HP := 35                          # 편대원: 세 방쯤 (v0.108: 25 → 35)
@@ -75,6 +77,7 @@ const FURY_BOLT := 0.08                      # 〃 탄 속도
 const HARASS_EVERY := Vector2(2.2, 3.2)      # 견제 사격 간격 (전멸한 편대마다 짧아진다)
 const HARASS_WIND := 0.45                    # 쏘기 전 그 드론이 빛난다
 const HARASS_SPEED := 290.0
+const RUSH_DUE := 2                          # 돌격이 이만큼 차례를 건너뛰었으면 다음은 돌격이 나올 자리를 비운다
 const RUSH_WAIT := 2.5                       # 돌격 차례에 탄이 걷히길 기다리는 최대 시간 (넘으면 다른 편대)
 
 # ── 색 ─────────────────────────────────────────────────
@@ -106,6 +109,10 @@ var last_mode: Array[String] = ["", "", ""]
 var squad_turn := true                       # 다음이 편대 차례인가 (모함 차례와 번갈아)
 var last_ship := ""
 var rush_wait := 0.0
+var squad_want := -1                         # 고른 편대 (돌격은 모함 패턴이 끝나길 기다리는 동안 바꾸지 않는다)
+var squad_skip: Array[int] = [0, 0, 0]       # 편대마다 건너뛴 차례 수 (오래 안 나온 답이 먼저 나온다)
+var ship_want := ""                          # 다음 모함 패턴
+var ship_twice := false                      # 대형 포탄이 방금 두 번 이어졌다
 var harass_t := 2.5                          # 다음 견제 사격까지
 var harass_i := -1                           # 견제 사격을 준비 중인 드론 (-1 = 없음)
 var harass_wind := 0.0
@@ -159,6 +166,10 @@ func reset() -> void:
 	last_mode = ["", "", ""]
 	squad_turn = true
 	last_ship = ""
+	squad_want = -1
+	squad_skip = [0, 0, 0]
+	ship_want = ""
+	ship_twice = false
 	rush_wait = 0.0
 	harass_t = 2.5
 	harass_i = -1
@@ -558,7 +569,11 @@ func _choose(ppos: Vector2) -> void:
 		active = s
 		last_squad = s
 		rush_wait = 0.0
+		squad_want = -1
+		for q in SQUADS:
+			squad_skip[q] = 0 if q == s else squad_skip[q] + 1
 		last_mode[s] = mode
+		pick_note = "squad"
 		match SQUAD_KIND[s]:
 			"gun":
 				start_attack(SquadGun.new(s, mode))
@@ -566,9 +581,11 @@ func _choose(ppos: Vector2) -> void:
 				start_attack(SquadRush.new(s, mode))
 			"veil":
 				start_attack(SquadVeil.new(s, mode))
-		var ship := _next_ship()                 # 겹쳐도 되는 조합이면 모함 패턴이 함께 (조금 늦게), 아니면 다음 차례에 따로
+		if SQUAD_KIND[s] != "rush" and _rush_due():   # 돌격이 오래 안 나왔다: 모함 패턴을 겹치지 않고 자리를 비워 둔다
+			return
+		var ship := _next_ship(ppos)             # 겹쳐도 되는 조합이면 모함 패턴이 함께 (조금 늦게), 아니면 다음 차례에 따로
 		if OVERLAP[ship].has(SQUAD_KIND[s]) and mode != "snipe" and not _ship_lingering():
-			last_ship = ship
+			_use_ship(ship)
 			var a = _ship_attack(ship)
 			a.t = -OVERLAP_DELAY
 			start_side(a)
@@ -578,42 +595,62 @@ func _choose(ppos: Vector2) -> void:
 		next_t = 0.15
 		return
 	squad_turn = true                            # 모함 차례: 대형 포탄 ↔ 주포 번갈아
-	last_ship = _next_ship()
+	_use_ship(_next_ship(ppos))
+	pick_note = "ship"
 	start_attack(_ship_attack(last_ship))
 
 
-func _next_ship() -> String:
-	return "cannon" if last_ship == "big_shell" else "big_shell"
+func _use_ship(ship: String) -> void:
+	ship_twice = ship == last_ship
+	last_ship = ship
+	ship_want = ""
+
+
+## 다음 모함 패턴: 대형 포탄 ↔ 주포 번갈아. 사격 편대가 없으면 패리할 거리가 대형 포탄뿐이므로 가끔 한 번 더 이어진다 (고른 것은 쏠 때까지 그대로)
+func _next_ship(ppos: Vector2) -> String:
+	if last_ship == "":
+		return "big_shell"
+	if ship_want == "":
+		var no_gold := squad_alive(SQUAD_KIND.find("gun")).is_empty()
+		ship_want = pick_move({
+			"big_shell": {"ok": last_ship == "cannon" or (no_gold and not ship_twice), "w": 0.6, "sit": {"dry": 1.5}},
+			"cannon": {"ok": last_ship == "big_shell", "sit": {"hurt": 0.6, "camp": 1.5}},
+		}, ppos)
+	return ship_want
+
+
+func _rush_due() -> bool:
+	var r := SQUAD_KIND.find("rush")
+	return squad_skip[r] >= RUSH_DUE and not squad_alive(r).is_empty()
 
 
 func _ship_attack(kind_: String):
 	return CarrierShell.new() if kind_ == "big_shell" else CarrierCannon.new()
 
 
-## 다음 편대: 살아 있는 편대 중 직전과 다른 것 (하나만 남으면 그 편대). 돌격은 탄이 걷히고 함께 도는 모함 패턴이 없을 때만 (RUSH_WAIT 를 넘기면 다른 편대로)
+## 다음 편대: 살아 있는 편대 중 직전과 다른 것 (하나만 남으면 그 편대). 자리·상황으로 고르되 오래 건너뛴 편대일수록 먼저.
+## 돌격은 함께 도는 모함 패턴이 없을 때만: 고른 뒤 RUSH_WAIT 까지 기다리고, 넘기면 지금 되는 다른 편대로. 아무도 안 되면 -1
 func _pick_squad(ppos: Vector2) -> int:
-	var cands: Array[int] = []
-	for s in SQUADS:
-		if not squad_alive(s).is_empty() and s != last_squad:
-			cands.append(s)
-	if cands.is_empty() and not squad_alive(last_squad).is_empty():
-		cands.append(last_squad)
-	cands.shuffle()
-	if not cands.is_empty() and SQUAD_KIND[cands[0]] == "rush":   # 돌격 차례: 함께 도는 모함 패턴(보라 주포 등)이 없어질 때까지 조금 기다린다 (탄은 괜찮다, v0.124)
-		if lingering.is_empty():
-			return cands[0]
-		rush_wait += 0.15
-		if rush_wait < RUSH_WAIT:
+	if squad_want >= 0 and squad_alive(squad_want).is_empty():
+		squad_want = -1
+	if squad_want < 0:
+		var others := range(SQUADS).any(func(s): return s != last_squad and not squad_alive(s).is_empty())
+		var moves := {}
+		for s in SQUADS:
+			var k: String = SQUAD_KIND[s]
+			moves[str(s)] = {"ok": not squad_alive(s).is_empty() and (s != last_squad or not others) and (k == "rush" or _fits_lingering(k)),
+				"w": 1.0 + squad_skip[s], "zone": SQUAD_ZONE[k], "sit": SQUAD_SIT[k]}
+		var got := str(SQUAD_KIND.find("rush")) if _rush_due() else pick_move(moves, ppos)
+		if got == "":
 			return -1
-	if rush_wait >= RUSH_WAIT and not squad_alive(last_squad).is_empty() and not cands.has(last_squad):   # 돌격만 남아 탄을 기다리다 지쳤으면 직전 편대가 다시 나선다 (멈춰 서지 않게)
-		cands.append(last_squad)
-	for s in cands:                              # 아직 도는 모함 패턴과 겹쳐도 되는 편대만 (패리 불가 + 근접, 보라 둘은 겹치지 않는다)
-		if SQUAD_KIND[s] == "rush":
-			if lingering.is_empty():
+		squad_want = int(got)
+	if SQUAD_KIND[squad_want] != "rush" or lingering.is_empty():
+		return squad_want
+	rush_wait += 0.15
+	if rush_wait >= RUSH_WAIT:                   # 기다리다 지쳤다: 직전 편대라도 다시 나선다 (멈춰 서지 않게)
+		for s in SQUADS:
+			if s != squad_want and not squad_alive(s).is_empty() and _fits_lingering(SQUAD_KIND[s]):
 				return s
-			continue
-		if _fits_lingering(SQUAD_KIND[s]):
-			return s
 	return -1
 
 

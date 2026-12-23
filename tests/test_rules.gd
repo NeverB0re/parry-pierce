@@ -2059,7 +2059,12 @@ func _kraken_shield_test() -> void:
 	b.reset()
 	b.next_t = 99.0
 	b._start("ring", [0, 1, 2, 3, 4, 5] as Array[int], Vector2(300, -700), false)   # 탄막에는 저격 유도탄이 섞여 날아온다
-	_check("kraken barrage brings a sniper shot along", b.atk != null and b.atk.kind == "ring" and b.is_lingering("snipe"))
+	_check("kraken barrage starts alone, with a golden shot still owed", b.atk != null and b.atk.kind == "ring" and not b.is_lingering("snipe") and b.shot_due)
+	b.atk = null
+	for k in b.CROWD_CAP + 5:
+		b.shots.spawn(Vector2(300, -900), Vector2.ZERO, 10.0)
+	b._choose(Vector2(300, -700))
+	_check("kraken: the golden shot fills the wait while the barrage clears", b.atk == null and b.is_lingering("snipe") and not b.shot_due)
 	_check("kraken melee waits while the sniper is still aiming", not b._shots_clear(Vector2(300, -700)))
 	_kraken_snipe_test(b)
 	_intercept_mark_test(b)
@@ -2068,6 +2073,36 @@ func _kraken_shield_test() -> void:
 		b.shots.spawn(Vector2(300, -900), Vector2(0, 0), 10.0)
 	b._choose(Vector2(300, -700))
 	_check("kraken holds the next attack while the screen is crowded", b.atk == null and b.lingering.is_empty())
+	var rot: int = b.rot_k
+	for k in 12:
+		if b.atk == null:
+			b._choose(Vector2(300, -700))
+	_check("kraken: a long crowd turns the barrage turn into a melee (%s)" % b.attack_kind(), b.attack_kind() == "pound" and b.rot_k == rot)
+	# 눈알 쓸기: 광선이 닿을 때를 알고, 도는 동안 금색 한 발이 광선과 겹치지 않게 끼어든다
+	b.reset()
+	b.shots.clear()
+	b.next_t = 99.0
+	var ep := Vector2(300, -700)
+	b._ppos = ep
+	b._start("eye_beam", [] as Array[int], ep, false)
+	var eye = b.atk
+	var due: Array = eye.answer_times(ep)
+	var hit_t := -1.0
+	var gold_t := -1.0
+	var god_was: bool = main.debug.god
+	main.debug.god = true
+	for k in int(8.0 / DT):
+		b.step(DT, ep)
+		if b.atk != eye:
+			break
+		if gold_t < 0.0 and b.is_lingering("snipe"):
+			gold_t = k * DT + b.SNIPE_LEAD
+		if hit_t < 0.0 and eye.phase == "fire" and absf(angle_difference(eye._angle(0), (ep - eye.origin).angle())) < absf(eye.spin) * DT * 1.5:
+			hit_t = k * DT
+	main.debug.god = god_was
+	_check("eye sweep tells when the beam arrives (%s, seen %.2f)" % [due, hit_t], due.size() == 1 and absf(float(due[0]) - hit_t) < 0.1)
+	_check("eye sweep: one golden shot joins, away from the beam (%.2f vs %.2f)" % [gold_t, hit_t], gold_t > 0.0 and absf(gold_t - hit_t) >= b.ANSWER_GAP - 0.1)
+	b.shots.clear()
 	b.reset()
 	b.next_t = 99.0
 	_check("kraken emitters: siphon + tentacle tips + legs", b.emitters().size() == 9)
@@ -2881,6 +2916,23 @@ func _zone_test() -> void:
 		o._choose(pp)
 		seen[o.atk.kind] = int(seen.get(o.atk.kind, 0)) + 1
 	_check("observer: each signature comes once per cycle", seen.size() == 3 and seen.values().all(func(v): return v == 2))
+	var first_n := {"near": 0, "far": 0}                     # 한 바퀴의 순서는 플레이어 자리로 기운다
+	for spot in {"near": Vector2(0, -1500), "far": Vector2(800, -500)}:
+		var at: Vector2 = Vector2(0, -1500) if spot == "near" else Vector2(800, -500)
+		if o.zone(at) != spot:
+			_check("observer zones: %s is %s" % [spot, o.zone(at)], false)
+		for i in 300:
+			o.atk = null
+			o.shots.clear()
+			o.lingering.clear()
+			o.last = "rings"
+			o.bag.assign(["snipe", "rings", "sword"])
+			o._choose(at)
+			first_n[spot] += 1 if o.atk != null and o.atk.kind == "snipe" else 0
+	_check("observer: from afar the sniper comes first more often (%s of 300)" % [first_n], first_n["far"] > first_n["near"] + 25 and first_n["near"] > 40)
+	o.shots.clear()
+	o.lingering.clear()
+	o.last = ""
 	o.atk = null
 	o.bag.assign(["snipe"])
 	o.shots.spawn(pp + Vector2(0, 150), Vector2.DOWN * 360.0, 5.0, 0.3, 0.0, o.shots.Kind.BOLT, o.shots.STRAY)
@@ -3455,7 +3507,7 @@ func _snipe_beat_test(o, cannon: int) -> void:
 	main.debug.god = god
 
 
-## 크라켄 저격: 탄막 두 번에 한 번, 치켜든 두 촉수가 번갈아 한 발. 박자는 관측자와 같다
+## 크라켄 저격: 탄막마다 한 발, 탄이 걷히는 동안 치켜든 두 촉수가 번갈아 한 발. 박자는 관측자와 같다
 func _kraken_snipe_test(b) -> void:
 	var spot := Vector2(300, -700)
 	var muzzles: Array[int] = []
@@ -3466,12 +3518,16 @@ func _kraken_snipe_test(b) -> void:
 		b.lingering.clear()
 		b.next_t = 99.0
 		b._start("ring" if n % 2 == 0 else "tips", [0, 1, 2, 3, 4, 5] as Array[int], spot, false)
+		var early: bool = _kraken_sniper(b) != null
+		b.atk = null
+		b._golden_shot(spot)
 		var side = _kraken_sniper(b)
-		brought.append(side != null)
+		b._golden_shot(spot)
+		brought.append(side != null and not early and b.lingering.size() == 1)
 		if side != null:
 			muzzles.append(side.part)
-	_check("kraken snipe: every second barrage brings it (%s)" % str(brought), brought == [true, false, true, false])
-	_check("kraken snipe: the two raised tentacles take turns (%s)" % str(muzzles), muzzles == [0, 1])
+	_check("kraken snipe: every barrage owes exactly one, after it ends (%s)" % str(brought), brought == [true, true, true, true])
+	_check("kraken snipe: the two raised tentacles take turns (%s)" % str(muzzles), muzzles == [0, 1, 0, 1])
 	# 박자: 촉수 끝에서 쏴도 같은 시각에 닿고, 한 발만 쏘고 스스로 빠진다
 	for target in [Vector2(300, -700), Vector2(-900, -2100)]:
 		var shot = _kraken_snipe_start(b, target)
@@ -3551,6 +3607,7 @@ func _kraken_snipe_start(b, target: Vector2):
 	b._ppos = target
 	b._start("ring", [0, 1, 2, 3, 4, 5] as Array[int], target, false)
 	b.atk = null
+	b._golden_shot(target)
 	b.next_t = 99.0
 	b.shots.clear()
 	return _kraken_sniper(b)
@@ -3839,6 +3896,33 @@ func _carrier_test() -> void:
 	for i in 3:
 		b.damage_part(i, 999)
 	_check("carrier: wiping a squad makes the rest fiercer (tempo %.2f -> %.2f, bullets %.2f -> %.2f)" % [sc0, b.pattern_scale(), bm0, b.bolt_mult()], b.pattern_scale() > sc0 + 0.1 and b.bolt_mult() > bm0 + 0.1)
+	# 차례: 오래 안 나온 돌격이 먼저, 모함 패턴은 번갈아 (사격 편대가 없을 때만 대형 포탄이 한 번 더)
+	b.reset()
+	var kinds := {}
+	for k in 60:
+		b.squad_want = -1
+		b.last_squad = 2
+		b.squad_skip.assign([1, 2, 0])
+		kinds[b.SQUAD_KIND[b._pick_squad(pp)]] = true
+	_check("carrier: a rush that sat out two turns comes next (%s)" % str(kinds.keys()), kinds.keys() == ["rush"])
+	b.reset()
+	var ships := []
+	for k in 6:
+		ships.append(b._next_ship(pp))
+		b._use_ship(ships[k])
+	_check("carrier: the ship alternates shell and cannon (%s)" % str(ships), ships == ["big_shell", "cannon", "big_shell", "cannon", "big_shell", "cannon"])
+	for i in 3:
+		b.damage_part(i, 999)
+	var shells := 0
+	var bad_run := 0
+	ships.clear()
+	for k in 200:
+		ships.append(b._next_ship(pp))
+		b._use_ship(ships[k])
+		shells += 1 if ships[k] == "big_shell" else 0
+		if k >= 1 and ships[k] == "cannon" and ships[k - 1] == "cannon" or k >= 2 and ships[k] == "big_shell" and ships[k - 1] == "big_shell" and ships[k - 2] == "big_shell":
+			bad_run += 1
+	_check("carrier: without the gun squad shells come more often, never three in a row (%d of 200)" % shells, shells > 105 and bad_run == 0)
 	# 탄막 편대는 플레이어를 노린다: 부채의 가운데 탄이 플레이어 쪽으로
 	b.reset()
 	b.next_t = 99.0
@@ -3856,6 +3940,7 @@ func _carrier_test() -> void:
 	b.reset()
 	b.next_t = 99.0
 	b.shots.clear()
+	b.last_squad = 0                                         # 끝난 뒤 같은 편대가 우연히 다시 나와 헷갈리지 않게
 	b.start_attack(b.SquadGun.new(0, "snipe"))
 	var fired_at := -1
 	var snipe_shots := 0
