@@ -8,8 +8,10 @@ extends "res://scripts/colossus_base.gd"
 ##         2) 대구경 포가 부서지고 그 뒤에서 동력 코어가 드러난다
 ##         3) 코어 — 장갑 없이 드러나 있다 (한 대면 터진다). 반응로 폭주로 마지막 저항
 ## 플레이어는 경기장 가운데 위쪽에 머물며 보조 시스템과 닫힌 코어 포대를 때리다가, 대구경 포탄이 나오면 받아친다 (v0.74)
-## 공격: 나선 탄막 · 부채 탄막(가운데 주탄) · 유도탄 · 프레스(근접, 회피 불가, 드물게) · 동심원 파동(패리 불가, 드물게)
+## 공격: 나선 탄막 · 부채 탄막(가운데 주탄) · 유도탄 · 연발 저격 · 프레스(근접, 회피 불가) · 동심원 파동(패리 불가)
 ##       · 반응로 폭주(코어 페이즈 전용). 코어 페이즈에선 기존 탄막도 강해진다(hard).
+## 순서: 다섯 박이 한 바퀴 — 여는 탄막(가볍게) → 잇는 수 → 큰 탄막 → 잇는 수 → 대구경 포. 두 잇는 수는 연발 저격 하나와
+##       특수기(프레스·파동) 하나이고, 어느 쪽이 먼저인지와 박마다 무엇이 나올지는 플레이어의 자리·상황이 고른다 (docs/DESIGN_pattern_framework.md)
 ## 탄막형이라 화면이 비지 않게: 쉬는 시간이 짧고, 유도탄은 다른 공격과 겹쳐 쏘며(보조 공격),
 ## 동심원 파동·올라가는 프레스는 판정을 남긴 채 다음 공격에 자리를 내준다. 같은 탄막을 연달아 쓰지 않는다.
 ## 회전형(spiral)은 반대로 다른 패턴이 쉴 때만 혼자 쓰고, 부채꼴 안에서만 뿌려 반대쪽이 비어 있다.
@@ -56,7 +58,6 @@ const BIG := 4                       # 대구경 포대 (외부 시스템 4): �
 const BIG_HP := 200                  # v0.205: 250 → 200 (닫힌 문 완전 차단·대형 탄막 뒤 열린 딜타임이 줄어 클리어가 늘어짐 — 다른 보스와 비슷한 1분 초중반으로). 주 공략 대상이라 튼튼하게 (v0.96: 클리어 1:55 목표 — 피해는 포가 열린 동안 절반만 들어가므로 수치가 낮아 보여도 시간은 길다) (리버스 드라이브 8 / PERFECT 16, 반사탄은 0.5~3)
 const BIG_OPEN_K := 0.5              # 열려 있어도 보통 일격은 절반만 (다른 탄으로 리버스 드라이브를 우겨넣어 금방 깨지지 않게)
 const SHELL_RETURN_DMG := 20         # 반격 코어(관측자 보상)로 되돌린 주포 탄이 열린 코어에 꽂히면 — 특수 기믹
-const BIG_EVERY := 5                 # 공격 이만큼마다 대구경 포 (단독 패턴, 너무 자주 열리면 금방 끝난다)
 const GUN_HOLD := 1.5                # 대구경 포 차례에 필드가 비길 기다리는 최대 시간 (남은 탄·자리를 내준 공격)
 const SHELL_OUT := 180.0             # 포탄이 만들어지는 자리 (코어 앞, 플레이어 쪽으로)
 const SEGS := 8                      # 코어 장갑 조각 수 (조리개처럼 둘러싼 사다리꼴, 체력이 깎일수록 하나씩 떨어진다)
@@ -73,7 +74,16 @@ const GAP := Vector2(0.2, 0.45)      # 공격 사이 쉬는 시간 (짧게: 한 
 const GAP_CORE := Vector2(0.2, 0.45) # 코어 페이즈는 더 몰아친다
 const GAP_SPIRAL := Vector2(0.5, 0.8) # 회전형 탄막 뒤: 남은 탄이 지나갈 시간을 준다 (겹치지 않게)
 const CALM_SHOTS := 8                # 회전형 탄막은 필드의 탄이 이 이하이고 겹쳐 도는 공격이 없을 때만
-const SPECIAL_EVERY := 5             # 특수기(프레스·동심원)는 이만큼 공격한 뒤에야 다시 (드물게, 연달아 쓰지 않음)
+const CYCLE := ["light", "link", "heavy", "link", "gun"]   # 페이즈 1 한 바퀴 (대구경 포는 다섯 번에 한 번, 단독: 너무 자주 열리면 금방 끝난다)
+const CYCLE_CORE := ["heavy", "link"]                     # 코어 페이즈: 큰 탄막과 잇는 수만 번갈아
+const LINKS := ["snipe", "special"]                       # 한 바퀴의 잇는 수 (순서는 그때그때)
+const LINKS_CORE := ["snipe", "snipe", "special"]         # 코어 페이즈: 연발이 주력, 특수기는 드물게
+const SPECIAL_WAIT := 3                                  # 특수기 없이 잇는 수가 이만큼 지나면 다음은 특수기 (받아치기만 이어지지 않게)
+const SNIPE_LEAD := Snipe.TRACK + Snipe.CONTACT_AT        # 저격을 시작하고 첫 탄이 닿기까지
+const LIGHT_WAVES := 3               # 여는 부채 (곁가지로 붙는 부채는 SIDE_WAVES)
+const LIGHT_COUNT := 11
+const SIDE_WAVES := 2
+const SIDE_COUNT := 9
 
 # 대형 탄막 (요새 전용 값. 탄 사이 틈은 모듈 기본값과 같게)
 const FAN_WAVES := 4                 # 좌우 번갈아 두 번씩
@@ -99,9 +109,7 @@ var gun_exposed := false             # 포가 드러나 있다 = 제대로 피�
 var gun_shake := 0.0                 # 맞고 휘청임
 var shield_flash := 0.0              # 닫힌 포방패에 무언가 부딪힘: 문이 번쩍이고 전력 도관이 문으로 빛을 몬다 (main 도 채운다)
 var shield_hit_n := Vector2.UP       # 부딪힌 쪽
-var since_gun := 0
 var battery_aim: Array[float] = [0.0, 0.0]   # 보조 포탑 포신 방향 (플레이어를 천천히 따라간다)
-var gun_hold := 0.0
 const AIM_HOLD := 0.3                # 겨눔 명령이 끊긴 뒤 그 방향을 유지하는 시간 (그 뒤 포신은 다시 플레이어를 천천히 따라간다)
 const AIM_REST := {-1: PI * 0.5, -5: PI * 0.35, -6: PI * 0.65, -7: PI * 0.5}   # 회전 포탑·배경 포탑·포문의 쉬는 방향
 var emitter_aim := {}                # 부위가 아닌 발사점(-1·-5·-6·-7)의 포신 방향
@@ -111,10 +119,15 @@ var core_t := 0.0                    # 코어가 드러나 있은 시간 (맥박
 var spin := 0.0                      # 지붕 포탑이 돈 각
 var debris: Array[Dictionary] = []
 var last := ""                       # 직전에 고른 주 공격 (같은 탄막 반복 방지)
-var since_special := 0
-var snipe_turn := false              # 다음 보통 차례는 연발 저격 (대형 탄막과 번갈아)
-var volley_hold := 0.0
-var last_barrage := ""
+var beat := 0                        # 한 바퀴의 몇 번째 박인가
+var core_cycle := false              # 코어 페이즈의 바퀴를 돌고 있다
+var links: Array = []                # 이번 바퀴에 남은 잇는 수
+var want := ""                       # 다음 잇는 수로 정해 둔 것 (공정해질 때까지 기다린다)
+var hold := 0.0                      # 이 박이 필드가 비기를 기다린 시간
+var last_light := ""
+var last_heavy := ""
+var last_special := ""
+var plain_links := 0                 # 마지막 특수기 뒤로 지나간 연발 수
 
 
 func _init() -> void:
@@ -132,10 +145,15 @@ func reset() -> void:
 	super()
 	debris.clear()
 	last = ""
-	since_special = 0
-	snipe_turn = false
-	volley_hold = 0.0
-	last_barrage = ""
+	beat = 0
+	core_cycle = false
+	links.clear()
+	want = ""
+	hold = 0.0
+	last_light = ""
+	last_heavy = ""
+	last_special = ""
+	plain_links = 0
 	for i in glow.size():
 		glow[i] = 0.0
 	gun_open = 0.0
@@ -149,8 +167,6 @@ func reset() -> void:
 	gate_burst = 0.0
 	core_t = 0.0
 	spin = 0.0
-	since_gun = 0
-	gun_hold = 0.0
 	for i in 2:
 		battery_aim[i] = -BATTERY_REST if i == 1 else BATTERY_REST - PI
 	emitter_aim = AIM_REST.duplicate()
@@ -446,58 +462,114 @@ func _bare_core() -> void:
 	core.guard = 0.0
 
 
-## 공격 고르기: 한 번에 큰 패턴 하나 (+ 가끔 작은 곁가지). 대구경 포 차례(BIG_EVERY)에는 포 혼자 쏜다 — 필드가 빌 때까지 잠깐(GUN_HOLD) 기다렸다가.
+## 공격 고르기: 바퀴(CYCLE)의 지금 박에 맞는 수 하나. 박이 요구하는 조건(빈 필드 등)이 안 맞으면 0.1초씩 기다렸다 다시 본다 (GUN_HOLD 까지).
 ## 탄막 발사점은 살아 있는 후보(보조 포탑·회전 포탑·배경 포탑·닫힌 포문) 중 플레이어에게서 먼 쪽 — 보조 시스템을 부숴도 차례는 그대로, 방향만 바뀐다
 func _choose(ppos: Vector2) -> void:
-	var hard := phase == 3
+	if phase >= 2 and not core_cycle:                  # 코어가 드러났다: 새 바퀴
+		core_cycle = true
+		beat = 0
+		links.clear()
+		want = ""
+	var cycle: Array = CYCLE_CORE if core_cycle else CYCLE
+	var role: String = cycle[beat % cycle.size()]
 	var calm: bool = lingering.is_empty() and shots.size() <= CALM_SHOTS
-	if phase == 1 and part_alive(BIG) and since_gun + 1 >= BIG_EVERY:   # 대구경 포 차례: 단독 (겹치는 탄막 없이)
-		if not calm and gun_hold < GUN_HOLD:
-			gun_hold += 0.1
-			next_t = 0.1
-			return
-		since_gun = 0
-		gun_hold = 0.0
-		since_special += 1
-		_pick("big_gun", BigGun.new())
+	var kind := ""
+	match role:
+		"gun":
+			if calm or hold >= GUN_HOLD:
+				kind = "big_gun"
+		"link":
+			kind = _pick_link(ppos, calm)
+		"light":
+			kind = _pick_light(ppos, calm)
+		_:
+			kind = _pick_heavy(ppos, calm)
+	if kind == "":                                     # 아직 때가 아니다
+		hold += 0.1
+		next_t = 0.1
 		return
-	if snipe_turn:                                           # 연발도 필드가 잦아든 뒤에. 대구경 포가 나와 있으면 끝까지 기다린다
-		var gun_out := is_lingering("big_gun")
-		if gun_out or (not calm and volley_hold < GUN_HOLD):
-			volley_hold += 0.1
-			next_t = 0.1
-			return
-		volley_hold = 0.0
-	since_special += 1
-	since_gun += 1
-	var main_kind := ""
-	var high := ppos.y < -1710.0
-	if since_special >= SPECIAL_EVERY and randf() < (0.75 if high else 0.35):   # 드물게: 천장 프레스(근접) / 반응로 동심원 파동(패리 불가)
-		since_special = 0
-		var press_ok := shots_clear(ppos)
-		main_kind = "press" if press_ok and (high or randf() < 0.4) else "rings"
-	elif snipe_turn:
-		snipe_turn = false
-		main_kind = "snipe"
+	hold = 0.0
+	beat += 1
+	pick_note = role
+	_start_move(kind, role, ppos)
+
+
+## 여는 탄막: 대구경 포가 물러난 빈 필드에서 유도탄·가벼운 부채·나선(혼자, 필드가 잦아들었을 때만) 중 하나
+func _pick_light(ppos: Vector2, calm: bool) -> String:
+	var kind := pick_move({
+		"hunt": {"zone": {"corner": 1.3, "near": 1.2}, "sit": {"dry": 2.0}},
+		"fan": {"zone": {"near": 0.7, "far": 1.2, "corner": 0.6}},
+		"spiral": {"ok": calm, "zone": {"corner": 0.5}, "sit": {"hurt": 0.5}},
+	}, ppos, last_light)
+	last_light = kind
+	return kind
+
+
+## 큰 탄막: 넓은 부채가 기본, 필드가 잦아들었으면 나선, 코어 페이즈엔 폭주
+func _pick_heavy(ppos: Vector2, calm: bool) -> String:
+	var kind := pick_move({
+		"fan": {"zone": {"near": 0.7, "far": 1.2, "corner": 0.6}},
+		"spiral": {"ok": calm and (phase == 3 or last_light != "spiral"), "zone": {"corner": 0.5}, "sit": {"hurt": 0.5}},
+		"overload": {"ok": phase == 3 and last_heavy != "overload", "w": 1.3,
+			"zone": {"near": 0.5, "far": 1.3}, "sit": {"camp": 1.5, "crowd": 0.5}},
+	}, ppos, last_heavy)
+	last_heavy = kind
+	return kind
+
+
+## 잇는 수: 플레이어의 자리·상황으로 하나를 정해 두고(want) 그 수가 공정해질 때까지 기다린다. GUN_HOLD 를 넘기면 지금 되는 다른 수로 바꾼다.
+## 연발은 필드가 잦아든 뒤에 (대구경 포가 나와 있거나 파동이 닿는 순간과 겹치면 더 기다린다), 프레스는 날아오는 탄이 걷힌 뒤에, 파동은 다른 보라·근접이 없을 때
+func _pick_link(ppos: Vector2, calm: bool) -> String:
+	if links.is_empty():
+		links = (LINKS_CORE if core_cycle else LINKS).duplicate()
+	var special := links.has("special")
+	var moves := {
+		"snipe": {"ok": links.has("snipe") and not (special and plain_links >= SPECIAL_WAIT), "w": float(links.count("snipe")),
+			"zone": {"far": 1.3, "near": 0.8}, "sit": {"crowd": 0.6, "dry": 1.5}},
+		"press": {"ok": special, "w": (0.7 if ppos.y < Press.STOP_Y else 0.15) * _again("press"),
+			"zone": {"near": 1.5}, "sit": {"sync": 2.0, "camp": 1.5, "hurt": 0.5}},
+		"rings": {"ok": special, "w": 0.5 * _again("rings"), "sit": {"camp": 1.5, "hurt": 0.5}},
+	}
+	if want == "" or not moves[want]["ok"]:
+		want = pick_move(moves, ppos)
+	var fair := {
+		"snipe": not is_lingering("big_gun") and (calm or hold >= GUN_HOLD) and answer_clear(SNIPE_LEAD, ppos),
+		"press": shots_clear(ppos),
+		"rings": not is_lingering("rings") and not is_lingering("press"),
+	}
+	var kind := want
+	if not fair[want]:
+		if hold < GUN_HOLD:
+			return ""
+		for k in moves:
+			moves[k]["ok"] = moves[k]["ok"] and fair[k]
+		kind = pick_move(moves, ppos)
+		if kind == "":
+			return ""
+	want = ""
+	if kind == "snipe":
+		links.erase("snipe")
+		plain_links += 1
 	else:
-		snipe_turn = true
-		var pool: Array[String] = ["spiral", "fan", "fan"]
-		if hard:
-			pool.append("overload")
-			pool.append("overload")
-		while pool.has(last_barrage):
-			pool.erase(last_barrage)
-		if not calm:
-			while pool.has("spiral"):
-				pool.erase("spiral")
-		if pool.is_empty():
-			pool.append("fan")
-		main_kind = pool[randi() % pool.size()]
-		last_barrage = main_kind
+		plain_links = 0
+		links.erase("special")
+		last_special = kind
+	return kind
+
+
+func _again(kind: String) -> float:
+	return 0.15 if last_special == kind else 1.0
+
+
+func _start_move(kind: String, role: String, ppos: Vector2) -> void:
+	var hard := phase == 3
+	var alone := lingering.is_empty()                  # 곁가지는 남아 도는 공격이 없을 때만 (한 번에 둘까지)
 	var em := _emitter(ppos)
 	var c: int = em[0]
 	var org: Vector2 = em[1]
-	match main_kind:
+	match kind:
+		"big_gun":
+			_pick("big_gun", BigGun.new())
 		"snipe":
 			var sn := Snipe.new(sniper_muzzles()[0], VOLLEY_SHOTS if phase == 1 else VOLLEY_SHOTS_LATE)
 			_pick("snipe", sn)
@@ -507,11 +579,12 @@ func _choose(ppos: Vector2) -> void:
 			_pick("press", Press.new())
 		"rings":                                            # 패리 불가 동심원 + 가벼운 부채 (모으는 동안 비지 않게)
 			_pick("rings", Rings.new(REACTOR_POS))
-			var lf2 = Fan.new(c, org, ppos, false)
-			lf2.wave_n = 2
-			lf2.count = 9
-			lf2.wind = 0.5
-			start_side(lf2)
+			if alone:
+				start_side(_light_fan(c, org, ppos, SIDE_WAVES, SIDE_COUNT))
+		"hunt":                                             # 유도탄이 주인공 + 가벼운 부채
+			_pick("homing", Homing.new())
+			if alone:
+				start_side(_light_fan(c, org, ppos, SIDE_WAVES, SIDE_COUNT))
 		"spiral":
 			var sp := Spiral.new(c, org, ppos, hard)
 			sp.fixed = true
@@ -520,6 +593,8 @@ func _choose(ppos: Vector2) -> void:
 			sp.duration = SPIRAL_DURATION_HARD if hard else SPIRAL_DURATION
 			sp.rate = SPIRAL_RATE_HARD if hard else SPIRAL_RATE
 			_pick("spiral", sp)
+		"fan" when role == "light":
+			_pick("fan", _light_fan(c, org, ppos))
 		"fan":
 			var f := Fan.new(c, org, ppos, hard)
 			f.fixed = true
@@ -531,12 +606,22 @@ func _choose(ppos: Vector2) -> void:
 			if not hard:
 				f.wind = 0.6
 			_pick("fan", f)
-			if randf() < 0.45 and not is_lingering("homing"):   # 가끔: 유도탄이 곁들여진다 (포드 → 없으면 배경 포탑)
+			var worn: bool = phase == 1 and part_hp[BIG] * 2 <= BIG_HP
+			if alone and (worn or last_light == "fan" and phase == 1 or randf() < 0.45):   # 유도탄이 곁들여진다: 가끔, 부채로 연 바퀴(모양을 바꾼다)와 주포가 반 넘게 깎인 뒤엔 늘
 				start_side(Homing.new())
 		_:
 			var ov := Overload.new(REACTOR_POS)
 			ov.rings_n = OVERLOAD_RINGS
 			_pick("overload", ov)
+
+
+## 가벼운 부채: 여는 탄막과 곁가지로 쓴다
+func _light_fan(c: int, org: Vector2, ppos: Vector2, waves := LIGHT_WAVES, count := LIGHT_COUNT) -> Fan:
+	var f := Fan.new(c, org, ppos, false)
+	f.wave_n = waves
+	f.count = count
+	f.wind = 0.5
+	return f
 
 
 func _pick(kind: String, a) -> void:

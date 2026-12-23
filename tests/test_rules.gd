@@ -36,6 +36,7 @@ func _process(_d: float) -> bool:
 	_i18n_test()
 	_zone_test()
 	_title_test()
+	_pattern_choice_test()
 	_telemetry_test()
 	_satellite_test()
 	_carrier_test()
@@ -712,6 +713,37 @@ func _sync_test() -> void:
 	_check("intercept uses x2 even with strong sync (dmg %d)" % p.clash_damage(), not p.buffed and not p.last_hit_strong)
 
 
+## 공통 선택 틀: 구역 셋, 상황 읽기, 조건이 안 맞는 수는 절대 안 나옴, 같은 수는 드물게, 파동이 닿는 순간과 겹치지 않기
+func _pattern_choice_test() -> void:
+	main.start_stage(1)
+	var b = main.boss
+	var c: Vector2 = b.position
+	_check("zone: side wall and lava edge are corners", b.zone(Vector2(1000, -1500)) == "corner" and b.zone(Vector2(-1000, -1500)) == "corner" and b.zone(Vector2(0, -200)) == "corner")
+	var got := {}
+	for x in range(-800, 801, 100):
+		for y in range(-2900, -500, 200):
+			got[b.zone(Vector2(x, y))] = true
+	_check("zone: both near and far exist away from the edges (%s, boss %s)" % [got.keys(), c], got.has("near") and got.has("far"))
+	b.p_hurt_t = 1.0
+	_check("situation: just hit", b.situation(Vector2(0, -1500)) == "hurt")
+	b.p_hurt_t = 0.0
+	b.p_sync = true
+	_check("situation: synced", b.situation(Vector2(0, -1500)) == "sync")
+	b.p_sync = false
+	var n := {"a": 0, "b": 0, "c": 0}
+	for i in 400:
+		n[b.pick_move({"a": {}, "b": {}, "c": {"ok": false, "w": 99.0}}, Vector2(0, -1500), "a")] += 1
+	_check("pick: a move that is not allowed never appears, the repeated one is rare (%s)" % n, n["c"] == 0 and n["a"] > 0 and n["a"] < n["b"] / 3)
+	_check("pick: nothing allowed gives nothing", b.pick_move({"a": {"ok": false}}, Vector2(0, -1500)) == "")
+	b.lingering.clear()
+	var r = b.Rings.new(b.REACTOR_POS)
+	b.start_side(r)
+	var at: Vector2 = b.REACTOR_POS + Vector2(0, 900)
+	var times: Array = r.answer_times(at)
+	_check("answer spacing: rings tell when they arrive (%s)" % [times], not times.is_empty() and not b.answer_clear(times[0], at) and b.answer_clear(times[times.size() - 1] + 1.0, at))
+	b.lingering.clear()
+
+
 ## 플레이 기록: 한 판의 행동이 JSON 으로 남는다 (테스트 전용 폴더에 쓰고 지운다)
 func _telemetry_test() -> void:
 	var t = main.tele
@@ -724,6 +756,8 @@ func _telemetry_test() -> void:
 	t.mark("part_break", 12.5)
 	t.pattern("pound", 3.0)
 	t.pattern("pound", 9.5)
+	t.pattern("rings", 12.0, {"x": 10, "y": -900, "zone": "far", "sit": "sync"})
+	t.hurt_by("rings", 13.0, Vector2(10, -900))
 	t.md_path = "user://telemetry_test/log.md"                # 텔레메트리 빌드: 실행 파일 옆 md 요약 (여기서는 테스트 폴더)
 	t.finish("dead", 42.0, 0, {"phase": 1, "stage": "kraken"})
 	var ok := FileAccess.file_exists(t.last_path)
@@ -733,7 +767,7 @@ func _telemetry_test() -> void:
 	t.add("parry")
 	t.finish("win", 80.0, 2, {"phase": 3, "stage": "kraken"})
 	var md := FileAccess.get_file_as_string(t.md_path)
-	_check("telemetry md log: two runs appended, readable summary (%d chars)" % md.length(), md.count("\n## ") == 2 and md.contains("kraken · dead · 0분 42초") and md.contains("보스 패턴: pound ×2") and md.contains("패턴 순서: 0:03 pound, 0:09 pound") and md.contains("피격: beam ×1"))
+	_check("telemetry md log: two runs appended, readable summary (%d chars)" % md.length(), md.count("\n## ") == 2 and md.contains("kraken · dead · 0분 42초") and md.contains("보스 패턴: pound ×2") and md.contains("패턴 순서: 0:03 pound, 0:09 pound") and md.contains("beam ×1") and md.contains("0:12 rings[멂·동조]") and md.contains("맞은 순간: 0:13 rings[10,-900]"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(t.md_path))
 	for fn in DirAccess.get_files_at("user://telemetry_test"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://telemetry_test/" + fn))
@@ -1620,20 +1654,24 @@ func _v037_test() -> void:
 	var dummy = b.Rings.new(b.REACTOR_POS)
 	for k in 150:
 		b.atk = null
-		b.last_barrage = ""
-		b.snipe_turn = false
-		b.since_special = 0
+		b.beat = 2                                     # 큰 탄막 박
+		b.last_heavy = ""
+		b.want = ""
+		b.hold = 0.0
 		b.shots.clear()
 		b.lingering.clear()
 		b._choose(Vector2(-500, -1500))
 		if b.atk != null and b.atk.kind == "spiral":
 			calm_seen = true
 		b.atk = null
-		b.last_barrage = ""
-		b.snipe_turn = false
-		b.since_special = 0
+		b.beat = 2
+		b.last_heavy = ""
+		b.want = ""
+		b.hold = 0.0
 		b.lingering = [dummy]
-		b._choose(Vector2(-500, -1500))
+		for w in 20:                                   # 기다려도(GUN_HOLD) 필드가 안 비면 다른 탄막으로 넘어간다
+			if b.atk == null:
+				b._choose(Vector2(-500, -1500))
 		if b.atk != null and b.atk.kind == "spiral":
 			busy_seen = true
 	b.lingering.clear()
@@ -1643,20 +1681,26 @@ func _v037_test() -> void:
 	var homing_with_spiral := false
 	for k in 150:
 		b.atk = null
-		b.last = ""
-		b.since_special = 0
+		b.beat = 2
+		b.last_heavy = ""
+		b.want = ""
+		b.hold = 0.0
 		b.shots.clear()
 		b.lingering.clear()
 		b._choose(Vector2(-500, -1500))
 		if b.atk != null and b.atk.kind == "spiral" and b.is_lingering("homing"):
 			homing_with_spiral = true
 		b.atk = null
-		b.last = ""
-		b.since_special = 0
+		b.beat = 2
+		b.last_heavy = ""
+		b.want = ""
+		b.hold = 0.0
 		b.lingering.clear()
 		for j in 12:
 			b.shots.spawn(Vector2(300, -1500), Vector2.ZERO, 5.0)
-		b._choose(Vector2(-500, -1500))
+		for w in 20:
+			if b.atk == null:
+				b._choose(Vector2(-500, -1500))
 		if b.atk != null and b.atk.kind == "spiral":
 			many_seen = true
 	b.shots.clear()
@@ -3023,43 +3067,46 @@ func _volley_test() -> void:
 	b.gun_exposed = true
 	b.damage_part(b.BIG, 9999)
 	_check("volley: the core opening clears it", b.atk == null and b.lingering.is_empty())
-	# 고르기: 대형 탄막과 연발이 번갈아, 옅은 탄막이 곁들여진다. 대구경 포와는 겹치지 않는다
+	# 고르기: 다섯 박이 한 바퀴(가벼운 탄막 → 잇는 수 → 큰 탄막 → 잇는 수 → 대구경 포), 잇는 수는 연발 하나와 특수기 하나. 연발엔 옅은 탄막이 곁들여진다
 	main.start_stage(1)
 	b = main.boss
-	var picked: Array[String] = []
 	var counts: Array[int] = []
 	var sided := true
-	for n in 8:
-		b.atk = null
-		b.lingering.clear()
-		b.shots.clear()
-		b.since_special = 0
-		b.since_gun = 0
-		b._choose(spot)
-		picked.append(b.attack_kind())
-		if b.attack_kind() == "snipe":
-			counts.append(b.atk.shots_total)
-			sided = sided and b.is_lingering("drizzle")
-	var alternates := true
-	for n in 8:
-		alternates = alternates and ((picked[n] == "snipe") == (n % 2 == 1))
-	_check("fortress: barrage and volley take turns (%s)" % str(picked), alternates)
+	var bad: Array[String] = []
+	var firsts := {}
+	for lap in 12:
+		var laps: Array[String] = []
+		for n in 5:
+			b.atk = null
+			b.lingering.clear()
+			b.shots.clear()
+			b._choose(spot)
+			laps.append(b.attack_kind())
+			if b.attack_kind() == "snipe":
+				counts.append(b.atk.shots_total)
+				sided = sided and b.is_lingering("drizzle")
+		var pair := [laps[1], laps[3]]
+		var fits: bool = laps[0] in ["fan", "homing", "spiral"] and laps[2] in ["fan", "spiral"] and laps[4] == "big_gun" \
+			and pair.count("snipe") == 1 and (pair.has("press") or pair.has("rings"))
+		if not fits:
+			bad.append(" ".join(laps))
+		firsts[laps[1] == "snipe"] = true
+	_check("fortress: every lap is light, link, heavy, link, big gun with one volley and one special (%s)" % str(bad), bad.is_empty())
+	_check("fortress: which link comes first is not fixed", firsts.size() == 2)
 	_check("fortress: phase 1 volley is two shots with a drizzle (%s)" % str(counts), sided and counts.all(func(v): return v == 2))
 	b.atk = null
 	b.lingering.clear()
 	b.shots.clear()
-	b.snipe_turn = true
+	b.beat = 1
+	b.links = ["snipe"]
+	b.want = ""
 	b.start_side(b.BigGun.new())
 	for n in 40:
-		b.since_special = 0
-		b.since_gun = 0
 		b._choose(spot)
 	_check("fortress: no volley while the big gun is out (%s)" % b.attack_kind(), b.atk == null)
 	# 옅은 탄막: 주황 잔탄만, 성기게. 연발이 끝나면 함께 빠진다
 	b.lingering.clear()
 	b.shots.clear()
-	b.since_special = 0
-	b.since_gun = 0
 	b._choose(spot)
 	s = b.atk
 	var golds := 0
@@ -3184,9 +3231,7 @@ func _big_barrage_test() -> void:
 		b.atk = null
 		b.lingering.clear()
 		b.shots.clear()
-		b.since_special = 0
-		b.since_gun = 0
-		b.snipe_turn = false
+		b.beat = 2                                         # 큰 탄막 박
 		b._choose(spot)
 		seen[b.attack_kind()] = b.atk
 	var f = seen.get("fan")
@@ -3230,7 +3275,6 @@ func _big_barrage_test() -> void:
 		b.atk = null
 		b.lingering.clear()
 		b.shots.clear()
-		b.since_special = 0
 		b._choose(spot)
 		if b.attack_kind() == "overload":
 			found = b.atk

@@ -127,6 +127,12 @@ func reset() -> void:
 	gauge_hit = 0.0
 	gauge_hold = 0.0
 	gauge_vis = 0.0
+	p_hurt_t = 0.0
+	p_sync = false
+	dry_t = 0.0
+	camp_at = Vector2.INF
+	camp_t = 0.0
+	pick_note = ""
 	queue_redraw()
 
 
@@ -186,6 +192,79 @@ static func weighted_pick(w: Dictionary, avoid := "") -> String:
 		if r <= 0.0:
 			return k
 	return w.keys()[0]
+
+
+# ── 플레이어 읽기 (docs/DESIGN_pattern_framework.md 4·5장): 위치 구역 하나 + 상황 하나로 패턴 가중치를 고른다 ──
+const WALL_X := 1150.0               # 경기장 양옆 벽 (player.gd 의 WALL_R)
+const ZONE_WALL := 300.0             # 양옆 벽 이 거리 안 = 구석
+const ZONE_FLOOR := 400.0            # 용암 위 이 거리 안 = 구석
+const ZONE_NEAR := 950.0             # 가장 가까운 표적까지 차지 강습 한 번 거리 = 가까움
+const CROWD_DIST := 1300.0
+const CROWD_SHOTS := 30                  # 둘레에 적 탄이 이보다 많다 = 탄 많음
+const HURT_REST := 1.5               # 크게 맞은 뒤 이 동안 = 방금 맞음
+const DRY_TIME := 10.0               # 보스 체력이 이만큼 그대로 = 딜이 막힘
+const CAMP_R := 300.0
+const CAMP_TIME := 4.0               # CAMP_R 안에 이만큼 머묾 = 한자리
+const ANSWER_GAP := 0.6              # 서로 다른 답(패리 ↔ 회피)을 요구하는 순간 사이의 최소 간격
+var p_hurt_t := 0.0                  # 플레이어가 방금 크게 맞음 (main 이 HURT_REST 로 채운다)
+var p_sync := false                  # 동조가 차 있음 (main 이 매 프레임)
+var dry_t := 0.0                     # 보스 체력이 줄지 않은 시간
+var camp_at := Vector2.INF
+var camp_t := 0.0
+var pick_note := ""                  # 방금 고른 수가 맡은 자리 (플레이 기록용)
+
+
+func _read_player(dt: float, ppos: Vector2) -> void:
+	p_hurt_t = maxf(0.0, p_hurt_t - dt)
+	dry_t += dt
+	camp_t += dt
+	if camp_at.distance_to(ppos) > CAMP_R:
+		camp_at = ppos
+		camp_t = 0.0
+
+
+## 플레이어가 있는 구역: corner(벽·용암 곁) / near(표적이 차지 강습 거리 안) / far
+func zone(ppos: Vector2) -> String:
+	if absf(ppos.x) > WALL_X - ZONE_WALL or ppos.y > -ZONE_FLOOR:
+		return "corner"
+	return "near" if target_pos(ppos).distance_to(ppos) <= ZONE_NEAR else "far"
+
+
+## 지금 상황 하나 (위에 있는 것이 먼저): crowd 탄 많음 / hurt 방금 맞음 / sync 동조 / dry 딜이 막힘 / camp 한자리 / "" 보통
+func situation(ppos: Vector2) -> String:
+	if shots_near(ppos, CROWD_DIST) > CROWD_SHOTS:
+		return "crowd"
+	if p_hurt_t > 0.0:
+		return "hurt"
+	if p_sync:
+		return "sync"
+	if dry_t >= DRY_TIME:
+		return "dry"
+	return "camp" if camp_t >= CAMP_TIME else ""
+
+
+## 후보 {종류: {ok, w, zone: {구역: 배수}, sit: {상황: 배수}}} 중 하나. ok 가 false 면 빠지고(공정함은 배수로 풀지 않는다),
+## 배수는 구역 0.3~1.5, 상황 0.5~2 안이라 0 이 되는 후보가 없다. 남은 후보가 없으면 ""
+func pick_move(moves: Dictionary, ppos: Vector2, avoid := "") -> String:
+	var z := zone(ppos)
+	var s := situation(ppos)
+	var w := {}
+	for k in moves:
+		var m: Dictionary = moves[k]
+		if not m.get("ok", true):
+			continue
+		w[k] = float(m.get("w", 1.0)) * clampf(float(m.get("zone", {}).get(z, 1.0)), 0.3, 1.5) \
+			* clampf(float(m.get("sit", {}).get(s, 1.0)), 0.5, 2.0)
+	return "" if w.is_empty() else weighted_pick(w, avoid)
+
+
+## lead 초 뒤에 답을 요구하는 공격을 지금 시작해도 되는가: 이미 다가오는 공격의 답과 ANSWER_GAP 이상 떨어져야 한다
+func answer_clear(lead: float, ppos: Vector2) -> bool:
+	for a in active_attacks():
+		for at in a.answer_times(ppos):
+			if absf(float(at) - lead) < ANSWER_GAP:
+				return false
+	return true
 
 
 ## 지금 공격 종류 ("" = 쉬는 중). 튜토리얼·HUD·디버그가 읽는다
@@ -272,6 +351,7 @@ func step(dt: float, ppos: Vector2) -> void:
 		core.step(dt)
 	_step_shards(dt)
 	_step_gauge(dt)
+	_read_player(dt, ppos)
 	for i in part_flash.size():
 		part_flash[i] = maxf(0.0, part_flash[i] - dt * 4.0)
 	_step_effects(dt)
@@ -372,6 +452,7 @@ func _step_gauge(dt: float) -> void:
 	if hp < gauge_seen - 0.01:                   # 깎임: 게이지가 나타나 번쩍이고 흰 꼬리가 잠깐 머문다
 		gauge_hit = 1.0
 		gauge_hold = GAUGE_HOLD
+		dry_t = 0.0
 		gauge_vis = GAUGE_SHOW
 	gauge_vis = maxf(0.0, gauge_vis - dt)
 	gauge_seen = hp

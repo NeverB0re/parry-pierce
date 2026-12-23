@@ -16,7 +16,8 @@ var counts := {}                     # 이름 → 횟수
 var damage := {}                     # 공격 종류 → 누적 피해
 var hurt := {}                       # 피격 원인 → 횟수
 var marks: Array[Dictionary] = []    # [{"name": 이벤트, "t": 게임 시간}]
-var seq: Array[Dictionary] = []      # 보스 패턴 순서 [{"name": 패턴, "t": 게임 시간}]
+var seq: Array[Dictionary] = []      # 보스 패턴 순서 [{"name": 패턴, "t": 게임 시간, + 시작할 때 플레이어 x·y·zone·sit, 고른 박자 note}]
+var hits: Array[Dictionary] = []     # 맞은 순간 [{"name": 원인, "t": 게임 시간, "x", "y"}]
 var last_path := ""
 
 
@@ -28,6 +29,7 @@ func begin() -> void:
 	hurt = {}
 	marks = []
 	seq = []
+	hits = []
 
 
 func add(name: String, n := 1) -> void:
@@ -39,18 +41,22 @@ func hit(kind: String, dmg: int) -> void:
 	damage[kind] = int(damage.get(kind, 0)) + dmg
 
 
-func hurt_by(cause: String) -> void:
+func hurt_by(cause: String, game_t := -1.0, pos := Vector2.ZERO) -> void:
 	hurt[cause] = int(hurt.get(cause, 0)) + 1
+	if game_t >= 0.0:
+		hits.append({"name": cause, "t": snappedf(game_t, 0.01), "x": roundi(pos.x), "y": roundi(pos.y)})
 
 
 func mark(name: String, game_t: float) -> void:
 	marks.append({"name": name, "t": snappedf(game_t, 0.01)})
 
 
-## 보스 패턴이 시작됨 (횟수 + 순서)
-func pattern(name: String, game_t: float) -> void:
+## 보스 패턴이 시작됨 (횟수 + 순서 + 그때의 자리·상황)
+func pattern(name: String, game_t: float, ctx := {}) -> void:
 	add("atk_" + name)
-	seq.append({"name": name, "t": snappedf(game_t, 0.01)})
+	var e := {"name": name, "t": snappedf(game_t, 0.01)}
+	e.merge(ctx)
+	seq.append(e)
 
 
 ## 한 판을 마치고 파일로 남긴다. 아무 일도 없던 판(1초 미만, 행동 없음)은 남기지 않는다
@@ -72,6 +78,7 @@ func finish(result: String, game_t: float, lives: int, extra := {}) -> void:
 		"hurt": hurt,
 		"marks": marks,
 		"patterns": seq,
+		"hits": hits,
 	}
 	data.merge(extra)
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -109,6 +116,7 @@ func _append_md(d: Dictionary) -> void:
 	lines.append("- 행동: %s" % _fmt(acts))
 	lines.append("- 흐름: %s" % _timeline(d["marks"]))
 	lines.append("- 패턴 순서: %s" % _timeline(d.get("patterns", [])))
+	lines.append("- 맞은 순간: %s" % _timeline(d.get("hits", [])))
 	lines.append("")
 	var exists := FileAccess.file_exists(md_path)
 	var f := FileAccess.open(md_path, FileAccess.READ_WRITE if exists else FileAccess.WRITE)
@@ -131,12 +139,24 @@ static func deal_line(dealt: int, hp_max: int, fight_t: float, deal_t: float) ->
 		dealt, int(fight_t), dps, int(deal_t), int(round(100.0 * deal_t / fight_t)), int(round(dps * 90.0)), int(round(dps * 120.0)), hp_max]
 
 
-## [{name, t}, ...] → "0:07 이름, ..."
+const ZONE_KO := {"corner": "구석", "near": "가까움", "far": "멂"}
+const SIT_KO := {"crowd": "탄 많음", "hurt": "방금 맞음", "sync": "동조", "dry": "딜 끊김", "camp": "제자리"}
+
+
+## [{name, t}, ...] → "0:07 이름, ..." (자리·상황이 있으면 "0:07 이름[멂·동조]", 좌표만 있으면 "0:07 이름[-320,-900]")
 static func _timeline(list: Array) -> String:
 	var out := PackedStringArray()
 	for m in list:
 		var mt := float(m["t"])
-		out.append("%d:%02d %s" % [int(mt) / 60, int(mt) % 60, str(m["name"])])
+		var at := ""
+		if m.has("zone"):
+			at = str(ZONE_KO.get(m["zone"], m["zone"]))
+			if str(m.get("sit", "")) != "":
+				at += "·" + str(SIT_KO.get(m["sit"], m["sit"]))
+			at = "[%s]" % at
+		elif m.has("x"):
+			at = "[%d,%d]" % [int(m["x"]), int(m["y"])]
+		out.append("%d:%02d %s%s" % [int(mt) / 60, int(mt) % 60, str(m["name"]), at])
 	return ", ".join(out) if not out.is_empty() else "-"
 
 

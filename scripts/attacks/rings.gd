@@ -57,6 +57,16 @@ func unparry_point(ppos: Vector2) -> Vector2:
 	return origin + d.normalized() * best
 
 
+## 고리마다 플레이어에게 닿기까지 남은 시간 (지나간 고리는 빠진다)
+func answer_times(ppos: Vector2) -> Array[float]:
+	var out: Array[float] = []
+	for k in count:
+		var left := (ppos.distance_to(origin) - _radius(k)) / SPEED
+		if left > 0.0 and not dodged_rings.has(k):
+			out.append(left)
+	return out
+
+
 ## 고리에 닿으면 바깥쪽으로 밀려난다
 func beam_hit(p: Vector2, r: float) -> Vector2:
 	var k := _ring_at(p, r)

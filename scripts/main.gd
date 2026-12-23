@@ -681,11 +681,14 @@ func _physics_body(delta: float) -> void:
 		boss.shots.clear_near(player.position, DRIVE_CLEAR_R)
 	boss.player_driving = player.aim_phase or player.dash_kind == "power"
 	boss.hold_attacks = player.on_platform or debug.freeze   # 시작·부활 직후 날아오르기 전에는 공격이 시작되지 않는다 (F3: 디버그 정지)
+	boss.p_sync = player.buffed
 	boss.step(dt, player.position)
 	var kd: String = boss.attack_kind()
 	if kd != tele_kd:
 		if kd != "" and state == State.PLAY:
-			tele.pattern(kd, run_time)                     # 보스 패턴 사용 횟수·순서
+			tele.pattern(kd, run_time, {                   # 보스 패턴 사용 횟수·순서, 그때 플레이어의 자리·상황
+				"x": roundi(player.position.x), "y": roundi(player.position.y),
+				"zone": boss.zone(player.position), "sit": boss.situation(player.position), "note": boss.pick_note})
 		tele_kd = kd
 	_sync_danger_audio()
 	_drain_boss_events()
@@ -1034,7 +1037,8 @@ func hurt_player(push: Vector2, cause := "attack", damage := true) -> void:
 		return
 	if cause == "":
 		cause = "unparry"                          # 자리를 내준(진행 중 공격이 없는) 패리 불가 판정
-	tele.hurt_by(cause if boss.attack_kind() == "" or cause == boss.attack_kind() else "%s(%s)" % [cause, boss.attack_kind()])   # 맞은 판정(진행 중이던 패턴)
+	tele.hurt_by(cause if boss.attack_kind() == "" or cause == boss.attack_kind() else "%s(%s)" % [cause, boss.attack_kind()], run_time, player.position)   # 맞은 판정(진행 중이던 패턴)
+	boss.p_hurt_t = boss.HURT_REST                 # 보스의 패턴 선택이 잠깐 숨을 돌려 준다
 	_tele_after_strike()
 	_combo_break("hurt")
 	var p: Vector2 = player.position
@@ -1076,7 +1080,7 @@ func _graze(hb: Dictionary) -> void:
 	boss.on_hit_player(hb)
 	if debug.god:
 		return
-	tele.hurt_by("small")
+	tele.hurt_by("small", run_time, player.position)
 	_tele_after_strike()
 	var p: Vector2 = player.position
 	heat += 1
@@ -1491,7 +1495,7 @@ func on_lava(pos: Vector2) -> void:
 		player.position.y = -60.0
 		player.vel.y = -1400.0
 		return
-	tele.hurt_by("lava_fall")
+	tele.hurt_by("lava_fall", run_time, pos)
 	_combo_break("hurt")
 	player.frozen = true
 	player.visible = false

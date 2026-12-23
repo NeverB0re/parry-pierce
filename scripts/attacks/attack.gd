@@ -55,6 +55,11 @@ func unparry_point(_ppos: Vector2) -> Vector2:
 	return Vector2.INF
 
 
+## 플레이어가 답해야 하는 순간들까지 남은 시간 (초). 때가 정해진 판정(퍼지는 고리)만 알린다. 탄은 필드가 비었는지로 따로 본다
+func answer_times(_ppos: Vector2) -> Array[float]:
+	return []
+
+
 ## 근접공격을 예고하는 중인가 (HUD 경고 띠). 근접공격 모듈은 true 를 돌려 주고, 예고 그림은 melee_warn.gd 로 그린다
 func melee_warning() -> bool:
 	return false
