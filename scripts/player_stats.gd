@@ -30,7 +30,6 @@ extends Resource
 @export var aim_time := 1.4                 ## 패리 성공 후 방향을 정하는 슬로우 시간(실시간 초) = 발사 유예
 @export var aim_time_perfect := 1.9
 @export var assist_cone := 0.42             ## 에임 어시스트: 표적 가장자리에서 이 각도(약 24도) 안이면 표적 중심으로 달라붙는다
-@export var assist_cone_touch := 0.70       ## 터치(스틱은 민감하므로 더 넓게, 약 40도)
 
 @export_group("생존·기동")
 @export var shield_cells := 3               ## 실드 셀 (피격 −1, 융해 지대 −1)

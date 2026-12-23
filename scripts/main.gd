@@ -21,7 +21,6 @@ const TitleMenu := preload("res://scripts/title_menu.gd")
 const Tutorial := preload("res://scripts/tutorial.gd")
 const Telemetry := preload("res://scripts/telemetry.gd")
 const Debug := preload("res://scripts/debug.gd")
-const TouchControls := preload("res://scripts/touch_controls.gd")
 const Quality := preload("res://scripts/quality.gd")
 const Profile := preload("res://scripts/profile.gd")
 const Stages := preload("res://scripts/stages.gd")
@@ -33,7 +32,6 @@ const Score := preload("res://scripts/score.gd")
 
 const SPAWN := Vector2(650, -52)   # 시작 발판 위 (Player.PLAT_CENTER - 반지름)
 const CAM_ZOOM := 0.54             # 기본 줌아웃 (넓게 보여서 탄막 사이 빈틈이 보이게). v0.103: 0.6 → 0.54 (기체도 함께 작아진다 — 보스가 압도적으로 보이게)
-const MOBILE_AREA := 1.2             # 모바일 시야 면적 = PC 화면의 이 배수 (폰 화면 비율에 맞춰 줌을 계산)
 const AIM_ZOOM := 0.85             # 방향 지정 중엔 물러나 표적을 넓게 본다
 const CHARGE_ZOOM := 0.85            # 차징 중에만 물러난다
 const AIM_SLOW := 0.08             # 방향 지정 중 월드 시간 배율
@@ -69,7 +67,7 @@ var charge_cue := []                 # 울리는 중인 보스 차지음 [큐, �
 var bg
 var lava_front                       # 앞쪽 바닥 (용암 표면 / 대기권 경계)
 var cam: Camera2D
-var touch_ui                          # 모바일 터치 조작 (없으면 마우스·키보드)
+var aim_test = null                   # 테스트용 조준 오프셋 (Vector2). 헤드리스에선 마우스가 늘 (0,0)이라 대신 쓴다
 var menu
 var title                             # 메인 화면 (시작 / 이어하기 / 조작법 / 언어)
 var tutorial                          # 튜토리얼 팝업
@@ -147,7 +145,7 @@ func _ready() -> void:
 	Loc.init()                                    # 저장된 언어 (없으면 OS 언어)
 	AudioSettings.init()                          # 음량 버스 (Music·SFX) + 저장된 음량 (처음엔 전체 절반)
 	get_window().title = "Parry Pierce"           # 프로젝트 이름은 그대로 둔다 (저장 폴더 이름이 이 이름을 따르므로 바꾸면 기존 진행이 사라진다)
-	# 모바일 출시 폐기. PC 기본 품질을 유지하고 저사양 효과는 명시 옵션으로만 사용한다.
+	# 저사양 효과는 명시 옵션으로만 사용한다.
 	Quality.low = OS.get_cmdline_user_args().has("--lowfx")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if OS.has_feature("web") else Input.MOUSE_MODE_CONFINED
 	for a in OS.get_cmdline_user_args():      # 테스트용: -- --spawn=x,y
@@ -239,7 +237,6 @@ func _ready() -> void:
 	add_child(ftl)
 	ftl.arrived.connect(_on_arrived)
 	tutorial = Tutorial.new()
-	tutorial.touch = false
 	tutorial.enabled = DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--notutorial")
 	add_child(tutorial)
 	menu.tutorial = tutorial
@@ -461,8 +458,7 @@ func _on_jump() -> void:
 
 
 func _on_arrived() -> void:
-	if touch_ui == null:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if OS.has_feature("web") else Input.MOUSE_MODE_CONFINED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if OS.has_feature("web") else Input.MOUSE_MODE_CONFINED
 	var ids: Array = [["dodge", "charge"], ["barrage"], [], []][mini(stage_idx, 3)]   # 그 스테이지에서 처음 배우는 장만 (나머지는 그 공격이 처음 닥칠 때: 관측자 패리·패리 불가·요격, 요새 돌진패리, 크라켄 연속 요격)
 	tutorial.request(ids)
 
@@ -554,10 +550,10 @@ func _raise_platform(instant: bool) -> void:
 	plat_sink = 0.0 if instant else 1.0
 
 
-## 조준 입력: 마우스(플레이어 기준 오프셋) 또는 터치 스틱. 길이가 AIM_DEADZONE 이하면 이전 방향을 유지한다
+## 조준 입력: 마우스(플레이어 기준 오프셋). 길이가 AIM_DEADZONE 이하면 이전 방향을 유지한다
 func aim_offset(from: Vector2) -> Vector2:
-	if touch_ui != null:
-		return touch_ui.stick * 160.0
+	if aim_test != null:
+		return aim_test
 	return player.get_global_mouse_position() - from
 
 
@@ -586,26 +582,6 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func touch_dash(pressed: bool) -> void:
-	if state == State.PLAY:
-		_dash_input(pressed)
-
-
-func touch_parry(pressed: bool) -> void:
-	if state == State.PLAY:
-		_parry_input(pressed)
-
-
-func touch_pause() -> void:
-	if not get_tree().paused:
-		menu.open()
-
-
-func _buzz(ms: int) -> void:
-	if touch_ui != null:
-		Input.vibrate_handheld(ms)
-
-
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):
 		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -614,8 +590,6 @@ func _unhandled_input(e: InputEvent) -> void:
 	if title != null and title.visible:
 		return                                    # 메인 화면이 열려 있는 동안은 게임 입력을 받지 않는다
 	if e is InputEventMouseButton:
-		if touch_ui != null and e.device == InputEvent.DEVICE_ID_EMULATION:
-			return                            # 터치가 만든 가짜 마우스 클릭은 무시 (터치 UI가 따로 처리)
 		if state == State.WON:
 			if e.button_index == MOUSE_BUTTON_LEFT and e.pressed and win_t > 1.0:
 				open_world()                  # 승리 후 클릭: 월드 맵 → FTL 도약
@@ -801,14 +775,6 @@ func _update_platform(dt: float) -> void:
 	lava.plat_crack = clampf(plat_sink * 3.0, 0.0, 1.0) if plat_dir > 0.0 else 0.0
 
 
-## 모바일 줌 보정: 폰은 화면비가 가로로 넓어 시야가 PC보다 넓게 잡히므로, 총 시야 면적이 PC의 MOBILE_AREA 배가 되도록 맞춘다
-func _mobile_view_k() -> float:
-	if touch_ui == null:
-		return 1.0
-	var vp := get_viewport_rect().size
-	return sqrt(vp.x * vp.y / (1280.0 * 720.0 * MOBILE_AREA))
-
-
 func _update_camera(delta: float) -> void:
 	var v: Vector2 = player.vel
 	var target: Vector2 = player.position + Vector2(v.x * 0.05, -80.0 + clampf(v.y * 0.1, -100.0, 100.0)) + boss.view_bias(player.position)
@@ -822,7 +788,7 @@ func _update_camera(delta: float) -> void:
 		mode = lerpf(1.0, CHARGE_ZOOM, cv)
 	cam.position = cam.position.lerp(target, 1.0 - exp(-6.0 * delta))
 	_step_shake(delta)
-	var z := CAM_ZOOM * mode * _mobile_view_k() * (1.0 + 0.14 * zoom_punch)
+	var z := CAM_ZOOM * mode * (1.0 + 0.14 * zoom_punch)
 	zoom_punch = move_toward(zoom_punch, 0.0, delta * 2.5)
 	cam.zoom = cam.zoom.lerp(Vector2(z, z), 1.0 - exp(-(8.0 + 16.0 * zoom_punch) * delta))
 	bg.cam = cam.get_screen_center_position()
@@ -965,7 +931,6 @@ func _cure_heat(at: Vector2) -> void:
 ## sync = 완전 동조(퍼펙트 회피 버프) 일격: 같은 규모, 색만 청록 계열
 func _perfect_impact(at: Vector2, dir: Vector2, sync := false) -> void:
 	fx.mark("impact", at, 140.0, 0.18, Color(0.7, 1, 1) if sync else Color(1, 0.85, 0.5), dir.angle())
-	_buzz(80)
 	var hot := Color(0.75, 1.0, 0.95) if sync else Color(1.0, 0.9, 0.6)
 	var mid := Color(0.35, 0.9, 1.0) if sync else Color(1.0, 0.6, 0.3)
 	var pale := Color(0.85, 1.0, 1.0) if sync else Color(1.0, 0.95, 0.8)
@@ -1011,7 +976,6 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	player.on_intercept()                        # 기본 시스템: 차지 쿨다운 초기화 (연속 요격). 강습 코어는 연쇄 단계도 올린다
 	if kind == "power":
 		_cure_heat(at)                           # 리버스 드라이브 성공: 긁힘 한 칸 치료
-	_buzz(80)
 	_blow(Hit.MAX if player.last_hit_strong else Hit.HEAVY, at, dir)
 	hud.flash(0.22, Color(1.0, 0.85, 0.55))
 	sfx.play("hit_drive", 4.0, 0.03, "intercept")
@@ -1158,7 +1122,6 @@ func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 	var hp_pos: Vector2 = hb["pos"]
 	var contact := p.lerp(hp_pos, 0.25) if not hb.has("rect") else p
 	fx.mark("parry", contact, 120.0 if perfect else 72.0, 0.18)
-	_buzz(70 if perfect else 40)
 	var back := hp_pos - p                                 # 받아친 쪽: 불꽃이 쏟아지고 화면이 밀린다
 	if back.length() < 1.0:
 		back = player.aim
@@ -1244,7 +1207,6 @@ func _reflect() -> void:
 func _parry_push_feedback(at: Vector2, away := Vector2.UP, sound := "deflect") -> void:
 	fx.mark("deflect", at, 100.0, 0.24, Color.WHITE, away.angle())
 	tele.add("parry_push")
-	_buzz(30)
 	hitstop = maxf(hitstop, 0.06)
 	shake = maxf(shake, 8.0)
 	sfx.play(sound, 2.0)
@@ -1543,14 +1505,12 @@ func on_perfect_evade(pos: Vector2, strong := false) -> void:
 	var mint := Color(0.5, 1.0, 0.88)
 	if not strong:
 		slowmo = maxf(slowmo, 0.25)
-		_buzz(40)
 		hud.warp(0.25)
 		sfx.play("sync", -8.0, 0.1)
 		fx.ring(pos, mint, 90.0, 0.3, 2.0, true)
 		fx.burst(pos, 6, Color(0.6, 1.0, 0.9), 320.0, 0.3, 2.0, 0.0, Vector2.ZERO, PI)
 		return
 	slowmo = maxf(slowmo, 0.5)
-	_buzz(90)
 	hud.warp(0.5)
 	shake = maxf(shake, 8.0)
 	sfx.play("sync", 2.0, 0.0)

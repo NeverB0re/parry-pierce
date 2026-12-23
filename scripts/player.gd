@@ -955,11 +955,11 @@ static func _recoil(kind: String, strongest: bool) -> float:
 	return 1.0
 
 
-## 에임 어시스트: 사거리 안에서 조준선이 표적 가장자리 일정 각도(PC 24도, 터치 40도) 이내면 표적 중심으로 달라붙는다.
+## 에임 어시스트: 사거리 안에서 조준선이 표적 가장자리 일정 각도(약 24도) 이내면 표적 중심으로 달라붙는다.
 ## 가장자리에서 멀수록 천천히 풀려(연속) 튀지 않는다. 가장 가까운 표적 하나만 대상.
 ## v0.48: 요격할 수 있는 공격(intercept 표적)이 조준 범위 안에 있으면 부위·코어보다 먼저 잡는다
 func _assisted(a: Vector2, reach: float, extra_r: float) -> Vector2:
-	var cone := stats.assist_cone_touch if main.touch_ui != null else stats.assist_cone
+	var cone := stats.assist_cone
 	var ang := a.angle()
 	var best_score := INF
 	var best_da := 0.0

@@ -1,7 +1,6 @@
 extends "res://tests/capture/observer_art.gd"
 ## 새 하네스 기준의 1스테이지 재검수. 고정 상태와 진행시킨 공격을 구분하며 진행 정보는 저장하지 않는다.
 const AUDIT := ["sleep","awake","look-left","look-right","combat","homing-pair","halo-pair","rings-pair","damaged","broken","sword","swing","fling","stuck","stuck-close","rings","halo","focus","death","platform","normal-chest","normal-cream","invuln","shield-one","shield-two","shield-break","parry","perfect-parry","drive","impact","dense","dense-plain","gauge"]
-const MOBILE := ["combat","normal-chest","invuln","shield-one","shield-two","dense","dense-plain"]
 var cases: Array = AUDIT.duplicate()
 var audit_tag := "pc"
 var audit_failed := false

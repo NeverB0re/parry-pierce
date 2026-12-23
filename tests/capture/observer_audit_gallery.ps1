@@ -2,12 +2,9 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $artDir = (Resolve-Path (Join-Path $PSScriptRoot '../../docs/art')).Path
-$groups = @('pc','compact','touch','touch-compact','ui','ui-touch')
+$groups = @('pc','compact','ui')
 foreach ($mode in $groups) {
-    $shots = @(Get-ChildItem -LiteralPath $artDir -Filter "observer-audit-$mode-*.png" | Where-Object {
-        ($mode -ne 'touch' -or $_.BaseName -notmatch 'touch-compact') -and
-        ($mode -ne 'ui' -or $_.BaseName -notmatch 'ui-touch')
-    } | Sort-Object Name)
+    $shots = @(Get-ChildItem -LiteralPath $artDir -Filter "observer-audit-$mode-*.png" | Where-Object { $_.BaseName -notmatch 'ui-touch' } | Sort-Object Name)
     for ($page = 0; $page -lt [math]::Ceiling($shots.Count / 8.0); $page++) {
         $count = [math]::Min(8, $shots.Count - $page * 8)
         $canvas = [System.Drawing.Bitmap]::new(1280, [int]([math]::Ceiling($count / 2.0) * 380))

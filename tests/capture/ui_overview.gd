@@ -1,7 +1,7 @@
 extends SceneTree
 ## 실제 UI를 언어·상태별로 렌더한다. 저장·텔레메트리·자연 플레이는 실행하지 않는다.
 const Loc := preload("res://scripts/loc.gd")
-const STATES := ["title","progress","confirm","resume","help","options","pause","map","cores","tutorial","hp-full","hp-half","hp-low","hp-empty","hud-heat","hud-lost","aim","death","banner","ftl","touch"]
+const STATES := ["title","progress","confirm","resume","help","options","pause","map","cores","tutorial","hp-full","hp-half","hp-low","hp-empty","hud-heat","hud-lost","aim","death","banner","ftl"]
 var states: Array = STATES.duplicate()
 var main
 var tick := 0
@@ -13,13 +13,10 @@ var bounds_fails := 0
 var geometry_checks := 0
 var geometry_fails := 0
 var tag := "ui-v0150"
-var mobile := false
-var touch_control
 
 func _initialize() -> void:
 	language = "en" if OS.get_cmdline_user_args().has("--en") else "ko"
 	compact = OS.get_cmdline_user_args().has("--compact")
-	mobile = OS.get_cmdline_user_args().has("--touch")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--states="): states = Array(arg.trim_prefix("--states=").split(","))
 		if arg.begins_with("--tag="): tag = arg.trim_prefix("--tag=")
@@ -40,7 +37,6 @@ func _process(_dt: float) -> bool:
 		main.tele.enabled = false
 		main.tutorial.enabled = false
 		main.AudioSettings.persist = false
-		touch_control = main.touch_ui
 		var profile = main.Profile.new()
 		profile.persist = false
 		for i in 3: profile.record_clear(i,72.0+i*8)
@@ -76,13 +72,6 @@ func _setup(which: String) -> void:
 	main.world.close()
 	main.hud.clear_banner()
 	main.hud.flash_a = 0
-	main.touch_ui = touch_control if mobile else null
-	if touch_control!=null:
-		touch_control.visible = mobile
-		touch_control.dash_down = false
-		touch_control.parry_down = false
-		touch_control.fingers.clear()
-		touch_control.stick = Vector2.ZERO
 	main.player.reset(Vector2(350,-1780),false)
 	main.player.invuln = 1.0
 	main.player.aim = Vector2.UP
@@ -133,23 +122,6 @@ func _setup(which: String) -> void:
 			main.ftl.title = Loc.t("관측자")
 			if which=="ftl-long": main.ftl.title = Loc.t("%s — 콜로서스 「%s」")%[Loc.t("퇴각 항로 5구간 — 정박지"),Loc.t("모함")]
 			main.ftl.canvas.queue_redraw()
-		"touch","touch-charge","touch-cooldown","touch-aim":
-			if touch_control==null:
-				touch_control = main.TouchControls.new()
-				touch_control.main = main
-				main.hud.get_parent().add_child(touch_control)
-			touch_control.visible = true
-			main.touch_ui = touch_control
-			if which=="touch-charge":
-				main.player.charging = true
-				main.player.charge_t = main.player.charge_need()*0.7
-				touch_control.dash_down = true
-			if which=="touch-cooldown":
-				main.player.dash_cd = 0.5
-				main.player.parry_cd = 0.3
-			if which=="touch-aim":
-				main.player.aim_phase = true
-				main.player.aim_left = 0.9
 	if which=="banner":
 		main.state = main.State.WON
 		main.win_t = 3.0

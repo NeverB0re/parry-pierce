@@ -80,15 +80,10 @@ func step(dt: float) -> void:
 	queue_redraw()
 
 
-const UI_SCALE_TOUCH := 1.7           # 작은 폰 화면에서 좌상단 UI가 PC와 비슷한 크기로 보이도록
-var ui_k := 1.0                       # 현재 UI 배율 (그리기 좌표는 논리 좌표)
 
 
 func _draw() -> void:
-	var real := get_viewport_rect().size
-	ui_k = UI_SCALE_TOUCH if main.touch_ui != null else 1.0
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(ui_k, ui_k))
-	var s := real / ui_k
+	var s := get_viewport_rect().size
 	var pl = main.player
 	var boss = main.boss
 
@@ -108,12 +103,12 @@ func _draw() -> void:
 	if s.x >= 300.0 and s.y >= 300.0:                  # 패리 불가 공격이 화면 밖에서 다가오면 가장자리에 보라 ⚠ + 화살표
 		var marked := PackedVector2Array()
 		for q in boss.unparry_points(pl.position):
-			_unparry_edge(s, (main.get_viewport().get_canvas_transform() * q) / ui_k, marked)
+			_unparry_edge(s, main.get_viewport().get_canvas_transform() * q, marked)
 
 	if banner_title != "":                             # 띠는 메뉴처럼 언제나 기준 도트 크기로
 		draw_set_transform(Vector2.ZERO)
-		_draw_banner(real)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(ui_k, ui_k))
+		_draw_banner(s)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# 패리 성공 후 방향 지정(슬로우)
 	if pl.aim_phase:
@@ -155,7 +150,6 @@ func _draw_status(s: Vector2) -> void:
 	var place := Loc.t(main.Stages.LIST[main.stage_idx]["name"])
 	Ui.write(self, place, 10, 36, P.BONE[5], true, 0.0, P.IRON[0])
 	Ui.write(self, "%02d:%04.1f" % [int(main.run_time) / 60, fmod(main.run_time, 60.0)], 16.0 + Ui.width(place, true), 36, P.IRON[8], false, 0.0, P.IRON[0])
-	if main.touch_ui != null: return
 	var y := floorf(s.y * 0.5) - 22.0
 	var x := 12.0
 	for e in [["mouse_l", "돌진"], ["mouse_r", "패리"]]:
@@ -169,16 +163,13 @@ func _draw_status(s: Vector2) -> void:
 
 ## 점수와 콤보: 화면 맨 위 한 줄. 탄이 가려지지 않도록 HUD 가 아니라 탄보다 아래에 놓인 층(ci)에 그린다
 func draw_points(ci: CanvasItem) -> void:
-	var real := get_viewport_rect().size
+	var s := get_viewport_rect().size
 	var on_screen := ci.get_canvas_transform().affine_inverse()
 	ci.draw_set_transform_matrix(on_screen)
-	_draw_vignette(ci, real)                                # 가장자리 그늘도 탄 아래: 화면 끝의 탄과 점수가 흐려지지 않는다
+	_draw_vignette(ci, s)                                   # 가장자리 그늘도 탄 아래: 화면 끝의 탄과 점수가 흐려지지 않는다
 	if main.state != main.State.PLAY or banner_title != "" or main.menu.visible:
 		return
-	var s := real / ui_k
-	ci.draw_set_transform_matrix(on_screen * Transform2D(0.0, Vector2(ui_k, ui_k), 0.0, Vector2.ZERO))
-	var top := 28.0 if main.touch_ui != null else 0.0       # 터치: 메뉴 단추 아래
-	points.draw(ci, floorf(s.x * 0.5), top, main.score, main.combo, main.combo_t / main.COMBO_TIME, combo_pop)
+	points.draw(ci, floorf(s.x * 0.5), 0.0, main.score, main.combo, main.combo_t / main.COMBO_TIME, combo_pop)
 
 
 func _draw_boss_bar(s: Vector2) -> void:
@@ -275,10 +266,10 @@ func _draw_banner(s: Vector2) -> void:
 			Ui.rivet(self, w - 2 - x, ry)
 	Ui.head(self, banner_title, cx, y + 12, P.CYAN[4] if win else P.BLOOD[4], 0.5)
 	if not win:
-		_prompt(cx, y + 48, [["", Loc.t("잠시 후 재시작")]] if main.touch_ui != null else [["", Loc.t("잠시 후 재시작")], ["key", "R"], ["", Loc.t("바로")]])
+		_prompt(cx, y + 48, [["", Loc.t("잠시 후 재시작")], ["key", "R"], ["", Loc.t("바로")]])
 		return
 	if not result.is_empty(): _draw_result(cx, y + 44)
-	_prompt(cx, y + 171, [["bold", Loc.t("탭")], ["", Loc.t("항로도로")]] if main.touch_ui != null else [["bold", Loc.t("클릭")], ["", Loc.t("항로도로")], ["key", "R"], ["", Loc.t("다시")]])
+	_prompt(cx, y + 171, [["bold", Loc.t("클릭")], ["", Loc.t("항로도로")], ["key", "R"], ["", Loc.t("다시")]])
 
 
 const COUNT_T := 1.2                   # 승리 뒤 총점이 다 굴러 오르고 등급이 찍히는 때 (초)

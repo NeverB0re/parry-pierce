@@ -10,7 +10,7 @@ func _process(_dt: float) -> bool:
 	main.set_physics_process(false)
 	main.tele.enabled=false
 	main.tutorial.enabled=false
-	var ok: bool=main.touch_ui==null and not main.tutorial.touch and not preload("res://scripts/quality.gd").low
-	print("DESKTOP SCOPE checked 4 FAILS ",0 if ok else 1)
+	var ok: bool=not preload("res://scripts/quality.gd").low
+	print("DESKTOP SCOPE checked 1 FAILS ",0 if ok else 1)
 	quit(0 if ok else 1)
 	return false

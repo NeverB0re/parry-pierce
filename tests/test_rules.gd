@@ -7,10 +7,6 @@ var started := false
 const DT := 1.0 / 60.0
 
 
-class FakeStick:                 # 헤드리스에선 마우스가 (0,0)이라 조준이 덮어써진다 → 스틱 0 = 조준 유지
-	var stick := Vector2.ZERO
-
-
 func _initialize() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -283,7 +279,7 @@ func _dash_dir(kind: String, d: Vector2) -> void:
 func _run() -> void:
 	var b = main.boss
 	var p = main.player
-	main.touch_ui = FakeStick.new()
+	main.aim_test = Vector2.ZERO
 
 	_check("numbers (cd %.2f, dmg %d/%d/%d/%d, part %d, core %d)" % [p.stats.dash_cooldown, p.DASH_DAMAGE, p.stats.charge_damage, p.stats.power_damage, p.stats.clash_damage, b.PART_HP, b.core.CORE_HP],
 		absf(p.stats.dash_cooldown - 0.9) < 0.001 and p.DASH_DAMAGE == 1 and p.stats.charge_damage == 3 and p.stats.power_damage == 8 and p.stats.power_damage_perfect == 16 and p.stats.clash_damage == 8 and b.PART_HP == 30 and b.ARMOR_HP == 240 and b.core.CORE_HP == 1)
@@ -406,22 +402,22 @@ func _run() -> void:
 	_step(6)
 	_check("hit from above bounces up no harder than other directions (|v| %.0f, up=%.0f)" % [p.vel.length(), p.stats.bounce_up], p.vel.y < -300.0 and p.vel.length() <= p.stats.bounce_up * 1.1)
 	_air(pp + Vector2(-140, 0))
-	main.touch_ui.stick = Vector2(1, 0)
+	main.aim_test = Vector2(1, 0) * 160.0
 	_dash_dir("dash", Vector2.RIGHT)
 	_step(6)
 	_check("mouse still on the target does not pull the bounce back in (vx %.0f)" % p.vel.x, p.vel.x < -500.0)
-	main.touch_ui.stick = Vector2.ZERO
+	main.aim_test = Vector2.ZERO
 	_air(pp + Vector2(-140, 0))
-	main.touch_ui.stick = Vector2(-1, 0)
+	main.aim_test = Vector2(-1, 0) * 160.0
 	_dash_dir("dash", Vector2.RIGHT)
 	_step(6)
 	_check("steering away with the mouse adds to the bounce (vx %.0f)" % p.vel.x, p.vel.x < -900.0)
-	main.touch_ui.stick = Vector2(-1, 0)
+	main.aim_test = Vector2(-1, 0) * 160.0
 	_air(pp + Vector2(-140, 0))
 	_dash_dir("dash", Vector2.RIGHT)
 	_step(6)
 	_check("steer other way (vx %.0f)" % p.vel.x, p.vel.x < -800.0)
-	main.touch_ui.stick = Vector2.ZERO
+	main.aim_test = Vector2.ZERO
 	_air(pp + Vector2(-140, 0))
 	_dash_dir("dash", Vector2.RIGHT)
 	_step(6)
@@ -3510,18 +3506,18 @@ func _satellite_test() -> void:
 	var drift := func(aim_back: bool) -> float:
 		p.reset(Vector2(-700, -1500), false)
 		p.vel = Vector2(1100, 0)
-		main.touch_ui.stick = Vector2(-1, 0) if aim_back else Vector2.ZERO
+		main.aim_test = (Vector2(-1, 0) if aim_back else Vector2.ZERO) * 160.0
 		for k in 20:
 			main._physics_process(DT)
-		main.touch_ui.stick = Vector2.ZERO
+		main.aim_test = Vector2.ZERO
 		return p.vel.x
 	p.reset(Vector2(-700, -1500), false)                    # 적중 직후 튕겨 나올 때: 마우스가 표적(반대쪽)을 가리켜도 BOUNCE_FREE 까지는 브레이크 없음
 	p.bounce_off(Vector2.RIGHT, "charge")
 	var vx0: float = p.vel.x
-	main.touch_ui.stick = Vector2(1, 0)
+	main.aim_test = Vector2(1, 0) * 160.0
 	for k in 6:
 		main._physics_process(DT)
-	main.touch_ui.stick = Vector2.ZERO
+	main.aim_test = Vector2.ZERO
 	_check("bounce after a hit is not braked right away (vx %.0f -> %.0f, %.0f px)" % [vx0, p.vel.x, p.position.distance_to(p.bounce_from)], p.vel.x < vx0 * 0.6 and p.position.distance_to(p.bounce_from) < p.BOUNCE_FREE)
 	var v_brake: float = drift.call(true)
 	var v_free: float = drift.call(false)

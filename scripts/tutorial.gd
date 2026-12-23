@@ -13,7 +13,6 @@ const ORDER := ["dodge", "charge", "parry", "unparry", "intercept", "barrage", "
 const SAVE_PATH := "user://tutorial.cfg"
 
 var enabled := true                  # false: 자동 팝업·저장 없음 (테스트·헤드리스)
-var touch := false
 var seen := {}
 var queue: Array = []
 var current := ""
@@ -40,9 +39,9 @@ func _ready() -> void:
 
 # ── 내용 ───────────────────────────────────────────────
 func _pages() -> Dictionary:
-	var dash := Loc.t("화면의 큰 버튼 탭") if touch else Loc.t("좌클릭")
-	var hold := Loc.t("큰 버튼 꾹") if touch else Loc.t("좌클릭 꾹")
-	var par := Loc.t("작은 금색 버튼 꾹") if touch else Loc.t("우클릭 꾹")
+	var dash := Loc.t("좌클릭")
+	var hold := Loc.t("좌클릭 꾹")
+	var par := Loc.t("우클릭 꾹")
 	return {
 		"dodge": {
 			"title": Loc.t("회피"),
@@ -207,10 +206,8 @@ func _open_next(first: bool) -> void:
 	title = pg["title"]
 	body = pg["lines"].map(func(l: String) -> Array: return Ui.flow(_colorize(l), PLATE.size.x - 54.0))
 	page_text = "" if queue.is_empty() else Loc.t("다음 장 %d개 남음") % queue.size()
-	btn.text = Loc.t("다음 (탭)") if not queue.is_empty() else Loc.t("계속하기 (탭)")
-	if not touch: btn.text = Loc.t("다음 (Enter)") if not queue.is_empty() else Loc.t("계속하기 (Enter)")
+	btn.text = Loc.t("다음 (Enter)") if not queue.is_empty() else Loc.t("계속하기 (Enter)")
 	_layout()
-	stage.set("touch", touch)
 	stage.set("kind", current)
 	stage.set("t", 0.0)
 	stage.set_process(true)

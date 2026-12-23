@@ -15,7 +15,6 @@ const MUZZLE := 91.0                 # 포탑 가운데에서 포구 끝까지
 const REACH := 50.0                  # 기체가 포탑에 부딪혀 멈추는 거리
 const DEAD := Color(0.3, 0.31, 0.36)
 
-var touch := false
 var kind := ""
 var t := 0.0
 var _origin := Vector2.ZERO
@@ -105,14 +104,7 @@ func _hint(ship: Vector2, s: String, left: bool, right: bool, down: bool, gap :=
 	var x := floorf(ship.x / D) + gap
 	var y := floorf(ship.y / D) + drop
 	for id in (["mouse_l"] if left else []) + (["mouse_r"] if right else []):
-		if touch:                                      # 실제 입력처럼 큰 회피/차지 단추, 작은 금색 패리 단추
-			var c := Vector2(x + 5, y + 6) * D + Vector2.ONE
-			var big: bool = id == "mouse_l"
-			var ramp: Array = P.CYAN if big else P.AMBER
-			if down: DotFx.disc(self, c, 6 if big else 4, ramp[2], D)
-			DotFx.arc(self, c, 14.0 if big else 10.0, ramp[4 if down else 3], 1.0, 0.0, TAU, 0.0, D)
-		else:
-			Ui.put(self, id, x, y, Color.WHITE if down else Color(0.6, 0.6, 0.6))
+		Ui.put(self, id, x, y, Color.WHITE if down else Color(0.6, 0.6, 0.6))
 		x += 15.0
 	if s != "": Ui.write(self, s, x, y, P.CYAN[4], true, 0.0, P.IRON[0])
 
@@ -291,7 +283,7 @@ func _mark(p: Vector2, on: bool, col: Color, off: Color) -> void:
 # ═══ 장면: 설명 줄에 쓸 글을 돌려준다 ═══════════════════════
 func _dodge() -> String:
 	var tt := fmod(t, 6.0)
-	var tap := Loc.t("큰 버튼 탭!") if touch else Loc.t("좌클릭!")
+	var tap := Loc.t("좌클릭!")
 	if tt < 3.0:
 		var y := 150.0
 		var pos := Vector2(220.0 + 260.0 * _smooth(1.0, 1.28, tt), y)
@@ -384,7 +376,7 @@ func _parry(tt: float) -> String:
 	if tt >= 4.25 and tt < 5.8:
 		_impact(tgt - to * 30.0, _smooth(4.25, 4.8, tt), 1)
 		_txt(Loc.t("적중!"), tgt + Vector2(96, 0), P.AMBER[4], true)
-	return Loc.t("작은 금색 버튼 꾹 → 막으면 방향 정하고 떼기") if touch else Loc.t("우클릭 꾹 → 막으면 슬로우 → 방향 정하고 떼면 리버스 드라이브")
+	return Loc.t("우클릭 꾹 → 막으면 슬로우 → 방향 정하고 떼면 리버스 드라이브")
 
 
 ## 돌진패리: 금탄을 받아내고, 리버스 드라이브를 발사할 때 돌진 쿨다운이 돌아온다.

@@ -9,10 +9,6 @@ var lines := PackedStringArray()
 const FRAMES := 4200
 
 
-class FakeStick:
-	var stick := Vector2.ZERO
-
-
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -25,7 +21,7 @@ func _process(_d: float) -> bool:
 	n += 1
 	if n == 2:
 		main.set_physics_process(false)          # 엔진의 실시간 물리 틱이 끼어들지 않게 (프레임마다 직접 한 번만 돈다)
-		main.touch_ui = FakeStick.new()
+		main.aim_test = Vector2.ZERO
 		main.reset_run()
 		main.boss.t = 0.0                        # 보스 시계는 재시작해도 그대로라, 시작 전 실시간으로 흐른 만큼(실행마다 다름)을 지운다 (헤일로 렌즈 각도 등)
 		seed(7)
@@ -36,7 +32,7 @@ func _process(_d: float) -> bool:
 	var b = main.boss
 	main.lives = 99
 	var k := n - 2
-	main.touch_ui.stick = Vector2.from_angle(k * 0.013) * (0.4 + 0.6 * absf(sin(k * 0.007)))
+	main.aim_test = Vector2.from_angle(k * 0.013) * (0.4 + 0.6 * absf(sin(k * 0.007))) * 160.0
 	if p.position.y > -1250.0 and main.state == main.State.PLAY:
 		p.vel.y = -700.0                        # 용암에 빠지지 않게 끌어올림 (같은 규칙으로 계속 싸우도록)
 	if k % 47 == 0:
