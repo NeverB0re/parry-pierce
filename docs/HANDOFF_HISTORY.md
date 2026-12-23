@@ -29,6 +29,12 @@ git checkout 87e306d -- docs/DESIGN.md           # 파일로 되살리기
 | `art/{source,original,SpaceRage}/`, `scripts/*_art.gd` 중 보스·무대용, `tools/art/*.gd`, 관련 `tests/capture/`·`tests/bench_*_art.gd` | 철회한 원화, 옛 스프라이트 팩, 추출 도구 | `art/pixel/`, `tools/art/pixel/`, `art/CREDITS.md` |
 | `assets/sfx/`, `assets/music/` 바로 아래 보스곡과 `bgm.wav` | 긴장 편곡으로 바꾸기 전 음악과 효과음 | `assets/music/{route.wav,tension,layers}` |
 
+## v0.211 작업 기록 (2026-12-23)
+
+| 버전 | 내용 |
+|---|---|
+| 0.211에서 바뀐 것 | 노란 약점 파동 → 색 없는 왜곡 고리, 기본 창 1440×900(시야 위아래 +25%), 타격 효과·요새 장식·먼지·HUD 정리, 콤보·점수 판 초안 크기로 복원, 요새 보조 시스템 체력 30 → 70·파괴 시 코어 고정 피해 25 신설. 타격감과 요새 클리어 시간(목표 약 1분)은 플레이로 확인해야 한다 |
+
 ## v0.199~v0.210 작업 기록 (2026-11-29~2026-12-23)
 
 2026-11-29 사용자 결정: ChatGPT 작업의 보스·무대 새 외형은 적용을 철회했다. 인게임에서 뭉개짐·깨짐·눌림이 생겼기 때문이다. 그 밖의 작업은 유지했다.
