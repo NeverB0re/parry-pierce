@@ -446,6 +446,12 @@ func charge_reach() -> float:
 	return UNLIMITED_REACH if buffed and buff_strong else CHARGE_SPEED * CHARGE_DASH_TIME
 
 
+## 조준선의 길이: 지금 놓으면 실제로 닿는 거리. 경로에 요격할 공격이 있으면 요격 고정(intercept_lock)과 똑같이 무제한
+func aim_line_reach() -> float:
+	var reach := parry_dash_reach() if aim_phase else charge_reach()
+	return UNLIMITED_REACH if reach < UNLIMITED_REACH and _intercept_on_path(UNLIMITED_REACH) else reach
+
+
 ## 사거리 무제한 돌진인가 (PERFECT 리버스 드라이브, 완전 동조 차지, 요격 고정된 리버스 드라이브·차지 강습)
 func _unlimited() -> bool:
 	return (dash_kind == "power" and perfect_dash) or (dash_kind == "charge" and sync_charge) or ((dash_kind == "power" or dash_kind == "charge") and intercept_lock)
@@ -1295,11 +1301,11 @@ func _draw() -> void:
 		var total: float = stats.aim_time_perfect if aim_perfect else stats.aim_time
 		DotFx.arc(self, c, 59.0, P.CYAN[1])
 		DotFx.arc(self, c, 59.0, P.CYAN[3] if aim_boost else P.CYAN[4], 2.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(aim_left / total, 0.001, 1.0))   # 돌진패리: 청록
-		_laser(aim, parry_dash_reach(), P.CYAN)
+		_laser(aim, aim_line_reach(), P.CYAN)
 	elif is_hovering_charge() and is_charged():      # 차지 완료: 몸을 감싼 고리와 공격 사거리 선. (차지 중엔 떨림만)
 		var ramp: Array = P.CYAN if buffed and buff_strong else P.AMBER
 		DotFx.dashes(self, c, 52.0 + 4.0 * float(int(now / 100) % 2), ramp[-3], 4, 0.6, aim.angle() + PI * 0.25, 2.0)
-		_laser(aim, charge_reach(), ramp)
+		_laser(aim, aim_line_reach(), ramp)
 
 	# 요격 표적: 차지·조준 중이면 겨누기 전에도 어두운 조준점으로 노릴 곳을 보여준다
 	for m in intercept_marks():

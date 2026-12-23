@@ -2299,6 +2299,15 @@ func _v047_test() -> void:
 	var lock_up: bool = p._intercept_on_path(790.0)
 	p.aim = Vector2.DOWN
 	_check("intercept lock: a charge aimed at an interceptable tentacle locks onto it (up %s, down %s)" % [lock_up, p._intercept_on_path(790.0)], lock_up and not p._intercept_on_path(790.0))
+	var line_down: float = p.aim_line_reach()
+	p.aim = Vector2.UP
+	var line_up: float = p.aim_line_reach()
+	p.aim_phase = true
+	p.aim_perfect = false
+	var drive_up: float = p.aim_line_reach()
+	p.aim_phase = false
+	_check("aim line: as long as the dash really goes, unlimited on an interceptable attack (charge %.0f, drive %.0f, away %.0f)" % [line_up, drive_up, line_down],
+		line_up == p.UNLIMITED_REACH and drive_up == p.UNLIMITED_REACH and line_down == p.charge_reach() and line_down < p.UNLIMITED_REACH)
 	_dash_dir("charge", Vector2.UP)
 	for k in 6:
 		main.hitstop = 0
