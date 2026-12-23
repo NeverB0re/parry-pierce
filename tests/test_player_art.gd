@@ -8,6 +8,34 @@ var checked := 0
 var sheet: Image
 
 
+## 분사 자취는 기체가 어느 쪽으로 움직이며 돌든 노즐에서 시작하고, 몸통 옆이나 앞으로 넘어오지 않는다
+func _check_exhaust() -> void:
+	var Player: GDScript = load("res://scripts/player.gd")
+	var p: Node2D = Player.new()
+	var longest := 0.0
+	for spin: float in [0.0, 3.0, -9.0, 25.0]:
+		for way in 8:
+			p.exhaust.clear()
+			p.exhaust_vel.clear()
+			p.position = Vector2.ZERO
+			p.vel = Vector2.from_angle(TAU * way / 8.0) * 700.0
+			for tick in 90:
+				p.facing = wrapf(p.facing + spin / 60.0, -PI, PI)
+				p.position += p.vel / 60.0
+				p._vent(1.0 / 60.0)
+				var back := Vector2.from_angle(p.facing + PI)
+				var path: PackedVector2Array = p.exhaust_path()
+				var length := 0.0
+				for i in range(1, path.size()):
+					length += path[i].distance_to(path[i - 1])
+				longest = maxf(longest, length)
+				if not path[0].is_equal_approx(back * p.NOZZLE_BACK): _check(false, "exhaust starts at the nozzle")
+				for at in path:
+					if at.dot(back) < p.NOZZLE_BACK * 0.79: _check(false, "exhaust stays behind the tail")
+	_check(longest > p.EXHAUST_LEN * 0.9 and longest <= p.EXHAUST_LEN + 0.1, "exhaust length: %.1f" % longest)
+	p.free()
+
+
 func _initialize() -> void:
 	# 전투 도트 판은 화면 버퍼의 투명도를 8비트로 써야 한다. 끄면 2비트가 되어 옅은 예고 구역이 사라진다 (dot_layer.gd)
 	_check(ProjectSettings.get_setting("rendering/viewport/transparent_background", false) == true, "8-bit alpha buffer")
@@ -50,6 +78,20 @@ func _initialize() -> void:
 		_check(Vector2(box[0] - want[0]).length() <= 1.5 and Vector2(box[1] - want[1]).length() <= 1.5, "quarter turn %d keeps center" % q)
 	for step in Dots.FLAME.size():
 		_check(Dots.FLAME[step].size() == Dots.TURNS and (step == 0 or Dots.FLAME_LEN[step] > Dots.FLAME_LEN[step - 1]), "thrust tiers")
+	# 불꽃은 어느 각도에서든 꽁무니(가운데에서 11도트 뒤)에서 시작해 뒤로만 뻗는다
+	for tier: Array in Dots.FLAME + Dots.RETRO:
+		_check(tier.size() == Dots.TURNS, "one flame per turn")
+		for i in Dots.TURNS:
+			var back := Vector2.DOWN.rotated(TAU * i / Dots.TURNS)
+			var near := INF
+			var side := 0.0
+			var cells := _cells(tier[i])
+			for c: Vector2i in cells:
+				near = minf(near, Vector2(c).dot(back))
+				side += Vector2(c).dot(back.orthogonal())
+			_check(near > 9.0 and near < 12.5, "flame starts at the tail %d: %.1f" % [i, near])
+			_check(absf(side / maxf(1.0, cells.size())) < 1.2, "flame centered on the tail %d" % i)
+	_check_exhaust()
 	# 탄은 가운데가 원점에 오고, 되돌린 탄은 색만 다르고 모양이 같다
 	for name: String in Dots.ONE:
 		if name.begins_with("warning"): continue

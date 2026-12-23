@@ -18,7 +18,7 @@ const RIM=turn(a=>part(a,(S,x,y)=>!(at(S,x-1,y)&&at(S,x+1,y)&&at(S,x,y-1)&&at(S,
 const EDGE=turn(a=>{const S=hull(a),L=cv.layer();for(let y=60;y<160;y++)for(let x=60;x<160;x++){if(at(S,x,y))continue;let d=9;for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++)if(at(S,x+i,y+j))d=Math.min(d,Math.hypot(i,j));if(d<1.5)L[y*W+x]=R.cyan[5];else if(d<2.5)L[y*W+x]=R.cyan[3];else if(d<3.2)L[y*W+x]=R.cyan[0];}return cut(L);});
 const turnRows=(rows,map,k)=>{const L=cv.layer();const g=k===0?rows.map(r=>[...r].map(ch=>map[ch]||0)):F.rot(rows,map,k*TAU/N),h=g.length>>1,w=g[0].length>>1;g.forEach((r,y)=>r.forEach((v,x)=>{if(v)L[(110+y-h)*W+110+x-w]=v;}));return L;};
 const CRACK=[0,1].map(s=>each(N,k=>{const A=turnRows(F.SHIP,F.CMAP,k),B=turnRows(F.cracked(s),F.CMAP,k);return cut(B.map((v,i)=>v!==A[i]?v:0));}));
-const FLAME_LEN=[4,6,9,13,17,22],FLAME=FLAME_LEN.map(n=>turn(a=>make(L=>F.flame(cv,L,C,a,n,'cyan'))));
+const FLAME_LEN=[4,6,9,13,17,22],FLAME=FLAME_LEN.map(n=>turn(a=>make(L=>F.flame(cv,L,C,a,n,'cyan')))),RETRO=[24,31].map(n=>turn(a=>make(L=>F.retro(cv,L,C,a,n))));
 // ---- 탄 ----
 const HOMING=['enemy','mine'].map(p=>each(3,f=>turn(a=>make(L=>F.homing(cv,L,C,a,p,f)))));
 const ONE={};const one=(n,f)=>ONE[n]=make(f);
@@ -59,6 +59,7 @@ const THIN := ${rec(THIN)}
 const CRACK := ${rec(CRACK)}
 const FLAME_LEN := [${FLAME_LEN}]          # 불꽃 길이 단계 (도트)
 const FLAME := ${rec(FLAME)}
+const RETRO := ${rec(RETRO)}   # 역추진 불꽃 (짧음·긺이 번갈아 떨린다)
 const HOMING := ${rec(HOMING)}
 const ONE := ${tab(ONE)}
 const SEQ := ${tab(SEQ)}

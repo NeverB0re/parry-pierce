@@ -153,6 +153,8 @@ var launch_t := 0.0
 var aim := Vector2.UP
 var facing := -PI * 0.5
 var trail: Array[Vector2] = []
+var exhaust: Array[Vector2] = []        # 분사 자취: 노즐에서 뿜긴 자리 (새것부터, 월드 좌표)
+var exhaust_vel: Array[Vector2] = []    # 그 분사가 흘러가는 속도 (방향 = 뿜을 때의 기체 뒤쪽)
 var ghost_at := Vector2.INF              # 마지막으로 회피 잔상을 남긴 곳 (INF = 회피 중이 아님)
 var parry_flash := 0.0
 var frozen := false              # 승리/용암 연출 중 정지
@@ -216,6 +218,8 @@ func reset(pos: Vector2, platform := false) -> void:
 	frozen = false
 	visible = true
 	trail.clear()
+	exhaust.clear()
+	exhaust_vel.clear()
 	queue_redraw()
 
 
@@ -696,6 +700,7 @@ func step(dt: float) -> void:
 			main.fx.ghost(ghost_at, facing + PI * 0.5)
 	else:
 		ghost_at = Vector2.INF
+	_vent(dt)
 	trail.push_front(position)
 	if trail.size() > 16:
 		trail.pop_back()
@@ -1047,6 +1052,10 @@ func _laser(dir: Vector2, reach: float, ramp: Array) -> void:
 ## 기체 그림의 치수 (fx_dots.gd SHIP: 가운데에서 노즐까지 11도트, 기수까지 12도트). 판정 반지름은 그대로다
 const NOZZLE_BACK := 11.0 * DotFx.U
 const SHIP_NOSE := 14.0 * DotFx.U
+const EXHAUST := 120.0                # 분사가 노즐에서 멀어지는 기본 속도
+const EXHAUST_LEN := 150.0            # 분사 자취의 최대 길이
+const EXHAUST_TICKS := 11             # 분사 자취가 남는 틱 수: 길면 급회전 때 고리처럼 꼬인다
+const RETRO_JET := 0.4                # 이보다 세게 낙하를 줄이는 동안은 굵은 역추진 불꽃 (느린 활공은 보통 불꽃)
 
 
 ## 노즐 불꽃의 세기 {power, retro}. 마우스를 위로(활공·역추진) 두고 떨어지는 중이면 낙하를 상쇄하느라 불꽃이 크게 솟는다
@@ -1070,6 +1079,36 @@ func _thrust() -> Vector2:
 	return Vector2(power, retro)
 
 
+## 분사 자취를 한 틱 흘려보내고 노즐 자리에 새것을 더한다. 기체가 뒤로 밀리는 중이면 그 속도를 이어받아 늘 꽁무니 뒤로 멀어진다
+func _vent(dt: float) -> void:
+	for i in exhaust.size():
+		exhaust[i] += exhaust_vel[i] * dt
+	var back := Vector2.from_angle(facing + PI)
+	exhaust.push_front(position + back * NOZZLE_BACK)
+	exhaust_vel.push_front(back * (EXHAUST + maxf(0.0, vel.dot(back))))
+	if exhaust.size() > EXHAUST_TICKS:
+		exhaust.pop_back()
+		exhaust_vel.pop_back()
+
+
+## 꽁무니에서 시작하는 분사 자취. 기체 기준 좌표. 급회전으로 기체 옆이나 앞에 놓인 옛 분사부터는 잇지 않는다
+func exhaust_path() -> PackedVector2Array:
+	var back := Vector2.from_angle(facing + PI)
+	var path := PackedVector2Array([back * NOZZLE_BACK])
+	var left := EXHAUST_LEN
+	for i in range(1, exhaust.size()):
+		var next := exhaust[i] - position
+		if next.dot(back) < NOZZLE_BACK * 0.8: break
+		var gap := path[-1].distance_to(next)
+		if gap < 0.1: continue
+		if gap >= left:
+			path.append(path[-1].lerp(next, left / gap))
+			break
+		path.append(next)
+		left -= gap
+	return path
+
+
 ## 불꽃 길이 (유닛)
 func _flame_length(power: float) -> float:
 	var t := Time.get_ticks_msec() * 0.001
@@ -1080,11 +1119,13 @@ func _flame_length(power: float) -> float:
 func draw_ship(ci: CanvasItem) -> void:
 	var turn := DotFx.turn(facing + PI * 0.5)
 	if stun <= 0.0 and not frozen and not _attacking():      # 공격 돌진은 꼬리가 불꽃을 대신한다
-		var length := _flame_length(_thrust().x) / DotFx.U
+		var thrust := _thrust()
+		var length := _flame_length(thrust.x) / DotFx.U
 		var step := 0
 		for i in DotFx.Dots.FLAME_LEN.size():
 			if absf(DotFx.Dots.FLAME_LEN[i] - length) < absf(DotFx.Dots.FLAME_LEN[step] - length): step = i
-		DotFx.put(ci, DotFx.Dots.FLAME[step][turn], _jitter)
+		var retro: Array = DotFx.Dots.RETRO[int(Time.get_ticks_msec() / 45) % 2]
+		DotFx.put(ci, (retro if thrust.y > RETRO_JET else DotFx.Dots.FLAME[step])[turn], _jitter)
 	if is_immune() and not frozen and (_immune_left() > 0.3 or int(Time.get_ticks_msec() / 60) % 2 == 0):
 		DotFx.put(ci, DotFx.Dots.EDGE[turn], _jitter)
 	DotFx.put(ci, DotFx.Dots.SHIP[turn], _jitter)
@@ -1133,10 +1174,11 @@ func _draw_long_tail(k: float, ramp: Array) -> void:
 		DotFx.spark(self, at, 2.2 - 1.4 * ph, ramp[ramp.size() - (2 if ph < 0.5 else 3)])
 
 
-func _draw_move_trail(ramp: Array, attack: bool) -> void:
+## 공격 돌진의 꼬리: 지나온 길을 따라간다 (돌진 중엔 기수가 진행 방향이라 꽁무니와 일치한다)
+func _draw_move_trail(ramp: Array) -> void:
 	if trail.size()<2: return
 	var path := PackedVector2Array([trail[0]-position])
-	var left := 480.0 if attack and perfect_dash else (340.0 if attack else 180.0)
+	var left := 480.0 if perfect_dash else 340.0
 	for i in range(1,trail.size()):
 		var next := trail[i]-position
 		var distance := path[-1].distance_to(next)
@@ -1146,7 +1188,7 @@ func _draw_move_trail(ramp: Array, attack: bool) -> void:
 			break
 		path.append(next)
 		left -= distance
-	DotFx.ribbon(self, path, 40.0 if attack else 11.0, ramp)
+	DotFx.ribbon(self, path, 40.0, ramp)
 
 
 ## 기체 둘레를 도는 갈고리: 호 한 토막 끝에 앞을 가리키는 촉
@@ -1204,7 +1246,12 @@ func _draw() -> void:
 	var attack := _attacking()
 
 	# 꼬리: 일반 돌진은 청백(무적·잔상), 차지·패리 돌진은 주황. 돌진패리 리버스 드라이브는 청록
-	if not evade: _draw_move_trail(P.AMBER if attack and not power_boost else P.CYAN, attack)   # 회피는 fx 의 잔상이 대신한다
+	if attack:
+		_draw_move_trail(P.CYAN if power_boost else P.AMBER)
+	elif not evade and stun <= 0.0:                # 평소 비행: 분사 자취 (회피는 fx 의 잔상이 대신한다)
+		var wake := exhaust_path()
+		if wake[-1].distance_to(wake[0]) > _flame_length(_thrust().x):   # 불꽃보다 짧으면 두 불꽃 사이에 어두운 끝만 보인다
+			DotFx.ribbon(self, wake, 15.0, P.CYAN.slice(0, 5))
 
 	# 퍼펙트 회피 버프(동조): 다음 공격이 강화됐음을 알리는 청백 고리. 패리 불가 공격을 피해 얻은 강한 버프(완전 동조, 4배)와
 	# 리버스 드라이브 중에는 기체 뒤로 긴 꼬리가 늘어진다

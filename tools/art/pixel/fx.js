@@ -38,6 +38,8 @@ function rot(rows,map,ang){let W=rows[0].length+4,H=rows.length+4;const S=Math.m
  const O=map.o;return out.map((r,y)=>r.map((v,x)=>v?v:([[0,1],[1,0],[0,-1],[-1,0]].some(([a,b])=>{const q=out[y+a]?.[x+b];return q&&q!==O;})?O:0)));}
 const cache={};
 function ship(cv,L,c,ang=0){const k=Math.round(ang/(TAU/32));const g=cache[k]??(cache[k]=k%32===0?SHIP.map(r=>[...r].map(ch=>SMAP[ch]||0)):rot(SHIP,SMAP,k*TAU/32));const h=g.length>>1,w=g[0].length>>1;g.forEach((r,y)=>r.forEach((v,x)=>{const X0=Math.floor(c[0])+x-w,Y0=Math.floor(c[1])+y-h;if(v&&X0>=0&&Y0>=0&&X0<cv.W&&Y0<cv.H)L[Y0*cv.W+X0]=v;}));}
+// 역추진: 두 노즐 불꽃 사이를 가운데 긴 불꽃이 채워 굵고 뾰족한 분사 하나가 된다
+function retro(cv,L,c,ang,n,p='cyan'){const d=[-Math.sin(ang),Math.cos(ang)];for(const [e,m,wide] of [[-3,n*.7,1.9],[3,n*.7,1.9],[0,n,2.4]])for(let k=0;k<m;k+=.5){const w=(1-k/m)*wide;for(let q=-w;q<=w+.01;q+=Math.max(.25,w/4)){const x=Math.floor(c[0]+.5+d[0]*(11+k)+d[1]*(q+e)),y=Math.floor(c[1]+.5+d[1]*(11+k)-d[0]*(q+e));if(x>=0&&y>=0&&x<cv.W&&y<cv.H&&(k<m*.75||chk(x,y)))L[y*cv.W+x]=tone(p,k<m*.3?5:k<m*.55?4:k<m*.8?3:2);}}}
 function flame(cv,L,c,ang,n=12,p='cyan'){const d=[-Math.sin(ang),Math.cos(ang)];for(const e of [-3,3])for(let k=0;k<n;k++){const w=(1-k/n)*1.7;for(const q of [0,-w/2,w/2,-w,w]){const x=Math.floor(c[0]+.5+d[0]*(11+k)+d[1]*(q+e)),y=Math.floor(c[1]+.5+d[1]*(11+k)-d[0]*(q+e));if(x>=0&&y>=0&&x<cv.W&&y<cv.H&&(k<n*.7||chk(x,y)))L[y*cv.W+x]=tone(p,k<n*.3?5:k<n*.55?4:k<n*.8?3:2);}}}
 
 // 달아오른 선체의 금: [줄, 칸]. 앞의 것은 약한 단계, 심한 단계는 전부
@@ -123,4 +125,4 @@ function chunk(cv,L,c,r,ang,p,seed){const n=5+(seed&1),v=[...Array(n)].map((_,i)
  paint(cv,L,c,Math.ceil(r*1.2)+1,(i,j)=>{let m=1e9,e=0;for(let s=0;s<n;s++){const a=v[s],b=v[(s+1)%n],x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y),d=(x*(j-a[1])-y*(i-a[0]))/l;if(d<m){m=d;e=(y-x)/l;}}
   if(m<-.35)return;if(m<.65)return R[p][k[0]];const lit=e*-1;return R[p][m<1.65?(lit>.25?k[4]:lit<-.25?k[1]:k[3]):(i+j<0?k[3]:k[2])];});}
 function trail(cv,L,a,b){for(let k=0;k<5;k++){const t=k/5,c=[lerp(b[0],a[0],t),lerp(b[1],a[1],t)],r=5-k;paint(cv,L,c,r,(i,j,x,y)=>{if(Math.hypot(i,j)<r&&(k<2||chk(x,y)))return R.cyan[k<1?4:k<3?3:2];});}}
-module.exports={slam,paint,chunk,HULL_CRACKS,cracked,wingman,bolt,small,homing,shell,ship,flame,boom,shards,ringfx,parry,hit,intercept,twinkle,warn,smoke,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,CMAP,rot};
+module.exports={slam,paint,chunk,HULL_CRACKS,cracked,wingman,bolt,small,homing,shell,ship,flame,retro,boom,shards,ringfx,parry,hit,intercept,twinkle,warn,smoke,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,CMAP,rot};
