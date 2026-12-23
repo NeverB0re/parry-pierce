@@ -33,6 +33,7 @@ const Score := preload("res://scripts/score.gd")
 
 const SPAWN := Vector2(650, -52)   # 시작 발판 위 (Player.PLAT_CENTER - 반지름)
 const CAM_ZOOM := 0.54             # 기본 줌아웃 (넓게 보여서 탄막 사이 빈틈이 보이게). v0.103: 0.6 → 0.54 (기체도 함께 작아진다 — 보스가 압도적으로 보이게)
+const CAM_HALF := 1400.0           # 카메라가 보여 주는 좌우 끝. 벽(±1150) 바깥으로 조금 더 보인다
 const AIM_ZOOM := 0.85             # 방향 지정 중엔 물러나 표적을 넓게 본다
 const CHARGE_ZOOM := 0.85            # 차징 중에만 물러난다
 const AIM_SLOW := 0.08             # 방향 지정 중 월드 시간 배율
@@ -146,6 +147,7 @@ func _ready() -> void:
 	Loc.init()                                    # 저장된 언어 (없으면 OS 언어)
 	AudioSettings.init()                          # 음량 버스 (Music·SFX) + 저장된 음량 (처음엔 전체 절반)
 	get_window().title = "Parry Pierce"           # 프로젝트 이름은 그대로 둔다 (저장 폴더 이름이 이 이름을 따르므로 바꾸면 기존 진행이 사라진다)
+	_fit_window()
 	# 저사양 효과는 명시 옵션으로만 사용한다.
 	Quality.low = OS.get_cmdline_user_args().has("--lowfx")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if OS.has_feature("web") else Input.MOUSE_MODE_CONFINED
@@ -207,8 +209,8 @@ func _ready() -> void:
 
 	cam = Camera2D.new()
 	cam.zoom = Vector2(0.9, 0.9)
-	cam.limit_left = -1300
-	cam.limit_right = 1300
+	cam.limit_left = -int(CAM_HALF)
+	cam.limit_right = int(CAM_HALF)
 	cam.limit_top = -3250
 	cam.limit_bottom = 90
 	add_child(cam)
@@ -795,7 +797,32 @@ func _update_camera(delta: float) -> void:
 	var z := CAM_ZOOM * mode * (1.0 + 0.14 * zoom_punch)
 	zoom_punch = move_toward(zoom_punch, 0.0, delta * 2.5)
 	cam.zoom = cam.zoom.lerp(Vector2(z, z), 1.0 - exp(-(8.0 + 16.0 * zoom_punch) * delta))
+	# 화면이 전장보다 넓으면 (긴 화면비·조준 줌아웃) 한쪽으로 쏠리지 않고 가운데를 본다
+	var half := maxf(CAM_HALF, get_viewport_rect().size.x * 0.5 / cam.zoom.x)
+	cam.limit_left = -int(half)
+	cam.limit_right = int(half)
 	bg.cam = cam.get_screen_center_position()
+
+
+## 기본 창(1440×900)이 모니터 작업 영역보다 크면 들어가는 크기로 줄여 가운데에 둔다
+func _fit_window() -> void:
+	var w := get_window()
+	var base := Vector2i(w.content_scale_size)
+	if OS.has_feature("web") or DisplayServer.get_name() == "headless" or w.mode != Window.MODE_WINDOWED or w.size != base:
+		return
+	var area := DisplayServer.screen_get_usable_rect(w.current_screen)
+	var deco := w.get_size_with_decorations() - w.size
+	var to := fit_window_size(base, area.size - deco)
+	if to == base:
+		return
+	w.size = to
+	w.position = area.position + (area.size - to - deco) / 2 + Vector2i(deco.x / 2, deco.y - deco.x / 2)
+
+
+## 화면비를 지킨 채 room 안에 들어가는 크기 (이미 들어가면 그대로)
+static func fit_window_size(base: Vector2i, room: Vector2i) -> Vector2i:
+	var k := minf(1.0, minf(room.x / float(base.x), room.y / float(base.y)))
+	return Vector2i(Vector2(base) * k)
 
 
 ## 화면 밀림과 흔들림 (실시간: 멈춤 중에도 움직인다). 판정·기체 위치는 건드리지 않고, 끝나면 정확히 0으로 돌아온다

@@ -8,6 +8,9 @@ const C_LAVA_DEEP := Color(0.35, 0.05, 0.02)
 const C_LAVA := Color(1.0, 0.38, 0.1)
 const C_LAVA_HOT := Color(1.0, 0.8, 0.35)
 
+const X0 := -2680.0               # 화면이 가장 넓을 때(긴 화면비 + 줌아웃)도 끝이 보이지 않는 폭
+const X1 := 2680.0
+
 var front := false
 var orbit := false                # 궤도 무대 (결계 위성): 용암 대신 대기권 경계, 벽은 에너지 기둥, 천장은 결계
 const C_ATMO := Color(0.35, 0.65, 1.0)
@@ -65,14 +68,16 @@ func _draw() -> void:
 		_draw_platform()
 		return
 	# 용암 위 열기 (위로 갈수록 투명)
-	var glow := PackedVector2Array([Vector2(-1400, -380), Vector2(1700, -380), Vector2(1700, 0), Vector2(-1400, 0)])
+	var glow := PackedVector2Array([Vector2(X0, -380), Vector2(X1, -380), Vector2(X1, 0), Vector2(X0, 0)])
 	var gc := PackedColorArray([Color(C_LAVA, 0.0), Color(C_LAVA, 0.0), Color(C_LAVA, 0.22), Color(C_LAVA, 0.22)])
 	draw_polygon(glow, gc)
 	# 양쪽 벽(폐허 기둥) — 아래쪽은 용암 빛을 받아 붉다
 	for side in [-1.0, 1.0]:
 		var edge: float = -1150.0 if side < 0 else 1150.0
-		var r := Rect2(edge - 500, -4000, 500, 4000) if side < 0 else Rect2(edge, -4000, 500, 4000)
+		var r := Rect2(X0, -4000, edge - X0, 4000) if side < 0 else Rect2(edge, -4000, X1 - edge, 4000)
 		draw_rect(r, Color(0.035, 0.04, 0.05))
+		draw_rect(Rect2(edge if side > 0 else edge - 90.0, -4000, 90, 4000), Color(0.06, 0.068, 0.083))      # 벽 앞면 기둥
+		draw_rect(Rect2(edge + side * 130.0 - 7.0, -4000, 14, 4000), Color(0.05, 0.057, 0.07))
 		draw_line(Vector2(edge, -4000), Vector2(edge, 0), Color(0.2, 0.22, 0.26), 3.0)
 		draw_line(Vector2(edge, -300), Vector2(edge, 0), Color(C_LAVA, 0.35), 3.0)
 		var y := -200.0
@@ -86,7 +91,7 @@ func _draw() -> void:
 ## 천장: 이 높이를 넘어 올라갈 수 없다 (아랫면 y = -3080)
 func _draw_ceiling() -> void:
 	var y := -3080.0
-	draw_rect(Rect2(-1650, y - 600, 3300, 600), Color(0.035, 0.04, 0.05))
+	draw_rect(Rect2(X0, y - 600, X1 - X0, 600), Color(0.035, 0.04, 0.05))
 	draw_line(Vector2(-1150, y), Vector2(1150, y), Color(0.32, 0.35, 0.42), 4.0)
 	draw_rect(Rect2(-1150, y - 14, 2300, 10), Color(0.1, 0.11, 0.14))
 	var x := -1100.0
@@ -117,18 +122,18 @@ func _draw_platform() -> void:
 
 ## 궤도 무대 뒤쪽: 대기권 열기(푸른 빛) + 양쪽 에너지 기둥(경기장 끝) + 결계 천장
 func _draw_orbit_back() -> void:
-	draw_polygon(PackedVector2Array([Vector2(-1400, -420), Vector2(1700, -420), Vector2(1700, 0), Vector2(-1400, 0)]),
+	draw_polygon(PackedVector2Array([Vector2(X0, -420), Vector2(X1, -420), Vector2(X1, 0), Vector2(X0, 0)]),
 		PackedColorArray([Color(C_ATMO, 0.0), Color(C_ATMO, 0.0), Color(C_ATMO, 0.2), Color(C_ATMO, 0.2)]))
 	for side in [-1.0, 1.0]:
 		var edge: float = -1150.0 if side < 0 else 1150.0
-		draw_rect(Rect2(edge - 500, -4000, 500, 4000) if side < 0 else Rect2(edge, -4000, 500, 4000), Color(0.02, 0.025, 0.05, 0.85))
+		draw_rect(Rect2(X0, -4000, edge - X0, 4000) if side < 0 else Rect2(edge, -4000, X1 - edge, 4000), Color(0.02, 0.025, 0.05, 0.85))
 		draw_line(Vector2(edge, -4000), Vector2(edge, 0), Color(C_ATMO, 0.45), 3.0)
 		var y := -150.0
 		while y > -4000.0:
 			draw_line(Vector2(edge, y), Vector2(edge - side * 26.0, y - 40.0), Color(C_ATMO, 0.25), 2.0)
 			y -= 300.0
 	var cy := -3080.0                                  # 결계 천장 (위성이 친 보라 막)
-	draw_rect(Rect2(-1650, cy - 600, 3300, 600), Color(0.03, 0.02, 0.05, 0.9))
+	draw_rect(Rect2(X0, cy - 600, X1 - X0, 600), Color(0.03, 0.02, 0.05, 0.9))
 	draw_line(Vector2(-1150, cy), Vector2(1150, cy), Color(0.8, 0.35, 0.65, 0.7), 4.0)
 	var x := -1100.0
 	while x < 1150.0:
@@ -139,14 +144,14 @@ func _draw_orbit_back() -> void:
 ## 궤도 무대 앞쪽: 대기권 경계 (닿으면 용암과 같다) — 빛나는 대기 띠 + 타오르는 불꽃
 func _draw_atmo_front() -> void:
 	var surf := PackedVector2Array()
-	var x := -1400.0
+	var x := X0
 	var step := 80.0 if Quality.low else 40.0
-	while x <= 1700.0:
+	while x <= X1:
 		surf.append(Vector2(x, _surface_y(x) * 0.6))
 		x += step
 	var body := surf.duplicate()
-	body.append(Vector2(1700, 900))
-	body.append(Vector2(-1400, 900))
+	body.append(Vector2(X1, 900))
+	body.append(Vector2(X0, 900))
 	draw_colored_polygon(body, Color(0.04, 0.08, 0.18))
 	var band := surf.duplicate()
 	for i in range(surf.size() - 1, -1, -1):
@@ -162,14 +167,14 @@ func _draw_atmo_front() -> void:
 ## 앞쪽: 출렁이는 용암 표면 (발판·발 아래쪽을 덮는다) + 떠오르는 불씨
 func _draw_front() -> void:
 	var surf := PackedVector2Array()
-	var x := -1400.0
+	var x := X0
 	var step := 80.0 if Quality.low else 40.0
-	while x <= 1700.0:
+	while x <= X1:
 		surf.append(Vector2(x, _surface_y(x)))
 		x += step
 	var body := surf.duplicate()
-	body.append(Vector2(1700, 900))
-	body.append(Vector2(-1400, 900))
+	body.append(Vector2(X1, 900))
+	body.append(Vector2(X0, 900))
 	draw_colored_polygon(body, C_LAVA_DEEP)
 	# 표면 근처 밝은 띠
 	var band := surf.duplicate()

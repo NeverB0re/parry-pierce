@@ -28,6 +28,10 @@ func _process(_dt: float) -> bool:
 	check(boss.gauge_vis==0 and boss.gauge_lag>=boss.gauge_values().x,"ring fades without changing HP")
 	for zoom in [0.18,0.459,0.54,0.9,1.7]:
 		check(Gauge.screen_width(zoom)>=2.2 and Gauge.screen_width(zoom)<=3.4,"HP stroke stays readable and restrained "+str(zoom))
+	var base := Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
+	check(base==Vector2(1440,900) and base.y/main.CAM_ZOOM>=1650.0,"default window 1440x900 shows at least 1650 units of height")
+	check(main.fit_window_size(Vector2i(1440,900),Vector2i(1900,1100))==Vector2i(1440,900) and main.fit_window_size(Vector2i(1440,900),Vector2i(1350,690))==Vector2i(1104,690),"window shrinks to the work area and keeps its shape")
+	check(main.CAM_HALF*2.0>=base.x/main.CAM_ZOOM and main.lava_front.X1>=main.CAM_HALF/minf(main.AIM_ZOOM,main.CHARGE_ZOOM),"walls and lava reach past the widest view")
 	if OS.get_cmdline_user_args().has("--packaged"):
 		check(not FileAccess.file_exists("res://design/pixel/ui-1-title.png"),"design studies excluded from package")
 	print("UI checked ",checks," FAILS ",fails)
