@@ -3,6 +3,8 @@ extends CanvasLayer
 const UiFont := preload("res://scripts/ui_font.gd")
 const UiStyle := preload("res://scripts/ui_style.gd")
 const AudioSettings := preload("res://scripts/audio_settings.gd")
+const Ui := preload("res://scripts/pixel_ui.gd")
+const P := preload("res://scripts/dot_palette.gd")
 
 const Loc := preload("res://scripts/loc.gd")
 
@@ -14,7 +16,11 @@ var font: Font
 var ui_scale := 1.0                  # 터치 기기에서는 키운다
 var tutorial                         # main.gd 가 연결: 조작법 다시 보기
 var title                            # main.gd 가 연결: 타이틀이 열려 있으면 ESC 는 무시한다
-var center: CenterContainer
+var root: Control
+var view := Vector2.ZERO
+var place := ""                      # 지금 스테이지 이름과 지난 시간
+var clock := ""
+var info: Callable                   # main.gd 가 연결: [스테이지 이름, 시간]
 var main_box: Control
 var help_box: Control
 var sound_box: Control
@@ -30,9 +36,10 @@ func _ready() -> void:
 	dim.color = Color(0, 0, 0, 0.65)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	center = UiStyle.FitCenter.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
 	_build()
 	Loc.on_change(_rebuild_if_open)
 
@@ -43,39 +50,42 @@ func _rebuild_if_open() -> void:
 
 
 func _build() -> void:
-	for c in center.get_children():
-		center.remove_child(c)
+	for c in root.get_children():
+		root.remove_child(c)
 		c.queue_free()
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
-	main_box = _panel(box)
+	view = root.get_viewport_rect().size
+	main_box = _stage()
+	var left := -main_box.position.x / main_box.scale.x / Ui.U      # 기준 화면 밖(넓은 창)까지 판을 편다
+	var top := -main_box.position.y / main_box.scale.y / Ui.U
+	var bottom := top + view.y / main_box.scale.y / Ui.U
+	main_box.add_child(Ui.Canvas.new(func(c: Control) -> void:
+		Ui.blade(c, 190, left, top, bottom)
+		Ui.head(c, Loc.t("일시정지"), 28, 26)
+		Ui.write(c, place, 30, 60, P.CYAN[4], true)
+		Ui.write(c, clock, 40.0 + Ui.width(place, true), 60, P.IRON[7])))
+	var y := 88.0
+	for e in [["계속하기", resume], ["처음부터 다시", func() -> void:
+			restart_requested.emit()
+			resume()], ["항로도 (스테이지 선택)", func() -> void:
+			visible = false
+			world_requested.emit()], ["조작법", func() -> void: _show_help(true)], ["옵션", func() -> void: _show_sound(true)], ["타이틀 화면", func() -> void:
+			visible = false
+			get_tree().paused = false
+			title_requested.emit()], ["종료", func() -> void: get_tree().quit()]]:
+		if e[0] == "종료" and OS.has_feature("web"): continue       # 브라우저에서는 창을 닫을 수 없다
+		var b := Ui.DotButton.new(Loc.t(e[0]), Ui.DotButton.LIST)
+		b.pressed.connect(e[1])
+		main_box.add_child(b)
+		Ui.place(b, 34, y, 184, 23)
+		y += 26.0
 
-	var tl := Label.new()
-	tl.text = Loc.t("일시정지")
-	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiStyle.title(tl, int(36 * ui_scale))
-	box.add_child(tl)
-
-	_button(box, Loc.t("계속하기"), resume)
-	_button(box, Loc.t("처음부터 다시"), func() -> void:
-		restart_requested.emit()
-		resume())
-	_button(box, Loc.t("항로도 (스테이지 선택)"), func() -> void:
-		visible = false
-		world_requested.emit())
-	_button(box, Loc.t("조작법"), func() -> void: _show_help(true))
-	_button(box, Loc.t("옵션"), func() -> void: _show_sound(true))
-	_button(box, Loc.t("타이틀 화면"), func() -> void:
-		visible = false
-		get_tree().paused = false
-		title_requested.emit())
-	if not OS.has_feature("web"):                              # 브라우저에서는 창을 닫을 수 없다
-		_button(box, Loc.t("종료"), func() -> void: get_tree().quit())
-
+	help_box = UiStyle.FitCenter.new()                         # 조작법 목록: 새 그림을 정하기 전까지는 예전 부품을 쓴다
+	help_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	help_box.visible = false
+	root.add_child(help_box)
 	var hbox := VBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 8)
-	help_box = _panel(hbox)
-	help_box.visible = false
+	help_box.add_child(hbox)
 	var ht := Label.new()
 	ht.text = Loc.t("조작법")
 	ht.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -87,30 +97,25 @@ func _build() -> void:
 			_button(hbox, tutorial.page_title(sid), func() -> void: tutorial.replay(sid))
 	_button(hbox, Loc.t("뒤로"), func() -> void: _show_help(false))
 
-	var sbox := VBoxContainer.new()
-	sbox.add_theme_constant_override("separation", 14)
-	sound_box = _panel(sbox,true)
+	sound_box = _stage()
 	sound_box.visible = false
-	var st := Label.new()
-	st.text = Loc.t("옵션")
-	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiStyle.title(st, int(36 * ui_scale))
-	sbox.add_child(st)
-	sbox.add_child(AudioSettings.section_label(font, ui_scale))
-	AudioSettings.build_rows(sbox, font, ui_scale)
-	_button(sbox, Loc.t("뒤로"), func() -> void: _show_sound(false))
+	AudioSettings.build_panel(sound_box, func() -> void: _show_sound(false))
 
 
-## 메뉴는 텍스트 목록, 설정 양식만 한 개의 받침에 놓는다.
-func _panel(content: Control, framed := false) -> Control:
-	if not framed:
-		center.add_child(content)
-		return content
-	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", UiStyle.panel(int(24 * ui_scale)))
-	pc.add_child(content)
-	center.add_child(pc)
-	return pc
+func _stage() -> Control:
+	var stage := Control.new()
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(stage)
+	Ui.fit(stage)
+	return stage
+
+
+func _process(_dt: float) -> void:                             # 창 크기가 바뀌면 다시 맞춘다
+	if not visible or root.get_viewport_rect().size == view: return
+	var was := 2 if sound_box.visible else (1 if help_box.visible else 0)
+	_build()
+	if was == 2: _show_sound(true)
+	else: _show_help(was == 1)
 
 
 func _button(parent: Control, text: String, cb: Callable) -> void:
@@ -152,6 +157,10 @@ func _show_sound(on: bool) -> void:
 
 
 func open() -> void:
+	if info.is_valid():
+		var now: Array = info.call()
+		place = now[0]
+		clock = now[1]
 	_build()                         # 조작법 목록은 튜토리얼 장 제목에서 읽는다 (언어가 바뀐 뒤에도 맞게)
 	_show_help(false)
 	visible = true

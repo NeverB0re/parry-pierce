@@ -245,6 +245,7 @@ func _ready() -> void:
 	for screen in [menu, world, tutorial, title]:
 		ui_sound.watch(screen)
 	menu.title = title
+	menu.info = func() -> Array: return [Loc.t(Stages.LIST[stage_idx]["name"]), "%02d:%04.1f" % [int(run_time) / 60, fmod(run_time, 60.0)]]
 	menu.title_requested.connect(func() -> void: _open_title(state == State.PLAY))
 	title.start_requested.connect(_on_title_start)
 	title.continue_requested.connect(_on_title_continue)

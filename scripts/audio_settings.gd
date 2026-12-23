@@ -4,7 +4,8 @@ extends RefCounted
 ## 신규 기본 전체 음량은 90%다. 저장된 사용자 설정을 우선하고 PC Master 끝에 리미터를 둔다.
 
 const Loc := preload("res://scripts/loc.gd")
-const UiStyle := preload("res://scripts/ui_style.gd")
+const Ui := preload("res://scripts/pixel_ui.gd")
+const P := preload("res://scripts/dot_palette.gd")
 const PATH := "user://settings.cfg"
 const BUSES := ["Master", "Music", "SFX"]
 const NAMES := {"Master": "전체 음량", "Music": "음악", "SFX": "효과음"}
@@ -58,48 +59,46 @@ static func _apply(b: String) -> void:
 	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v * v, 0.0001)))
 
 
-## 옵션 메뉴의 "소리" 소제목
-static func section_label(font: Font, ui_scale: float) -> Label:
-	var l := Label.new()
-	l.text = Loc.t("소리")
-	l.add_theme_font_override("font", font)
-	l.add_theme_font_size_override("font_size", int(18 * ui_scale))
-	l.add_theme_color_override("font_color", UiStyle.C_DIM)
-	return l
-
-
-## 메뉴용: 이름 · 슬라이더 · 퍼센트 줄 셋을 parent 에 넣는다 (값이 바뀔 때마다 저장: 키보드로 바꾸고 Esc 로 나가도 남는다)
-static func build_rows(parent: Control, font: Font, ui_scale: float) -> void:
-	for b in BUSES:
-		var bus: String = b
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", int(14 * ui_scale))
-		var name := Label.new()
-		name.text = Loc.t(NAMES[bus])
-		name.custom_minimum_size = Vector2(130, 0) * ui_scale
-		name.add_theme_font_override("font", font)
-		name.add_theme_font_size_override("font_size", int(20 * ui_scale))
-		name.add_theme_color_override("font_color", UiStyle.C_TEXT)
-		var pct := Label.new()
-		pct.custom_minimum_size = Vector2(64, 0) * ui_scale
-		pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		pct.add_theme_font_override("font", font)
-		pct.add_theme_font_size_override("font_size", int(20 * ui_scale))
-		pct.add_theme_color_override("font_color", UiStyle.C_GOLD)
-		var s := HSlider.new()
-		UiStyle.slider(s)
-		s.min_value = 0.0
+## 옵션 판 (메인 메뉴·일시정지 공용): 기준 화면 stage 가운데의 철 명판에 음량 세 줄과 뒤로. 값이 바뀔 때마다 저장한다 (키보드로 바꾸고 Esc 로 나가도 남는다)
+static func build_panel(stage: Control, back: Callable) -> void:
+	var sliders: Array[HSlider] = []
+	var plate := Ui.Canvas.new(func(c: Control) -> void:
+		var w := 318.0
+		Ui.plate(c, 0, 0, w, 184)
+		Ui.head(c, Loc.t("옵션"), 20, 12)
+		Ui.write(c, Loc.t("소리"), w - 24, 22, P.IRON[7], false, 1.0)
+		Ui.box(c, 16, 44, w - 32, 1, P.IRON[0])
+		Ui.box(c, 16, 45, w - 32, 1, P.IRON[4])
+		for i in sliders.size():
+			var y := 60.0 + i * 28.0
+			var on := sliders[i].has_focus()
+			if on:
+				Ui.box(c, 12, y - 7, w - 24, 26, P.IRON[0])
+				Ui.box(c, 13, y - 6, w - 26, 24, P.IRON[1])
+				Ui.box(c, 13, y - 6, 3, 24, P.CYAN[3])
+			Ui.write(c, Loc.t(NAMES[BUSES[i]]), 24, y, P.BONE[5 if on else 4], on)
+			Ui.write(c, "%d%%" % roundi(sliders[i].value * 100.0), w - 24, y, P.CYAN[4] if on else P.IRON[7], on, 1.0))
+	stage.add_child(plate)
+	Ui.place(plate, 161, 89, 318, 184)
+	for i in BUSES.size():
+		var bus: String = BUSES[i]
+		var s := Ui.DotSlider.new()
 		s.max_value = 1.0
 		s.step = 0.05
 		s.value = vol[bus]
-		s.custom_minimum_size = Vector2(220, 32) * ui_scale
-		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pct.text = "%d%%" % roundi(s.value * 100.0)
 		s.value_changed.connect(func(v: float) -> void:
 			set_volume(bus, v)
 			save()
-			pct.text = "%d%%" % roundi(v * 100.0))
-		row.add_child(name)
-		row.add_child(s)
-		row.add_child(pct)
-		parent.add_child(row)
+			plate.queue_redraw())
+		s.focus_entered.connect(plate.queue_redraw)
+		s.focus_exited.connect(plate.queue_redraw)
+		plate.add_child(s)
+		Ui.place(s, 120, 53 + i * 28, 109, 26)
+		sliders.append(s)
+	var b := Ui.DotButton.new(Loc.t("뒤로"))
+	b.pressed.connect(func() -> void:
+		save()
+		back.call())
+	plate.add_child(b)
+	Ui.place(b, floorf(159.0 - b.need() * 0.5), 150, b.need(), 23)
+	sliders[0].grab_focus()
