@@ -45,7 +45,7 @@ func _setup(which: String) -> void:
 	if which=="sleep": main.boss.awake=false
 	if which=="win":
 		main.state=main.State.WON
-		main.hud.banner(Loc.t("코어 에너지 확보"),"","win")
+		main.hud.banner(Loc.t("코어 에너지 확보"),"win")
 	if which=="death":
 		main.lives=0
 		main._die()

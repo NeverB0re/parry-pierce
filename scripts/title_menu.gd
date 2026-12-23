@@ -145,7 +145,7 @@ func _build_items(stage: Control) -> void:
 	if not OS.has_feature("web"):                          # 브라우저에서는 창을 닫을 수 없다
 		add.call(Loc.t("종료"), func() -> void: quit_requested.emit())
 	# 칸 폭: 보통은 똑같이 나누고, 넘치는 글이 있으면 글 길이에 맞춰 나눈다
-	var cell := minf(116.0, 620.0 / list.size())
+	var cell := minf(120.0, 620.0 / list.size())
 	var needs := list.map(func(b: Button) -> float: return b.need())
 	var total: float = needs.reduce(func(a: float, b: float) -> float: return a + b)
 	var spare := floorf((cell * list.size() - total) / list.size())

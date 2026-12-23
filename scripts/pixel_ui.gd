@@ -241,7 +241,7 @@ class DotButton extends Button:
 
 	## 고른 모습까지 다 들어가는 폭 (칸)
 	func need() -> float:
-		return Me.width(label(), true) + 38.0
+		return Me.width(label(), true) + 42.0
 
 	func _draw() -> void:
 		var s := label()
@@ -258,7 +258,7 @@ class DotButton extends Button:
 		var x := 1.0 if kind == CENTER else 0.0
 		if alert: Me.band(self, x, 0, bw, h, P.BLOOD[2], P.BLOOD[4], P.BLOOD[1])
 		else: Me.band(self, x, 0, bw, h, C[2] if is_pressed() else C[1])
-		var nose := x + 17.0 if kind == LIST else x + floorf((bw - tw - 26.0) * 0.5) + 13.0
+		var nose := x + 17.0 if kind == LIST else x + floorf((bw - tw - 30.0) * 0.5) + 13.0
 		Me.cursor(self, nose, floorf(h * 0.5))
 		Me.write(self, s, nose + 17.0, y, B[5], true, 0.0, P.BLOOD[0] if alert else C[0])
 

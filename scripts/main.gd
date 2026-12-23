@@ -220,6 +220,7 @@ func _ready() -> void:
 	menu.ui_scale = 1.0
 	add_child(menu)
 	menu.restart_requested.connect(reset_run)
+	menu.visibility_changed.connect(hud.queue_redraw)    # 일시정지 중에는 HUD 를 감춘다
 	world = WorldMap.new()
 	world.profile = profile
 	world.ui_scale = menu.ui_scale
@@ -1648,15 +1649,10 @@ func _core_destroyed(pos: Vector2) -> void:
 	fx.ring(pos, Color(1, 0.9, 0.7), 500.0, 0.8, 10.0)
 	sfx.play("perfect", -6.0, 0.0)
 	sfx.play("win", 0.0, 0.0)
+	var before: float = profile.best_time(stage_idx)
 	var got: Dictionary = profile.record_clear(stage_idx, run_time)
-	var reward := ""
-	if got["core"] != "":
-		reward = Loc.t(" · 획득: %s (항로도 → 동력 코어 장착)") % Loc.t(Upgrades.CORES[got["core"]]["name"])
-	if got["record"] and not got["first"]:
-		reward += Loc.t(" · 최단 기록 갱신")
-	var next_input := Loc.t("탭: 항로도 → FTL 도약") if touch_ui!=null else Loc.t("클릭: 월드 맵 → FTL 도약 · R: 다시")
-	hud.banner(Loc.t("코어 에너지 확보"),next_input,"win",Loc.t("%.1f초 · 남은 실드 셀 %d%s")%[run_time,lives,reward])
-
+	var record: bool = got["record"] and not got["first"]
+	hud.banner(Loc.t("코어 에너지 확보"), "win", {"time": run_time, "record": record, "best": before if record else profile.best_time(stage_idx), "lives": lives, "core": got["core"]})
 
 func _die() -> void:
 	tele.finish("dead", run_time, lives, _tele_extra())
@@ -1664,4 +1660,4 @@ func _die() -> void:
 	sfx.fade_combat()
 	sfx.play_cue("defeat")
 	dead_t = 2.5
-	hud.banner(Loc.t("기체 손실"),Loc.t("잠시 후 재시작") if touch_ui!=null else Loc.t("잠시 후 재시작 (R: 즉시)"),"loss")
+	hud.banner(Loc.t("기체 손실"), "loss")

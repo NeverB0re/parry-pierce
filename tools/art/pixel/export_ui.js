@@ -14,7 +14,7 @@ ui('logo',0,0,L=>U.logo(L,139,20,{one:1}));
 // ---- 부품 ----
 for(const [n,sx,sy] of [['tl',1,1],['tr',-1,1],['bl',1,-1],['br',-1,-1]])ui('cap_'+n,100,100,L=>U.corner(L,100,100,sx,sy));
 for(const id in U.SIGN)for(const st of id==='lock'||id==='goal'?[0,1,2]:[1,2,3])ui(`medal_${id}_${st}`,100,100,L=>U.medal(L,100,100,id,st));
-for(const id in U.SIGN)ui('plaque_'+id,100,100,L=>U.medal(L,100,100,id,id==='lock'?0:1,20));
+for(const id in U.SIGN)ui('plaque_'+id,100,100,L=>U.medal(L,100,100,id,id==='lock'?0:2,20));
 ui('heart',100,100,L=>U.stamp(L,100,100,U.HEART,{o:I[0],r:R.blood[4],w:R.bone[5],d:R.blood[2]}));
 ui('mouse_l',100,100,L=>U.mouse(L,100,100,0));ui('mouse_r',100,100,L=>U.mouse(L,100,100,1));
 for(const f of ['us','kr'])for(const on of [0,1])ui(`flag_${f}_${on}`,100,100,L=>U.flagBtn(L,100,100,f,on));

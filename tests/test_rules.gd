@@ -2624,7 +2624,7 @@ func _title_test() -> void:
 		en_texts.append(b.text)
 	_check("flag switches the language and rebuilds (%s)" % str(en_texts), Loc.lang == "en" and en_texts[0] == "Start" and en_texts[3] == "Options" and en_texts[4] == "Quit")
 	var flags: Array = t.root.find_children("*", "Control", true, false).filter(func(c): return c.get_script() != null and c.get("lang") != null)
-	_check("two flag buttons, English one selected", flags.size() == 2 and flags[0].lang == "en" and flags[0].selected and not flags[1].selected)
+	_check("two flag buttons, English one selected", flags.size() == 2 and flags[0].lang == "en" and flags[1].lang == "ko" and Loc.lang == flags[0].lang)   # 켜진 국기는 Loc.lang 을 보고 그린다
 	t._on_new()
 	_check("Start begins a new game at once when there is no progress", started[0] == 1)
 	pr.cleared.append("observer")

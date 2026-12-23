@@ -152,7 +152,7 @@ func _setup(which: String) -> void:
 				main.player.aim_left = 0.9
 	if which=="banner":
 		main.state = main.State.WON
-		main.hud.banner(Loc.t("코어 에너지 확보"),Loc.t("탭: 항로도 → FTL 도약") if mobile else Loc.t("클릭: 월드 맵 → FTL 도약 · R: 다시"),"win",Loc.t("%.1f초 · 남은 실드 셀 %d%s")%[72.0,3,Loc.t(" · 획득: %s (항로도 → 동력 코어 장착)")%Loc.t("반격 코어")])
+		main.hud.banner(Loc.t("코어 에너지 확보"),"win",{"time":72.0,"record":false,"best":72.0,"lives":3,"core":"counter"})
 	main.boss.queue_redraw()
 	main.player.queue_redraw()
 	main.hud.queue_redraw()
@@ -173,15 +173,20 @@ func _geometry(ok: bool, label: String) -> void:
 		print("FAIL UI GEOMETRY ",label)
 
 func _check_menu_geometry() -> void:
-	var composition: Control = main.title.root.find_child("MenuComposition",true,false)
+	var stage: Control = main.title.root.find_child("MenuStage",true,false)
 	var logo: Control = main.title.root.find_child("Logo",true,false)
 	var middle := root.get_visible_rect().get_center()
-	_geometry(composition.get_global_rect().get_center().distance_to(middle)<2,"composition centered on whole viewport")
-	if logo!=null: _geometry(absf(logo.get_global_rect().get_center().x-middle.x)<2,"logo on viewport center axis")
-	for b in composition.find_children("*","Button",true,false):
-		if logo!=null: _geometry(absf(b.get_global_rect().get_center().x-middle.x)<2,"menu button on center axis "+b.text)
-		_geometry(b.get_global_rect().size.y>=40,"usable menu target "+b.text)
-	_geometry(composition.get_global_rect().end.y<root.size.y-82,"menu clears footer")
+	if stage!=null: _geometry(stage.get_global_rect().get_center().distance_to(middle)<2,"stage centered on whole viewport")
+	if logo!=null: _geometry(absf(logo.get_global_rect().get_center().x-middle.x)<10,"logo on viewport center axis")   # 그림자까지 잰 폭이라 4도트 치우친다
+	for b in main.title.root.find_children("*","Button",true,false):
+		_geometry(b.size.y>=40,"usable menu target "+b.text)
+		_geometry(b.get_global_rect().end.y<root.get_visible_rect().size.y-64*(stage.scale.y if stage!=null else 1.0),"menu clears footer "+b.text)
+	var row: Control = main.title.root.find_child("MenuItems",true,false)
+	if row==null: return
+	for i in range(1,row.get_child_count()):        # 메인 메뉴는 가로 한 줄이다
+		var a: Rect2 = row.get_child(i-1).get_global_rect()
+		var b: Rect2 = row.get_child(i).get_global_rect()
+		_geometry(absf(a.position.y-b.position.y)<2 and a.end.x<=b.position.x+1,"menu row "+row.get_child(i).text)
 
 func _check_buttons(node: Node) -> void:
 	if node is Button and node.is_visible_in_tree():
