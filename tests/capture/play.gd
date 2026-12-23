@@ -1,6 +1,6 @@
 extends SceneTree
 # 실제 전투 카메라 그대로 찍는 캡처 (창 모드, 자동 종료). 화면 크기는 --resolution 으로 준다
-# 인자: -- --notutorial --notitle --out=<dir> --shots=core,hit,sync,clash,parry,combo,lost,dense,wall,boss0..boss5
+# 인자: -- --notutorial --notitle --out=<dir> --shots=core,hit,sync,clash,parry,combo,lost,dense,wall,aim,drive,volley,jam,boss0..boss5
 var main
 var n := 0
 var out := ""
@@ -19,6 +19,8 @@ var plan := {
 	"lost": [1, Vector2(420, -1000), [24, 36, 48]],
 	"dense": [1, Vector2(300, -900), [200, 420, 640]],
 	"heart": [0, Vector2(300, -1300), [60, 66, 72, 78]],
+	"aim": [0, Vector2(420, -1000), [30]], "drive": [0, Vector2(420, -1000), [30]],
+	"volley": [1, Vector2(120, -1000), [70]], "jam": [1, Vector2(120, -1000), [70, 73, 78, 86]],
 	"wall": [0, Vector2(1140, -400), [90]],
 	"boss0": [0, Vector2(300, -1300), [90]], "boss1": [1, Vector2(300, -1100), [90]],
 	"boss2": [2, Vector2(300, -1300), [90]], "boss3": [3, Vector2(300, -1300), [90]],
@@ -75,6 +77,24 @@ func _process(_d: float) -> bool:
 	if shot == "heart" and local == 10:
 		main.boss.phase = 2
 		main.boss.core.broken = true
+	if shot == "aim":                        # 다 찬 차지의 사거리 선
+		p.aim = dir
+		p.charging = true
+		p.charge_t = p.charge_need()
+	elif shot == "drive":                    # 일반 패리의 조준선
+		p.aim = dir
+		p.aim_phase = true
+		p.aim_perfect = false
+		p.aim_left = 0.5
+	if local == 20 and shot in ["volley", "jam"]:
+		var b = main.boss
+		var s = b.Snipe.new(b.sniper_muzzles()[0], 3)
+		b.start_attack(s)
+		s.start(at)
+	if local == 72 and shot == "jam":
+		p.perfect_dash = true
+		main.on_strike({"kind": "part", "idx": 0, "n": Vector2.UP}, 1, main.boss.part_pos(0), Vector2.UP, "power")
+		p.perfect_dash = false
 	if local == 20:
 		match shot:
 			"hit", "sync":

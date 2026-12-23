@@ -238,6 +238,31 @@ func active_attacks() -> Array:
 	return out
 
 
+## 저격 끊기: PERFECT 리버스 드라이브 이상의 일격이 저격을 준비하던 시스템에 꽂히면 그 저격을 접는다 (연발은 남은 발까지).
+## 끊었으면 포구 자리, 아니면 Vector2.INF (main.gd 가 부른다)
+func jam_snipe(hit: Dictionary) -> Vector2:
+	for a in active_attacks():
+		if a.kind != "snipe" or not a.jammed_by(hit):
+			continue
+		set_glow(a.part, 0.0)
+		if a == atk:
+			finish_attack()
+		else:
+			lingering.erase(a)
+		return a.origin
+	return Vector2.INF
+
+
+## 발사점의 충전 빛 (보스마다 그린다)
+func set_glow(_c: int, _v: float) -> void:
+	pass
+
+
+## 이 일격이 저격을 쏘는 시스템(part)에 맞았는가
+func hits_sniper(hit: Dictionary, part: int) -> bool:
+	return hit.get("kind", "") == "part" and int(hit["idx"]) == part
+
+
 # ── 진행 ───────────────────────────────────────────────
 func step(dt: float, ppos: Vector2) -> void:
 	t += dt

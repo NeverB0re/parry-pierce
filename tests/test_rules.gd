@@ -25,6 +25,7 @@ func _process(_d: float) -> bool:
 	_v034_test()
 	_v035_test()
 	_volley_test()
+	_snipe_jam_test()
 	_v036_test()
 	_v037_test()
 	_v038_test()
@@ -1762,7 +1763,7 @@ func _v038_test() -> void:
 	_step(1)
 	_check("late parry while dashing is NOT perfect (dash-parry no longer upgrades it) (aim %s, perfect %s, boost %s)" % [p.aim_phase, p.aim_perfect, p.aim_boost], p.aim_phase and not p.aim_perfect and p.aim_boost)
 	var normal_reach: float = p.PARRY_DASH_SPEED * p.NORMAL_DRIVE_TIME
-	_check("normal reverse drive has limited range (reach %.0f)" % p.parry_dash_reach(), p.parry_dash_reach() < 1100.0)
+	_check("normal reverse drive has limited range (reach %.0f)" % p.parry_dash_reach(), p.parry_dash_reach() < 1300.0)
 	p.dash_cd = 0.5
 	p.charge_cd = 0.8
 	p.aim = Vector2.RIGHT
@@ -2881,6 +2882,82 @@ func _volley_resolve(b, s, spot: Vector2) -> void:
 		b.step(DT, spot)
 
 
+## 저격 끊기: PERFECT 드라이브·완전 동조 일격이 준비 중인 포구에 꽂힐 때만 끊긴다
+func _snipe_jam_test() -> void:
+	var god: bool = main.debug.god
+	main.debug.god = false
+	var p = main.player
+	var spot := Vector2(100, -1200)
+	var at := Vector2(0, -1700)
+	# [이름, 맞은 부위, 돌진 종류, PERFECT, 동조, 완전 동조, 끊기는가]
+	var cases := [
+		["dash", 0, "dash", false, false, false, false],
+		["charge", 0, "charge", false, false, false, false],
+		["normal drive", 0, "power", false, false, false, false],
+		["sync charge", 0, "charge", false, true, false, false],
+		["perfect drive on the other cannon", 1, "power", true, false, false, false],
+		["perfect drive", 0, "power", true, false, false, true],
+		["full sync", 0, "charge", false, true, true, true],
+	]
+	for stage in [0, 1]:                                # 관측자 단발, 요새 3연발
+		for c in cases:
+			main.start_stage(stage)
+			var b = main.boss
+			var s = _snipe_start(b, 0, spot) if stage == 0 else _volley_start(b, 3, spot)
+			_snipe_to_beat(b, s, spot)
+			p.perfect_dash = c[3]
+			main.on_strike({"kind": "part", "idx": c[1], "n": Vector2.UP}, 1, at, Vector2.RIGHT, c[2], c[4], c[5])
+			p.perfect_dash = false
+			_check("snipe jam, stage %d: %s -> cancelled %s" % [stage + 1, c[0], c[6]], (b.atk != s) == c[6])
+			if c[6]:
+				b.shots.clear()
+				b.next_t = 99.0
+				_check("snipe jam, stage %d: no shot follows (%s)" % [stage + 1, c[0]], _snipe_contact(b, spot) == -1)
+	# 이미 쏜 탄은 끊기지 않는다
+	main.start_stage(0)
+	var o = main.boss
+	var late = _snipe_start(o, 0, spot)
+	_snipe_to_beat(o, late, spot)
+	for frame in 120:
+		if late.fired: break
+		o.step(DT, spot)
+	_check("snipe jam: a shot already fired stays", late.fired and o.jam_snipe({"kind": "part", "idx": 0}) == Vector2.INF and o.shots.size() > 0)
+	# 연발: 패리한 순간 다음 포구가 겨누기 시작하고, 드라이브로 그 포구를 치면 남은 발이 끊긴다
+	main.start_stage(1)
+	var f = main.boss
+	var v = _volley_start(f, 3, spot)
+	_snipe_to_beat(f, v, spot)
+	_snipe_contact(f, spot)
+	f.player_driving = true
+	f.step(DT, spot)
+	_check("volley jam: the next muzzle waits while the bullet still flies", v.shot_i == 0)
+	f.shots.clear()
+	f.step(DT, spot)
+	_check("volley jam: a parry brings the next muzzle at once (%d)" % v.part, v.shot_i == 1 and v.part == 1 and not v.fired and v.beat_t < 0.0)
+	_check("volley jam: hitting it ends the volley", f.jam_snipe({"kind": "part", "idx": 1}) != Vector2.INF and f.atk != v)
+	f.player_driving = false
+	# 크라켄: 촉수는 표적이 아니라서 방어막에 꽂힌 충격이 끊는다. 탄막은 이어진다
+	main.start_stage(2)
+	var k = main.boss
+	_kraken_snipe_start(k, Vector2(300, -700))
+	_check("kraken jam: a shield hit ends the snipe", k.jam_snipe({"kind": "shield"}) != Vector2.INF and not k.is_lingering("snipe"))
+	# 모함: 편대장을 치면 저격이 끊기고 편대도 자리를 비운다
+	main.start_stage(4)
+	var c5 = main.boss
+	c5.next_t = 99.0
+	var gun = c5.SquadGun.new(0, "snipe")
+	c5.start_attack(gun)
+	for frame in int(0.9 / DT):
+		c5.step(DT, spot)
+	var aimed: bool = c5.is_lingering("snipe")
+	var jammed: bool = c5.jam_snipe({"kind": "part", "idx": 0}) != Vector2.INF
+	c5.next_t = 99.0
+	for frame in 60:
+		c5.step(DT, spot)
+	_check("carrier jam: hitting the leader ends its snipe and the squad's turn", aimed and jammed and not c5.is_lingering("snipe") and c5.atk != gun)
+	main.debug.god = god
+
+
 func _volley_test() -> void:
 	var god: bool = main.debug.god
 	main.debug.god = false
@@ -3727,6 +3804,7 @@ func _carrier_test() -> void:
 	for k in int(0.9 / DT):
 		b.step(DT, pp)
 	_check("carrier gun leader: the sniper telegraph is running (%s)" % str(b.is_lingering("snipe")), b.is_lingering("snipe") and b.shots.size() == 0)
+	_check("carrier jam: a wingman hit does not end the leader's snipe", b.jam_snipe({"kind": "part", "idx": 1}) == Vector2.INF and b.is_lingering("snipe"))
 	var lp: Vector2 = b.part_pos(0)
 	var w1: Vector2 = b.part_pos(1)
 	var w2: Vector2 = b.part_pos(2)

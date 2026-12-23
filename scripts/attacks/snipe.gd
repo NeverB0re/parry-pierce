@@ -14,8 +14,6 @@ const CONTACT_AT := 2.0 * BEAT + LAG # 1박부터 패리 범위에 닿기까지
 const MIN_RANGE := 360.0
 const AFTER := 0.1                   # 닿을 시각이 지난 뒤 다음 공격까지
 const VOLLEY_GAP := 0.25             # 연발: 드라이브가 끝나고(놓친 발은 곧바로) 다음 1박까지
-const DOT_GAP := 24.0                # 연발: 기체 아래 남은 발수 점 (요새 포구는 화면 위로 벗어나는 일이 많다)
-const DOT_DROP := 74.0
 const RING_FROM := 130.0             # 기체를 향해 돌며 조여 드는 락온 조준경: 3박에 패리 범위에서 맞물려 멈춘다
 const RING_TO := 38.0
 const LOCK_SPIN := PI * 1.5          # 조준경이 1박부터 3박까지 도는 각도 (점점 느려진다)
@@ -86,7 +84,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 			boss.set_glow(part, 1.0)
 			boss.emit(Ev.BOLT, origin, {"sniper": true})
 			fired = true
-	elif beat_t >= CONTACT_AT + AFTER:
+	elif beat_t >= CONTACT_AT + AFTER or _shot_parried():
 		if shot_i + 1 < shots_total:
 			_next_shot()
 		elif shots_total == 1 or not boss.player_driving:     # 연발의 마지막 발은 드라이브가 끝난 뒤에 자리를 비운다
@@ -109,9 +107,15 @@ func _next_shot() -> void:
 		part = boss.sniper_next(part)
 
 
-## 아직 쏘지 않은 발수
-func shots_left() -> int:
-	return shots_total - shot_i - (1 if fired else 0)
+## 연발: 쏜 탄을 패리해 드라이브 중이면 다음 포구가 곧바로 겨눈다 (박자는 드라이브가 끝나야 시작한다).
+## 조준하는 동안 다음에 쏠 포구가 보여야 그 포구를 때려 끊을 수 있다
+func _shot_parried() -> bool:
+	return shot_i + 1 < shots_total and boss.player_driving and not boss.shots.grp.has(Projectiles.SNIPE)
+
+
+## 아직 쏘지 않은 동안(겨누는 중 ~ 발사 직전) 이 일격이 쏘는 시스템에 맞았는가
+func jammed_by(hit: Dictionary) -> bool:
+	return not fired and boss.hits_sniper(hit, part)
 
 
 func prefire_warning() -> bool:
@@ -146,8 +150,6 @@ func draw() -> void:
 		if k < 0.8:
 			CombatArt.glow(canvas, origin, 7.0 * (1.0 - k), P.AMBER)
 	_draw_ring(canvas)
-	if shots_total > 1:
-		_draw_count(canvas)
 
 
 ## 조준선: 어두운 테두리 안에 금색 한 줄. 차지할수록 밝아지고, 박자(hot)마다 굵고 하얗게 번쩍인다
@@ -156,15 +158,6 @@ static func draw_aim(canvas: CanvasItem, from: Vector2, to: Vector2, charge: flo
 	DotFx.line(canvas, from, to, P.AMBER[2 if charge < 0.35 else (3 if charge < 0.7 else 4)], 1.0, 1.0, u, P.AMBER[0], thick)
 	if thick > 0.0:
 		DotFx.line(canvas, from, to, P.AMBER[6], 1.0, 0.0, u, P.AMBER[0], thick - 1.0)
-
-
-## 연발: 기체 아래의 점 = 발수. 채워진 점 = 아직 남은 발
-func _draw_count(canvas: CanvasItem) -> void:
-	var middle := DotFx.snap(ship - boss.position)
-	for i in shots_total:
-		var at := DotFx.snap(middle + Vector2((i - (shots_total - 1) * 0.5) * DOT_GAP, DOT_DROP))
-		DotFx.pip(canvas, at, 3, P.STEEL[0])
-		DotFx.pip(canvas, at, 2, P.AMBER[4 if i >= shots_total - shots_left() else 1])
 
 
 ## 락온 조준경: 1박에 나타나 돌며 조여 들고, 3박에 패리 범위에서 바로 선 모양으로 맞물린다

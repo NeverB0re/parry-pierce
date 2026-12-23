@@ -21,7 +21,7 @@ const THRUST := 560.0            # 약한 무한 추진(좌우/하강)
 const AIR_DRAG := 0.9
 const PLATFORM_SPEED := 260.0
 const GHOST_GAP := 62.0          # 회피 잔상 사이 간격 (기체 길이의 절반쯤)
-const DASH_SPEED := 2000.0       # 돌진: 무적 + 표적에 닿으면 피해 1. 사거리 약 560px. 자원 없이 쿨다운만
+const DASH_SPEED := 2600.0       # 돌진: 무적 + 표적에 닿으면 피해 1. 사거리 약 730px. 자원 없이 쿨다운만
 const DRIVE_KEEP_MAX := 1800.0    # 돌진이 끝난 뒤 남는 속도 상한 (차지 강습까지는 그대로, PERFECT 드라이브만 걸린다)
 const DASH_KEEP := 0.5          # 돌진이 끝난 뒤 남기는 속도 비율 (위쪽 관성은 남기지 않는다)
 const DASH_DAMAGE := 1
@@ -37,10 +37,10 @@ const PERFECT_WINDOW := 0.07     # 패리 누른 뒤 이 시간 안에 막으면
 const PARRY_MIN := 0.09          # 짧게 눌러도 이 시간만큼은 패리 유지
 const PARRY_COOLDOWN := 0.55     # 끝까지 버틴 뒤 재입력 대기 (남발 방지)
 const PARRY_RELEASE_CD := 0.25   # 중간에 뗐을 때 재입력 대기
-const PARRY_DASH_SPEED := 3000.0 # 일반 패리의 리버스 드라이브: 느리고 사거리가 있다 (NORMAL_DRIVE_TIME). 월드가 느려져도 플레이어는 실시간
+const PARRY_DASH_SPEED := 3900.0 # 일반 패리의 리버스 드라이브: 느리고 사거리가 있다 (NORMAL_DRIVE_TIME). 월드가 느려져도 플레이어는 실시간
 const PARRY_DASH_SPEED_PERFECT := 9000.0   # PERFECT: 거의 순간이동처럼 (끝나면 잔상 궤적, main.on_power_dash_end)
 const PARRY_DASH_TIME := 0.22
-const NORMAL_DRIVE_TIME := 0.32  # 일반 패리 드라이브 사거리 ≈ 960px (차지 강습 정도). PERFECT 패리만 사거리 무제한
+const NORMAL_DRIVE_TIME := 0.32  # 일반 패리 드라이브 사거리 ≈ 1250px. PERFECT 패리만 사거리 무제한
 const UNLIMITED_REACH := 3200.0  # 리버스 드라이브·요격: 사거리 무제한 (표적·벽·천장·바닥에 닿을 때까지). 조준선·어시스트는 이 거리까지 본다
 const UNLIMITED_MAX_T := 1.2     # 그래도 이 시간이 지나면 끝난다 (안전장치)
 const REFLECT_RADIUS := 95.0     # 반사 범위 (기체보다 넓게). PERFECT 리버스 드라이브 중에만
@@ -1036,12 +1036,11 @@ func _reticle(c: Vector2, r: float, ramp := P.BLOOD, step := 4) -> void:
 			DotFx.cells(self, c, 0, 0, d.x * 2, d.y * 2, col if grow else ramp[mini(step + 2, 6)], grow)
 
 
-## 사거리 선: 색 띠 가운데 밝은 심. 끝에는 작은 고리
+## 사거리 선: 두 도트 굵기의 밝은 줄. 끝에는 작은 고리
 func _laser(dir: Vector2, reach: float, ramp: Array) -> void:
 	var tip := DotFx.on_grid(self, dir * reach)
-	DotFx.line(self, dir * SHIP_NOSE, tip - dir * 5.0 * DotFx.U, ramp[ramp.size() - 3], 3.0, 0.0)
-	DotFx.line(self, dir * SHIP_NOSE, tip - dir * 5.0 * DotFx.U, ramp[-1], 1.0, 0.0)
-	DotFx.arc(self, tip, 4.0 * DotFx.U, ramp[-2], 2.0)
+	DotFx.line(self, dir * SHIP_NOSE, tip - dir * 5.0 * DotFx.U, ramp[-2], 2.0, 0.0)
+	DotFx.arc(self, tip, 4.0 * DotFx.U, ramp[-2], 1.0)
 	DotFx.spark(self, tip, 1.5, ramp[-1])
 
 

@@ -724,6 +724,11 @@ func sniper_muzzles() -> Array[int]:
 	return out
 
 
+## 촉수는 표적이 아니다: 방어막·코어에 들어간 충격이 저격하던 촉수까지 움츠리게 한다 (jam_snipe)
+func hits_sniper(_hit: Dictionary, _part: int) -> bool:
+	return true
+
+
 ## 쓰던 발사점이 그대로면 그 번호, 못 쓰게 됐으면 이어받을 번호 (snipe.gd)
 func sniper_muzzle(id: int) -> int:
 	return id if emitter_pos(id) != Vector2.INF else sniper_muzzles()[0]

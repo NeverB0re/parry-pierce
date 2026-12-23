@@ -1623,6 +1623,11 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 			_hit_fx(contact, dir, 110.0, 0.0, 7)
 		else:
 			_hit_fx(contact, dir, 240.0 if buffed else 200.0, 240.0 if buffed else 150.0, 12 if buffed else 9, buffed)
+	if tier == Hit.MAX:                        # 저격을 준비하던 시스템에 PERFECT 드라이브·완전 동조 일격: 저격이 끊긴다
+		var muzzle: Vector2 = boss.jam_snipe(hit)
+		if muzzle != Vector2.INF:
+			tele.add("snipe_jam")
+			fx.mark("smoke", muzzle, 170.0, 0.6)
 	if boss.damage(hit, dmg):                  # 동력 코어가 부서짐 = 승리
 		_core_destroyed(contact)
 		return
