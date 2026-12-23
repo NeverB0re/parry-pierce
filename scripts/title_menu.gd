@@ -3,8 +3,7 @@ extends CanvasLayer
 ## 처음 켰을 때·항로도에서 돌아왔을 때는 전용 배경(title_scene.gd: 멈춘 거인과 가끔 돌진하는 기체)이 게임을 완전히 가린다. 메뉴는 그 아래 가로 한 줄.
 ## ESC 메뉴에서 왔을 때(이어하기)만 멈춘 판이 어둡게 비친다. 입력은 막힌다 (main.gd 가 title.visible 을 본다).
 ## 새 게임은 저장된 진행이 있으면 한 번 더 눌러야 시작한다 (확인).
-const UiFont := preload("res://scripts/ui_font.gd")
-const UiStyle := preload("res://scripts/ui_style.gd")
+const HelpPanel := preload("res://scripts/help_panel.gd")
 const AudioSettings := preload("res://scripts/audio_settings.gd")
 const Ui := preload("res://scripts/pixel_ui.gd")
 const TitleScene := preload("res://scripts/title_scene.gd")
@@ -19,8 +18,6 @@ signal quit_requested
 
 var profile                          # main.gd 가 연결
 var tutorial                         # main.gd 가 연결: 조작법 목록
-var ui_scale := 1.0
-var font: Font
 var root: Control
 var scene: Control                   # 움직이는 배경
 var _confirm_new := false
@@ -34,7 +31,6 @@ func _ready() -> void:
 	layer = 55
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	font = UiFont.make()
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
@@ -81,9 +77,6 @@ func _build() -> void:
 		shade.color = Color(0.02, 0.025, 0.04, 0.62)
 		shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 		root.add_child(shade)
-	if _help and tutorial != null:
-		_build_help()
-		return
 	var stage := Control.new()
 	stage.name = "MenuStage"
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -93,7 +86,11 @@ func _build() -> void:
 	logo.name = "Logo"
 	stage.add_child(logo)
 	Ui.place(logo, 137, 8, 374, 71)
-	if _sound:
+	if _help and tutorial != null:
+		HelpPanel.build(stage, tutorial, func() -> void:
+			_help = false
+			_build())
+	elif _sound:
 		AudioSettings.build_panel(stage, func() -> void:
 			_sound = false
 			_build())
@@ -188,35 +185,6 @@ func _build_footer() -> void:
 		Ui.place(f, corner.x - 85.0 + i * 41.0, corner.y - 32.0, FlagButton.SIZE.x, FlagButton.SIZE.y)
 
 
-func _build_help() -> void:                         # 조작법 목록: 새 그림을 정하기 전까지는 예전 부품을 쓴다
-	var center := UiStyle.FitCenter.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(center)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", int(8 * ui_scale))
-	center.add_child(box)
-	var title := Label.new()
-	title.text = Loc.t("조작법")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiStyle.title(title, int(36 * ui_scale))
-	box.add_child(title)
-	var compact := _layout_view.y <= 600
-	var lessons := GridContainer.new()
-	lessons.columns = 2 if compact else 1
-	lessons.add_theme_constant_override("h_separation", int(8 * ui_scale))
-	lessons.add_theme_constant_override("v_separation", int(8 * ui_scale))
-	box.add_child(lessons)
-	for id in tutorial.ORDER:
-		var sid: String = id
-		var b := _button(lessons, tutorial.page_title(sid), func() -> void: tutorial.replay(sid))
-		b.custom_minimum_size = Vector2(280 if compact else 560, 46) * ui_scale
-	var back := _button(box, Loc.t("뒤로"), func() -> void:
-		_help = false
-		_build())
-	back.custom_minimum_size = Vector2(560, 46) * ui_scale
-	box.find_children("*", "Button", true, false)[0].grab_focus()
-
-
 func _on_flag(l: String) -> void:
 	_confirm_new = false
 	if Loc.lang != l:
@@ -233,16 +201,6 @@ func _on_new() -> void:
 	_confirm_new = false
 	close()
 	start_requested.emit()
-
-
-func _button(parent: Control, text: String, cb: Callable) -> Button:
-	var b := UiStyle.TextMenuButton.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(432, 44) * ui_scale
-	UiStyle.menu_button(b, font, int(24 * ui_scale))
-	b.pressed.connect(cb)
-	parent.add_child(b)
-	return b
 
 
 ## 언어 국기. 지금 언어는 청록 테, 고르는 중이면 바깥에 뼈색 테

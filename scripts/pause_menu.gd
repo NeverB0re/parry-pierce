@@ -1,7 +1,6 @@
 extends CanvasLayer
 ## ESC 메뉴. 플레이 중에는 마우스가 창 밖으로 못 나가고, 메뉴를 열어야 풀린다. 열 때마다(그리고 언어를 바꿀 때) 글자를 새로 만든다.
-const UiFont := preload("res://scripts/ui_font.gd")
-const UiStyle := preload("res://scripts/ui_style.gd")
+const HelpPanel := preload("res://scripts/help_panel.gd")
 const AudioSettings := preload("res://scripts/audio_settings.gd")
 const Ui := preload("res://scripts/pixel_ui.gd")
 const P := preload("res://scripts/dot_palette.gd")
@@ -12,8 +11,6 @@ signal restart_requested
 signal world_requested
 signal title_requested
 
-var font: Font
-var ui_scale := 1.0                  # 터치 기기에서는 키운다
 var tutorial                         # main.gd 가 연결: 조작법 다시 보기
 var title                            # main.gd 가 연결: 타이틀이 열려 있으면 ESC 는 무시한다
 var root: Control
@@ -30,7 +27,6 @@ func _ready() -> void:
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	font = UiFont.make()
 
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.65)
@@ -79,23 +75,9 @@ func _build() -> void:
 		Ui.place(b, 34, y, 184, 23)
 		y += 26.0
 
-	help_box = UiStyle.FitCenter.new()                         # 조작법 목록: 새 그림을 정하기 전까지는 예전 부품을 쓴다
-	help_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	help_box = _stage()
 	help_box.visible = false
-	root.add_child(help_box)
-	var hbox := VBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 8)
-	help_box.add_child(hbox)
-	var ht := Label.new()
-	ht.text = Loc.t("조작법")
-	ht.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiStyle.title(ht, int(36 * ui_scale))
-	hbox.add_child(ht)
-	if tutorial != null:
-		for id in tutorial.ORDER:
-			var sid: String = id
-			_button(hbox, tutorial.page_title(sid), func() -> void: tutorial.replay(sid))
-	_button(hbox, Loc.t("뒤로"), func() -> void: _show_help(false))
+	if tutorial != null: HelpPanel.build(help_box, tutorial, func() -> void: _show_help(false))
 
 	sound_box = _stage()
 	sound_box.visible = false
@@ -116,15 +98,6 @@ func _process(_dt: float) -> void:                             # 창 크기가 �
 	_build()
 	if was == 2: _show_sound(true)
 	else: _show_help(was == 1)
-
-
-func _button(parent: Control, text: String, cb: Callable) -> void:
-	var b := UiStyle.TextMenuButton.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(432, 48) * ui_scale
-	UiStyle.menu_button(b, font, int(24 * ui_scale))
-	b.pressed.connect(cb)
-	parent.add_child(b)
 
 
 func _unhandled_input(e: InputEvent) -> void:

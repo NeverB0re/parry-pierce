@@ -227,7 +227,6 @@ func _ready() -> void:
 	sfx.process_mode = Node.PROCESS_MODE_ALWAYS          # FTL 도약(일시정지 중)에도 소리
 	add_child(sfx)
 	menu = PauseMenu.new()
-	menu.ui_scale = 1.0
 	add_child(menu)
 	menu.restart_requested.connect(reset_run)
 	menu.visibility_changed.connect(hud.queue_redraw)    # 일시정지 중에는 HUD 를 감춘다
@@ -247,7 +246,6 @@ func _ready() -> void:
 	title = TitleMenu.new()
 	title.profile = profile
 	title.tutorial = tutorial
-	title.ui_scale = menu.ui_scale
 	add_child(title)
 	var ui_sound := UiSound.new()
 	ui_sound.sfx = sfx
