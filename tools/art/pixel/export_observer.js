@@ -4,14 +4,14 @@ const fs=require('fs'),path=require('path'),X=require('./pix.js'),O=require('./o
 const {R,plot,line,tube,fill}=X,{cv,U,ball,bar,round}=O,I=R.iron,B=R.bone,ROOT=path.resolve(__dirname,'../../..'),DEG=Math.PI/180;
 const W=cv.W,H=cv.H,sprites=[],one={},seq={},AT=[0,-240];                // AT = 회전 부위를 그리는 자리 (칸 모서리, observer.js 좌표)
 const AX=cv.CX+AT[0]*O.N,AY=cv.CY+AT[1]*O.N;
-const LY=f=>{const L=cv.layer();f(L);return L;};
+const LY=f=>{const L=cv.layer();f(L);return L;},LT=f=>O.tidy(LY(f));      // LT = 삐져나온 점까지 다듬는다
 // ax, ay = 기준 칸. 게임은 (기준 위치의 칸 + ox, oy) 에 왼쪽 위 모서리를 맞춘다
 function trim(L,ax,ay,id){let x0=W,y0=H,x1=-1,y1=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(L[y*W+x]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
  if(x1<0)throw new Error('빈 그림: '+id);if(x0===0||y0===0||x1===W-1||y1===H-1)throw new Error('판을 벗어남: '+id);
  const w=x1-x0+1,h=y1-y0+1,d=new Uint8Array(w*h);for(let y=0;y<h;y++)d.set(L.subarray((y0+y)*W+x0,(y0+y)*W+x0+w),y*w);const s={id,w,h,d,ox:x0-ax,oy:y0-ay};sprites.push(s);return s;}
 const fixed=(id,L)=>one[id]=trim(L,cv.CX,cv.CY,id);                    // 바닥 원점 기준, 움직이지 않는 부위
 const pin=(id,L)=>one[id]=trim(L,AX,AY,id);            // AT 기준
-const turn=(id,a0,a1,step,f)=>{const q=[];for(let a=a0;a<=a1+1e-6;a+=step)q.push(trim(LY(L=>f(L,[Math.cos(a*DEG),Math.sin(a*DEG)])),AX,AY,id+a));seq[id]={a0,step,f:q};};
+const turn=(id,a0,a1,step,f)=>{const q=[];for(let a=a0;a<=a1+1e-6;a+=step)q.push(trim(LT(L=>f(L,[Math.cos(a*DEG),Math.sin(a*DEG)])),AX,AY,id+a));seq[id]={a0,step,f:q};};
 const minus=(L,M)=>{const T=cv.layer();for(let i=0;i<T.length;i++)if(L[i]&&L[i]!==M[i])T[i]=L[i];return T;};
 const WHITE=255;                                                        // 팔레트 밖 흰색: 게임에서 색을 곱하는 윤곽선
 const near=(L,r)=>{const T=cv.layer();for(let y=r;y<H-r;y++)for(let x=r;x<W-r;x++){if(L[y*W+x])continue;let k=0;for(let j=-r;j<=r&&!k;j++)for(let i=-r;i<=r;i++)if(Math.abs(i)+Math.abs(j)<=r&&L[(y+j)*W+x+i]){k=1;break;}if(k)T[y*W+x]=WHITE;}return T;};
@@ -26,7 +26,8 @@ const PUFF=[2.6,3.6,4.6,5.6,6.6,7.6,8.6,9.8,11.2];
 for(const [id,lit] of [['puff_lit',1],['puff',0]])seq[id]={a0:0,step:1,f:PUFF.map((r,k)=>trim(LY(L=>O.puff(L,C0,r,lit)),AX,AY,id+k))};
 fixed('legs',O.legs());
 const T0=O.torso({});fixed('torso',T0);
-fixed('seam_dark',minus(O.torso({seam:[B[0],B[1]]}),T0));fixed('seam_lit',minus(O.torso({seam:[B[4],B[5]]}),T0));
+// 갈비 틈의 불빛: 잠들거나 죽으면 꺼지고, 맥박에 맞춰 한 단계 밝아진다
+fixed('seam_dark',minus(O.torso({seam:[B[0],B[1]],vent:[I[1],I[1]]}),T0));fixed('seam_lit',minus(O.torso({seam:[B[4],B[5]],vent:[R.blood[2],R.blood[3]]}),T0));
 
 // 심장: 면이 빠진 바탕 → 남은 면 → 면 사이 능선 → 안쪽 심 → 발톱
 const none=new Set(),bare=O.core({facets:none}),deadBase=O.core({facets:none,core:0});
@@ -45,7 +46,7 @@ const far=(t,k)=>[AT[0]+t[0]*k,AT[1]+t[1]*k],S=O.SEG;
 turn('upper_l',108,124,2,(L,t)=>O.upperArm(L,AT,far(t,S)));turn('upper_r',-40,72,2,(L,t)=>O.upperArm(L,AT,far(t,S)));
 turn('fore_l',68,86,2,(L,t)=>O.foreArm(L,far(t,-S),AT,t));turn('fore_r',-126,140,2,(L,t)=>O.foreArm(L,far(t,-S),AT,t));
 turn('cuff_l',68,86,2,(L,t)=>O.cuff(L,AT,t));turn('cuff_r',-126,140,2,(L,t)=>O.cuff(L,AT,t));
-pin('hand_l',LY(L=>O.hand(L,AT,-1,[0,1],true)));pin('hand_r',LY(L=>O.hand(L,AT,1,[0,1],true)));
+pin('hand_l',LT(L=>O.hand(L,AT,-1,[0,1],true)));pin('hand_r',LT(L=>O.hand(L,AT,1,[0,1],true)));
 turn('hand_turn',-128,142,6,(L,t)=>O.hand(L,AT,1,t,false));
 pin('elbow',LY(L=>O.elbowBall(L,C0)));
 fixed('shoulder_l',O.pauldron(-1));fixed('shoulder_r',O.pauldron(1));
@@ -56,15 +57,16 @@ for(const [n,s] of [['l',-1],['r',1]]){const C=O.cannon(s,{muzzle:MZ[0]});fixed(
  fixed('muzzle_'+n,minus(O.cannon(s,{muzzle:MZ[1]}),C));fixed('muzzle_hot_'+n,minus(O.cannon(s,{muzzle:MZ[2]}),C));fixed('cannon_rim_'+n,near(C,3));
  const a=U(530*s,-2370),m=U(640*s,-2470),l=Math.hypot(m[0]-a[0],m[1]-a[1]),t=[(m[0]-a[0])/l,(m[1]-a[1])/l],p=(u,v)=>[a[0]+t[0]*v-t[1]*u*s,a[1]+t[1]*v+t[0]*u*s];
  const cut=(L,q,c)=>line(cv,L,q.map(([u,v])=>p(u,v)),c);
- const w1=L=>{for(const [u,v] of [[-3,9],[1,13],[-5,-7]]){cut(L,[[u,v],[u+4,v+4]],I[0]);cut(L,[[u-.5,v],[u+3.5,v+4]],I[0]);cut(L,[[u-1,v+.5],[u+3,v+4.5]],I[7]);}};
+ // 긁힌 홈: 포신을 비스듬히 가로지르는 꺾인 줄. 어두운 한 칸 + 바로 아래 밝은 한 칸
+ const w1=L=>{for(const [u,v,lt] of [[-4.6,8.6,R.bone[4]],[-1.4,12.6,R.bone[4]],[-4,-9,I[6]],[0,-3.4,I[6]]]){const q=[[u,v],[u+2,v+.9],[u+2.8,v+.3],[u+5.4,v+1.9]].map(([a,b])=>p(a,b));line(cv,L,q,lt,{dy:1});line(cv,L,q,I[0]);}};
  const w2=L=>{w1(L);cut(L,[[-7,-6],[-2,-3],[1,1],[6,3]],R.blood[4]);cut(L,[[-5,10],[-1,12],[1,15],[5,16]],R.blood[5]);};
  const w3=L=>{w2(L);round(L,p(0,2),6.6,(i,j,d)=>d<2.8?R.blood[4]:d<4.8?R.blood[2]:I[0]);cut(L,[[-5,18],[0,17],[5,19]],R.blood[6]);};
  seq['cannon_hurt_'+n]={a0:1,step:1,f:[w1,w2,w3].map((w,k)=>{const L=Uint8Array.from(C);w(L);return trim(minus(L,C),cv.CX,cv.CY,'hurt'+n+k);})};}
 // 떨어져 나간 포신: 가운데 기준
-turn('debris',0,350,10,(L,t)=>{const at=k=>[AT[0]+t[0]*k,AT[1]+t[1]*k];tube(cv,L,[at(-9),at(9)],6.6,bar({t:2.6,flat:1}));tube(cv,L,[at(6),at(11)],7.6,bar({t:3,flat:1}));tube(cv,L,[at(-10),at(-8)],5,{r:'blood',t:2,a:1,edge:.3,wear:0,d:0,flat:1});});
+turn('debris',0,350,10,(L,t)=>{const at=k=>[AT[0]+t[0]*k,AT[1]+t[1]*k];const b={r:'bone',a:1.7,edge:.3,wear:0,d:0,flat:1};tube(cv,L,[at(-9),at(9)],6.6,{...b,t:2.1});tube(cv,L,[at(5),at(11)],8.4,{...b,t:2.7});tube(cv,L,[at(-10),at(-8)],5,{r:'blood',t:2,a:1,edge:.3,wear:0,d:0,flat:1});});
 
 // 머리: 눈은 따로 (색 = 다음 공격의 성질)
-const HX=O.head({eye:null});fixed('head',HX);
+const HX=O.head({eye:null});fixed('head',HX);fixed('head_dark',minus(O.head({eye:null,breath:I[1]}),HX));
 for(const c of Object.keys(O.EYE))seq['eye_'+c]={a0:0,step:1,f:[0,1,2,3].map(k=>trim(LY(L=>O.eye(L,cv.dot(C0).map(Math.floor),O.EYE[c],k)),AX,AY,'eye'+c+k))};
 
 // 방패: 보석만 갈아 끼운다

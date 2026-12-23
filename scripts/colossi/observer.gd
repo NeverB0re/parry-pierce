@@ -887,6 +887,8 @@ func _draw_head() -> void:
 		look = (look_at - EYES[0].lerp(EYES[1], 0.5)).normalized() * 2.0
 		look = look.round()
 	_put("head", o)
+	if dead or wake_k < 0.5:   # 숨구멍의 불빛도 갈비 틈과 함께 꺼진다
+		_put("head_dark", o)
 	var glow := (0.55 + 0.45 * eye_glow) * (0.08 + 0.92 * wake_k)   # 잠든 동안은 눈이 꺼져 있다
 	if dead:
 		glow = maxf(0.0, 0.55 - death_t * 0.4)
