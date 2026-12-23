@@ -233,7 +233,6 @@ func _ready() -> void:
 	menu.visibility_changed.connect(hud.queue_redraw)    # 일시정지 중에는 HUD 를 감춘다
 	world = WorldMap.new()
 	world.profile = profile
-	world.ui_scale = menu.ui_scale
 	add_child(world)
 	world.jump_requested.connect(_on_jump)
 	menu.world_requested.connect(open_world)

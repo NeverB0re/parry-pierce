@@ -2,11 +2,7 @@ extends CanvasLayer
 ## 월드 맵 (스테이지 사이, ESC 메뉴에서도): 도약지 9곳과 목적지(10번째)를 굽은 점선 항로로 잇고, 기체가 고른 도약지 위에 떠 있다.
 ## 깬 곳은 다시 골라 재전투할 수 있고 최단 클리어 기록이 붙는다. 아직 갈 수 없는 곳은 자물쇠와 번호만 보인다.
 ## 아래 명판: 고른 도약지 + [뒤로] [동력 코어] [FTL 도약]. 좌우 = 도약지, 위아래 = 단추. 동력 코어는 따로 장착 화면(BlueprintView + CoreTile)에서 끼운다
-const UiFont := preload("res://scripts/ui_font.gd")
-const UiStyle := preload("res://scripts/ui_style.gd")
 const Score := preload("res://scripts/score.gd")
-const CoreIcon := preload("res://scripts/core_icon.gd")
-
 const Loc := preload("res://scripts/loc.gd")
 signal jump_requested
 signal ui_cue(name: String)          # 버튼이 아닌 조작의 소리 (ui_sound.gd)
@@ -17,13 +13,8 @@ const Stages := preload("res://scripts/stages.gd")
 const DotFx := preload("res://scripts/dot_fx.gd")
 const Ui := preload("res://scripts/pixel_ui.gd")
 const P := Ui.P
-const C_TAKEN := UiStyle.C_GOLD
-const C_LOCKED := UiStyle.C_DIM
-const C_INFO := UiStyle.C_TEXT
 
 var profile                          # main.gd 가 연결 (profile.gd)
-var ui_scale := 1.0
-var font: Font
 var stage: Control                   # 기준 화면 (640×360칸)
 var map: MapView
 var panel: Control                   # 아래 명판: 고른 도약지
@@ -32,21 +23,16 @@ var back_button: Button
 var cores_button: Button
 var allow_back := false
 var cores_view: Control              # 동력 코어 장착 화면 (항로도 위에 덮는다)
-var cores_title: Label
-var cores_back: Button
+var cores_back: Ui.DotButton
 var blueprint: BlueprintView
 var core_tiles := {}                 # 코어 id → CoreTile
-var core_name_l: Label
-var core_desc_l: Label
-var focus_core := ""                 # 설명을 보여 줄 코어 (올린 것, 없으면 장착한 것)
+var focus_core := ""                 # 고른 코어 (설명을 보여 준다)
 
 
 func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	font = UiFont.make()
-
 	var back_fill := ColorRect.new()
 	back_fill.color = P.STEEL[0]
 	back_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -69,106 +55,47 @@ func _ready() -> void:
 	_build_cores()
 
 
-## 화면 여백 + 세로 상자
-func _screen(parent: Node) -> VBoxContainer:
-	var margin := UiStyle.ResponsiveScreen.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, int(28 * ui_scale))
-	parent.add_child(margin)
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", int(12 * ui_scale))
-	margin.add_child(root)
-	return root
-
-
-## 버튼: 글자 길이에 맞춰 늘어난다 (영어로 바꿔도 화면 밖으로 나가지 않게 최소 폭만 준다)
-func _button(parent: Control, cb: Callable) -> Button:
-	var b := UiStyle.TextMenuButton.new()
-	b.custom_minimum_size = Vector2(132, 56) * ui_scale
-	UiStyle.menu_button(b, font, int(24 * ui_scale))
-	b.pressed.connect(cb)
-	parent.add_child(b)
-	return b
-
-
-## 동력 코어 장착 화면: 왼쪽 기체 설계도(장착 칸), 오른쪽 코어 아이콘들과 설명, 아래 [뒤로]
+## 동력 코어 장착 화면: 왼쪽 기체 설계도(장착 칸), 오른쪽 코어 여섯 개와 고른 코어의 설명
 func _build_cores() -> void:
-	cores_view = ColorRect.new()
-	(cores_view as ColorRect).color = UiStyle.C_INK
-	cores_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cores_view = Ui.Canvas.new(_draw_cores)
 	cores_view.visible = false
 	add_child(cores_view)
-	var root := _screen(cores_view)
-	cores_title = _label("", 36, UiStyle.C_TITLE)
-	UiStyle.title(cores_title, int(36 * ui_scale))
-	root.add_child(cores_title)
-	var mid := HBoxContainer.new()
-	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mid.add_theme_constant_override("separation", int(20 * ui_scale))
-	root.add_child(mid)
 	blueprint = BlueprintView.new()
 	blueprint.world = self
-	blueprint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	blueprint.size_flags_stretch_ratio = 1.15
-	mid.add_child(blueprint)
-	var side := VBoxContainer.new()
-	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side.add_theme_constant_override("separation", int(14 * ui_scale))
-	mid.add_child(side)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", int(12 * ui_scale))
-	grid.add_theme_constant_override("v_separation", int(12 * ui_scale))
-	side.add_child(grid)
+	cores_view.add_child(blueprint)
+	Ui.place(blueprint, 34, 72, 212, 230)
+	var i := 0
 	for id in Upgrades.CORES:
 		var tile := CoreTile.new()
 		tile.world = self
 		tile.id = id
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size = Vector2(0, 132) * ui_scale
-		UiStyle.menu_button(tile, font, int(12 * ui_scale))
-		tile.toggle_mode = true
 		tile.pressed.connect(func() -> void: equip(id))
-		tile.mouse_entered.connect(func() -> void:
-			focus_core = id
-			_show_core())
-		tile.mouse_exited.connect(func() -> void:
-			if focus_core == id:
-				focus_core = ""
-			_show_core())
 		tile.focus_entered.connect(func() -> void:
 			focus_core = id
-			_show_core())
-		grid.add_child(tile)
+			cores_view.queue_redraw())
+		cores_view.add_child(tile)
+		Ui.place(tile, CORES_AT.x + (i % 3) * 118, 46 + (i / 3) * 94, 112, 88)
 		core_tiles[id] = tile
-	var divider := HSeparator.new()
-	divider.modulate = Color(UiStyle.C_EDGE,0.4)
-	side.add_child(divider)
-	var dbox := VBoxContainer.new()
-	dbox.add_theme_constant_override("separation", int(8 * ui_scale))
-	dbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side.add_child(dbox)
-	core_name_l = _label("", 24, C_TAKEN)
-	core_name_l.add_theme_font_override("font", UiFont.bold())
-	dbox.add_child(core_name_l)
-	core_desc_l = _label("", 16, C_INFO)
-	core_desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	core_desc_l.add_theme_constant_override("line_spacing", int(4 * ui_scale))
-	dbox.add_child(core_desc_l)
-	var bottom := HBoxContainer.new()
-	bottom.alignment = BoxContainer.ALIGNMENT_END
-	root.add_child(bottom)
-	cores_back = _button(bottom, close_cores)
+		i += 1
+	cores_back = Ui.DotButton.new()
+	cores_back.pressed.connect(close_cores)
+	cores_view.add_child(cores_back)
 
 
-func _label(text: String, size: int, col: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_override("font", font)
-	l.add_theme_font_size_override("font_size", int(size * ui_scale))
-	l.add_theme_color_override("font_color", col)
-	return l
+const CORES_AT := Vector2(268, 234)      # 설명 명판의 왼쪽 위 (코어 칸의 왼쪽 끝과 같다)
+func _draw_cores(c: Control) -> void:
+	for e in map.dust: Ui.box(c, e[0].x, e[0].y, 1, 1, e[1])
+	Ui.head(c, Loc.t("동력 코어 장착"), 24, 12)
+	Ui.plate(c, 24, 46, 232, 266)
+	Ui.write(c, "PP-01", 40, 54, P.CYAN[4], true)
+	Ui.write(c, Loc.t("장착 칸 %d / %d") % [profile.equipped.size(), profile.slots()], 240, 54, P.BONE[4], false, 1.0)
+	Ui.key(c, cores_back.position.x / Ui.U + cores_back.need() + 4.0, 327, "Esc")
+	Ui.plate(c, CORES_AT.x, CORES_AT.y, 348, 78, false)
+	var info := core_info()
+	var y := CORES_AT.y + 8.0
+	Ui.write(c, info[0], CORES_AT.x + 14, y, P.AMBER[4] if info[2] else P.IRON[6], true)
+	Ui.write(c, info[3], CORES_AT.x + 334, y, P.IRON[7], false, 1.0)
+	for e in Ui.flow([[info[1], P.BONE[4]]], 320.0): Ui.write(c, e[2], CORES_AT.x + 14 + e[1], y + 18.0 + e[0] * 16.0, e[3])
 
 
 var _last_ui_view := Vector2.ZERO
@@ -178,9 +105,8 @@ func _process(_dt: float) -> void:
 	if view==_last_ui_view: return
 	_last_ui_view = view
 	Ui.fit(stage)
+	Ui.fit(cores_view)
 	map.queue_redraw()
-	for tile in core_tiles.values():
-		tile.custom_minimum_size.y = clampf((view.y-350)/3.0,76,104)*ui_scale
 
 
 func open() -> void:
@@ -220,9 +146,11 @@ func open_cores() -> void:
 		return
 	cores_view.visible = true
 	stage.visible = false                # 가려진 단추가 키를 받지 않게
-	focus_core = ""
 	ui_cue.emit("ui_open")
 	refresh()
+	focus_core = ""
+	var first: String = profile.equipped[0] if not profile.equipped.is_empty() else profile.cores[0] if not profile.cores.is_empty() else ""
+	(core_tiles[first] if first != "" else cores_back).grab_focus()
 
 
 func close_cores() -> void:
@@ -272,7 +200,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if cores_view.visible:
 		match e.keycode:
-			KEY_ESCAPE, KEY_BACKSPACE, KEY_ENTER, KEY_KP_ENTER:
+			KEY_ESCAPE, KEY_BACKSPACE:
 				close_cores()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:   # 숫자 키: 그 번째 코어 장착·교체
 				var ids := Upgrades.CORES.keys()
@@ -290,11 +218,11 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func refresh() -> void:
-	cores_title.text = Loc.t("동력 코어 장착")                 # 언어가 바뀌었을 수 있으니 열 때마다 다시
-	jump_button.text = Loc.t("FTL 도약")
+	jump_button.text = Loc.t("FTL 도약")                        # 언어가 바뀌었을 수 있으니 열 때마다 다시
 	back_button.text = Loc.t("뒤로")
 	cores_back.text = Loc.t("뒤로")
 	cores_button.text = Loc.t("동력 코어")
+	Ui.place(cores_back, 24, 324, cores_back.need(), 24)
 	back_button.visible = allow_back
 	Ui.place(jump_button, 480, 294, 127, 30)
 	var x := 474.0
@@ -309,12 +237,10 @@ func refresh() -> void:
 	panel.queue_redraw()
 	for id in core_tiles:
 		var tile: CoreTile = core_tiles[id]
-		tile.set_pressed_no_signal(profile.equipped.has(id))
 		tile.disabled = not profile.cores.has(id)
 		tile.queue_redraw()
-	_show_core()
+	cores_view.queue_redraw()
 	map.queue_redraw()
-	blueprint.queue_redraw()
 
 
 ## 아래 명판: 고른 도약지의 휘장·번호·이름·최단 기록
@@ -339,25 +265,14 @@ static func sign_of(i: int) -> String:
 	return "ward" if id == "satellite" else id
 
 
-## 오른쪽 설명 칸: 올린 코어, 없으면 처음 장착한 코어, 그것도 없으면 안내
-func _show_core() -> void:
-	var id := focus_core
-	if id == "" and not profile.equipped.is_empty():
-		id = profile.equipped[0]
-	if id == "":
-		core_name_l.text = Loc.t("장착 칸이 비어 있습니다")
-		core_name_l.add_theme_color_override("font_color", C_LOCKED)
-		core_desc_l.text = Loc.t("콜로서스를 처리하면 그 동력 코어를 얻습니다. 코어를 눌러 장착하세요 — 장착한 코어만 작동합니다.")
-		return
-	var c: Dictionary = Upgrades.CORES[id]
-	if profile.cores.has(id):
-		core_name_l.text = Loc.t(c["name"]) + ("  " + Loc.t("[장착]") if profile.equipped.has(id) else "")
-		core_name_l.add_theme_color_override("font_color", c["color"])
-		core_desc_l.text = Loc.t(c["desc"])
-	else:
-		core_name_l.text = "???"
-		core_name_l.add_theme_color_override("font_color", C_LOCKED)
-		core_desc_l.text = Loc.t("콜로서스 「%s」를 처리하면 얻습니다") % _stage_name(c["from"])
+## 설명 명판의 글: [이름, 설명, 얻었나, 누르면 무엇이 되나]. 고른 코어가 없으면 빈 칸 안내
+func core_info() -> Array:
+	if focus_core == "":
+		return [Loc.t("장착 칸이 비어 있습니다"), Loc.t("콜로서스를 처리하면 그 동력 코어를 얻습니다. 코어를 눌러 장착하세요 — 장착한 코어만 작동합니다."), false, ""]
+	var c: Dictionary = Upgrades.CORES[focus_core]
+	if not profile.cores.has(focus_core):
+		return ["???", Loc.t("콜로서스 「%s」를 처리하면 얻습니다") % _stage_name(c["from"]), false, ""]
+	return [Loc.t(c["name"]), Loc.t(c["desc"]), true, Loc.t("누르면 해제") if profile.equipped.has(focus_core) else Loc.t("누르면 장착")]
 
 
 static func _stage_name(id: String) -> String:
@@ -532,137 +447,120 @@ class JumpButton extends Ui.DotButton:
 
 
 # ═══ 동력 코어 화면: 기체 설계도 ════════════════════════════
-## 푸른 모눈 위에 기체를 크게 그리고, 몸통에 장착 칸(보석 모양 빈 홈)을 둔다. 장착한 코어는 그 홈에 끼워져 빛난다.
-## 홈을 누르면 그 코어를 뺀다. 아직 열리지 않은 칸은 잠김으로 보인다.
+## 모눈 위의 기체 청사진에서 배선이 장착 칸으로 이어진다. 끼운 코어의 배선에는 빛이 흐른다.
+## 칸을 누르면 그 코어를 뺀다. 아직 열리지 않은 칸은 자물쇠로 보인다.
 class BlueprintView extends Control:
 	var world
 	var t := 0.0
-	const C_LINE := Color("83a6a2")
 	const SLOTS_MAX := 2
+	const SHIP := Vector2(64, 115)                # 청사진 가운데 (이 칸 안의 도트 좌표)
+	const BEND := 132.0                           # 배선이 꺾이는 x
+	const SLOT_R := 31
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 	func _process(dt: float) -> void:
-		if not is_visible_in_tree():
-			return
+		if not is_visible_in_tree(): return
 		t += dt
 		queue_redraw()
 
-	## 장착 칸 k 자리 (기체 몸통 위)
+	## 장착 칸 k 의 가운데 (이 칸 안의 유닛)
 	func slot_pos(k: int) -> Vector2:
-		var c := size * 0.5 + Vector2(0, 10)
-		var s := _ship_size()
-		return c + Vector2(0, s * 0.06) + Vector2((k - 0.5) * s * 0.28, 0) if SLOTS_MAX > 1 else c
-
-	func _ship_size() -> float:
-		return minf(size.x, size.y) * 0.72
+		return Vector2(174, 66 + k * 98) * Ui.U
 
 	func _gui_input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			var eq: Array = world.profile.equipped
 			for k in mini(eq.size(), SLOTS_MAX):
-				if e.position.distance_to(slot_pos(k)) < 34.0:
+				if e.position.distance_to(slot_pos(k)) < SLOT_R * Ui.U:
 					world.equip(eq[k])                # 끼운 코어를 누르면 뺀다
 					return
 
 	func _draw() -> void:
-		var pr = world.profile
-		var font: Font = world.font
-		# 설계도 영역은 희미한 모눈, 실제 장착 홈만 분명한 경계를 갖는다.
-		var g := 24.0                                # 모눈
-		var x := 0.0
-		while x <= size.x:
-			draw_line(Vector2(x, 0), Vector2(x, size.y), Color(C_LINE, 0.12 if int(x / g) % 4 == 0 else 0.05), 1.0)
-			x += g
-		var y := 0.0
-		while y <= size.y:
-			draw_line(Vector2(0, y), Vector2(size.x, y), Color(C_LINE, 0.12 if int(y / g) % 4 == 0 else 0.05), 1.0)
-			y += g
-		var c := size * 0.5 + Vector2(0, 10)
-		var s := _ship_size()
-		var dot := maxf(1.0, floorf(s / 23.0))                       # 기체 그림 21×23 도트를 정수배로
-		var r := Rect2(c - Vector2(21, 23) * dot * 0.5, Vector2(21, 23) * dot)
-		DotFx.put(self, DotFx.Dots.SHIP[0], c.round(), Color.WHITE, dot)
-		var top := r.position.y - 4.0                          # 치수선
-		draw_line(Vector2(r.position.x, r.end.y + 8), Vector2(r.end.x, r.end.y + 8), Color(C_LINE, 0.5), 1.0)
-		for ex in [r.position.x, r.end.x]:
-			draw_line(Vector2(ex, r.end.y + 2), Vector2(ex, r.end.y + 14), Color(C_LINE, 0.5), 1.0)
-		_text(font, "PP-01  PARRY PIERCE", Vector2(c.x, r.end.y + 30), Color(C_LINE, 0.7))
-		_text(font, Loc.t("장착 칸 %d / %d") % [pr.equipped.size(), pr.slots()], Vector2(c.x, top - 6), Color(C_LINE, 0.85))
-		for k in SLOTS_MAX:                          # 장착 칸
-			var p := slot_pos(k)
-			var side := -1.0 if k == 0 else 1.0
-			var lab := p + Vector2(side * s * 0.42, -s * 0.18)           # 지시선 → 이름표
-			draw_polyline(PackedVector2Array([p + Vector2(side * 30, 0), Vector2(lab.x - side * 30, lab.y + 14), lab + Vector2(side * 30, 14)]), Color(C_LINE, 0.5), 1.0)
-			var label := ""
-			var col := Color(C_LINE, 0.8)
-			if k >= pr.slots():                      # 잠긴 칸
-				_socket(p, Color(0.35, 0.38, 0.45, 0.6), true)
-				label = Loc.t("잠김")
-				col = Color(0.5, 0.52, 0.58)
-			elif k < pr.equipped.size():
-				var id: String = pr.equipped[k]
-				var cc: Color = Upgrades.CORES[id]["color"]
-				draw_circle(p, 36.0, Color(cc, 0.12 + 0.06 * sin(t * 3.0)))
-				CoreIcon.draw(self, p, 22.0, cc, true, 0.5 + 0.5 * sin(t * 3.0))
-				label = Loc.t(Upgrades.CORES[id]["name"])
-				col = cc
-			else:
-				_socket(p, Color(C_LINE, 0.55 + 0.3 * sin(t * 4.0)), false)
-				label = Loc.t("빈 칸")
-			_text(font, label, lab + Vector2(side * 30, 6), col)
+		var w := size.x / Ui.U
+		var h := size.y / Ui.U
+		Ui.box(self, -1, -1, w + 2, h + 2, P.IRON[0])
+		Ui.box(self, 0, 0, w, h, P.STEEL[0])
+		for x in range(6, int(w), 20): Ui.box(self, x, 0, 1, h, P.STEEL[1])
+		for y in range(3, int(h), 20):
+			Ui.box(self, 0, y, w, 1, P.STEEL[1])
+			for x in range(6, int(w), 20): Ui.box(self, x, y, 1, 1, P.STEEL[3])
+		Ui.put(self, "blueprint", SHIP.x, SHIP.y)
+		var eq: Array = world.profile.equipped
+		for k in SLOTS_MAX:
+			var on := k < eq.size()
+			_wire(k, on)
+			_socket(SHIP + Vector2(0, -4 + k * 34), on)
+		for k in SLOTS_MAX: _slot(slot_pos(k) / Ui.U, eq[k] if k < eq.size() else "", k >= world.profile.slots())
 
-	## 빈 홈: 보석 모양 점선 테두리 (잠긴 칸은 가위표)
-	func _socket(p: Vector2, col: Color, locked: bool) -> void:
-		var pts := PackedVector2Array()
-		for q in CoreIcon.Observer.HEART_SHAPE:
-			pts.append(p + q * 26.0)
-		draw_colored_polygon(pts, Color(0.01, 0.03, 0.07, 0.9))
-		for k in pts.size():
-			var a := pts[k]
-			var b := pts[(k + 1) % pts.size()]
-			draw_line(a, a.lerp(b, 0.6), col, 2.0)
+	## 기체의 접점 → 꺾임 → 장착 칸
+	func _wire(k: int, on: bool) -> void:
+		var a := SHIP + Vector2(0, -4 + k * 34)
+		var b := slot_pos(k) / Ui.U
+		var path := [a, Vector2(BEND, a.y), Vector2(BEND, b.y), b]
+		for grow in [1.0, 0.0]:
+			for i in 3:
+				var lo: Vector2 = path[i].min(path[i + 1])
+				var hi: Vector2 = path[i].max(path[i + 1])
+				Ui.box(self, lo.x - grow, lo.y - grow, hi.x - lo.x + 1 + grow * 2, hi.y - lo.y + 1 + grow * 2, P.IRON[0] if grow > 0.0 else P.CYAN[3] if on else P.IRON[5])
+		if not on: return
+		var total := (BEND - a.x) + absf(b.y - a.y) + (b.x - BEND)
+		var head := fmod(t * 60.0, total + 40.0)          # 코어에서 기체로 흐르는 빛
+		for q in 6:
+			var s := total - head + q
+			if s < 0.0 or s > total: continue
+			var p: Vector2
+			if s <= BEND - a.x: p = a + Vector2(s, 0)
+			elif s <= total - (b.x - BEND): p = Vector2(BEND, a.y + signf(b.y - a.y) * (s - (BEND - a.x)))
+			else: p = Vector2(b.x - (total - s), b.y)
+			Ui.box(self, floorf(p.x), floorf(p.y), 1, 1, P.CYAN[5])
+
+	## 동체 위의 마름모 접점
+	func _socket(p: Vector2, on: bool) -> void:
+		for e in [[4, P.IRON[0]], [3, P.CYAN[4] if on else P.IRON[6]], [2, P.BLOOD[4] if on else P.IRON[1]]]:
+			for j in range(-e[0], e[0] + 1): Ui.box(self, p.x - (e[0] - absi(j)), p.y + j, (e[0] - absi(j)) * 2 + 1, 1, e[1])
+
+	func _slot(p: Vector2, id: String, locked: bool) -> void:
+		var ring: Color = P.CYAN[3] if id != "" else P.IRON[4] if locked else P.CYAN[1 + int(t * 2.0) % 2]
+		for e in [[0, P.IRON[0]], [1, ring], [2, P.IRON[1]]]:
+			var n: int = SLOT_R * 2 + 1 - e[0] * 2
+			Ui._oct(self, p.x - SLOT_R + e[0], p.y - SLOT_R + e[0], n, n, 6, e[1])
 		if locked:
-			draw_line(p + Vector2(-9, -9), p + Vector2(9, 9), col, 2.0)
-			draw_line(p + Vector2(9, -9), p + Vector2(-9, 9), col, 2.0)
-
-	func _text(font: Font, s: String, p: Vector2, c: Color) -> void:
-		var fs := int(12*world.ui_scale)
-		var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var o := (p - Vector2(w * 0.5, 0)).floor()
-		draw_string(font, o + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.85))
-		draw_string(font, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
+			Ui.put(self, "padlock", p.x, p.y - 7)
+			Ui.write(self, Loc.t("잠김"), p.x + 1, p.y + 4, P.IRON[6], false, 0.5)
+		elif id == "":
+			Ui.write(self, Loc.t("빈 칸"), p.x + 1, p.y - 6, P.IRON[6], false, 0.5)
+		else:
+			Ui.put(self, "core_" + id, p.x, p.y)
+			Ui.write(self, Loc.t(Upgrades.CORES[id]["name"]).trim_suffix(" 코어").trim_suffix(" Core"), p.x + 1, p.y + 35, P.CYAN[4], true, 0.5, P.STEEL[0])
 
 
-## 코어 칸 하나 (버튼): 보석 아이콘 + 이름. 장착하면 눌린(금빛) 상태, 아직 얻지 못했으면 꺼진 회색 + ???
-class CoreTile extends Button:
+## 코어 칸 하나: 깎은 보석 코어 + 이름. 장착한 코어에는 E 표, 고른 칸은 청록 꺾쇠. 얻지 못한 코어는 꺼진 그림과 ???
+class CoreTile extends Ui.DotButton:
 	var world
 	var id := ""
 
 	func _draw() -> void:
-		var extent: Vector2 = size / world.ui_scale
-		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*world.ui_scale)
-		var pr = world.profile
-		var c: Dictionary = Upgrades.CORES[id]
-		var owned: bool = pr.cores.has(id)
-		var col: Color = c["color"]
-		var mid := Vector2(38, extent.y * 0.5)
-		var selected: bool = pr.equipped.has(id)
-		if selected or has_focus() or is_hovered():
-			draw_rect(Rect2(0,0,extent.x,extent.y),Color(UiStyle.C_EDGE,0.08))
-			draw_line(Vector2(0,extent.y-1),Vector2(extent.x,extent.y-1),C_TAKEN if selected else UiStyle.C_EDGE,2)
-		if has_focus(): draw_rect(Rect2(0,12,3,extent.y-24),UiStyle.C_TEXT)
-		if pr.equipped.has(id):
-			draw_circle(mid, 34.0, Color(col, 0.15))
-		CoreIcon.draw(self, mid, 22.0, col, owned)
-		var name := Loc.t(c["name"]) if owned else "???"
-		var f: Font = world.font
-		var w := f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		var tc := (C_TAKEN if pr.equipped.has(id) else Color(0.88, 0.91, 0.96)) if owned else C_LOCKED
-		draw_string(f, Vector2(74, extent.y*0.5+5), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, tc)
-		if pr.equipped.has(id):
-			var tag := Loc.t("[장착]")
-			var tw := f.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-			draw_string(f, Vector2(extent.x - tw - 10.0, 22.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, C_TAKEN)
+		var w := size.x / Ui.U
+		var h := size.y / Ui.U
+		var owned: bool = world.profile.cores.has(id)
+		var on := has_focus()
+		if on: Ui.plate(self, 0, 0, w, h, false, false, P.CYAN[0], P.CYAN[3], P.CYAN[0])
+		elif owned: Ui.plate(self, 0, 0, w, h, false, false)
+		else: Ui.plate(self, 0, 0, w, h, false, false, P.IRON[1], P.IRON[3])
+		Ui.put(self, "core_" + id + ("" if owned else "_off"), w * 0.5, 35)
+		var name: String = Loc.t(Upgrades.CORES[id]["name"]) if owned else "???"
+		Ui.write(self, name, w * 0.5 + 1, 68, P.BONE[5] if on else P.BONE[4] if owned else P.IRON[5], on, 0.5, P.STEEL[0] if on else Color.TRANSPARENT)
+		if world.profile.equipped.has(id):
+			var q := Ui.width("E", true) + 9.0
+			Ui.box(self, w - q - 4, 4, q, 16, P.IRON[0])
+			Ui.box(self, w - q - 3, 5, q - 2, 14, P.CYAN[2])
+			Ui.box(self, w - q - 3, 5, q - 2, 1, P.CYAN[4])
+			Ui.write(self, "E", w - q + 1, 6, P.BONE[5], true)
+		if not on: return
+		for x in [-2.0, w - 6.0]:                # 꺾쇠
+			for y in [-2.0, h]: Ui.box(self, x, y, 8, 2, P.CYAN[4])
+		for x in [-2.0, w]:
+			for y in [-2.0, h - 6.0]: Ui.box(self, x, y, 2, 8, P.CYAN[4])

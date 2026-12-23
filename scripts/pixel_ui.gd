@@ -56,6 +56,33 @@ static func write(ci: CanvasItem, s: String, x: float, y: float, col: Color, bol
 	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, col)
 
 
+## 색이 섞인 문장을 낱말 단위로 줄바꿈한다. parts = [[글, 색], …], 띄어쓰지 않고 붙은 조각(조사)은 앞 낱말과 함께 옮긴다.
+## 돌려주는 것 = [[몇째 줄, 줄 안의 x, 글, 색], …]
+static func flow(parts: Array, w: float) -> Array:
+	var words := []                          # 낱말 = 조각들
+	var open := false
+	for part in parts:
+		for piece in (part[0] as String).split(" ", true):
+			if open and piece != "": words[-1].append([piece, part[1]])
+			elif piece != "": words.append([[piece, part[1]]])
+			open = false
+		open = not (part[0] as String).ends_with(" ")
+	var out := []
+	var x := 0.0
+	var line := 0
+	for word in words:
+		var ww := 0.0
+		for q in word: ww += width(q[0])
+		if x > 0.0 and x + ww > w:
+			x = 0.0
+			line += 1
+		for q in word:
+			out.append([line, x, q[0], q[1]])
+			x += width(q[0])
+		x += width(" ")
+	return out
+
+
 ## 두 배 제목: 글꼴 도트를 늘리되 계단을 1도트 단위로 다시 깎는다 (EPX). 윗부분은 hi 색
 static func head(ci: CanvasItem, s: String, x: float, y: float, hi := P.AMBER[4], al := 0.0, bold := false, col := B[5]) -> void:
 	var key := [s, hi, bold, col]
@@ -142,12 +169,12 @@ static func _oct(ci: CanvasItem, x: float, y: float, w: float, h: float, cut: in
 
 
 ## 철 명판: 모서리 3칸을 깎고 위·왼쪽에 밝은 줄. cap = 뼈 모서리쇠
-static func plate(ci: CanvasItem, x: float, y: float, w: float, h: float, cap := true, rivets := true, face := I[2]) -> void:
+static func plate(ci: CanvasItem, x: float, y: float, w: float, h: float, cap := true, rivets := true, face := I[2], light := I[5], dark := I[1]) -> void:
 	_oct(ci, x, y, w, h, 3, I[0])
-	_oct(ci, x + 1, y + 1, w - 2, h - 2, 2, I[5])
-	box(ci, x + w - 2, y + floorf(h * 0.5), 1, ceilf(h * 0.5) - 3, I[1])
-	box(ci, x + w - 3, y + h - 3, 1, 1, I[1])
-	box(ci, x + 3, y + h - 2, w - 6, 1, I[1])
+	_oct(ci, x + 1, y + 1, w - 2, h - 2, 2, light)
+	box(ci, x + w - 2, y + floorf(h * 0.5), 1, ceilf(h * 0.5) - 3, dark)
+	box(ci, x + w - 3, y + h - 3, 1, 1, dark)
+	box(ci, x + 3, y + h - 2, w - 6, 1, dark)
 	_oct(ci, x + 2, y + 2, w - 4, h - 4, 1, face)
 	if rivets:
 		for q in [Vector2(6, 6), Vector2(w - 8, 6), Vector2(6, h - 8), Vector2(w - 8, h - 8)]: rivet(ci, x + q.x, y + q.y)
