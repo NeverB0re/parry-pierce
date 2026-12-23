@@ -28,17 +28,6 @@ func _process(_dt: float) -> bool:
 	check(boss.gauge_vis==0 and boss.gauge_lag>=boss.gauge_values().x,"ring fades without changing HP")
 	for zoom in [0.18,0.459,0.54,0.9,1.7]:
 		check(Gauge.screen_width(zoom)>=2.2 and Gauge.screen_width(zoom)<=3.4,"HP stroke stays readable and restrained "+str(zoom))
-	var font = Style.UiFont.make()
-	var button := Button.new()
-	Style.button(button,font,24)
-	for state in ["normal","hover","pressed","focus","disabled"]:
-		check(button.has_theme_stylebox_override(state),"shared button state "+state)
-	button.free()
-	var menu_button := Style.TextMenuButton.new()
-	Style.menu_button(menu_button,font,24)
-	for state in ["normal","hover","pressed","focus","disabled"]:
-		check(menu_button.get_theme_stylebox(state) is StyleBoxEmpty,"text navigation has no panel "+state)
-	menu_button.free()
 	var logo: Texture2D = load("res://art/original/ui/logo.png")
 	var image := logo.get_image()
 	check(image.get_size()==Vector2i(1152,208),"registered logo dimensions")

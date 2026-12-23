@@ -90,7 +90,7 @@ const EN := {
 	"돌진 + 패리!": "Dash + Parry!",
 	"돌진패리!": "Dash-Parry!",
 	"멈춘 근접 공격에 차지 강습으로 부딪히면 요격!": "Ram a stopped melee attack with a Charge Strike to intercept!",
-	"자세 고정 · 붉게 점멸 = 지금!": "Locked in place · flashing red = NOW!",
+	"자세 고정 · 붉게 점멸 = 지금!": "Locked · flashing red = NOW!",
 	"보라색 = 패리 불가 → 돌진으로 통과": "Purple = unparryable → dash through",
 	"돌진!": "Dash!",
 	"완전 동조!": "Full Sync!",
