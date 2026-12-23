@@ -77,6 +77,10 @@ Drawn entirely by project code (`tools/art/pixel/observer.js`, `export_observer.
 no image generation or third-party assets. The user supplied a retro knight picture as a
 style reference only.
 
+`art/pixel/fortress.png` — Barrage fortress boss parts in the same pixel spec. Drawn entirely by
+project code (`tools/art/pixel/fortress.js`, `export_fortress.js`); no image generation or
+third-party assets.
+
 `art/pixel/fx.png`, `art/pixel/palette.png` — ship, projectile, explosion, reticle and warning
 sprites plus the shared palette table, in the same pixel spec. Drawn entirely by project code
 (`tools/art/pixel/fx.js`, `export_fx.js`); no image generation or third-party assets.

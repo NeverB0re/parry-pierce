@@ -820,8 +820,8 @@ func _fortress_test() -> void:
 		p.invuln = 999.0
 		var a
 		match kd:
-			"spiral": a = b.Spiral.new(0, b.BARREL_TIPS[0])
-			"fan": a = b.Fan.new(0, b.BARREL_TIPS[0], p.position)
+			"spiral": a = b.Spiral.new(0, b.battery_tip(0))
+			"fan": a = b.Fan.new(0, b.battery_tip(0), p.position)
 			"homing": a = b.Homing.new()
 		b.start_attack(a)
 		var most := 0
@@ -1765,7 +1765,7 @@ func _v039_test() -> void:
 	pr.set_phase("hold")
 	_check("press hold is not", not b.melee_warning())
 	b.atk = null
-	b.start_attack(b.Fan.new(0, b.BARREL_TIPS[0], Vector2(0, -1500)))
+	b.start_attack(b.Fan.new(0, b.battery_tip(0), Vector2(0, -1500)))
 	_check("bullet attacks are not melee warnings", not b.melee_warning())
 	b.atk = null
 	main.start_stage(0)
