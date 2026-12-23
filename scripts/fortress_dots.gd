@@ -5,7 +5,7 @@ extends RefCounted
 const SHEET := preload("res://art/pixel/fortress.png")
 const ONE := {
 	"body": [1,1,558,716,-279,-818],
-	"body_hot": [1001,1,440,435,-220,-635],
+	"body_hot": [1001,1,440,427,-220,-627],
 	"body_off": [560,1,440,523,-220,-723],
 	"ram": [1752,1,116,119,-58,-124],
 	"side_0": [1750,1698,26,26,-13,-13],

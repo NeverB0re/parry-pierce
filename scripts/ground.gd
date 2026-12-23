@@ -82,7 +82,7 @@ func _draw() -> void:
 		draw_line(Vector2(edge, -300), Vector2(edge, 0), Color(C_LAVA, 0.35), 3.0)
 		var y := -200.0
 		while y > -4000.0:
-			draw_line(Vector2(edge, y), Vector2(edge - side * 40.0, y), Color(0.12, 0.13, 0.16), 4.0)
+			draw_line(Vector2(edge, y), Vector2(edge - side * 40.0, y), Color(0.085, 0.095, 0.12), 4.0)
 			y -= 260.0
 	_draw_ceiling()
 	_draw_platform()

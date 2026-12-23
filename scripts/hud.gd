@@ -51,6 +51,7 @@ func warp(t: float) -> void:
 	warp_max = t
 
 
+const HINT_T := 6.0                    # 왼쪽 아래 조작 안내를 보이는 시간(초)
 var combo_pop := 0.0                  # 콤보가 오른 순간 1 → 0: 숫자가 커졌다 돌아온다
 
 
@@ -150,7 +151,11 @@ func _draw_status(s: Vector2) -> void:
 	var place := Loc.t(main.Stages.LIST[main.stage_idx]["name"])
 	Ui.write(self, place, 10, 36, P.BONE[5], true, 0.0, P.IRON[0])
 	Ui.write(self, "%02d:%04.1f" % [int(main.run_time) / 60, fmod(main.run_time, 60.0)], 16.0 + Ui.width(place, true), 36, P.IRON[8], false, 0.0, P.IRON[0])
-	var y := floorf(s.y * 0.5) - 22.0
+	# 조작 안내: 싸움이 시작되면 잠시 보이다 화면 아래로 내려간다. 조작을 배우는 관측자에서는 계속 남는다
+	var gone := 0.0 if main.stage_idx == 0 else clampf((main.run_time - HINT_T) / 0.3, 0.0, 1.0)
+	if gone >= 1.0:
+		return
+	var y := floorf(s.y * 0.5) - 22.0 + roundf(gone * 26.0)
 	var x := 12.0
 	for e in [["mouse_l", "돌진"], ["mouse_r", "패리"]]:
 		var word := Loc.t(e[1])

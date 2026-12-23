@@ -291,11 +291,15 @@ function ram(){const L=cv.layer();
  for(const s of SD){const T=neat(layer(T=>fill(cv,T,side(s,P('M13 -78 L42 -90 L43 -83 L15 -74 Z')),flat({r:'blood',t:3}))));for(let i=0;i<T.length;i++)if(T[i])for(let b=-2;b<3;b++)for(let a=-2;a<3;a++)if(Math.abs(a)+Math.abs(b)<4)L[i+b*cv.W+a]=I[0];over(L,T);}
  return L;}
 
+// 몸통은 배경 몫: 모서리선·리벳·배관의 밝은 칸과 화구 불빛을 한 단계 낮춘다. 포대·전선·자물쇠·코어·포구는 그대로라 저절로 앞에 선다
+const CALM=new Map([[I[8],I[6]],[I[7],I[5]],[I[6],I[5]],[I[5],I[4]],[B[5],B[3]],[B[4],B[3]],[B[3],B[2]],[R.ember[7],R.ember[6]],[R.ember[6],R.ember[5]],[E[5],E[4]],[E[4],E[3]],[E[3],E[2]],[E[2],E[1]],[A[5],A[3]],[A[3],A[2]]]);
+const calm=L=>L.map(k=>CALM.get(k)??k);
+
 // on = 살아 있는 장치 [왼포대,오른포대,왼발사대,오른발사대], open = 문 열림 (장치를 다 부순 상태)
-function assemble({open=0,on=open?[0,0,0,0]:ON,beat=0}={}){return [['smoke',smoke()],['stacks',stacks()],['towers',towers()],['hull',hull()],['spine',spine()],['roof',roof()],['sponsons',sponsons()],...(open?[['core',core(beat)]]:[]),['gate',open?lit(gate(open,on)):gate(open,on)],
+function assemble({open=0,on=open?[0,0,0,0]:ON,beat=0}={}){return [['smoke',smoke()],['stacks',calm(stacks())],['towers',calm(towers())],['hull',calm(hull())],['spine',calm(spine())],['roof',calm(roof())],['sponsons',sponsons()],...(open?[['core',core(beat)]]:[]),['gate',open?lit(gate(open,on)):gate(open,on)],
  ['batteries',batteries(on)],['silos',silos(on)],['pipes',pipes(on)],...(open&&beat?[['pulse',pulse()]]:[]),['treads',treads()],['ram',ram()]];}
 // 실행 인자: open 또는 1010 같은 장치 상태
 const state=a=>a==='open'?{open:1}:a==='beat'?{open:1,beat:1}:/^[01]{4}$/.test(a||'')?{on:[...a].map(Number)}:{};
-module.exports={cv,assemble,state,M,Z,z,SD,ON,GC,LC,LY,FLAME,bar,pl,flat,box,boxD,boxS,round,ball,ring,stud,neat,poly,gunAt,ciwsAt,spireAt,portAt,twinAt,towers,stacks,hull,spine,roof,core,lit,lock,gate,pipes,batteries,silos,gem,treads,ram,PIPES};
+module.exports={cv,assemble,state,calm,M,Z,z,SD,ON,GC,LC,LY,FLAME,bar,pl,flat,box,boxD,boxS,round,ball,ring,stud,neat,poly,gunAt,ciwsAt,spireAt,portAt,twinAt,towers,stacks,hull,spine,roof,core,lit,lock,gate,pipes,batteries,silos,gem,treads,ram,PIPES};
 if(require.main===module){const G=assemble(state(process.argv[3])),K=cv.layer(),out=process.argv[2]||__dirname+'/../../../design/pixel/fortress';for(const [,L] of G)over(K,L);X.png(out+'.png',cv.W,cv.H,X.toRGBA(K));
  require('fs').writeFileSync(out+'.svg',`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cv.W} ${cv.H}" width="${cv.W}" height="${cv.H}" shape-rendering="crispEdges">\n`+G.map(([id,L])=>X.svgLayer(L,cv.W,cv.H,id)).join('')+'</svg>\n');}

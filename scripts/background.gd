@@ -119,7 +119,7 @@ func _draw_far(n: Node2D) -> void:
 		n.draw_colored_polygon(pts, far_c)
 		for j in 3:
 			var wy := base.y - h * (0.3 + j * 0.2)
-			n.draw_rect(Rect2(base.x - 3, wy, 6, 16), Color(0.55, 0.6, 0.62, 0.12))
+			n.draw_rect(Rect2(base.x - 3, wy, 6, 16), Color(0.55, 0.6, 0.62, 0.07))
 
 
 func _draw_mid(n: Node2D) -> void:
@@ -170,8 +170,9 @@ func _draw_space(n: Node2D, s: Vector2) -> void:
 ## 떠다니는 먼지 (화면 순환): 작은 사각형으로 그려 호출 비용을 줄인다
 func _draw_dust(n: Node2D) -> void:
 	var s := get_viewport_rect().size
-	for m in motes:
+	for k in range(0, motes.size(), 2):      # 절반만: 탄보다 눈에 띄지 않게 적고 어둡게
+		var m: Vector3 = motes[k]
 		var px := fposmod(m.x * (s.x + 100) - cam.x * 0.7 * m.z + sin(t * 0.5 + m.y * 9.0) * 20.0, s.x + 100) - 50
 		var py := fposmod(m.y * (s.y + 100) - cam.y * 0.7 * m.z - t * 14.0 * m.z, s.y + 100) - 50
 		var d := 2.0 + m.z * 2.6
-		n.draw_rect(Rect2(px - d * 0.5, py - d * 0.5, d, d), Color(0.85, 0.9, 0.95, 0.12 + 0.25 * m.z))
+		n.draw_rect(Rect2(px - d * 0.5, py - d * 0.5, d, d), Color(0.6, 0.66, 0.74, 0.08 + 0.14 * m.z))

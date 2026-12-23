@@ -95,9 +95,9 @@ const flag={kr(L,x,y){rect(L,x,y,28,18,B[5]);for(let j=-5;j<5;j++)for(let i=-5;i
  us(L,x,y){for(let j=0;j<18;j++)rect(L,x,y+j,28,1,(j>>1)%2?B[5]:R.blood[3]);rect(L,x,y,12,10,S[3]);for(let j=0;j<4;j++)for(let i=0;i<5;i++)if((i+j)%2===0)px(L,x+1+i*2+(i>2?1:0),y+1+j*2+(j>1?1:0),B[5]);}};
 function flagBtn(L,x,y,id,on){rect(L,x-3,y-3,34,24,I[0]);rect(L,x-2,y-2,32,22,on?C[3]:I[3]);rect(L,x-1,y-1,30,20,I[0]);flag[id](L,x,y);if(!on)for(let j=0;j<18;j++)for(let i=0;i<28;i++){const k=(y+j)*W+x+i;L[k]=X.DARK[X.DARK[L[k]]];}}
 // 보스 체력: 철 틀 + 뼈 송곳니 끝. v 남은 양, u 방금 깎인 양
-function bossBar(L,x,y,w,v,u,n=4){rect(L,x-2,y-2,w+4,14,I[0]);rect(L,x-1,y-1,w+2,12,I[5]);rect(L,x-1,y+10,w+2,1,I[2]);rect(L,x,y,w,10,I[0]);
- const a=Math.round(w*v),b=Math.round(w*u);rect(L,x,y+1,b,8,R.blood[2]);rect(L,x,y+1,a,8,B[4]);rect(L,x,y+1,a,2,B[5]);rect(L,x,y+8,a,1,B[3]);for(let i=1;i<n;i++){const k=x+Math.round(w*i/n);rect(L,k-1,y,2,10,I[0]);}
+function bossBar(L,x,y,w,v,u,n=4){rect(L,x-2,y-2,w+4,12,I[0]);rect(L,x-1,y-1,w+2,10,I[5]);rect(L,x-1,y+8,w+2,1,I[2]);rect(L,x,y,w,8,I[0]);
+ const a=Math.round(w*v),b=Math.round(w*u);rect(L,x,y+1,b,6,R.blood[2]);rect(L,x,y+1,a,6,B[4]);rect(L,x,y+1,a,2,B[5]);rect(L,x,y+6,a,1,B[3]);for(let i=1;i<n;i++){const k=x+Math.round(w*i/n);rect(L,k-1,y,2,8,I[0]);}
  // 양 끝 뼈 촉: 위아래 대칭, 바깥으로 뾰족
- const t=[1,2,3,5,7,8,9,9,8,7,5,3,2,1];t.forEach((n,j)=>{for(let i=0;i<n;i++){const c=i===n-1||j===0||j===13?I[0]:i===0?B[2]:j<5?B[5]:j<8?B[4]:j<11?B[3]:B[2];px(L,x-3-i,y-2+j,c);px(L,x+w+2+i,y-2+j,c);}});}
+ const t=[1,2,3,5,7,9,9,7,5,3,2,1];t.forEach((n,j)=>{for(let i=0;i<n;i++){const c=i===n-1||j===0||j===11?I[0]:i===0?B[2]:j<5?B[5]:j<7?B[4]:j<9?B[3]:B[2];px(L,x-3-i,y-2+j,c);px(L,x+w+2+i,y-2+j,c);}});}
 const HEART=['.ooo.ooo.','orrrorrro','orwrrrrro','orrrrrrdo','.orrrrdo.','..orrdo..','...odo...','....o....'];
 module.exports={HEART,head,small,stamp,blade,medal,flagBtn,bossBar,SIGN,SC,cv,W,H,px,rect,over,useFont,width,text,slant,rivet,plate,corner,band,logo,item,gauge,mouse,key,SL};

@@ -44,7 +44,7 @@ func step(dt: float, id: int, values: Vector3) -> void:
 
 static func rect_for(size_: Vector2) -> Rect2:
 	var width:=minf(440,size_.x*0.4)
-	return Rect2((size_.x-width)/2,size_.y-66,width,20)
+	return Rect2((size_.x-width)/2,size_.y-62,width,16)
 
 func offset() -> Vector2:
 	return Vector2(sin(age*86)*3.5,cos(age*69)*1.5)*punch
@@ -73,14 +73,14 @@ func draw(ci: CanvasItem, size_: Vector2, title: String, amount: String, state: 
 		Ui.box(ci,x,y+15,w,1,P.BLOOD[2] if exposed else P.STEEL[2])
 		Ui.write(ci,amount,x+floorf(w*0.5),y+1,P.BONE[5],true,0.5,P.IRON[0])
 	else:
-		_frame(ci,x,y,w,10)
-		Ui.box(ci,x,y,w,10,P.IRON[0])
+		_frame(ci,x,y,w,8)
+		Ui.box(ci,x,y,w,8,P.IRON[0])
 		var full:=roundf(w*clampf(seen/maximum,0,1))
-		Ui.box(ci,x,y+1,roundf(w*lag),8,P.BLOOD[2])
-		Ui.box(ci,x,y+1,full,8,P.BONE[5] if hit else P.BONE[4])
+		Ui.box(ci,x,y+1,roundf(w*lag),6,P.BLOOD[2])
+		Ui.box(ci,x,y+1,full,6,P.BONE[5] if hit else P.BONE[4])
 		Ui.box(ci,x,y+1,full,2,P.BONE[5])
-		Ui.box(ci,x,y+8,full,1,P.BONE[3])
-		for i in range(1,4): Ui.box(ci,x+roundf(w*i/4)-1,y+1,2,8,P.IRON[0])
+		Ui.box(ci,x,y+6,full,1,P.BONE[3])
+		for i in range(1,4): Ui.box(ci,x+roundf(w*i/4)-1,y+1,2,6,P.IRON[0])
 		Ui.write(ci,amount,x+w,y-17,P.BONE[5],true,1,P.IRON[0])
 	Ui.put(ci,"fang_l",x,y)
 	Ui.put(ci,"fang_r",x+w,y)
@@ -88,7 +88,7 @@ func draw(ci: CanvasItem, size_: Vector2, title: String, amount: String, state: 
 		var u: float=piece.age/0.6
 		var px:=x+roundf(w*piece.from)
 		var pw:=maxf(1,roundf(w*(piece.to-piece.from)))
-		var ph:=roundf(8*(1-u))
+		var ph:=roundf(6*(1-u))
 		var py:=y-3-ph-roundf((5+14*piece.strength)*u)
 		if ph<1: continue
 		Ui.box(ci,px-1,py-1,pw+2,ph+2,P.IRON[0])

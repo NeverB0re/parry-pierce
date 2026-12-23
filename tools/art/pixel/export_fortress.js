@@ -23,7 +23,7 @@ const pack=(...q)=>LY(T=>q.forEach(L=>X.over(T,L)));
 
 // 몸통: 움직이는 포를 뺀 그림 + 달아오른 곳, 꺼진 곳만 덧그리는 그림
 O.M.bare=1;
-const body=h=>{O.M.heat=h;const L=pack(O.stacks(),O.towers(),O.hull(),O.spine(),O.roof());O.M.heat=0;return L;},B0=body(0);
+const body=h=>{O.M.heat=h;const L=O.calm(pack(O.stacks(),O.towers(),O.hull(),O.spine(),O.roof()));O.M.heat=0;return L;},B0=body(0);
 fixed('body',B0);fixed('body_hot',minus(body(1),B0));fixed('body_off',minus(body(-1),B0));
 steps('treads',[0,3,6,9,12,15,18,21,24,27],O.treads);fixed('ram',O.ram());
 
