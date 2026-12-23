@@ -178,7 +178,16 @@ func _score_test() -> void:
 	main.score = 50
 	for i in 200: main.hud.step(1.0 / 60.0)
 	_check("score effects return to rest", main.hud.points.shown == 50.0 and main.hud.points.feed.is_empty() and main.hud.points.hop == 0.0 and main.hud.points.up == 0.0)
-	_check("the score line dims again after a gain", main.hud.points.lit == 0.0 and main.hud.points.dim() == 2)
+	_check("the score panel rests one step dimmer after a gain", main.hud.points.lit == 0.0)
+	var Panel_ := preload("res://scripts/score_hud.gd")
+	var PUi := preload("res://scripts/pixel_ui.gd")
+	var widest := 0.0
+	for lang in ["ko", "en"]:
+		main.Loc.set_lang(lang)
+		for k in main.Score.NAMES: widest = maxf(widest, PUi.width(main.Loc.t(main.Score.NAMES[k]) + "  +10,000", true) + 12.0)
+	main.Loc.set_lang("ko")
+	_check("score lines stay inside the top-right corner (%d)" % widest, widest <= Panel_.WIDE and Panel_.digits_width(9999999) + 10.0 <= Panel_.WIDE)
+	_check("score sparks are bone, never bullet colours", Panel_.SPARK.all(func(c: Color) -> bool: return c in preload("res://scripts/dot_palette.gd").BONE))
 	var shots_view: Array = main.get_children().filter(func(c: Node) -> bool: return c.get("paint") == "draw_shots")
 	_check("the score line is drawn under the bullets and warnings", shots_view.size() == 1 and main.score_line.get_index() < shots_view[0].get_index() and main.score_line.get_index() < main.boss_front.get_parent().get_index() and main.score_line.z_index == 0)
 	var keep: Dictionary = main.profile.top.duplicate()

@@ -58,7 +58,7 @@ enum State { PLAY, WON, DEAD, RESPAWN }
 var player
 var boss
 var boss_front: Node2D            # 보스 위의 공격 예고 층 (도트 판 안). 보스를 바꿔도 그대로 쓴다
-var score_line: Node2D            # 점수 줄: 화면에 붙어 있지만 탄보다 아래
+var score_line: Node2D            # 점수와 콤보: 화면에 붙어 있지만 탄보다 아래
 var fx
 var hud
 var save_notice: Label

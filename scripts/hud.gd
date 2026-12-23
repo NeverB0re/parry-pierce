@@ -161,7 +161,7 @@ func _draw_status(s: Vector2) -> void:
 	Ui.write(self, Loc.t("메뉴"), x + 4, y, P.BONE[4], false, 0.0, P.IRON[0])
 
 
-## 점수와 콤보: 화면 맨 위 한 줄. 탄이 가려지지 않도록 HUD 가 아니라 탄보다 아래에 놓인 층(ci)에 그린다
+## 점수와 콤보: 오른쪽 위. 탄이 가려지지 않도록 HUD 가 아니라 탄보다 아래에 놓인 층(ci)에 그린다
 func draw_points(ci: CanvasItem) -> void:
 	var s := get_viewport_rect().size
 	var on_screen := ci.get_canvas_transform().affine_inverse()
