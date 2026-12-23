@@ -83,7 +83,7 @@ func _fire() -> void:
 		var a := k * TAU / ESCORT
 		boss.shots.spawn(m + Vector2.from_angle(a) * ESCORT_R, v, SHELL_LIFE, Projectiles.WARMUP, 0.0, Projectiles.Kind.SMALL, g, a, ESCORT_R)
 	boss.gun_recoil = 1.0
-	boss.emit(Ev.STOMP, m, {"sound_db": -14.0})
+	boss.emit(Ev.GUN_KICK, m, {"sound_db": -14.0, "dir": Vector2.from_angle(boss.gun_aim)})
 	boss.emit(Ev.BOLT, m, {"sound": "cannon_fire"})
 
 

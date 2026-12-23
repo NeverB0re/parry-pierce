@@ -7,6 +7,7 @@ const Player := preload("res://scripts/player.gd")
 const Ev := preload("res://scripts/ev.gd")
 const Fx := preload("res://scripts/fx.gd")
 const DotLayer := preload("res://scripts/dot_layer.gd")
+const WarpRing := preload("res://scripts/warp_ring.gd")
 const DrawView := preload("res://scripts/draw_view.gd")
 const Ground := preload("res://scripts/ground.gd")
 const Background := preload("res://scripts/background.gd")
@@ -169,7 +170,10 @@ func _ready() -> void:
 	add_child(lava)
 	boss = load(Stages.LIST[stage_idx]["script"]).new()
 	add_child(boss)
-	# 그리는 층: 보스 → 점수 줄 → 공격 예고(도트 판) → 탄 → 효과·기체 둘레 표시(도트 판) → 기체 → 앞쪽 용암
+	var warp := WarpRing.new()
+	warp.main = self
+	add_child(warp)
+	# 그리는 층: 보스 → 왜곡 고리 → 점수 줄 → 공격 예고(도트 판) → 탄 → 효과·기체 둘레 표시(도트 판) → 기체 → 앞쪽 용암
 	score_line = Node2D.new()           # 그림은 hud.draw_points
 	score_line.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	score_line.draw.connect(func() -> void: hud.draw_points(score_line))
@@ -1262,6 +1266,12 @@ func _drain_boss_events() -> void:
 				sfx.play("stomp", ev.get("sound_db", 2.0))
 				fx.burst(pos, 30, Color(1.0, 0.45, 0.15, 0.9), 700.0, 0.7, 5.0, 1200.0, Vector2.UP, PI * 0.4)
 				fx.ring(pos, Color(1.0, 0.5, 0.2, 0.6), 360.0, 0.35, 6.0)
+			Ev.GUN_KICK:                         # 요새 주포의 반동·되돌린 포탄: 쇳가루가 날리고 화면이 밀린다 (노란 고리·불티 없음: 탄과 헷갈린다)
+				shake = maxf(shake, 14.0)
+				sfx.play("stomp", ev.get("sound_db", 2.0))
+				_kick(-Vector2(ev["dir"]), 16.0)
+				fx.debris(pos, ev["dir"], 6, 0)
+				fx.burst(pos, 10, Color(0.6, 0.62, 0.68), 520.0, 0.4, 4.0, 500.0, ev["dir"], 0.7)
 			Ev.BLAST:                            # 리버스 드라이브가 꽂혀 터진 폭발: 크게 밀려나 아래로 (무적)
 				player.blast_back(ev.get("dir", Vector2.DOWN))
 				shake = maxf(shake, 30.0)

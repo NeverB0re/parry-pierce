@@ -80,6 +80,11 @@ var recoil := Vector2.ZERO
 var ink: CanvasItem = self           # 공격 예고·탄을 그릴 판. 전투에서는 main 이 도트 판을 넣어 준다 (시험에서는 보스 몸 위)
 
 
+## 지금 퍼지는 투명한 왜곡 고리 (최대 2개): 가운데 x, y, 반지름, 미는 도트 수. 약점이 열려 있음을 알린다 (공격이 아니다)
+func warp_rings() -> Array[Vector4]:
+	return []
+
+
 func draw_front(on: CanvasItem) -> void:
 	for a in active_attacks():
 		a.draw()

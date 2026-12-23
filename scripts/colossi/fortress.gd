@@ -49,7 +49,8 @@ const GUN_PORT := Vector2(0, -1181)                                 # 닫힌 코
 const VENTS := [Vector2(-467, -1319), Vector2(467, -1319)]          # 코어 페이즈 유도탄 배기구 (코어 양옆)
 
 # ── 외부 시스템 ────────────────────────────────────────
-const PART_HP := 30
+const PART_HP := 70                  # v0.211: 30 → 70. 튼튼해진 대신 부서질 때 코어에 고정 피해가 들어간다
+const PART_BREAK_DMG := 25           # 보조 시스템이 부서지면 코어 장갑에 들어가는 고정 피해 (= 장갑 조각 한 장. 문이 닫혀 있어도)
 const PART_R := [66.0, 66.0, 72.0, 72.0, 171.0]
 const BIG := 4                       # 대구경 포대 (외부 시스템 4): 체력제. 포방패가 닫힌 동안은 어떤 공격도 통하지 않고, 드러났을 때만 들어간다
 const BIG_HP := 200                  # v0.205: 250 → 200 (닫힌 문 완전 차단·대형 탄막 뒤 열린 딜타임이 줄어 클리어가 늘어짐 — 다른 보스와 비슷한 1분 초중반으로). 주 공략 대상이라 튼튼하게 (v0.96: 클리어 1:55 목표 — 피해는 포가 열린 동안 절반만 들어가므로 수치가 낮아 보여도 시간은 길다) (리버스 드라이브 8 / PERFECT 16, 반사탄은 0.5~3)
@@ -258,7 +259,7 @@ func damage(hit: Dictionary, dmg: int) -> bool:
 	if hit.get("shell", false) and hit.get("kind", "") == "part" and int(hit.get("idx", -1)) == BIG and gun_exposed and part_alive(BIG):
 		flinch()
 		_stagger_gun()
-		emit(Ev.STOMP, gun_center())
+		emit(Ev.GUN_KICK, gun_center(), {"dir": Vector2.from_angle(gun_aim)})
 		_hit_core_armor(SHELL_RETURN_DMG)
 		return false
 	return super(hit, dmg)
@@ -357,6 +358,8 @@ func _on_part_broken(i: int) -> void:
 		gun_exposed = false
 		_bare_core()
 		return
+	if part_alive(BIG):                                 # 전선을 타고 코어까지 터진다. 마지막 한 칸은 직접 때려야 한다
+		_hit_core_armor(mini(PART_BREAK_DMG, part_hp[BIG] - 1))
 	if i < 2:
 		var b: Vector2 = BATTERIES[i]
 		var tip: Vector2 = battery_tip(i)
@@ -877,8 +880,8 @@ func _draw_gate() -> void:
 		for i in 4:                                                    # 자물쇠 네 쪽 = 보조 시스템 넷. 부순 만큼 꺼진다
 			_slide(Dots.SEQ["lock_on" if part_alive(i) and not lit and not dead else "lock_off"]["f"][i], i % 2 == 0, s)
 	_put("gate_lit" if lit else "gate")
-	if lit:
-		_draw_core_pulse(c)
+	if lit and gate_burst > 0.65:                                      # 열리는 순간: 보석 테두리가 한 번 번쩍
+		_put("gem_rim", Vector2.ZERO, 0.0, Pal.BLOOD[7])
 	var hit := shield_flash if gate_closed() else 0.0
 	if hit > 0.0:                                                      # 막힌 자리: 청록 물결
 		var at := Dot.cell(REACTOR_POS + shield_hit_n * SHELL_OUT)
@@ -900,7 +903,7 @@ func _draw_core_room(c: Vector2) -> void:
 		if gun_heat > 0.0:
 			var d := Vector2.from_angle((u + 0.5) * TAU / 8.0)
 			var r := lerpf(102.0, 30.0, fmod(t * 1.8 + u * 0.29, 1.0))
-			_paint(Dot.line(d * r, d * (r + 5.0 + 9.0 * gun_heat), 2), Pal.AMBER[5], c)
+			_paint(Dot.line(d * r, d * (r + 5.0 + 9.0 * gun_heat), 1), Pal.BLOOD[4], c)
 	var shake := Vector2(roundf(sin(t * 60.0) * gun_shake * 3.0), 0.0)
 	for n in segs_left():
 		_put("shard", shake, SEG_ORDER[n])
@@ -909,17 +912,15 @@ func _draw_core_room(c: Vector2) -> void:
 		_lamp(gun_muzzle(), gun_recoil)
 
 
-## 열려 있는 동안 코어가 맥박 치고, 열리는 순간엔 크게 한 번 번쩍인다
-func _draw_core_pulse(c: Vector2) -> void:
+## 열려 있는 동안 코어의 박동이 투명한 물결로 퍼지고, 열리는 순간엔 크게 한 번 퍼진다 (색이 없어 공격과 헷갈리지 않는다)
+func warp_rings() -> Array[Vector4]:
+	if dead or (phase < 2 and gun_open <= 0.0):
+		return []
+	var c := position + REACTOR_POS
+	if gate_burst > 0.0:
+		return [Vector4(c.x, c.y, (50.0 + 130.0 * (1.0 - gate_burst)) * Dot.D, 2.0)]
 	var u := fmod(core_t, CORE_BEAT) / CORE_BEAT
-	if gate_burst <= 0.0:
-		_paint(_octagon(54.0 + 34.0 * u, 3 if u < 0.5 else 2), Pal.BLOOD[6 - int(u * 3.0)], c)
-		return
-	var k := 1.0 - gate_burst
-	_paint(_octagon(50.0 + 130.0 * k, 7 if k < 0.4 else 4), Pal.BLOOD[7 - int(k * 3.0)], c)
-	_paint(_octagon(44.0 + 80.0 * k, 3), Pal.BLOOD[6 - int(k * 3.0)], c)
-	if k < 0.35:
-		_put("gem_rim", Vector2.ZERO, 0.0, Pal.BLOOD[7])
+	return [Vector4(c.x, c.y, (54.0 + 34.0 * u) * Dot.D, 2.0 if u < 0.5 else 1.0)]
 
 
 ## 닫힌 코어 포대 아래 작은 포문, 코어 페이즈의 배기구 둘

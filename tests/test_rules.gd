@@ -1251,6 +1251,18 @@ func _v035_test() -> void:
 	var hp_c: int = b.part_hp[b.BIG]
 	b.damage_part(b.BIG, 16)
 	_check("closed gun door: no damage gets through (%d -> %d, exposed %s)" % [hp_c, b.part_hp[b.BIG], b.gun_exposed], not b.gun_exposed and hp_c == b.part_hp[b.BIG] and b.part_emphasis(b.BIG) < 1.0)
+	b.damage_part(0, b.PART_HP)
+	_check("breaking a subsystem knocks one armour plate off the core through the closed door (%d -> %d)" % [hp_c, b.part_hp[b.BIG]], not b.part_alive(0) and b.part_hp[b.BIG] == hp_c - b.PART_BREAK_DMG and b.PART_BREAK_DMG == b.BIG_HP / b.SEGS)
+	b.part_hp[b.BIG] = 3
+	b.damage_part(1, b.PART_HP)
+	_check("a breaking subsystem never lands the last blow on the core (hp %d, phase %d)" % [b.part_hp[b.BIG], b.phase], b.part_hp[b.BIG] == 1 and b.phase == 1)
+	_check("the open core signals with a colourless warp ring, the closed one with none", b.warp_rings().is_empty())
+	b.gun_open = 1.0
+	_check("open core: one warp ring round the core, at most two dots of shift", b.warp_rings().size() == 1 and b.warp_rings()[0].w <= 2.0)
+	b.gun_open = 0.0
+	b.part_hp[0] = b.PART_HP
+	b.part_hp[1] = b.PART_HP
+	b.part_hp[b.BIG] = hp_c
 	var more := 0
 	while b.part_alive(b.BIG) and more < 40:
 		b.gun_exposed = true
@@ -1692,7 +1704,7 @@ func _v038_test() -> void:
 	var b = main.boss
 	var K = b.shots.Kind
 	b.next_t = 99.0
-	_check("fortress parts have 30 hp", b.PART_HP == 30 and b.part_hp[0] == 30)
+	_check("fortress parts have 70 hp", b.PART_HP == 70 and b.part_hp[0] == 70)
 	# 프레스 정지선: 예전 정지선(-650)과 새 정지선(-900) 사이는 이제 판 아래(안전)가 아니라 안전 구역이 더 넓다
 	var pr = b.Press.new()
 	_check("press stops higher (STOP_Y %.0f)" % pr.STOP_Y, pr.STOP_Y == -900.0)

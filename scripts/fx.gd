@@ -248,6 +248,8 @@ func _draw() -> void:
 
 
 static func _ramp(c: Color) -> Array:
+	if maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) < 0.16:
+		return P.BONE
 	return P.CYAN if c.b > c.r else P.AMBER
 
 

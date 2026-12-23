@@ -9,6 +9,7 @@ enum {
 	SWING,          # 팔 휘두르기 시작
 	BOLT,           # 탄 발사
 	BOLT_POP,       # 탄이 수명·벽에 닿아 사라짐
+	GUN_KICK,       # 요새 주포 발사·되돌린 포탄이 꽂힘 (dir = 날아가는 쪽)
 	PART_BREAK,     # 외부 시스템 파괴
 	PART_STAGE,     # 외부 시스템 손상 단계 상승 ("stage")
 	CORE_STAGE,     # 장갑 손상 단계 상승 ("stage", "fell")

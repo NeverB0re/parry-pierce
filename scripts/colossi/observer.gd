@@ -597,11 +597,20 @@ func _draw_wound(k: float) -> void:
 	_paint(Dot.poly(gap), Pal.BLOOD[0], at)
 
 
-## 드러난 심: 하얗게 깜빡이며 떨리고, 전기가 튀고, 경보처럼 고리가 거듭 퍼진다
-func _draw_open_heart(hc: Vector2) -> void:
+## 드러난 심에서 투명한 물결이 거듭 퍼진다 ("여기를 때려라". 색이 없어 공격과 헷갈리지 않는다)
+func warp_rings() -> Array[Vector4]:
+	if dead or core == null or not core.broken:
+		return []
+	var c := position + HEART_POS
+	var out: Array[Vector4] = []
 	for k in 2:
 		var u := fmod(t * 1.6 + k * 0.5, 1.0)
-		_paint(Dot.ring(20.0 + 44.0 * u, 2.0), Pal.BLOOD[6 - int(u * 3.0)], hc)
+		out.append(Vector4(c.x, c.y, (20.0 + 44.0 * u) * Dot.D, 2.0 if u < 0.5 else 1.0))
+	return out
+
+
+## 드러난 심: 하얗게 깜빡이며 떨리고, 전기가 튄다
+func _draw_open_heart(hc: Vector2) -> void:
 	_put("heart", _tremble(), 3 if sin(t * 18.0) > 0.0 else 2)
 	for k in 6:                                                        # 튀는 전기
 		if int(t * 20.0 + k * 3.0) % 3 == 0:
