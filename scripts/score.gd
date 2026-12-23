@@ -7,12 +7,7 @@ const POINTS := {
 	"dash": 50, "charge": 200, "sync": 400, "drive": 400, "drive_perfect": 800, "sync_full": 1000,
 	"intercept": 400, "parry": 200, "parry_perfect": 500, "evade": 200, "evade_strong": 400,
 }
-const NAMES := {
-	"dash": "돌진", "charge": "차지 강습", "sync": "동조 드라이브", "drive": "리버스 드라이브", "drive_perfect": "PERFECT 드라이브",
-	"sync_full": "완전 동조", "intercept": "요격", "parry": "패리", "parry_perfect": "PERFECT 패리",
-	"evade": "퍼펙트 회피", "evade_strong": "퍼펙트 회피",
-}
-const BIG := ["drive_perfect", "sync_full", "parry_perfect"]              # 크게 알리는 행동
+const BIG := ["drive_perfect", "sync_full", "parry_perfect"]              # 숫자를 크게 튀기는 행동
 const GUARD := ["parry", "parry_perfect", "evade", "evade_strong"]        # 막고 피하는 행동
 const GUARD_MAX := 3                                   # 공격을 맞히지 않고 이어서 받을 수 있는 방어 점수 (때리지 않고 버티며 벌기 방지)
 const STEPS := [0, 5, 10, 20, 30]                      # 콤보가 여기에 닿을 때마다 배율 ×1 ~ ×5

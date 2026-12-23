@@ -182,6 +182,9 @@ func _score_test() -> void:
 	main.score = 50
 	for i in 200: main.hud.step(1.0 / 60.0)
 	_check("score effects return to rest", main.hud.points.shown == 50.0 and main.hud.points.feed.is_empty() and main.hud.points.hop == 0.0 and main.hud.points.up == 0.0)
+	_check("the score line dims again after a gain", main.hud.points.lit == 0.0 and main.hud.points.dim() == 2)
+	var shots_view: Array = main.get_children().filter(func(c: Node) -> bool: return c.get("paint") == "draw_shots")
+	_check("the score line is drawn under the bullets and warnings", shots_view.size() == 1 and main.score_line.get_index() < shots_view[0].get_index() and main.score_line.get_index() < main.boss_front.get_parent().get_index() and main.score_line.z_index == 0)
 	var keep: Dictionary = main.profile.top.duplicate()
 	main.profile.top.clear()
 	main.run_time = 100.0

@@ -59,7 +59,7 @@ func clear_score() -> void:
 
 
 func gain(kind: String, n: int) -> void:
-	points.gain(kind, n, Score.mult(main.combo))
+	points.gain(kind, n)
 
 
 func mult_up() -> void:
@@ -86,7 +86,6 @@ var ui_k := 1.0                       # 현재 UI 배율 (그리기 좌표는 �
 
 func _draw() -> void:
 	var real := get_viewport_rect().size
-	_draw_vignette(real)
 	ui_k = UI_SCALE_TOUCH if main.touch_ui != null else 1.0
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(ui_k, ui_k))
 	var s := real / ui_k
@@ -147,7 +146,6 @@ func _draw() -> void:
 
 	if not quiet:
 		_draw_boss_bar(s)
-		_draw_combo(s)
 
 
 ## 왼쪽 위 실드 셀과 스테이지 · 시간, 왼쪽 아래 조작
@@ -169,12 +167,18 @@ func _draw_status(s: Vector2) -> void:
 	Ui.write(self, Loc.t("메뉴"), x + 4, y, P.BONE[4], false, 0.0, P.IRON[0])
 
 
-## 점수와 콤보: 오른쪽 위
-func _draw_combo(s: Vector2) -> void:
-	if main.state != main.State.PLAY:
+## 점수와 콤보: 화면 맨 위 한 줄. 탄이 가려지지 않도록 HUD 가 아니라 탄보다 아래에 놓인 층(ci)에 그린다
+func draw_points(ci: CanvasItem) -> void:
+	var real := get_viewport_rect().size
+	var on_screen := ci.get_canvas_transform().affine_inverse()
+	ci.draw_set_transform_matrix(on_screen)
+	_draw_vignette(ci, real)                                # 가장자리 그늘도 탄 아래: 화면 끝의 탄과 점수가 흐려지지 않는다
+	if main.state != main.State.PLAY or banner_title != "" or main.menu.visible:
 		return
+	var s := real / ui_k
+	ci.draw_set_transform_matrix(on_screen * Transform2D(0.0, Vector2(ui_k, ui_k), 0.0, Vector2.ZERO))
 	var top := 28.0 if main.touch_ui != null else 0.0       # 터치: 메뉴 단추 아래
-	points.draw(self, floorf(s.x * 0.5), top, main.score, main.combo, main.combo_t / main.COMBO_TIME, combo_pop)
+	points.draw(ci, floorf(s.x * 0.5), top, main.score, main.combo, main.combo_t / main.COMBO_TIME, combo_pop)
 
 
 func _draw_boss_bar(s: Vector2) -> void:
@@ -240,7 +244,7 @@ func _draw_life(o: Vector2, alive: bool, heat := 0.0) -> void:
 	DotFx.put(self, DotFx.Dots.CRACK[1][0], o, DotFx.P.STEEL[0], DOT)
 
 
-func _draw_vignette(s: Vector2) -> void:
+func _draw_vignette(ci: CanvasItem, s: Vector2) -> void:
 	var inset := 260.0
 	var dark := Color(0, 0, 0, 0.55)
 	var clear := Color(0, 0, 0, 0)
@@ -248,7 +252,7 @@ func _draw_vignette(s: Vector2) -> void:
 	var i := [Vector2(inset, inset * 0.6), Vector2(s.x - inset, inset * 0.6), Vector2(s.x - inset, s.y - inset * 0.6), Vector2(inset, s.y - inset * 0.6)]
 	for k in 4:
 		var n := (k + 1) % 4
-		draw_polygon(PackedVector2Array([o[k], o[n], i[n], i[k]]), PackedColorArray([dark, dark, clear, clear]))
+		ci.draw_polygon(PackedVector2Array([o[k], o[n], i[n], i[k]]), PackedColorArray([dark, dark, clear, clear]))
 
 
 ## 결과: 장면을 어둡게 가로지르는 철 띠. 승리는 기록 명판 셋, 패배는 한 줄

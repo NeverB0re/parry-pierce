@@ -58,6 +58,7 @@ enum State { PLAY, WON, DEAD, RESPAWN }
 var player
 var boss
 var boss_front: Node2D            # 보스 위의 공격 예고 층 (도트 판 안). 보스를 바꿔도 그대로 쓴다
+var score_line: Node2D            # 점수 줄: 화면에 붙어 있지만 탄보다 아래
 var fx
 var hud
 var save_notice: Label
@@ -170,7 +171,12 @@ func _ready() -> void:
 	add_child(lava)
 	boss = load(Stages.LIST[stage_idx]["script"]).new()
 	add_child(boss)
-	# 그리는 층: 보스 → 공격 예고(도트 판) → 탄 → 효과·기체 둘레 표시(도트 판) → 기체 → 앞쪽 용암
+	# 그리는 층: 보스 → 점수 줄 → 공격 예고(도트 판) → 탄 → 효과·기체 둘레 표시(도트 판) → 기체 → 앞쪽 용암
+	score_line = Node2D.new()           # 그림은 hud.draw_points
+	score_line.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	score_line.draw.connect(func() -> void: hud.draw_points(score_line))
+	get_tree().process_frame.connect(score_line.queue_redraw)
+	add_child(score_line)
 	var warn_layer := DotLayer.new()
 	add_child(warn_layer)
 	boss_front = _draw_view(warn_layer, "boss", "draw_front")
