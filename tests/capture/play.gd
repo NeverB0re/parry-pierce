@@ -21,6 +21,7 @@ var plan := {
 	"heart": [0, Vector2(300, -1300), [60, 66, 72, 78]],
 	"aim": [0, Vector2(420, -1000), [30]], "drive": [0, Vector2(420, -1000), [30]],
 	"volley": [1, Vector2(120, -1000), [70]], "jam": [1, Vector2(120, -1000), [70, 73, 78, 86]],
+	"near": [0, Vector2(0, -1000), [105, 108, 110, 112, 114, 116, 118, 120]],   # 가까운 저격: 포구에서 튀어나오는 순간
 	"wall": [0, Vector2(1140, -400), [90]],
 	"boss0": [0, Vector2(300, -1300), [90]], "boss1": [1, Vector2(300, -1100), [90]],
 	"boss2": [2, Vector2(300, -1300), [90]], "boss3": [3, Vector2(300, -1300), [90]],
@@ -86,6 +87,11 @@ func _process(_d: float) -> bool:
 		p.aim_phase = true
 		p.aim_perfect = false
 		p.aim_left = 0.5
+	if local == 20 and shot == "near":
+		at = main.boss.cannon_origin(0) + Vector2(140, 330)
+		var near = main.boss.Snipe.new(0)
+		main.boss.start_attack(near)
+		near.start(at)
 	if local == 20 and shot in ["volley", "jam"]:
 		var b = main.boss
 		var s = b.Snipe.new(b.sniper_muzzles()[0], 3)

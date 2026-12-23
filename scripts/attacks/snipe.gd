@@ -78,9 +78,9 @@ func step(_dt: float, ppos: Vector2) -> void:
 			boss.emit(Ev.SNIPER_WARN, origin, {"beat": 2})
 		if beat_t >= FIRE_AT:
 			var flight := CONTACT_AT - beat_t              # 남은 시간: 탄이 이 나이에 패리 범위에 닿는다
-			var speed := maxf(0.0, origin.distance_to(ppos) - Projectiles.SNIPE_MARGIN) / flight
-			boss.shots.spawn(origin, direction * speed, 1.2, 0.0, 0.0,
-				Projectiles.Kind.HOMING, Projectiles.SNIPE, flight)
+			var gap := maxf(0.0, origin.distance_to(ppos) - Projectiles.SNIPE_MARGIN)
+			boss.shots.spawn(origin, direction * gap / flight, 1.2, 0.0, 0.0,
+				Projectiles.Kind.HOMING, Projectiles.SNIPE, flight, 0.0, Projectiles.snipe_curve(gap, flight))
 			boss.set_glow(part, 1.0)
 			boss.emit(Ev.BOLT, origin, {"sniper": true})
 			fired = true

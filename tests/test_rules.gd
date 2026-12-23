@@ -3328,6 +3328,21 @@ func _snipe_beat_test(o, cannon: int) -> void:
 	var want: int = roundi((2.0 * attack.BEAT + attack.LAG) / DT)
 	_check("snipe: every distance reaches parry range on the beat (%s, want %d)" % [str(arrivals), want],
 		arrivals.all(func(v): return absi(v - want) <= 2) and arrivals.max() - arrivals.min() <= 1)
+	# 가까워도 느릿하게 날아오지 않는다: 포구에서 밀려 나오다 빠르게 튀어나온다
+	for distance in [260.0, 380.0, 550.0]:
+		var target: Vector2 = muzzle + Vector2(-signf(muzzle.x) * 0.35, 1.0).normalized() * distance
+		var shot = _snipe_start(o, cannon, target)
+		_snipe_to_beat(o, shot, target)
+		while not shot.fired:
+			o.step(DT, target)
+		var top := 0.0
+		var half := 0.0
+		while shot.beat_t < shot.CONTACT_AT - DT * 1.5:
+			o.step(DT, target)
+			top = maxf(top, o.shots.vel[0].length())
+			if shot.beat_t < (shot.FIRE_AT + shot.CONTACT_AT) * 0.5:
+				half = shot.origin.distance_to(o.shots.pos[0]) / (distance - 66.0)
+		_check("snipe: a close shot (%d) bursts out fast (top %d, first half %.2f)" % [distance, top, half], top > 2600.0 and half < 0.4)
 	# 보스가 사나워지거나 움찔해도 박자 간격은 같다
 	var paced: Array[int] = []
 	var armor: int = o.core.armor_hp

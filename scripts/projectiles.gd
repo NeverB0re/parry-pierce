@@ -25,6 +25,7 @@ const STRAY := -1                     # 묶음 번호 대신: 견제 사격 같�
 const SNIPE := -2                    # 저격 전용 이동과 연속 충돌 판정
 const SNIPE_MARGIN := 66.0            # 저격탄이 정해진 시각에 이르는 거리 = 기본 패리 반경 42 + 유도탄 반경 24
 const SNIPE_FOLLOW := 0.1             # 닿을 시각이 지난 뒤에도 이만큼은 더 따라간다 (그 뒤로는 직진)
+const SNIPE_LAUNCH := 3600.0          # 저격탄이 닿는 순간의 최소 속도. 가까우면 포구에서 천천히 밀려 나오다 이 속도로 튀어나온다 (닿는 시각은 같다)
 const SNIPE_PUSH := 2400.0            # 패리 범위에서 몸까지 파고드는 최소 속도
 const SNIPE_WAKE_LENGTH := 148.0
 const SNIPE_DRAW_SCALE := 1.15        # 저격탄 그림과 꼬리 폭만 키운다
@@ -97,6 +98,11 @@ func spawn(p: Vector2, v: Vector2, lf: float, a := 0.0, g := 0.0, k := Kind.BOLT
 	wake.append(PackedVector2Array([p]) if k == Kind.HOMING else PackedVector2Array())
 
 
+## 저격탄의 가속 정도 (1 = 등속): 등속이면 SNIPE_LAUNCH 보다 느릴 거리에서만 커진다
+static func snipe_curve(gap: float, flight: float) -> float:
+	return clampf(SNIPE_LAUNCH * flight / maxf(gap, 1.0), 1.0, 8.0)
+
+
 ## 새 묶음 번호 (대구경 포탄 + 호위탄)
 static func new_group() -> int:
 	_next_grp += 1
@@ -138,6 +144,8 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 			var left := orb[i] - age[i]
 			var gap := maxf(0.0, to_player.length() - SNIPE_MARGIN)
 			var speed := gap / left if left > dt * 0.5 else maxf(v.length(), SNIPE_PUSH)
+			if steer[i] > 1.0 and left > dt:                       # 가까운 저격: 간 거리의 비율 = (나이 / 닿을 나이) ^ steer
+				speed = gap / dt * (1.0 - (1.0 - pow(a / orb[i], steer[i])) / (1.0 - pow(age[i] / orb[i], steer[i])))
 			v = to_player.normalized() * speed
 		elif not sniping and kind[i] == Kind.HOMING and a < HOMING_TIME:
 			var want := (boss_target if mine[i] == 1 else player) - pos[i]
@@ -336,7 +344,7 @@ func draw_tails(ci: CanvasItem) -> void:
 			path.clear()
 			path.append(pos[i])
 			if grp[i] == SNIPE:
-				path.append(pos[i] - d * SNIPE_WAKE_LENGTH)
+				path.append(pos[i] - d * SNIPE_WAKE_LENGTH * clampf(vel[i].length() / SNIPE_LAUNCH, 0.1, 1.0))   # 튀어나오면서 꼬리가 자란다
 			else:
 				for p in wake[i]:
 					if path[-1].distance_squared_to(p) > 0.25: path.append(p)
