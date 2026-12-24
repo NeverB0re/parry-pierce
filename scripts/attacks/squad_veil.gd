@@ -6,7 +6,7 @@ extends "res://scripts/attacks/attack.gd"
 ##   cross : 한 기씩 차례로 플레이어를 겨눠(따라오는 가는 예고선) 멈춘 뒤, 플레이어 자리를 꿰뚫는 보라 창을 쏜다. 다음 기체는 앞 기체가 멈출 때 겨누기 시작
 ##   pulse : 편대장이 한 자리에 다가서서 멈춘 채, 그 자리에서 보라 고리 파동을 두 번 터뜨린다 (여러 곳에서 몰려오지 않게, v0.108). 혼자 남으면 세 번, 조금 더 촘촘히
 ##   (그물은 두 기 이상일 때만 — 한 기로는 줄을 잇지 못한다. carrier.squad_modes)
-## boss 에 필요한 것: squad_alive(s), squad_center(s), leader_of(s), want_drone, hold_drone, drone_pos, set_drone_glow, aim_drone, seg_closest, emit
+## boss 에 필요한 것: squad_alive(s), squad_center(s), leader_of(s), want_drone, upper_dir, hold_drone, drone_pos, set_drone_glow, aim_drone, seg_closest, emit
 
 const FORM := 1.2                    # net: 그물을 엮는 시간 (예고)
 const ACTIVE := 3.0                  # net: 조여 드는 시간 (판정)
@@ -160,9 +160,7 @@ func _cross(dt: float, ppos: Vector2) -> void:
 		var tt: float = l["t"]
 		match l["phase"]:
 			"aim":                                            # 플레이어 둘레 자리에서 플레이어를 겨눈다 (따라온다)
-				var d: Vector2 = (boss.drone_pos(i) - ppos).normalized()
-				if d.length() < 0.1:
-					d = Vector2.UP
+				var d: Vector2 = boss.upper_dir(boss.drone_pos(i) - ppos)
 				boss.want_drone(i, ppos + d * CROSS_STAND)
 				l["from"] = boss.drone_pos(i)
 				l["to"] = Vector2(l["from"]) + (ppos - Vector2(l["from"])).normalized() * CROSS_LEN
@@ -197,9 +195,7 @@ func _pulse(ppos: Vector2) -> void:
 		pulse_gap = PULSE_GAP * 0.8
 	if boss.part_alive(l):
 		if pulse_at == Vector2.INF or t < PULSE_WIND * 0.5:      # 모으는 앞쪽 절반 동안만 자리를 잡고, 그 뒤로는 그 자리에 멈춘다
-			var d: Vector2 = (boss.drone_pos(l) - ppos).normalized()
-			if d.length() < 0.1:
-				d = Vector2.UP
+			var d: Vector2 = boss.upper_dir(boss.drone_pos(l) - ppos)
 			pulse_at = ppos + d * PULSE_STAND
 		boss.want_drone(l, pulse_at)
 		boss.aim_drone(l, (ppos - boss.drone_pos(l)).angle())

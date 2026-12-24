@@ -760,7 +760,8 @@ func _step_combo(dt: float) -> void:
 func _tele_extra() -> Dictionary:
 	return {"combo_best": combo_best, "score": score, "score_total": score_total, "stage": Stages.LIST[stage_idx]["id"], "cores": Array(profile.equipped),
 		"phase": boss.phase, "part_hp": boss.part_hp.duplicate(), "armor_hp": boss.core.armor_hp,
-		"core_max": boss.ARMOR_HP, "core_dealt": boss.ARMOR_HP - boss.core.armor_hp, "deal_time": snappedf(deal_time, 0.01)}
+		"core_max": boss.ARMOR_HP, "core_dealt": boss.ARMOR_HP - boss.core.armor_hp, "deal_time": snappedf(deal_time, 0.01),
+		"squads": boss.squad_log.duplicate(true) if "squad_log" in boss else []}
 
 
 func _exit_tree() -> void:

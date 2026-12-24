@@ -28,7 +28,7 @@ func _process(_d: float) -> bool:
 			var pp := Vector2(150 + 500.0 * sin(tt * 0.7), -1450 + 300.0 * cos(tt * 0.5))
 			if k % int(14.0 / DT) == int(10.0 / DT) and b.phase == 1:
 				for i in b.part_count():
-					if b.part_alive(i):
+					if b.part_targetable(i):
 						b.damage_part(i, 999)
 						break
 			b.step(DT, pp)

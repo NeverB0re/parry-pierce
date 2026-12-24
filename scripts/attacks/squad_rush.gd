@@ -6,7 +6,7 @@ extends "res://scripts/attacks/attack.gd"
 ##   chain : 셋이 차례로 연달아 돌진한다 (앞 기체가 들이받기 시작하면 다음 기체가 겨눈다. 예고는 겨누는 기체만, 기다리는 기체는 순번만)
 ##   lance : 편대장이 굵은 몸통으로 관통 돌격 — 플레이어를 꿰뚫고 반대편 끝까지 달려간 뒤, 곧바로 그 자리에서 몸을 돌려 되돌아 꿰뚫는다 (첫 돌격을 쳐내면 두 번째는 끊긴다)
 ## 겨누는 동안(aim, 빠른 준비 동작)은 플레이어를 따라가고 경고가 없다. 멈춘 뒤(warn)엔 그 줄로 — 경고가 뜨고, 그때부터 들이받는 동안까지 요격된다 (v0.124 근접 규칙).
-## boss 에 필요한 것: squad_alive(s), squad_center(s), leader_of(s), want_drone, hold_drone, drone_pos, aim_drone, seg_closest, emit
+## boss 에 필요한 것: squad_alive(s), squad_center(s), leader_of(s), want_drone, hold_drone, drone_pos, aim_drone, seg_closest, emit, upper_dir(v)
 
 const MeleeWarn := preload("res://scripts/melee_warn.gd")
 const AIM := 0.45                    # 겨누며 자리 잡기(준비 동작)는 빠르게, 경고 없음 (v0.124)
@@ -173,9 +173,7 @@ func _place(r: Dictionary, k: int, ppos: Vector2) -> void:
 		r["from"] = ppos + side * stand + side.orthogonal() * off
 		r["to"] = Vector2(r["from"]) - side * reach
 		return
-	var dir: Vector2 = (boss.drone_pos(int(r["i"])) - ppos).normalized()
-	if dir.length() < 0.1:
-		dir = Vector2.UP
+	var dir: Vector2 = boss.upper_dir(boss.drone_pos(int(r["i"])) - ppos)
 	r["from"] = ppos + dir * stand
 	r["to"] = Vector2(r["from"]) - dir * reach
 

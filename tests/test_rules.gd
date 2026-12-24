@@ -3054,7 +3054,7 @@ func _snipe_jam_test() -> void:
 	# 모함: 편대장을 치면 저격이 끊기고 편대도 자리를 비운다
 	main.start_stage(4)
 	var c5 = main.boss
-	c5.next_t = 99.0
+	_carrier_front(c5, 0, spot)
 	var gun = c5.SquadGun.new(0, "snipe")
 	c5.start_attack(gun)
 	for frame in int(0.9 / DT):
@@ -3810,122 +3810,173 @@ func _satellite_test() -> void:
 	main.start_stage(0)
 
 
-## 5스테이지 모함: 드론 9기(편대 셋 × 3기) = 외부 시스템, 포위 고리, 편대 차례 섞기(연달아 같은 편대 없음), 패턴 판정, 부서진 드론이 모함으로, 마지막 코어, 호위기 코어
+## 모함 도우미: 처음부터 다시 시작해 편대 s 를 앞에 세운다 (공격은 멈춘 채)
+func _carrier_front(b, s: int, pp: Vector2) -> void:
+	b.reset()
+	b.hold_attacks = false
+	_carrier_quiet(b, 0.3, pp)
+	b.set_front(s)
+	_carrier_quiet(b, 1.6, pp)
+	b.shots.clear()
+
+
+## 〃 다음 패턴이 시작되지 않게 하며 sec 초 진행
+func _carrier_quiet(b, sec: float, pp: Vector2) -> void:
+	for k in int(sec / DT):
+		b.next_t = 99.0
+		b.step(DT, pp)
+
+
+## 〃 앞에 나온 편대를 결판낸다. lead: 편대장을 먼저 (충돌), 아니면 편대원 둘을 먼저 (달아남)
+func _carrier_resolve(b, lead: bool, pp: Vector2) -> void:
+	for k in 600:
+		if b.front >= 0 and b.part_targetable(b.leader_of(b.front)):
+			break
+		b.next_t = 99.0
+		b.step(DT, pp)
+	var l: int = b.leader_of(b.front)
+	if lead:
+		b.damage_part(l, 999)
+	else:
+		b.damage_part(l + 1, 999)
+		b.damage_part(l + 2, 999)
+
+
+## 〃 결승까지 간다. leads[k] = k 번째로 나온 편대를 편대장부터 잡는가
+func _carrier_final(b, leads: Array, pp: Vector2) -> void:
+	b.reset()
+	b.hold_attacks = false
+	for lead in leads:
+		_carrier_resolve(b, lead, pp)
+	for k in 900:
+		if b.act == 2 and b.enter_t >= b.ENTER_TIME:
+			break
+		b.next_t = 99.0
+		b.step(DT, pp)
+	b.shots.clear()
+
+
+## 〃 드론을 모두 잡아 코어가 나오는 순간까지
+func _carrier_clear(b, pp: Vector2) -> void:
+	_carrier_final(b, [true, false, true], pp)
+	for s in b.SQUADS:
+		b.damage_part(b.leader_of(s), 999)
+
+
+## 5스테이지 모함: 편대 셋의 차륜전(앞에 나온 편대만 맞는다), 두 갈래 결판, 편대장 셋의 결승, 패턴 판정, 부서진 드론이 모함으로, 마지막 코어, 호위기 코어
 func _carrier_test() -> void:
 	main.start_stage(4)
 	var b = main.boss
 	var p = main.player
 	main.debug.god = true
+	b.hold_attacks = false
 	b.next_t = 99.0
 	var pp := Vector2(150, -1450)
 	p.reset(pp, false)
 	_check("carrier: stage 5 is the carrier with nine drones in three squads (leaders %d, wings %d, total %d)" % [b.part_max_hp(0), b.part_max_hp(1), b.ARMOR_HP],
 		main.Stages.LIST[4]["id"] == "carrier" and b.part_count() == 9 and b.part_max_hp(0) == b.LEADER_HP and b.part_max_hp(1) == b.WING_HP and b.part_max_hp(3) == b.LEADER_HP
-		and b.LEADER_HP > b.WING_HP and b.ARMOR_HP == 3 * b.LEADER_HP + 6 * b.WING_HP)
-	for k in int(4.0 / DT):
-		b.step(DT, pp)
-	var near := 0
+		and b.LEADER_HP > b.WING_HP and b.ARMOR_HP == 3 * (b.LEADER_HP + 2 * b.WING_HP + b.FINAL_FLED) and b.hp_left() == b.ARMOR_HP)
+	_carrier_quiet(b, 4.0, pp)
+	var up := 0
+	var shut := 0
 	for i in 9:
-		var d: float = b.part_pos(i).distance_to(pp)
-		if d > 450.0 and d < 1300.0:
-			near += 1
-	var before: Vector2 = b.part_pos(0)
-	for k in int(1.0 / DT):
-		b.step(DT, pp)
-	_check("carrier: the nine drones encircle the player and keep moving (%d on the ring, moved %.0f)" % [near, before.distance_to(b.part_pos(0))], near >= 7 and before.distance_to(b.part_pos(0)) > 20.0)
+		if i < 3:
+			up += 1 if b.part_targetable(i) and b.part_pos(i).y < pp.y - 100.0 and b.part_pos(i).distance_to(pp) < 1000.0 else 0
+		else:
+			var hp_r: int = b.part_hp[i]
+			b.damage_part(i, 999)
+			shut += 1 if not b.part_targetable(i) and b.strike_hit(b.part_pos(i), 40.0).get("idx", -1) != i and b.part_hp[i] == hp_r else 0
+	var aimed_rear := 0
+	for tg in b.assist_targets(pp):
+		for i in range(3, 9):
+			aimed_rear += 1 if tg["pos"].distance_to(b.part_pos(i)) < 1.0 else 0
+	var nearest: Vector2 = b.target_pos(b.part_pos(4))
+	_check("carrier: the gun squad fights first, above the player; the two squads behind cannot be hit or aimed at (%d up front, %d shut, %d aimed)" % [up, shut, aimed_rear],
+		b.front == 0 and up == 3 and shut == 6 and aimed_rear == 0 and nearest.distance_to(b.part_pos(4)) > 1.0)
 	var hp0: int = b.part_hp[1]
 	b.damage({"kind": "part", "idx": 1}, 3)
 	var chip: int = hp0 - b.part_hp[1]
 	b.damage({"kind": "part", "idx": 1}, 8)
 	_check("carrier: a dash or charge only chips a drone, a reverse drive bites (chip %d, drive %d)" % [chip, hp0 - chip - b.part_hp[1]], chip == b.CHIP and hp0 - chip - b.part_hp[1] == 8)
-	# 포위망은 늘 플레이어를 가운데 둔다: 플레이어가 멀리 옮겨도 따라와 다시 둘러싼다
+	# 앞에 나온 편대는 플레이어가 멀리 옮겨도 따라와 다시 머리 위에 선다. 편대원은 편대장을 번갈아 가릴 뿐 늘 막지는 않는다
 	var pp2 := pp + Vector2(-700, -500)
-	for k in int(4.0 / DT):
-		b.step(DT, pp2)
-	var around := 0
-	for i in 9:
-		if b.part_alive(i) and absf(b.part_pos(i).distance_to(pp2) - b.RING_R) < 260.0:
-			around += 1
-	_check("carrier: the encirclement stays centred on the player after it moves (%d of 8 around)" % around, around >= 6)
-	# 편대장은 편대원 뒤에 숨는다: 플레이어 → 편대장 사선(리버스 드라이브)이 편대원에 막힌다
-	b.reset()
-	b.next_t = 99.0
-	for k in int(3.0 / DT):
-		b.step(DT, pp)
+	_carrier_quiet(b, 4.0, pp2)
+	var above := 0
+	for i in 3:
+		above += 1 if b.part_pos(i).y < pp2.y - 100.0 and b.part_pos(i).distance_to(pp2) < 1000.0 else 0
 	var blocked := 0
-	for s2 in 3:
-		var ld: Vector2 = b.part_pos(b.leader_of(s2))
+	for k in 600:
+		b.next_t = 99.0
+		b.step(DT, pp2)
 		for w in [1, 2]:
-			var wp: Vector2 = b.part_pos(s2 * 3 + w)
-			if b.seg_closest(wp, pp, ld).distance_to(wp) < b.WING_R + 20.0:
+			if b.seg_closest(b.part_pos(w), pp2, b.part_pos(0)).distance_to(b.part_pos(w)) < b.WING_R + 20.0:
 				blocked += 1
 				break
-	_check("carrier: each leader hides behind its wingmen on the drive line from the player (%d of 3)" % blocked, blocked == 3)
-	# 차례: 편대 ↔ 모함 번갈아, 같은 편대가 연달아 오지 않는다, 편대마다 패턴 셋 (편대장 패턴 포함)
-	b.reset()
-	var turns: Array[String] = []
-	var squads: Array[int] = []
+	_check("carrier: the front squad follows the player and keeps above (%d of 3); its wingmen cover the leader only part of the time (%.0f%%)" % [above, blocked / 6.0], above == 3 and blocked > 60 and blocked < 390)
+	# 차례: 앞에 나온 편대 ↔ 모함. 편대마다 패턴 셋, 같은 패턴이 연달아 오지 않는다. 겹침 규칙과 빈 시간
+	seed(5)
+	var turns := {}
 	var modes := {}
-	var prev := ""
+	var overlaps := {}
 	var idle := 0.0
 	var empty := 0.0
-	var overlaps := {}
-	var bad_overlap := false
-	var harassed := false
-	seed(5)
-	for k in int(240.0 / DT):
-		b.step(DT, pp)
-		var kd: String = b.attack_kind()
-		if kd == "" and b.lingering.is_empty():
-			idle += DT
-			if b.shots_near(pp, 2000.0) == 0:
-				empty += DT
-		for la in b.lingering:
-			if kd != "":
-				overlaps[kd + "+" + str(la.kind)] = true
-		if kd == "squad_rush" and (not b.lingering.is_empty() or b.unparry_points(pp).size() > 0):
-			bad_overlap = true
-		if b.harass_i >= 0:
-			harassed = true
-		if kd != "" and kd != prev:
-			turns.append(kd)
-			if kd.begins_with("squad_"):
-				squads.append(b.active)
-				modes[b.atk.mode] = true
-		prev = kd
-	var repeat := false
-	for k in range(1, squads.size()):
-		repeat = repeat or squads[k] == squads[k - 1]
-	_check("carrier: squads and carrier patterns (shell / main cannon) all come up, never the same squad twice in a row (%s)" % str(turns.slice(0, 8)),
-		turns.has("squad_gun") and turns.has("squad_rush") and turns.has("squad_veil") and (turns.has("big_shell") or overlaps.has("squad_gun+big_shell")) and (turns.has("cannon") or overlaps.has("squad_gun+cannon")) and not repeat)
+	var repeat := ""
+	var bad_overlap := ""
+	var harassed := [0, 0, 0]
+	for s in 3:
+		_carrier_front(b, s, pp)
+		b.next_t = 0.1
+		var prev = null
+		var clash := 0
+		var last := ""
+		for k in int(80.0 / DT):
+			b.step(DT, pp)
+			var kd: String = b.attack_kind()
+			if kd == "" and b.lingering.is_empty():
+				idle += DT
+				if b.shots_near(pp, 2000.0) == 0:
+					empty += DT
+			for la in b.lingering:
+				turns[la.kind] = true
+				if kd != "":
+					overlaps[kd + "+" + str(la.kind)] = true
+			if kd == "squad_rush" and (not b.lingering.is_empty() or b.unparry_points(pp).size() > 0):
+				bad_overlap = "rush with " + str(b.lingering)
+			if s == 2 and (kd == "cannon" or b.is_lingering("cannon")):
+				bad_overlap = "cannon with the veil squad"
+			if b.harass_i >= 0:
+				harassed[s] += 1
+				if b.squad_state[b.squad_of(b.harass_i)] != b.REAR:
+					bad_overlap = "support fire from the front squad"
+				clash += 1 if kd == "squad_rush" or b.melee_warning() else 0
+				if clash > 1:                                     # 돌격이 시작된 그 프레임 다음에는 거둔다
+					bad_overlap = "support fire during melee"
+			else:
+				clash = 0
+			if b.atk != null and b.atk != prev:
+				turns[kd] = true
+				if kd.begins_with("squad_"):
+					if b.atk.mode == last or b.atk.squad != s:
+						repeat = last
+					last = b.atk.mode
+					modes[last] = true
+			prev = b.atk
+	_check("carrier: the front squad and the ship take turns, never the same squad pattern twice in a row (%s) %s" % [str(turns.keys()), repeat],
+		turns.has("squad_gun") and turns.has("squad_rush") and turns.has("squad_veil") and turns.has("big_shell") and turns.has("cannon") and repeat == "")
 	_check("carrier: each squad has three patterns incl. a leader pattern (%s)" % str(modes.keys()), modes.size() == 9)
-	_check("carrier: little dead time between patterns (%.0f%% no pattern running, %.0f%% with an empty screen)" % [100.0 * idle / 240.0, 100.0 * empty / 240.0], idle / 240.0 < 0.12 and empty / 240.0 < 0.03)
-	_check("carrier: ship patterns overlap only with compatible squads, never with melee (%s)" % str(overlaps.keys()),
-		not overlaps.is_empty() and not bad_overlap and not overlaps.has("squad_rush+big_shell") and not overlaps.has("squad_rush+cannon") and not overlaps.has("squad_veil+cannon"))
-	_check("carrier: idle drones take harassing shots", harassed)
-	b.reset()
-	var sc0: float = b.pattern_scale()
-	var bm0: float = b.bolt_mult()
-	for i in 3:
-		b.damage_part(i, 999)
-	_check("carrier: wiping a squad makes the rest fiercer (tempo %.2f -> %.2f, bullets %.2f -> %.2f)" % [sc0, b.pattern_scale(), bm0, b.bolt_mult()], b.pattern_scale() > sc0 + 0.1 and b.bolt_mult() > bm0 + 0.1)
-	# 차례: 오래 안 나온 돌격이 먼저, 모함 패턴은 번갈아 (사격 편대가 없을 때만 대형 포탄이 한 번 더)
-	b.reset()
-	var kinds := {}
-	for k in 60:
-		b.squad_want = -1
-		b.last_squad = 2
-		b.squad_skip.assign([1, 2, 0])
-		kinds[b.SQUAD_KIND[b._pick_squad(pp)]] = true
-	_check("carrier: a rush that sat out two turns comes next (%s)" % str(kinds.keys()), kinds.keys() == ["rush"])
-	b.reset()
+	_check("carrier: little dead time between patterns (%.0f%% no pattern running, %.0f%% with an empty screen)" % [100.0 * idle / 240.0, 100.0 * empty / 240.0], idle / 240.0 < 0.15 and empty / 240.0 < 0.03)
+	_check("carrier: ship patterns overlap only with compatible squads, never with melee (%s) %s" % [str(overlaps.keys()), bad_overlap],
+		not overlaps.is_empty() and bad_overlap == "" and not overlaps.has("squad_rush+big_shell") and not overlaps.has("squad_rush+cannon") and not overlaps.has("squad_veil+cannon"))
+	_check("carrier: the squads behind give supporting fire for every squad in front (%s frames)" % str(harassed), harassed[0] > 0 and harassed[1] > 0 and harassed[2] > 0)
+	# 모함 패턴은 번갈아. 탄막 편대가 앞에 없으면 대형 포탄이 한 번 더 이어질 수 있고, 결계 편대 앞에서는 포탄만
+	_carrier_front(b, 0, pp)
+	b.last_ship = ""
 	var ships := []
 	for k in 6:
 		ships.append(b._next_ship(pp))
 		b._use_ship(ships[k])
 	_check("carrier: the ship alternates shell and cannon (%s)" % str(ships), ships == ["big_shell", "cannon", "big_shell", "cannon", "big_shell", "cannon"])
-	for i in 3:
-		b.damage_part(i, 999)
+	_carrier_front(b, 1, pp)
 	var shells := 0
 	var bad_run := 0
 	ships.clear()
@@ -3936,10 +3987,10 @@ func _carrier_test() -> void:
 		if k >= 1 and ships[k] == "cannon" and ships[k - 1] == "cannon" or k >= 2 and ships[k] == "big_shell" and ships[k - 1] == "big_shell" and ships[k - 2] == "big_shell":
 			bad_run += 1
 	_check("carrier: without the gun squad shells come more often, never three in a row (%d of 200)" % shells, shells > 105 and bad_run == 0)
+	_carrier_duel_test(b, pp)
+	_carrier_final_test(b, pp)
 	# 탄막 편대는 플레이어를 노린다: 부채의 가운데 탄이 플레이어 쪽으로
-	b.reset()
-	b.next_t = 99.0
-	b.shots.clear()
+	_carrier_front(b, 0, pp)
 	b.start_attack(b.SquadGun.new(0, "fan"))
 	var guard := 0
 	while b.shots.size() == 0 and guard < 400:
@@ -3950,22 +4001,18 @@ func _carrier_test() -> void:
 		if b.shots.kind[k] == b.shots.Kind.BOLT and b.shots.vel[k].normalized().dot((pp - b.shots.pos[k]).normalized()) > 0.97:
 			aimed += 1
 	_check("carrier gun squad: the fan's gold shots fly straight at the player (%d aimed)" % aimed, aimed >= 2)
-	b.reset()
-	b.next_t = 99.0
-	b.shots.clear()
-	b.last_squad = 0                                         # 끝난 뒤 같은 편대가 우연히 다시 나와 헷갈리지 않게
+	_carrier_front(b, 0, pp)
 	b.start_attack(b.SquadGun.new(0, "snipe"))
 	var fired_at := -1
 	var snipe_shots := 0
 	for k in int(4.0 / DT):
+		b.next_t = 99.0
 		b.step(DT, pp)
 		if fired_at < 0 and b.shots.grp.has(b.shots.SNIPE):
 			fired_at = k
 			snipe_shots = b.shots.size()
 	_check("carrier gun leader: one sniper shot from the leader's drone, no homing missiles (shots %d at frame %d)" % [snipe_shots, fired_at], fired_at > 0 and snipe_shots == 1 and not b.is_lingering("snipe") and b.attack_kind() != "squad_gun")
-	b.reset()
-	b.next_t = 99.0
-	b.shots.clear()
+	_carrier_front(b, 0, pp)
 	b.start_attack(b.SquadGun.new(0, "snipe"))
 	for k in int(0.9 / DT):
 		b.step(DT, pp)
@@ -3981,17 +4028,14 @@ func _carrier_test() -> void:
 	for k in 3:
 		b.step(DT, pp)
 	_check("carrier gun leader: losing the leader cancels its sniper shot", not b.is_lingering("snipe") and b.atk == null)
-	b.reset()
-	b.next_t = 99.0
+	_carrier_front(b, 2, pp)
 	var pv = b.SquadVeil.new(2, "pulse")
 	b.start_attack(pv)
 	for k in int(2.6 / DT):
 		b.step(DT, pp + Vector2(sin(k * 0.05) * 400.0, 0))      # 플레이어가 움직여도
 	_check("carrier veil leader: both ring pulses come from the same spot (%d pulses)" % pv.pulses.size(), pv.pulses.size() == 2 and Vector2(pv.pulses[0]["o"]).distance_to(pv.pulses[1]["o"]) < 1.0)
 	# 돌격 편대: 나란히 돌진 — 멈춰 겨눈 기체를 요격하면 그 기체만 피해 + 튕겨 나가고 나머지는 계속
-	b.reset()
-	b.next_t = 99.0
-	b.shots.clear()
+	_carrier_front(b, 1, pp)
 	var rs = b.SquadRush.new(1, "line")
 	b.start_attack(rs)
 	guard = 0
@@ -4011,8 +4055,7 @@ func _carrier_test() -> void:
 		others += 1 if r["phase"] == "warn" else 0
 	_check("carrier rush line: three abreast lock on together; intercepting one knocks only that drone (drone %d hp %d -> %d, still locked %d)" % [first, hp1, b.part_hp[first] if first >= 0 else -1, others],
 		warn_seen and first >= 0 and b.part_hp[first] < hp1 and others == 2)
-	b.reset()
-	b.next_t = 99.0
+	_carrier_front(b, 1, pp)
 	var rc = b.SquadRush.new(1, "chain")
 	b.start_attack(rc)
 	var overlap := false
@@ -4026,8 +4069,7 @@ func _carrier_test() -> void:
 		overlap = overlap or (striking >= 1 and ready >= 1)
 	_check("carrier rush chain: the next drone already waits, stopped and warned, while the previous one rams", overlap)
 	# 결계 편대: 밖에서 그물을 엮고(무해) 플레이어를 따라가며 조인다. 선만 맞고, 퍼펙트 회피한 선은 사라진다
-	b.reset()
-	b.next_t = 99.0
+	_carrier_front(b, 2, pp)
 	var vl = b.SquadVeil.new(2, "net")
 	b.start_attack(vl)
 	b.step(DT, pp)
@@ -4046,8 +4088,7 @@ func _carrier_test() -> void:
 	b.mark_beam_dodged(on_edge, 12.0)
 	_check("carrier veil net: a perfect-evaded line vanishes", vl.beam_hit(on_edge, 12.0) == Vector2.ZERO and vl.dodged_edges.size() == 1)
 	# 주포: 플레이어를 따라오다 멈추고 아주 굵은 광선 한 줄기
-	b.reset()
-	b.next_t = 99.0
+	_carrier_front(b, 0, pp)
 	var cn = b.CarrierCannon.new()
 	b.start_attack(cn)
 	guard = 0
@@ -4057,17 +4098,15 @@ func _carrier_test() -> void:
 	var side: Vector2 = pp + cn.dir.orthogonal() * (cn.HALF - 20.0)
 	_check("carrier main cannon: tracks the player then fires one very thick beam (hits %.0f px off-centre)" % (cn.HALF - 20.0), b.beam_hit(pp, 12.0) != Vector2.ZERO and b.beam_hit(side, 12.0) != Vector2.ZERO and cn.HALF >= 100.0)
 	# 부서진 드론은 모함으로 날아가 꽂힌다
-	b.reset()
-	b.next_t = 99.0
+	_carrier_front(b, 0, pp)
 	b.damage_part(2, 999)
 	var flying: int = b.flung.size()
 	for k in int(1.5 / DT):
 		b.step(DT, pp)
 	_check("carrier: a destroyed drone flies back into the carrier and burns there (flying %d, burns %d)" % [flying, b.burns.size()], flying == 1 and b.flung.is_empty() and b.burns.size() == 1)
-	# 아홉 기를 다 잡으면 코어가 내려오고, 리버스 드라이브 한 방만 들어간다
-	for i in 9:
-		b.damage_part(i, 999)
-	_check("carrier: all nine down opens the core (phase %d)" % b.phase, b.phase == 2 and b.parts_left() == 0)
+	# 결승의 편대장 셋까지 다 잡으면 코어가 내려오고, 리버스 드라이브 한 방만 들어간다
+	_carrier_clear(b, pp)
+	_check("carrier: the last three leaders down opens the core (phase %d)" % b.phase, b.phase == 2 and b.parts_left() == 0)
 	for k in int((b.open_time + 1.5) / DT):
 		b.step(DT, pp)
 	var ch: Dictionary = b.strike_hit(b.CORE_POS, 20.0)
@@ -4095,39 +4134,148 @@ func _carrier_test() -> void:
 	main.start_stage(0)
 
 
-## 모함: 살아남은 드론 조합마다 (대장기만·편대원만·한 편대 전멸·한 기만 등) 패턴이 멈추거나 하나만 되풀이되지 않고,
-## 편대원이 필요한 패턴(편대 패턴·그물)은 편대원이 없을 때 나오지 않으며, 겹침 규칙(돌격+다른 패턴, 보라 둘)을 지킨다
+## 모함: 편대의 두 갈래 결판. 편대장 먼저 = 튕겨 나가 편대원을 다 터뜨리고 모함에 처박힌다(지원 없음). 편대원 먼저 = 편대장이 달아나 지원한다
+func _carrier_duel_test(b, pp: Vector2) -> void:
+	_carrier_front(b, 0, pp)
+	b.next_t = 0.0
+	b.start_attack(b.SquadGun.new(0, "stream"))
+	for k in 30:
+		b.step(DT, pp)
+	var g0: float = b.gauge_values().x
+	var tempo0: float = b.pattern_scale()
+	var bolt0: float = b.bolt_mult()
+	_carrier_resolve(b, true, pp)
+	var again: bool = b.damage_part(1, 999) or b.damage_part(0, 999)      # 튕겨 나가는 동안에는 더 맞지 않는다
+	var cleared: bool = b.attack_kind() != "squad_gun" and b.front == -1
+	var g_up := false
+	var g: float = g0
+	for k in int(2.0 / DT):
+		b.next_t = 99.0
+		b.step(DT, pp)
+		g_up = g_up or b.gauge_values().x > g
+		g = b.gauge_values().x
+	_check("carrier duel: breaking the leader first throws it into its wingmen; the squad is gone and the leader lies burning in the ship (%s, hp %d)" % [str(b.part_hp.slice(0, 3)), b.part_hp[0]],
+		not again and cleared and b.squad_state[0] == b.CRASHED and b.part_hp[0] == b.FINAL_HURT and b.part_hp[1] <= 0 and b.part_hp[2] <= 0 and b.wreck[0].is_finite())
+	_check("carrier duel: a crashed leader gives no supporting fire and cannot be hit", not b.support_ids().has(0) and not b.part_targetable(0) and not b.damage_part(0, 999))
+	_check("carrier duel: a settled squad makes the rest fiercer (tempo %.2f -> %.2f, bullets %.2f -> %.2f)" % [tempo0, b.pattern_scale(), bolt0, b.bolt_mult()], b.pattern_scale() > tempo0 + 0.1 and b.bolt_mult() > bolt0 + 0.05)
+	_check("carrier duel: the ship lists and sinks a step (%.1f deg, %.0f)" % [rad_to_deg(b.tilt), b.ship_drop], absf(b.tilt) > 0.01 and b.ship_drop > 5.0)
+	_carrier_resolve(b, false, pp)
+	var s2: int = b.squad_order[1]
+	var l2: int = b.leader_of(s2)
+	again = b.damage_part(l2, 999)
+	_check("carrier duel: with both wingmen down first the leader escapes unhurt and joins the supporting fire (hp %d)" % b.part_hp[l2],
+		not again and b.squad_state[s2] == b.FLED and b.part_hp[l2] == b.FINAL_FLED and not b.part_targetable(l2) and b.support_ids().has(l2))
+	for k in int(2.0 / DT):
+		b.next_t = 99.0
+		b.step(DT, pp)
+		g_up = g_up or b.gauge_values().x > g
+		g = b.gauge_values().x
+	_check("carrier duel: the boss gauge never climbs back and the core stays shut", not g_up and b.phase == 1)
+	var hows := []
+	for e in b.squad_log:
+		hows.append(e["how"])
+	_check("carrier duel: each squad is settled once and logged (%s)" % str(hows), hows == ["crash", "flee"] and b.squads_lost() == 2 and b.front == b.squad_order[2])
+	# 편대원 하나만 남았을 때 둘이 같은 순간에 부서져도 결판은 한 번
+	for lead_first in [true, false]:
+		_carrier_front(b, 1, pp)
+		b.damage_part(4, 999)
+		b.damage_part(3 if lead_first else 5, 999)
+		b.damage_part(5 if lead_first else 3, 999)
+		_carrier_quiet(b, 1.5, pp)
+		_check("carrier duel: leader and last wingman broken in the same frame settle the squad once (%s)" % str(b.squad_log),
+			b.squad_log.size() == 1 and b.squad_log[0]["how"] == ("crash" if lead_first else "flee") and b.part_hp[3] == (b.FINAL_HURT if lead_first else b.FINAL_FLED) and b.part_hp[5] <= 0)
+	b.reset()
+	_check("carrier duel: a restart puts every squad back", b.squad_state == [b.REAR, b.REAR, b.REAR] and b.act == 1 and b.squad_log.is_empty() and b.crash.is_empty() and b.tilt == 0.0 and b.ship_drop == 0.0 and b.hp_left() == b.ARMOR_HP)
+
+
+## 모함: 결승은 어떻게 왔든 편대장 셋이다. 체력만 다르고, 플레이어를 둘러싸되 아래쪽 체력바 자리는 비운다
+func _carrier_final_test(b, pp: Vector2) -> void:
+	var ok := true
+	var hps := []
+	for bits in 8:
+		var leads := [bits & 1 == 1, bits & 2 == 2, bits & 4 == 4]
+		_carrier_final(b, leads, pp)
+		var want := 0
+		for lead in leads:
+			want += b.FINAL_HURT if lead else b.FINAL_FLED
+		var n := 0
+		for i in 9:
+			n += 1 if b.part_targetable(i) and b.is_leader(i) else 0
+		ok = ok and b.act == 2 and b.phase == 1 and n == 3 and b.parts_left() == 3 and b.hp_left() == want
+		hps.append(b.hp_left())
+	_check("carrier final: whichever way the squads fell, three leaders come back, crashed ones hurt (total hp %s)" % str(hps), ok)
+	_carrier_quiet(b, 2.0, pp)
+	var angs := []
+	for s in 3:
+		angs.append((b.part_pos(b.leader_of(s)) - pp).angle())
+	angs.sort()
+	var widest: float = maxf(maxf(angs[1] - angs[0], angs[2] - angs[1]), TAU - angs[2] + angs[0])
+	_check("carrier final: the leaders surround the player (widest opening %.0f deg)" % rad_to_deg(widest), widest < deg_to_rad(200.0))
+	seed(9)
+	b.next_t = 0.1
+	var seen := []
+	var prev = null
+	var ship := false
+	var low := 0.0
+	for k in int(40.0 / DT):
+		b.step(DT, pp)
+		ship = ship or b._ship_firing()
+		if b.atk != prev and b.atk != null:
+			seen.append(b.atk.mode)
+		prev = b.atk
+		if b.attack_kind() == "squad_rush" and not b.atk.runs.is_empty() and ["aim", "wait", "warn"].has(b.atk.runs[0]["phase"]):
+			low = maxf(low, b.part_pos(3).y - pp.y)
+	var order_ok: bool = seen.size() >= 6
+	for k in range(3, seen.size()):
+		order_ok = order_ok and seen[k] == seen[k - 3] and seen[k] != seen[k - 1]
+	_check("carrier final: snipe, lance and ring pulse follow one another, the ship holds fire (%s)" % str(seen.slice(0, 6)), order_ok and not ship)
+	_check("carrier final: a leader steps back above the bottom HP bar to charge (dir %s, lowest %.0f under the player)" % [str(b.upper_dir(Vector2.DOWN)), low], b.upper_dir(Vector2.DOWN).y <= 0.51 and low < 640.0)
+	b.damage_part(0, 999)
+	b.damage_part(3, 999)
+	var shut: bool = b.phase == 1
+	b.damage_part(6, 999)
+	_check("carrier final: the core opens only after the third leader falls, and the finale is logged once (%d entries)" % b.squad_log.size(), shut and b.phase == 2 and b.squad_log.size() == 4 and b.squad_log[3]["squad"] == "final")
+
+
+## 모함: 남은 드론 조합마다 (1막 = 앞 편대가 온전하거나 편대원 하나를 잃음, 결승 = 편대장 하나~셋) 패턴이 멈추지 않고,
+## 편대원이 필요한 패턴(그물)은 편대원이 모자랄 때 나오지 않으며, 겹침 규칙(돌격+다른 패턴, 보라 둘)을 지킨다
 func _carrier_combo_test() -> void:
 	main.start_stage(4)
 	var b = main.boss
 	main.debug.god = true
+	# 이름 -> [1막의 앞 편대 (결승은 -1), 부술 기체]
 	var combos := {
-		"all": [0, 1, 2, 3, 4, 5, 6, 7, 8], "leaders": [0, 3, 6], "wings": [1, 2, 4, 5, 7, 8],
-		"no veil": [0, 1, 2, 3, 4, 5], "gun+rush leaders": [0, 3], "veil leader+wing": [6, 7],
-		"gun leader": [0], "rush leader": [3], "veil leader": [6], "gun wing": [1], "rush wing": [4], "veil wing": [7],
-		"rush squad": [3, 4, 5], "veil wings": [7, 8],
+		"gun squad": [0, []], "rush squad": [1, []], "veil squad": [2, []],
+		"gun, one wing lost": [0, [1]], "rush, one wing lost": [1, [4]], "veil, one wing lost": [2, [8]],
+		"final": [-1, []], "final gun+rush": [-1, [6]], "final gun+veil": [-1, [3]], "final rush+veil": [-1, [0]],
+		"final gun": [-1, [3, 6]], "final rush": [-1, [0, 6]], "final veil": [-1, [0, 3]],
 	}
 	seed(11)
 	for name in combos:
-		var keep: Array = combos[name]
-		b.reset()
-		b.hold_attacks = false
-		for i in 9:
-			if not keep.has(i):
-				b.damage_part(i, 999)
+		var fr: int = combos[name][0]
+		if fr >= 0:
+			_carrier_front(b, fr, Vector2(150, -1450))
+		else:
+			_carrier_final(b, [true, false, true], Vector2(150, -1450))
+		for i in combos[name][1]:
+			b.damage_part(i, 999)
+		b.next_t = 0.1
+		var need: int = 4 if fr >= 0 else 3 - combos[name][1].size()     # 1막: 편대 패턴 둘 이상 + 모함 패턴, 결승: 남은 편대장마다 하나
+		if fr == 2:
+			need = 3                                                  # 결계 편대 앞에서는 주포가 나오지 않는다
 		var gap := 0.0
 		var max_gap := 0.0
 		var seen := {}
 		var bad := ""
 		var prev = null
-		for k in int(50.0 / DT):
+		for k in int(40.0 / DT):
 			var tt := k * DT
 			var pp := Vector2(150 + 500.0 * sin(tt * 0.7), -1450 + 300.0 * cos(tt * 0.5))
 			b.step(DT, pp)
 			var kinds := {}
 			for a in b.active_attacks():
 				kinds[a.kind] = int(kinds.get(a.kind, 0)) + 1
-				if not a.kind.begins_with("squad_"):
+				if not a.kind.begins_with("squad_") and a.kind != "snipe":
 					seen[a.kind] = true
 			if kinds.is_empty():
 				gap += DT
@@ -4146,17 +4294,13 @@ func _carrier_combo_test() -> void:
 					var s: int = b.atk.squad
 					var n: int = b.squad_alive(s).size()
 					var lead: bool = b.part_alive(b.leader_of(s))
-					if not b.squad_modes(s).has(m) or (m == "net" and n < 2) or (not lead and m == b.SQUAD_MODES[b.SQUAD_KIND[s]][2]) or (lead and n == 1 and m != b.SQUAD_MODES[b.SQUAD_KIND[s]][2]):
+					if not b.squad_modes(s).has(m) or (m == "net" and n < 2) or not lead or (n == 1 and m != b.SQUAD_MODES[b.SQUAD_KIND[s]][2]):
 						bad = "mode %s with %d alive (leader %s)" % [m, n, lead]
 			prev = b.atk
 		_check("carrier combo [%s]: keeps attacking with variety (%s, longest quiet %.1fs) %s" % [name, ",".join(seen.keys()), max_gap, bad],
-			bad == "" and max_gap < 3.5 and seen.size() >= 3)
+			bad == "" and max_gap < 3.5 and seen.size() >= need)
 	# 주포는 포가에서 겨눈다: 플레이어가 포구 가까이 있어도 포신 각도가 프레임마다 오가지 않는다 (X 자로 갈라져 보이던 버그)
-	b.reset()
-	for i in 9:
-		if i != 0:
-			b.damage_part(i, 999)
-	b.next_t = 99.0
+	_carrier_front(b, 0, Vector2(150, -1450))
 	b.start_attack(b.CarrierCannon.new())
 	var near: Vector2 = b.cannon_world() + Vector2(0, 260)
 	var jump := 0.0
@@ -4168,9 +4312,7 @@ func _carrier_combo_test() -> void:
 		prev_a = b.cannon_aim
 	_check("carrier: the main cannon turns smoothly even with the player at its muzzle (largest step %.3f rad)" % jump, jump < 0.08)
 	# 연속 돌진: 뒤 기체들도 겨누기를 마친 뒤 멈춰(warn, 요격 가능) 잠깐 기다렸다 들이받는다
-	b.reset()
-	b.hold_attacks = false
-	b.next_t = 99.0
+	_carrier_front(b, 1, Vector2(150, -1450))
 	var rs = b.SquadRush.new(1, "chain")
 	b.start_attack(rs)
 	var pp0 := Vector2(150, -1450)
@@ -4184,9 +4326,7 @@ func _carrier_combo_test() -> void:
 				warn_t[j] += DT
 	_check("carrier: chain rush — every drone stops ready before striking (warn %s)" % str(warn_t), rs.runs.size() == 3 and warn_t[1] > 0.3 and warn_t[2] > 0.3)
 	# 근접 규칙 (v0.124): 겨누는 준비 동작 중엔 경고도 요격도 없고, 멈춘 뒤 경고가 뜨면 그 기체를 요격할 수 있다. 요격된 기체만 튕겨 나간다
-	b.reset()
-	b.hold_attacks = false
-	b.next_t = 99.0
+	_carrier_front(b, 1, pp0)
 	var rs2 = b.SquadRush.new(1, "line")
 	b.start_attack(rs2)
 	for k in 6:
@@ -4227,9 +4367,7 @@ func _carrier_combo_test() -> void:
 func _v0125_test() -> void:
 	main.start_stage(4)
 	var b = main.boss
-	b.hold_attacks = false
-	for i in b.part_count():
-		b.damage_part(i, 999)
+	_carrier_clear(b, Vector2(0, -1500))
 	var opening: bool = b.phase == 2
 	var died: bool = b.damage({"kind": "core"}, 999)
 	_check("core is invulnerable while it is being revealed (phase %d, broke %s, reflect %s)" % [b.phase, died, b.takes_reflect({"kind": "core"})],

@@ -105,6 +105,11 @@ func _append_md(d: Dictionary) -> void:
 	lines.append("- 점수: 전투 %d · 합계 %d" % [int(d.get("score", 0)), int(d.get("score_total", 0))])
 	if d.has("core_dealt"):
 		lines.append("- 딜 측정: %s" % deal_line(int(d["core_dealt"]), int(d["core_max"]), gt, float(d["deal_time"])))
+	var squads: Array = d.get("squads", [])                          # 모함: 편대마다 어느 길로 몇 초 만에 결판났는지
+	if not squads.is_empty():
+		lines.append("- 편대 결판: %s" % " · ".join(squads.map(func(q): return "%s %s %.0f초" % [
+				{"gun": "탄막", "rush": "돌격", "veil": "결계", "final": "결승"}[q["squad"]],
+				{"crash": "대장기 먼저", "flee": "부하기 먼저", "win": "승리"}[q["how"]], float(q["sec"])])))
 	var pats := {}
 	var acts := {}
 	for k in d["counts"]:

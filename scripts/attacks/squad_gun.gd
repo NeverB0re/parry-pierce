@@ -4,7 +4,7 @@ extends "res://scripts/attacks/attack.gd"
 ##   fan      : 셋이 동시에 플레이어 쪽으로 잔탄 부채 (가운데 한 발은 금색 주탄 → 패리 → 리버스 드라이브) × 3
 ##   stream   : 한 기씩 차례로 플레이어를 따라가며 연사 (세 발마다 금색 주탄)
 ##   snipe    : 편대장만 나서서 저격 한 발 (snipe.gd: 따라오는 조준 → 세 박자 → 패리. 편대원은 고리를 지킨다). 저격이 끝나야 이 공격도 끝난다 (2026-12-02 유도탄을 대체)
-## boss 에 필요한 것: squad_alive(s), leader_of(s), want_drone(i, pos), drone_pos(i), is_leader(i), set_drone_glow(i, v), aim_drone(i, a), shots, bolt_mult()
+## boss 에 필요한 것: squad_alive(s), leader_of(s), want_drone(i, pos), upper_dir(v), drone_pos(i), is_leader(i), set_drone_glow(i, v), aim_drone(i, a), shots, bolt_mult()
 
 const Projectiles := preload("res://scripts/projectiles.gd")
 const Snipe := preload("res://scripts/attacks/snipe.gd")
@@ -49,7 +49,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 		boss.finish_attack()
 		return
 	for i in ids:                                       # 플레이어 쪽으로 다가서서 플레이어를 겨눈다
-		var d: Vector2 = (boss.drone_pos(i) - ppos).normalized()
+		var d: Vector2 = boss.upper_dir(boss.drone_pos(i) - ppos)
 		boss.want_drone(i, ppos + d * STAND)
 		boss.aim_drone(i, (ppos - boss.drone_pos(i)).angle())
 	match phase:
