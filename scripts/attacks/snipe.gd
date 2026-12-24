@@ -1,5 +1,5 @@
 extends "res://scripts/attacks/attack.gd"
-## 저격: 같은 간격의 세 박자 "똑(예고) → 똑(번쩍) → 패리". 따라오는 조준 뒤 1박부터는 실제 월드 시간으로 잰다
+## 저격: 같은 간격의 세 박자 "똑(예고) → 똑(번쩍) → 빵!(발사 = 패리)". 따라오는 조준 뒤 1박부터는 실제 월드 시간으로 잰다
 ## (보스가 사나워지거나 움찔해도 간격이 같다). 탄은 거리·이동과 상관없이 정해진 시각에 패리 범위에 닿는다. 피하려면 돌진 무적뿐.
 ## 연발(shots_total > 1): 패리해도 끊기지 않는다. 다음 발의 1박은 리버스 드라이브(조준·돌진)가 끝나고 VOLLEY_GAP 뒤에 시작한다.
 const Projectiles := preload("res://scripts/projectiles.gd")
@@ -7,18 +7,17 @@ const DotFx := CombatArt.DotFx
 const P := CombatArt.P
 const TRACK := 0.86                  # 1박 전의 따라오는 조준 (보스 패턴 속도를 따른다)
 const BEAT := 0.38                   # 박자 간격. 누를 박자(3박)는 1박에서 2 × BEAT 뒤
-const LAG := 0.01                    # 3박보다 이만큼 늦게 패리 범위에 닿는다. 그 뒤 Projectiles.SNIPE_SETTLE 동안 몸으로 파고들고,
-                                     # 그 안에 누르면 모두 PERFECT 다: 조준경이 맞물리는 순간의 앞뒤(약 -0.03 ~ +0.09초)를 받아 준다
-const FLASH := 0.16                  # 2박의 번쩍임. 끝나면 발사
-const FIRE_AT := BEAT + FLASH        # 1박부터 발사까지
-const CONTACT_AT := 2.0 * BEAT + LAG # 1박부터 패리 범위에 닿기까지
+const FLASH := 0.16                  # 2박의 번쩍임
+const FIRE_AT := 2.0 * BEAT          # 발사 = 3박: 차지음이 끝나며 발사음("빵!")이 나는 순간이 곧 누를 순간이다 (소리만 듣고도 막게)
+const FLIGHT := 0.04                 # 발사부터 패리 범위에 닿기까지. 그 뒤 Projectiles.SNIPE_SETTLE 동안 몸으로 파고들고,
+                                     # 그 안에 누르면 모두 PERFECT 다: "빵!"과 그 살짝 뒤까지 받아 준다
+const CONTACT_AT := FIRE_AT + FLIGHT # 1박부터 패리 범위에 닿기까지
 const MIN_RANGE := 360.0
 const AFTER := 0.1                   # 닿을 시각이 지난 뒤 다음 공격까지
 const VOLLEY_GAP := 0.25             # 연발: 드라이브가 끝나고(놓친 발은 곧바로) 다음 1박까지
-const RING_FROM := 170.0             # 기체를 향해 조여 드는 락온 조준경: 박자마다 한 단계씩, 3박에 패리 범위에서 맞물린다
+const RING_FROM := 170.0             # 기체를 향해 돌며 빨려들듯 조여 드는 락온 조준경: 3박에 패리 범위에서 맞물려 멈춘다
 const RING_TO := 38.0
-const CLICK := 0.09                  # 찰칵: 박자 직전 이만큼 동안 90도 꺾이며 한 단계 작아져 박자에 딱 멈춘다. 그 사이에는 가만히 있다
-const CLICK_LIT := 0.1               # 찰칵 멈춘 순간의 번쩍임
+const LOCK_SPIN := PI * 1.5          # 조준경이 1박부터 3박까지 도는 각도 (점점 느려진다)
 const ARC_HALF := 0.54                 # 원호 한 조각의 반각 (조각 사이 틈은 약 28도)
 const TICK_FLASH := 0.14             # 1박의 점멸
 const MUZZLE_FLASH := 0.12
@@ -162,32 +161,25 @@ static func draw_aim(canvas: CanvasItem, from: Vector2, to: Vector2, charge: flo
 		DotFx.line(canvas, from, to, P.AMBER[6], 1.0, 0.0, u, P.AMBER[0], thick - 1.0)
 
 
-## 락온 조준경: 1박에 나타나 멈춰 있다가 2박·3박에 찰칵 꺾이며 작아진다. 마지막 찰칵이 누를 박자다
+## 락온 조준경: 1박에 나타나 돌며 쉬지 않고 조여 들고, 3박(발사 = 누를 순간)에 바로 선 모양으로 맞물린다
 func _draw_ring(canvas: CanvasItem) -> void:
 	if beat_t < 0.0 or beat_t > CONTACT_AT + Projectiles.SNIPE_SETTLE:
 		return
-	var k := clampf(beat_t / (2.0 * BEAT), 0.0, 1.0)
+	var k := clampf(beat_t / FIRE_AT, 0.0, 1.0)
+	var lit := maxf(warning_pulse(beat_t / TICK_FLASH), warning_pulse((beat_t - BEAT) / FLASH))
 	var at := DotFx.snap(ship - boss.position)              # 몸 떨림(boss.position)을 상쇄해 기체에 맞춘다
-	draw_lock(canvas, at, k, RING_FROM, RING_TO, k >= 1.0 or fmod(beat_t, BEAT) < CLICK_LIT)
-
-
-## 조준경의 단계: 0(1박) → 1(2박) → 2(누를 박자). 박자 직전에만 움직이고, 점점 빨라져 박자에 딱 멈춘다
-static func lock_stage(k: float) -> float:
-	var beats := clampf(k, 0.0, 1.0) * 2.0
-	var into := (beats - floorf(beats) - 1.0) * BEAT / CLICK + 1.0
-	return floorf(beats) + pow(maxf(into, 0.0), 2.0)
+	draw_lock(canvas, at, k, RING_FROM, RING_TO, k >= 1.0 or lit > 0.4)
 
 
 ## 조준경 그림 (튜토리얼도 쓴다). k: 0 = 1박, 1 = 누를 박자. 원호 네 조각 + 안쪽을 가리키는 눈금 네 개.
 ## 색은 진홍이고 누를 박자에만 금색 (색 규칙의 예외: 탄·조준선은 늘 금색). 적의 조준경은 둥글고, 네모는 내 조준경(player.gd _reticle)이다. u = 도트 한 칸의 크기
 static func draw_lock(canvas: CanvasItem, at: Vector2, k: float, from: float, to: float, lit: bool, u := DotFx.U) -> void:
-	var stage := lock_stage(k)
-	var r := roundf(lerpf(from, to, stage * 0.5) / u) * u
-	var spin := stage * PI * 0.5                            # 박자마다 90도: 멈춰 있을 때는 늘 바로 선 모양
+	var r := roundf(lerpf(from, to, k) / u) * u
+	var spin := LOCK_SPIN * pow(1.0 - k, 2.0)               # 3박에 0: 점점 느려지다 멈춘다
 	var tick := maxf(3.0, roundf(to / u * 0.2)) * u
 	DotFx.arc(canvas, at, to, P.BLOOD[2], 1.0, 0.0, TAU, 0.0, u)          # 맞물릴 자리 (패리 범위)
-	# 색: 멈춰 있으면 진홍, 1박·2박에는 밝고 굵은 선홍으로 번쩍, 누를 3박에만 패리의 금색 (금색 조준경 = 지금 누른다)
-	var press := stage >= 2.0
+	# 색: 조여 드는 동안은 진홍, 1박·2박에는 밝고 굵은 선홍으로 번쩍, 누를 3박에만 패리의 금색 (금색 조준경 = 지금 누른다)
+	var press := k >= 1.0
 	var ring: Color = P.AMBER[4] if press else P.BLOOD[4 if lit else 3]
 	var notch: Color = P.AMBER[5] if press else P.BLOOD[5 if lit else 4]
 	for i in 4:

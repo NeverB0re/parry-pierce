@@ -3050,11 +3050,6 @@ func _snipe_jam_test() -> void:
 		for i in 8:
 			cut = cut or k.jam_snipe({"kind": kind, "idx": i}) != Vector2.INF
 	_check("kraken jam: nothing ends its snipe", not cut and k.is_lingering("snipe"))
-	# 조준경: 박자 사이에는 멈춰 있고, 박자 직전에만 한 단계 넘어간다 (0 → 1 → 2)
-	var S = load("res://scripts/attacks/snipe.gd")
-	var held: float = (S.BEAT - S.CLICK) / (2.0 * S.BEAT)
-	_check("snipe lock: holds between beats", S.lock_stage(0.0) == 0.0 and S.lock_stage(held - 0.001) == 0.0 and S.lock_stage(0.5) == 1.0 and S.lock_stage(0.5 + held - 0.001) == 1.0 and S.lock_stage(1.0) == 2.0)
-	_check("snipe lock: clicks just before the beat", S.lock_stage(0.499) > 0.9 and S.lock_stage(0.999) > 1.9)
 	# 모함: 편대장을 치면 저격이 끊기고 편대도 자리를 비운다
 	main.start_stage(4)
 	var c5 = main.boss
@@ -3064,11 +3059,12 @@ func _snipe_jam_test() -> void:
 	for frame in int(0.9 / DT):
 		c5.step(DT, spot)
 	var aimed: bool = c5.is_lingering("snipe")
+	var cut_shot = gun.shot                             # 뒤에 새 패턴으로 저격이 또 나올 수 있어, 끊은 그 저격만 본다
 	var jammed: bool = c5.jam_snipe({"kind": "part", "idx": 0}) != Vector2.INF
 	c5.next_t = 99.0
 	for frame in 60:
 		c5.step(DT, spot)
-	_check("carrier jam: hitting the leader ends its snipe and the squad's turn", aimed and jammed and not c5.is_lingering("snipe") and c5.atk != gun)
+	_check("carrier jam: hitting the leader ends its snipe and the squad's turn", aimed and jammed and not c5.lingering.has(cut_shot) and c5.atk != gun)
 	main.debug.god = god
 
 
@@ -3078,7 +3074,7 @@ func _volley_test() -> void:
 	main.start_stage(1)
 	var b = main.boss
 	var spot := Vector2(100, -1200)
-	var want: int = roundi((2.0 * 0.38 + 0.035) / DT)
+	var want: int = roundi((2.0 * 0.38 + 0.04) / DT)
 	var gap: int = roundi(0.25 / DT)
 	# 2발·3발이 끝까지, 매 발 같은 박자
 	for count in [2, 3]:
@@ -3432,6 +3428,10 @@ func _snipe_beat_test(o, cannon: int) -> void:
 		o.step(DT, spot)
 	var flashes: bool = attack.prefire_warning()
 	_check("snipe: the bright warning comes on the second beat", not flashes_early and flashes and not attack.fired)
+	o.events.clear()
+	while not attack.fired:
+		o.step(DT, spot)
+	_check("snipe: the shot sound comes on the third beat (%.3f)" % attack.beat_t, absf(attack.beat_t - 2.0 * attack.BEAT) < DT * 1.01 and o.events.any(func(e): return e["type"] == o.Ev.BOLT and e.get("sniper", false)))
 	# 거리가 달라도 같은 박자에 닿는다
 	var arrivals: Array[int] = []
 	for distance in [380.0, 550.0, 1400.0, 2600.0]:
@@ -3439,10 +3439,10 @@ func _snipe_beat_test(o, cannon: int) -> void:
 		var shot = _snipe_start(o, cannon, target)
 		_snipe_to_beat(o, shot, target)
 		arrivals.append(_snipe_contact(o, target))
-	var want: int = roundi((2.0 * attack.BEAT + attack.LAG) / DT)
+	var want: int = roundi((attack.CONTACT_AT) / DT)
 	_check("snipe: every distance reaches parry range on the beat (%s, want %d)" % [str(arrivals), want],
 		arrivals.all(func(v): return absi(v - want) <= 2) and arrivals.max() - arrivals.min() <= 1)
-	# 가까워도 느릿하게 날아오지 않는다: 포구에서 밀려 나오다 빠르게 튀어나온다
+	# 가까워도 느릿하게 날아오지 않는다: 발사하자마자 튀어나온다
 	for distance in [260.0, 380.0, 550.0]:
 		var target: Vector2 = muzzle + Vector2(-signf(muzzle.x) * 0.35, 1.0).normalized() * distance
 		var shot = _snipe_start(o, cannon, target)
@@ -3450,13 +3450,10 @@ func _snipe_beat_test(o, cannon: int) -> void:
 		while not shot.fired:
 			o.step(DT, target)
 		var top := 0.0
-		var half := 0.0
 		while shot.beat_t < shot.CONTACT_AT - DT:
 			o.step(DT, target)
 			top = maxf(top, o.shots.vel[0].length())
-			if shot.beat_t < (shot.FIRE_AT + shot.CONTACT_AT) * 0.5:
-				half = shot.origin.distance_to(o.shots.pos[0]) / (distance - 66.0)
-		_check("snipe: a close shot (%d) bursts out fast (top %d, first half %.2f)" % [distance, top, half], top > 2600.0 and half < 0.4)
+		_check("snipe: a close shot (%d) bursts out fast (top %d)" % [distance, top], top > 2600.0)
 	# 보스가 사나워지거나 움찔해도 박자 간격은 같다
 	var paced: Array[int] = []
 	var armor: int = o.core.armor_hp
@@ -3498,14 +3495,14 @@ func _snipe_beat_test(o, cannon: int) -> void:
 	# 박자에 맞춘 패리 판정
 	var beat: float = 2.0 * attack.BEAT
 	var on_beat := _snipe_play(o, cannon, beat)
-	var early := _snipe_play(o, cannon, beat - 0.08)
+	var early := _snipe_play(o, cannon, beat - 0.05)
 	var too_early := _snipe_play(o, cannon, beat - 0.24)
-	var late := _snipe_play(o, cannon, beat + 0.13)
-	# 조준경이 맞물리는 순간(3박)의 앞뒤는 모두 PERFECT: 보고 눌러 조금 늦어도 맞지 않는다
+	var late := _snipe_play(o, cannon, beat + 0.2)
+	# 3박 = 발사음("빵!"): 그 소리에 맞춰, 또는 살짝 뒤에 눌러도 모두 PERFECT
 	var around: Array[String] = []
-	for shift in [-0.02, 0.02, 0.05, 0.08]:
+	for shift in [0.0, 0.03, 0.06, 0.1]:
 		around.append(_snipe_play(o, cannon, beat + shift))
-	_check("snipe: pressing as the reticle locks on is PERFECT (%s)" % str(around), around.all(func(r): return r == "perfect"))
+	_check("snipe: pressing on the shot sound or just after is PERFECT (%s)" % str(around), around.all(func(r): return r == "perfect"))
 	_check("snipe: pressing on the beat is PERFECT (%s)" % on_beat, on_beat == "perfect")
 	_check("snipe: a little early is a normal parry (%s)" % early, early == "parry")
 	_check("snipe: far too early or late gets hit (%s, %s)" % [too_early, late], too_early == "hit" and late == "hit")
@@ -3548,7 +3545,7 @@ func _kraken_snipe_test(b) -> void:
 		var shot = _kraken_snipe_start(b, target)
 		_snipe_to_beat(b, shot, target)
 		var contact := _snipe_contact(b, target)
-		var want: int = roundi((2.0 * shot.BEAT + shot.LAG) / DT)
+		var want: int = roundi((shot.CONTACT_AT) / DT)
 		_check("kraken snipe: reaches parry range on the beat from the tentacle tip (%d, want %d)" % [contact, want], absi(contact - want) <= 2)
 		var fired_n: int = b.shots.size()
 		for frame in 30:
@@ -3564,7 +3561,7 @@ func _kraken_snipe_test(b) -> void:
 			else:
 				b.grown[i] = 0.0                           # 사냥 촉수를 못 쓰는 상태
 		var contact := _snipe_contact(b, spot)
-		var want: int = roundi((2.0 * shot.BEAT + shot.LAG) / DT)
+		var want: int = roundi((shot.CONTACT_AT) / DT)
 		_check("kraken snipe: another muzzle takes over when %s drop out (muzzle %d, contact %d)" % [str(broken), shot.part, contact],
 			not broken.has(shot.part) and absi(contact - want) <= 2 and shot.origin.distance_to(b.cannon_origin(shot.part)) < 80.0)
 	b.reset()
