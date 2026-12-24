@@ -26,7 +26,9 @@ const SNIPE := -2                    # 저격 전용 이동과 연속 충돌 판
 const SNIPE_MARGIN := 66.0            # 저격탄이 정해진 시각에 이르는 거리 = 기본 패리 반경 42 + 유도탄 반경 24
 const SNIPE_FOLLOW := 0.1             # 닿을 시각이 지난 뒤에도 이만큼은 더 따라간다 (그 뒤로는 직진)
 const SNIPE_LAUNCH := 3600.0          # 저격탄이 닿는 순간의 최소 속도. 가까우면 포구에서 천천히 밀려 나오다 이 속도로 튀어나온다 (닿는 시각은 같다)
-const SNIPE_PUSH := 2400.0            # 패리 범위에서 몸까지 파고드는 최소 속도
+const SNIPE_PUSH := 2400.0            # 파고들 시간이 지나도 몸에 못 닿았을 때의 최소 속도
+const SNIPE_SETTLE := 0.075           # 패리 범위에 닿은 뒤 몸에 박히기까지. 조준경이 맞물리는 것을 보고 누른 패리까지 받아 준다
+const SNIPE_REACH := 30.0             # 그동안 파고드는 거리 (패리 범위와 몸의 차이, player_stats.parry_reach)
 const SNIPE_WAKE_LENGTH := 148.0
 const SNIPE_DRAW_SCALE := 1.15        # 저격탄 그림과 꼬리 폭만 키운다
 const ORBIT_SPIN := 1.3               # 호위탄이 포탄 둘레를 도는 속도 (rad/s)
@@ -146,6 +148,9 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 			var speed := gap / left if left > dt * 0.5 else maxf(v.length(), SNIPE_PUSH)
 			if steer[i] > 1.0 and left > dt:                       # 가까운 저격: 간 거리의 비율 = (나이 / 닿을 나이) ^ steer
 				speed = gap / dt * (1.0 - (1.0 - pow(a / orb[i], steer[i])) / (1.0 - pow(age[i] / orb[i], steer[i])))
+			var sunk := (a - orb[i]) / SNIPE_SETTLE
+			if sunk >= 0.0 and sunk <= 1.0:                         # 닿은 뒤: 기체와의 거리를 고르게 좁혀 SNIPE_SETTLE 뒤에 몸에 박힌다
+				speed = maxf(60.0, (to_player.length() - SNIPE_MARGIN + SNIPE_REACH * sunk) / dt)
 			v = to_player.normalized() * speed
 		elif not sniping and kind[i] == Kind.HOMING and a < HOMING_TIME:
 			var want := (boss_target if mine[i] == 1 else player) - pos[i]
@@ -251,7 +256,7 @@ func hitboxes_near(p: Vector2, reach: float, out: Array[Dictionary]) -> void:
 			contact = Geometry2D.get_closest_point_to_segment(p, wake[i][0], contact)
 		if contact.distance_squared_to(p) <= (reach + r) * (reach + r):
 			out.append({"id": "bolt", "pos": contact, "r": r, "push": vel[i].normalized(), "idx": i,
-				"lava": kind[i] == Kind.LAVA, "small": kind[i] == Kind.SMALL, "homing": kind[i] == Kind.HOMING})
+				"lava": kind[i] == Kind.LAVA, "small": kind[i] == Kind.SMALL, "homing": kind[i] == Kind.HOMING, "snipe": grp[i] == SNIPE})
 
 
 ## p 둘레 r 안의 적 탄을 지운다 (동조 코어). 지운 개수
@@ -344,7 +349,7 @@ func draw_tails(ci: CanvasItem) -> void:
 			path.clear()
 			path.append(pos[i])
 			if grp[i] == SNIPE:
-				path.append(pos[i] - d * SNIPE_WAKE_LENGTH * clampf(vel[i].length() / SNIPE_LAUNCH, 0.1, 1.0))   # 튀어나오면서 꼬리가 자란다
+				path.append(pos[i] - d * SNIPE_WAKE_LENGTH * (1.0 if age[i] >= orb[i] else clampf(vel[i].length() / SNIPE_LAUNCH, 0.1, 1.0)))   # 튀어나오면서 꼬리가 자란다
 			else:
 				for p in wake[i]:
 					if path[-1].distance_squared_to(p) > 0.25: path.append(p)

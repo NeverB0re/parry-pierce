@@ -3451,7 +3451,7 @@ func _snipe_beat_test(o, cannon: int) -> void:
 			o.step(DT, target)
 		var top := 0.0
 		var half := 0.0
-		while shot.beat_t < shot.CONTACT_AT - DT * 1.5:
+		while shot.beat_t < shot.CONTACT_AT - DT:
 			o.step(DT, target)
 			top = maxf(top, o.shots.vel[0].length())
 			if shot.beat_t < (shot.FIRE_AT + shot.CONTACT_AT) * 0.5:
@@ -3500,12 +3500,18 @@ func _snipe_beat_test(o, cannon: int) -> void:
 	var on_beat := _snipe_play(o, cannon, beat)
 	var early := _snipe_play(o, cannon, beat - 0.08)
 	var too_early := _snipe_play(o, cannon, beat - 0.24)
-	var late := _snipe_play(o, cannon, beat + 0.09)
+	var late := _snipe_play(o, cannon, beat + 0.13)
+	# 조준경이 맞물리는 순간(3박)의 앞뒤는 모두 PERFECT: 보고 눌러 조금 늦어도 맞지 않는다
+	var around: Array[String] = []
+	for shift in [-0.02, 0.02, 0.05, 0.08]:
+		around.append(_snipe_play(o, cannon, beat + shift))
+	_check("snipe: pressing as the reticle locks on is PERFECT (%s)" % str(around), around.all(func(r): return r == "perfect"))
 	_check("snipe: pressing on the beat is PERFECT (%s)" % on_beat, on_beat == "perfect")
 	_check("snipe: a little early is a normal parry (%s)" % early, early == "parry")
 	_check("snipe: far too early or late gets hit (%s, %s)" % [too_early, late], too_early == "hit" and late == "hit")
 	var dodge := _snipe_play(o, cannon, -1.0, beat - 0.02)
 	_check("snipe: only a timed dash gets through, and the passed shot never returns (%s)" % dodge, dodge == "pass")
+	_check("snipe: a dash on the beat is a perfect evade", main.player.evade_rewarded)
 	# 1박부터 도착까지는 새 배치탄을 쏘지 않는다
 	var calm_spot := Vector2(0, -900)
 	var quiet = _snipe_start(o, cannon, calm_spot)

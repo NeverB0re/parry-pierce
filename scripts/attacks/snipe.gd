@@ -7,7 +7,8 @@ const DotFx := CombatArt.DotFx
 const P := CombatArt.P
 const TRACK := 0.86                  # 1박 전의 따라오는 조준 (보스 패턴 속도를 따른다)
 const BEAT := 0.38                   # 박자 간격. 누를 박자(3박)는 1박에서 2 × BEAT 뒤
-const LAG := 0.035                   # 3박보다 이만큼 늦게 닿는다: 박자에 맞춰 누르면 PERFECT 판정(0.07초) 한가운데
+const LAG := 0.01                    # 3박보다 이만큼 늦게 패리 범위에 닿는다. 그 뒤 Projectiles.SNIPE_SETTLE 동안 몸으로 파고들고,
+                                     # 그 안에 누르면 모두 PERFECT 다: 조준경이 맞물리는 순간의 앞뒤(약 -0.045 ~ +0.1초)를 받아 준다
 const FLASH := 0.16                  # 2박의 번쩍임. 끝나면 발사
 const FIRE_AT := BEAT + FLASH        # 1박부터 발사까지
 const CONTACT_AT := 2.0 * BEAT + LAG # 1박부터 패리 범위에 닿기까지
@@ -123,9 +124,9 @@ func prefire_warning() -> bool:
 	return not fired and beat_t >= BEAT
 
 
-## 1박부터 탄이 닿기까지
+## 1박부터 탄이 몸에 박히기까지
 func in_beats() -> bool:
-	return beat_t >= 0.0 and beat_t < CONTACT_AT
+	return beat_t >= 0.0 and beat_t < CONTACT_AT + Projectiles.SNIPE_SETTLE
 
 
 ## 한 번의 예고에 한 번 번쩍인다. 펄스 사이에도 기준 조준선은 남는다.
@@ -163,7 +164,7 @@ static func draw_aim(canvas: CanvasItem, from: Vector2, to: Vector2, charge: flo
 
 ## 락온 조준경: 1박에 나타나 멈춰 있다가 2박·3박에 찰칵 꺾이며 작아진다. 마지막 찰칵이 누를 박자다
 func _draw_ring(canvas: CanvasItem) -> void:
-	if beat_t < 0.0 or beat_t > CONTACT_AT:
+	if beat_t < 0.0 or beat_t > CONTACT_AT + Projectiles.SNIPE_SETTLE:
 		return
 	var k := clampf(beat_t / (2.0 * BEAT), 0.0, 1.0)
 	var at := DotFx.snap(ship - boss.position)              # 몸 떨림(boss.position)을 상쇄해 기체에 맞춘다

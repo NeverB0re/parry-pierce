@@ -891,12 +891,13 @@ func _check_attacks() -> void:
 			if _press(hb):
 				return
 			continue
+		var pass_r: float = Player.RADIUS + (player.stats.parry_reach if hb.get("snipe", false) else 0.0)   # 저격탄은 패리 범위에 닿은 순간부터 돌진으로 통과한다 (피격은 그대로 몸)
 		var dodged: bool = boss.hb_dodged(hb)          # 이미 회피 무적으로 통과한 공격: 맞지 않고 회피 보상도 다시 주지 않는다 (패리는 된다)
-		if not dodged and not melee and player.can_evade_reward() and boss.overlaps(hb, p, graze):
+		if not dodged and not melee and player.can_evade_reward() and boss.overlaps(hb, p, maxf(graze, pass_r)):
 			player.try_evade_reward()                   # 돌진 직후 공격이 스침 = 퍼펙트 회피
-		if not dodged and not melee and player.can_refresh_evade() and boss.overlaps(hb, p, Player.RADIUS):
+		if not dodged and not melee and player.can_refresh_evade() and boss.overlaps(hb, p, pass_r):
 			player.refresh_evade_invuln()               # 퍼펙트 회피한 돌진 중 다른 탄에 닿을 때마다 추가 무적을 처음 길이로
-		if not dodged and player.dodge_immune(melee) and boss.overlaps(hb, p, Player.RADIUS):
+		if not dodged and player.dodge_immune(melee) and boss.overlaps(hb, p, pass_r):
 			boss.mark_hb_dodged(hb)                     # 회피 무적으로 통과: 이 탄·공격은 그 뒤로 맞지 않는다
 			dodged = true
 		if not boss.overlaps(hb, p, reach):

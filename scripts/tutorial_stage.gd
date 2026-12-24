@@ -316,6 +316,7 @@ func _dodge() -> String:
 
 const PARRY_T := 6.4
 const PARRY_HIT := 2.06              # 게임과 같은 세 박자: 1박 → 2박(번쩍) → 3박에 누른다
+const PARRY_PRESS := PARRY_HIT - 0.035    # 3박. 맞물린 조준경과 누르는 손이 잠깐 보인 뒤 막는다
 
 
 func _parry_slow(tt: float) -> bool:
@@ -330,10 +331,10 @@ func _parry(tt: float) -> String:
 	var slope := -to.y / to.x
 	var muzzle := _muzzle_at(tgt, slope)
 	var aim_point := sp + Vector2(18, -4)
-	var first_at := PARRY_HIT - Snipe.CONTACT_AT
+	var first_at := PARRY_PRESS - 2.0 * Snipe.BEAT
 	var flash_at := first_at + Snipe.BEAT
 	var fire_at := first_at + Snipe.FIRE_AT
-	var press_at := PARRY_HIT - Snipe.LAG
+	var press_at := PARRY_PRESS
 	var flashing := tt >= flash_at and tt < fire_at
 	var parried := tt >= PARRY_HIT
 	var holding := tt >= press_at and tt < 4.0
