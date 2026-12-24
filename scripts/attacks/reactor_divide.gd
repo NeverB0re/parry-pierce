@@ -1,7 +1,7 @@
 extends "res://scripts/attacks/attack.gd"
 ## 양분 (마지막 보스): 중앙 탑이 열려 **아주 굵은 보라 광선**이 용암까지 내리꽂혀 경기장을 둘로 가른다 (패리 불가).
 ## 너무 굵어 돌진 한 번의 무적으로 건널 수 없고, 퍼펙트 회피(완전 동조)도 안 된다. 빛은 탑 속에도 차 있어 위로도 못 넘는다
-## 갈라진 동안 좁아진 반쪽으로 탄막과 저격이 번갈아 온다 (순서는 PLAN, 쏘는 일은 boss.divide_cue 가 맡는다)
+## 갈라진 동안 광선에 자극된 용암에서 유도탄이 솟고(reactor_geyser.gd), 좁아진 반쪽으로 탄막과 저격이 번갈아 온다 (순서는 PLAN, 쏘는 일은 boss.divide_cue 가 맡는다)
 ## 단계: warn → on → fade. 달아오른 방열판이 부서지면 cut() 으로 일찍 꺼진다
 ## boss 에 필요한 것: body_y, mouth_y(), FLOOR_Y, divide_cue(name, ppos)
 
@@ -10,8 +10,8 @@ const ON := 7.4
 const FADE := 0.4
 const HALF := 170.0                  # 판정 반폭 (폭 340: 돌진 한 번의 무적 거리보다 굵다)
 const COLUMN := 120.0                # 탑 속 빛기둥의 반폭
-const PLAN := [[0.35, "rows"], [1.9, "snipe"], [3.7, "rows"], [5.0, "snipe2"]]
-const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
+const PLAN := [[0.2, "lava"], [2.2, "rows"], [3.0, "snipe"], [4.3, "lava"], [6.0, "snipe2"]]
+const C_UNPARRY_CORE := Color("dba9f6")   # VIOLET[5]
 
 var cue := 0
 

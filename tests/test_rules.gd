@@ -4258,7 +4258,7 @@ func _v0125_test() -> void:
 
 
 ## 마지막 보스 (6스테이지, 용암 흡열 발전소): 천장이 내려온다 → 달아오른 방열판을 치면 밀려 올라간다 / 네 장이 부서지면 노심이 열린다
-## 양분 광선은 완전 동조 불가 / 드릴은 닿으면 아프고 돌진 무적으로는 지난다 / 흡입 굴착은 끌기만 하다가, 경고가 보이면 요격된다
+## 양분 광선은 완전 동조 불가 / 드릴은 닿으면 아프고 돌진도 튕겨낸다 / 흡입 굴착은 드릴 아래에 묶어 두고 찌른다
 func _reactor_test() -> void:
 	main.start_stage(5)
 	var b = main.boss
@@ -4269,9 +4269,17 @@ func _reactor_test() -> void:
 	_check("stage 6 is the plant with four radiators", main.Stages.LIST[5]["id"] == "reactor" and b.part_count() == 4)
 	# 하강: 놔두면 내려와 용암에 꽂히고, 제 힘으로 다시 올라간다
 	var y0: float = b.body_y
-	for k in int(3.0 / DT):
+	var jolts := 0
+	var still := 0
+	for k in int(6.0 / DT):
+		var was: float = b.body_y
+		b.events.clear()
+		b.next_t = 99.0
 		b.step(DT, far)
-	_check("the ceiling comes down on its own (%.0f in 3 s)" % (b.body_y - y0), b.body_y - y0 > 90.0)
+		still += 1 if b.body_y == was else 0
+		jolts += b.events.filter(func(e: Dictionary) -> bool: return e["type"] == b.Ev.JOLT).size()
+	_check("the ceiling drops in jolts and rests between them (%d jolts, %.0f px, still %.0f%%)" % [jolts, b.body_y - y0, still * 100.0 * DT / 6.0],
+		jolts == 3 and b.body_y - y0 > 280.0 and still * DT / 6.0 > 0.7)
 	b.body_y = b.LOW - 5.0
 	var stabbed := false
 	var lava := 0
@@ -4299,15 +4307,15 @@ func _reactor_test() -> void:
 	b.heat[0] = 1.0
 	b.hot[0] = 0
 	b.damage_part(0, 8)
-	_check("a hot radiator vents and lifts the body (%.0f)" % b.push_left, b.push_left > 50.0)
-	b.push_left = 0.0
+	_check("a hot radiator is hurt but the body does not budge until it breaks", b.push_left == 0.0 and b.part_hp[0] == b.RAD_HP - 11)
 	b.start_attack(b.Fan.new(b.PORT_L, b.cannon_origin(b.PORT_L), far, false))
 	b.damage_part(0, 999)
 	var cut: bool = b.atk == null
 	for k in int(2.0 / DT):
 		b.next_t = 99.0
 		b.step(DT, far)
-	_check("a broken radiator cuts the attack and throws the body far up (y %.0f)" % b.body_y, cut and b.body_y < -900.0 - 450.0)
+	_check("a broken radiator cuts the attack and throws the body far up (y %.0f)" % b.body_y, cut and b.body_y < -900.0 - 700.0)
+	_hull_test(b, p)
 	for i in [1, 2, 3]:
 		b.damage_part(i, 999)
 	for k in int(4.0 / DT):
@@ -4341,13 +4349,22 @@ func _reactor_test() -> void:
 		quiet and b.beam_hit(on_beam, 12.0) != Vector2.ZERO and not b.beam_absorbable(on_beam, 28.0))
 	_check("nobody slips over the beam through the tower", b.beam_hit(Vector2(0, b.wall_y_min() + 20.0), 12.0) != Vector2.ZERO)
 	var y1: float = b.body_y
-	var sides := {}
-	for k in int((dv.ON - 0.4) / DT):
+	var waves: Array = []
+	var seen := {}
+	for k in int((dv.ON - 0.2) / DT):
 		b.step(DT, Vector2(-600, -700))
+		var fresh: Array[float] = []
 		for i in b.shots.size():
-			if absf(b.shots.pos[i].x) > dv.HALF:
-				sides[signf(b.shots.pos[i].x)] = true
-	_check("while the arena is split the body stays put and bullets keep coming (%s)" % str(sides.keys()), absf(b.body_y - y1) < 1.0 and sides.has(-1.0))
+			if b.shots.kind[i] == b.shots.Kind.HOMING and b.shots.age[i] < DT * 1.5 and b.shots.pos[i].y > -60.0:
+				fresh.append(b.shots.pos[i].x)
+		if fresh.size() > 0 and not seen.has(k - 1):
+			seen[k] = true
+			fresh.sort()
+			waves.append(fresh)
+	var even := waves.size() >= 2
+	for w in waves:
+		even = even and w.size() == 4 and absf((w[1] - w[0]) - (w[2] - w[1])) < 8.0 and absf((w[3] - w[2]) - (w[2] - w[1])) < 8.0
+	_check("while the arena is split the lava throws four evenly spaced homing shots, %d times" % waves.size(), even and absf(b.body_y - y1) < 1.0)
 	b.heat[1] = 1.0
 	b.damage_part(1, 999)
 	_check("breaking a radiator cuts the beam", b.beam_hit(on_beam, 12.0) == Vector2.ZERO)
@@ -4380,26 +4397,124 @@ func _drill_test(far: Vector2) -> void:
 		main._physics_process(DT)
 	_check("touching the drill costs one life (%d -> %d)" % [hp0, main.lives], main.lives == hp0 - 1)
 	main.debug.god = true
-	# 흡입 굴착
+	_bore_test(far)
+	_residue_test()
+
+
+## 때릴 수 없는 몸은 돌진을 튕겨낸다. 방열판으로 가는 길은 열려 있다
+func _hull_test(b, p) -> void:
+	b.body_y = -1500.0
+	b.push_left = 0.0
+	b.atk = null
+	for kind in ["dash", "charge"]:
+		for x in [-755.0, -230.0, 230.0, 1050.0]:
+			var skip := false
+			for i in 4:
+				skip = skip or (b.part_alive(i) and absf(b.part_pos(i).x - x) < b.RAD_R + 20.0)
+			if skip:
+				continue
+			p.reset(Vector2(x, b.hull_y(x) + 160.0), false)
+			p.on_platform = false
+			p.aim = Vector2.UP
+			p._dash(kind)
+			var top := INF
+			var low := false
+			for k in int(0.35 / DT):
+				b.next_t = 99.0
+				b.jolt_t = 9.0
+				main.hitstop = 0.0
+				main._physics_process(DT)
+				top = minf(top, p.position.y)
+				low = low or p.vel.y > 300.0
+			_check("a %s into the bare hull at x %.0f bounces back down (top %.0f, hull %.0f)" % [kind, x, top, b.hull_y(x)], low and top > b.hull_y(x) - 4.0)
+	p.reset(Vector2(300, b.body_y + 200.0), false)
+	p.on_platform = false
+	p.aim = Vector2.LEFT
+	p._dash("dash")
+	for k in int(0.3 / DT):
+		b.next_t = 99.0
+		main.hitstop = 0.0
+		main._physics_process(DT)
+	_check("a dash cannot cross the drill (x %.0f)" % p.position.x, p.position.x > 60.0)
+	for i in range(1, 4):                       # 0번은 이미 부서졌다: 비스듬히 와도 방열판은 맞는다
+		for off in [Vector2(0, 320), Vector2(260, 260), Vector2(-260, 260)]:
+			var from: Vector2 = b.part_pos(i) + off
+			if absf(from.x) > 1100.0 or absf(from.x) < 150.0 or signf(from.x) != signf(b.part_pos(i).x):
+				continue
+			var hp: int = b.part_hp[i]
+			p.reset(from, false)
+			p.on_platform = false
+			p.aim = (b.part_pos(i) - from).normalized()
+			p._dash("charge")
+			for k in int(0.25 / DT):
+				b.next_t = 99.0
+				main.hitstop = 0.0
+				main._physics_process(DT)
+			_check("a charge reaches radiator %d from %s" % [i, str(off)], b.part_hp[i] < hp)
+
+
+## 흡입 굴착: 어디 있었든 드릴 아래로 끌려가 묶이고, 탄은 사라지고, 요격하지 않으면 찔린다
+func _bore_test(far: Vector2) -> void:
+	for low in [-1300.0, 0.0]:
+		for start in [Vector2(1100, -120), Vector2(-1100, -900), Vector2(60, -420)]:
+			for answer in [true, false]:
+				main.start_stage(5)
+				var b = main.boss
+				var p = main.player
+				main.debug.god = false
+				b.next_t = 99.0
+				b.body_y = low if low < 0.0 else b.BORE_LOW
+				p.reset(start, false)
+				p.on_platform = false
+				p.shield_t = 0.0
+				for q in 12:
+					b.shots.spawn(Vector2(-980 + q * 160, -250), Vector2(0, -60), 9.0)
+				var bo = b.Bore.new()
+				b.start_attack(bo)
+				var lives: int = main.lives
+				var why := ""
+				var held_shots := -1
+				var gap := 0.0
+				var fired := false
+				for k in int(6.5 / DT):
+					b.next_t = 99.0
+					main.hitstop = 0.0
+					if b.atk == bo and bo.phase == "pull" and bo.t > 0.8:
+						p.aim = Vector2.RIGHT
+						p._fire("dash")
+						if p.dash_t > 0.0:
+							why = "dashed out"
+					if b.atk == bo and bo.phase == "warn":
+						if held_shots < 0:
+							held_shots = b.shots.size()
+							gap = p.position.distance_to(bo.hold_point())
+						if answer and not fired and bo.t > 0.5:
+							fired = true
+							p.aim = Vector2.UP
+							p._fire("charge")
+					main._physics_process(DT)
+					if b.atk == null:
+						p.position.y = minf(p.position.y, -100.0) if p.stun <= 0.0 else p.position.y
+				var label := "bore from %s, body %.0f" % [str(start), low]
+				_check("%s: the player is dragged under the drill and held (gap %.0f, shots %d) %s" % [label, gap, held_shots, why], gap < 30.0 and held_shots == 0 and why == "")
+				if answer:
+					_check("%s: a charge from the hold stops the drill, no life lost (%d)" % [label, main.lives], main.lives == lives and b.atk == null)
+				else:
+					_check("%s: unanswered, the stab costs exactly one life (%d -> %d)" % [label, lives, main.lives], main.lives == lives - 1)
+	main.debug.god = true
 	main.start_stage(5)
-	b = main.boss
-	p = main.player
+	var b = main.boss
 	b.next_t = 99.0
 	b.body_y = -1300.0
 	var bo = b.Bore.new()
 	b.start_attack(bo)
-	b.step(DT, far)
 	var silent := true
-	var pulled := 0.0
 	for k in int((bo.SPIN + bo.PULL) / DT) - 3:
 		b.step(DT, far)
 		silent = silent and not b.melee_warning() and b.clash_box(far).is_empty()
-		pulled = maxf(pulled, b.player_drag(far).length())
-	_check("suction: %.1f s of pulling with no warning and nothing to intercept yet" % bo.PULL, silent and pulled > 200.0)
-	_check("suction can be flown out of (pull %.0f, thrust %.0f)" % [pulled, p.THRUST], pulled < p.THRUST)
-	_check("suction never drags into the drill", b.player_drag(Vector2(bo.SAFE_R - 1.0, far.y)).x == 0.0)
+	_check("suction shows for %.1f s before the warning" % bo.PULL, silent)
 	var same := true
-	for k in int((bo.WARN + bo.GRIND) / DT) + 3:
+	for k in int((bo.WARN + bo.STAB + bo.STUCK) / DT) + 3:
 		b.step(DT, far)
 		same = same and b.melee_warning() == not b.clash_box(far).is_empty()
 	_check("whenever the warning shows it can be intercepted, and only then", same)
@@ -4407,11 +4522,44 @@ func _drill_test(far: Vector2) -> void:
 	for k in int((bo.SPIN + bo.PULL + 0.3) / DT):
 		b.step(DT, far)
 	b.on_parried(b.clash_box(far))
-	_check("an intercept stops the drill: it is safe to touch and the body is pushed up", b.atk == null and not b.drill_harmful() and b.push_left > 0.0)
+	_check("an intercept stops the drill: it is safe to touch, and the body does not rise", b.atk == null and not b.drill_harmful() and b.push_left == 0.0)
 	for k in int((b.JAM_TIME + 0.2) / DT):
 		b.next_t = 99.0
 		b.step(DT, far)
 	_check("the drill starts again after a while", b.drill_harmful())
+
+
+## 잔류 에너지: 퍼펙트 패리·보라 공격 퍼펙트 회피 5연속 = 실드 셀 하나. 일반 패리는 그대로, 맞으면 사라진다
+func _residue_test() -> void:
+	main.start_stage(5)
+	var p = main.player
+	var at := Vector2(0, -700)
+	var hb := {"id": "bolt", "pos": at, "push": Vector2.UP}
+	main.lives = 2
+	for i in 4:
+		if i % 2 == 0:
+			main._parry_feedback(at, true, hb)
+		else:
+			main.on_perfect_evade(at, true)
+	main._parry_feedback(at, false, hb)
+	main.on_perfect_evade(at, false)
+	_check("four perfects charge four cells; plain parries and evades keep them (%d)" % main.residue, main.residue == 4 and main.lives == 2)
+	main._parry_feedback(at, true, hb)
+	_check("the fifth gives one life back and empties the gauge", main.residue == 0 and main.lives == 3)
+	for i in 7:
+		main._parry_feedback(at, true, hb)
+	_check("at full lives the gauge waits full (%d, lives %d)" % [main.residue, main.lives], main.residue == main.RESIDUE_MAX and main.lives == p.stats.shield_cells)
+	main.lives = 2
+	main._parry_feedback(at, true, hb)
+	_check("a full gauge pays out on the next perfect", main.residue == 0 and main.lives == 3)
+	main._parry_feedback(at, true, hb)
+	main.debug.god = false
+	p.reset(Vector2(700, -700), false)
+	p.on_platform = false
+	p.shield_t = 0.0
+	main.hurt_player(Vector2.RIGHT)
+	_check("a hit empties the gauge", main.residue == 0 and main.lives == 2)
+	main.debug.god = true
 
 
 ## 배치탄 밀도와 패리 불가 고리의 2연속을 확인한다.

@@ -940,6 +940,20 @@ func player_drag(_p: Vector2) -> Vector2:
 	return Vector2.ZERO
 
 
+## 플레이어를 강제로 붙잡아 두는 자리 (INF = 없음)와 그리로 끄는 빠르기. 붙잡힌 동안에는 요격 돌진만 나간다. 마지막 보스의 흡입 굴착
+func player_hold(_p: Vector2) -> Vector2:
+	return Vector2.INF
+
+
+func player_hold_speed(_p: Vector2) -> float:
+	return 0.0
+
+
+## 단단한 몸: v 로 움직이는 기체(p, r)가 부딪혔으면 바깥 방향 (ZERO = 아님). 돌진이 팅 하고 튕겨 나온다. 마지막 보스
+func hull_hit(_p: Vector2, _r: float, _v: Vector2) -> Vector2:
+	return Vector2.ZERO
+
+
 ## 코어가 드러나는 연출(페이즈 2) 동안 코어는 무적이다: 날아오던 반사탄·보조탄이나 지나가던 돌진에 혼자 깨지지 않게 (v0.125, 모든 보스)
 func core_sealed() -> bool:
 	return phase == 2

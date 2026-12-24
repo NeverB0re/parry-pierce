@@ -133,6 +133,8 @@ var lava                           # 바닥(용암·발판) 노드
 var spawn := SPAWN
 var spawn_on_platform := true
 var win_t := 0.0                   # 승리 후 흐른 시간 (바로 클릭해 정비로 넘어가는 실수 방지)
+var residue := 0                   # 잔류 에너지: 퍼펙트 패리·보라 공격 퍼펙트 회피 연속 성공 수. 다 차면 실드 셀 1개 회복, 맞으면 사라진다
+const RESIDUE_MAX := 5
 var heat := 0                      # 과열 게이지 (잔탄 피격 횟수)
 # 호위기 코어 (모함 보상): PERFECT 패리 뒤 WINGMAN_TIME 동안 호위기가 기체 곁을 돌며 가까운 표적에 보조탄(잔탄급 피해)을 쏜다
 const WINGMAN_TIME := 4.0
@@ -345,6 +347,7 @@ func reset_run() -> void:
 	run_time = 0.0
 	deal_time = 0.0
 	win_t = 0.0
+	residue = 0
 	heat = 0
 	heat_t = 0.0
 	wingman_t = 0.0
@@ -1041,6 +1044,7 @@ func hurt_player(push: Vector2, cause := "attack", damage := true) -> void:
 	boss.p_hurt_t = boss.HURT_REST                 # 보스의 패턴 선택이 잠깐 숨을 돌려 준다
 	_tele_after_strike()
 	_combo_break("hurt")
+	_lose_residue()
 	var p: Vector2 = player.position
 	player.on_hurt(push)
 	hitstop = 0.07
@@ -1095,6 +1099,7 @@ func _graze(hb: Dictionary) -> void:
 		return
 	heat = 0
 	lives -= 1
+	_lose_residue()
 	player.on_heat_break()
 	player.invuln = maxf(player.invuln, GRAZE_BREAK_INVULN)
 	hitstop = maxf(hitstop, 0.06)
@@ -1148,9 +1153,52 @@ func _heat_cool(dt: float) -> void:
 		heat_t = _heat_cool_time()
 
 
+## 잔류 에너지 +1. 다섯이 모이면 실드 셀 하나를 되살린다 (셀이 온전하면 가득 찬 채로 남는다). 일반 패리는 늘리지도 끊지도 않는다
+func _gain_residue(at: Vector2) -> void:
+	residue = mini(residue + 1, RESIDUE_MAX)
+	hud.residue_pop = 1.0
+	if residue < RESIDUE_MAX or lives >= player.stats.shield_cells or lives <= 0:
+		return
+	residue = 0
+	lives += 1
+	hud.residue_heal = 1.0
+	tele.add("residue_heal")
+	sfx.play("heal", 4.0, 0.0)
+	hud.flash(0.2, ICE)
+	fx.mark("energy", at, 130.0, 0.35)
+	fx.ring(at, ICE, 220.0, 0.45, 6.0, true)
+
+
+func _lose_residue() -> void:
+	if residue > 0:
+		hud.residue_lost = 1.0
+	residue = 0
+
+
+## 붙잡힌 채 돌진하려 함: 못 움직인다는 짧은 대답
+func on_held_struggle(at: Vector2) -> void:
+	shake = maxf(shake, 3.0)
+	sfx.play("deflect", -14.0)
+	fx.burst(at, 4, Color(0.7, 0.75, 0.82), 260.0, 0.2, 2.0)
+
+
+## 단단한 몸에 돌진이 막힘: 팅 (둔한 쇳소리 + 쇳가루)
+func on_hull(at: Vector2, n: Vector2) -> void:
+	tele.add("hull_bounce")
+	shake = maxf(shake, 7.0)
+	hitstop = maxf(hitstop, 0.04)
+	sfx.play("deflect", 0.0, 0.05)
+	var steel := Color(0.7, 0.75, 0.82)
+	_kick(-n, 8.0)
+	fx.arc(at, steel, 56.0, n.angle(), 1.6, 0.25, 6.0)
+	fx.burst(at, 12, steel, 620.0, 0.28, 2.5, 700.0, n, 0.9)
+
+
 func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 	tele.add("parry_perfect" if perfect else "parry")
 	_combo_up("parry_perfect" if perfect else "parry")
+	if perfect:
+		_gain_residue(p)
 	if perfect and player.stats.wingman:         # 호위기 코어: 호위기가 나와 곁을 돈다 (다시 PERFECT 면 시간 갱신)
 		wingman_t = WINGMAN_TIME
 	var hp_pos: Vector2 = hb["pos"]
@@ -1323,9 +1371,18 @@ func _drain_boss_events() -> void:
 			Ev.SNIPER_WARN:
 				if int(ev.get("beat", 1)) == 1:      # 차지음은 1박에 한 번: 발사까지 이어진다 (2박은 화면 점멸만)
 					sfx.play_cue("sniper_warn")
-			Ev.SUCTION:                          # 흡입이 시작된다: 아직 공격이 아니라 준비 소리만
-				shake = maxf(shake, 6.0)
-				sfx.play("open", 0.0, 0.0)
+			Ev.SUCTION:                          # 흡입이 시작된다: 화면이 떨리고 고리가 한 점으로 오그라든다
+				shake = maxf(shake, 14.0)
+				sfx.play("open", 3.0, 0.0)
+				fx.ring(pos, Color(1.0, 0.72, 0.24, 0.8), 900.0, 0.6, 8.0, true)
+				fx.ring(pos, Color(1.0, 0.72, 0.24, 0.6), 480.0, 0.45, 6.0, true)
+			Ev.JOLT:                             # 마지막 보스가 한 단 내려앉는다: 양쪽 벽 레일에서 불똥과 부스러기
+				shake = maxf(shake, 10.0)
+				sfx.play("stomp", -7.0)
+				for side in [-1.0, 1.0]:
+					var rail := Vector2(side * 1120.0, pos.y - 40.0)
+					fx.debris(rail, Vector2(-side, 0.6), 3, 0)
+					fx.burst(rail, 8, Color(1.0, 0.72, 0.24), 520.0, 0.35, 2.5, 900.0, Vector2(-side, 0.4), 0.7)
 			Ev.BOLT_POP:
 				fx.burst(pos, 5, HOT, 300.0, 0.25)
 			Ev.PART_BREAK:                       # 부위 파괴: 크게 터지고 떨어져 나간다
@@ -1500,6 +1557,7 @@ func on_lava(pos: Vector2) -> void:
 		return
 	tele.hurt_by("lava_fall", run_time, pos)
 	_combo_break("hurt")
+	_lose_residue()
 	player.frozen = true
 	player.visible = false
 	lives -= 1
@@ -1532,6 +1590,8 @@ func on_perfect_evade(pos: Vector2, strong := false) -> void:
 	fx.mark("energy", pos, 68.0 if strong else 40.0, 0.2)
 	tele.add("perfect_evade_strong" if strong else "perfect_evade")
 	_gain("evade_strong" if strong else "evade")
+	if strong:
+		_gain_residue(pos)
 	if player.stats.sync_clear:                  # 동조 코어: 기체 둘레의 적 탄이 사라진다
 		var n: int = boss.shots.clear_near(pos, SYNC_CLEAR_R)
 		if n > 0:

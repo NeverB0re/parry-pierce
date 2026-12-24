@@ -15,9 +15,12 @@ var plan := [
 	["snipe", "snipe", 60, Vector2(-620, 800)],
 	["divide_warn", "divide", 55, Vector2(600, 800)],
 	["divide", "divide", 210, Vector2(600, 800)],
-	["bore_pull", "bore", 95, Vector2(600, 700)],
-	["bore_warn", "bore", 150, Vector2(520, 500)],
-	["bore_grind", "bore", 196, Vector2(620, 500)],
+	["divide_lava", "divide", 128, Vector2(500, 900)],
+	["divide_lava_low", "divide", 128, Vector2(500, 1500)],
+	["divide_shots", "divide", 195, Vector2(500, 1200)],
+	["bore_pull", "bore", 80, Vector2(700, 800)],
+	["bore_warn", "bore", 165, Vector2(520, 800)],
+	["bore_stab", "bore", 189, Vector2(620, 800)],
 	["jam", "jam", 12, Vector2(420, 500)],
 	["stab", "stab", 100, Vector2(620, -500)],
 	["core_open", "core", 60, Vector2(420, 700)],
@@ -90,6 +93,8 @@ func _process(_d: float) -> bool:
 			"bore", "jam":
 				b.body_y = -1100.0
 				b.start_attack(b.Bore.new())
+				for q in 24:
+					b.shots.spawn(Vector2(-1000 + q * 87, -200 - 90 * (q % 5)), Vector2(0, -40), 9.0)
 				if sc == "jam":
 					b.atk.set_phase("warn")
 					b.atk.on_parried({})
@@ -108,8 +113,14 @@ func _process(_d: float) -> bool:
 		b.start_attack(b.Divide.new())
 	b.next_t = 999.0
 	p.invuln = 999.0
-	p.vel = Vector2.ZERO
-	p.position = pl[3] + (Vector2(0, b.body_y) if pl[3].y > 0.0 else Vector2.ZERO)
+	main.residue = 3
+	if sc == "bore" and local > 1:              # 흡입은 기체를 실제로 끌고 간다
+		p.invuln = 0.0
+		if local == 25:
+			main.debug.god = true
+	else:
+		p.vel = Vector2.ZERO
+		p.position = pl[3] + (Vector2(0, b.body_y) if pl[3].y > 0.0 else Vector2.ZERO)
 	main.hud.clear_banner()
 	if local >= int(pl[2]):
 		root.get_texture().get_image().save_png("%s/reactor_%s.png" % [out, pl[0]])

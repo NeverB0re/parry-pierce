@@ -1,12 +1,13 @@
 extends "res://scripts/colossus_base.gd"
 ## 콜로서스 ⑥ 용암 흡열 발전소 (마지막 보스). 기획: docs/DESIGN_final_boss.md
 ## 거대한 구조물의 하단부가 천장을 막고 내려온다. 가운데 드릴(흡열봉)을 용암에 꽂아 열을 빨아들이려는 것이다.
-##   하강 — 몸 전체가 천천히 내려와 전장이 좁아진다. 바닥에 닿으면 드릴이 용암을 꿰뚫어 용암 방울이 솟고, 스스로 물러난다
-##   방열판(외부 시스템 4) — 좌우 하나씩 차례로 달아오른다. 달아오른 것을 때리면 비상 배기로 몸이 조금, 부수면 크게 밀려 올라간다 (배기가 둘레의 탄을 걷는다)
-##   드릴 — 늘 돌고, 닿으면 다친다 (패리 자세면 밀려나기만, 돌진 무적은 통과). 흡입 굴착을 요격하면 잠시 멎는다
-##   패턴 — 보조탄 줄 · 금빛 부채 · 저격 · 양분 광선 · 흡입 굴착
-##   코어 — 방열판이 다 부서지면 중앙 탑이 열려 보라 노심이 드러난다. 맞을 때마다 몸이 밀려 올라간다
-## 예외 (docs/RULES.md 9장): 움직이는 천장(wall_y_min) / 드릴에 닿으면 피해 / 흡입 굴착의 긴 준비.
+##   하강 — 몸이 부르르 떨고 한 단씩 덜컹 내려와 전장이 좁아진다. 바닥에 닿으면 드릴이 용암을 꿰뚫어 용암 방울이 솟고, 스스로 조금 물러난다
+##   방열판(외부 시스템 4) — 때려도 하강은 멈추지 않는다. 하나를 부숴야 비상 배기로 몸이 크게 밀려 올라간다 (배기가 둘레의 탄을 걷는다)
+##   막힌 몸 — 살아 있는 방열판 아래가 아니면 돌진이 팅 하고 튕겨 나온다 (hull_hit). 드릴도 마찬가지
+##   드릴 — 늘 돌고, 닿으면 다친다 (패리 자세면 밀려나기만). 흡입 굴착을 요격하면 드릴과 하강이 잠시 멎는다
+##   패턴 — 보조탄 줄 · 금빛 부채 · 저격 · 양분 광선(용암 유도탄이 함께 솟는다) · 흡입 굴착
+##   코어 — 방열판이 다 부서지면 중앙 탑이 열려 보라 노심이 드러난다. 체력의 1/4 을 깎을 때마다 몸이 크게 밀려 올라간다
+## 예외 (docs/RULES.md 9장): 움직이는 천장 / 드릴에 닿으면 피해 / 흡입 굴착의 강제 고정.
 ## 바닥 y=0 (용암), 위쪽이 음수. 몸의 기준 = body_y (포구 띠의 아랫면). 도트 칸 좌표는 그림(export_reactor.js)과 같다
 
 const ArmoredCore := preload("res://scripts/armored_core.gd")
@@ -18,6 +19,7 @@ const Snipe := preload("res://scripts/attacks/snipe.gd")
 const Rows := preload("res://scripts/attacks/reactor_rows.gd")
 const Divide := preload("res://scripts/attacks/reactor_divide.gd")
 const Bore := preload("res://scripts/attacks/reactor_bore.gd")
+const Geyser := preload("res://scripts/attacks/reactor_geyser.gd")
 
 # ── 구조 (칸 = 도트, 몸 기준) ────────────────────
 const D := DotArt.D
@@ -35,25 +37,27 @@ const GUN := Vector2(166.0, -25.0)           # 주탄 포구의 축
 const GUN_TIP := 17.0
 const HOLE_X := [-214.0, -118.0, 118.0, 214.0]
 const DRILL_TIP := 99.0
-const PLAY_TOP := 140.0                      # 몸 앞으로 이만큼까지 날아오를 수 있다 (그 위는 막힌 구조물)
 const PORT_L := -11                          # 발사점 번호 (음수 = 부서지지 않는 발사점)
 const PORT_R := -12
 
 # ── 진행 ──────────────────────────────────────
-const DESCENT := 40.0                        # 내려오는 빠르기 (초당)
-const DESCENT_STEP := 5.0                    # 방열판 하나 부술 때마다 빨라진다
-const PUSH_HIT := 14.0                       # 달아오른 방열판·노심의 피해 1 마다 밀려 올라가는 거리
-const PUSH_MAX := 150.0
-const PUSH_BREAK := 620.0                    # 방열판 파괴
-const PUSH_JAM := 230.0                      # 흡입 굴착 요격
-const PUSH_STAB := 700.0                     # 용암에 꽂은 뒤 스스로 물러나는 거리
-const JAM_TIME := 4.0                        # 요격당한 드릴이 멎어 있는 시간
+const JOLT_EVERY := 1.5                      # 덜컹 한 번의 간격
+const JOLT_WARN := 0.35                      # 덜컹 직전에 몸이 떠는 시간
+const JOLT_DROP := 0.13                      # 한 단이 떨어지는 시간
+const JOLT_STEP := 135.0                     # 한 단의 거리 (방열판 하나의 체력을 깎는 동안 대략 전장의 절반)
+const JOLT_MORE := 10.0                      # 방열판 하나 부술 때마다 한 단이 커진다
+const PUSH_BREAK := 850.0                    # 방열판 파괴·노심 체력 1/4: 몸이 올라가는 일은 이것뿐이다
+const PUSH_STAB := 450.0                     # 용암에 꽂은 뒤 스스로 물러나는 거리 (부수는 것보다 훨씬 적다)
+const CORE_STEPS := 4
+const JAM_TIME := 4.0                        # 요격당한 드릴이 멎어 있는 시간 (하강도 멎는다)
 const HEAT_UP := 1.6
 const HEAT_HOLD := 10.0
 const STAB_WIND := 0.8                       # 꽂고 나서 용암이 솟기까지
 const STAB_TIME := 2.2
 const DIVIDE_CD := Vector2(20.0, 14.0)       # 양분 사이 (외부 시스템 단계, 노심 단계)
-const DRAG_TOP := 300.0                      # 몸 앞에 떠 있으면 배기가 아래로 밀어낸다 (초당)
+const DRAG_TOP := 300.0                      # 방열판 앞에 떠 있으면 배기가 아래로 밀어낸다 (초당)
+const HULL_PUSH := Vector2(160.0, 1300.0)    # 막힌 몸에 겹치면 아래로 밀려나는 빠르기 (얕게 ~ 깊게)
+const TOWER := Vector2(95.0, 126.0)          # 열린 중앙 탑의 막힌 부분 (반폭, 아래로 뻗은 길이)
 const VIEW_HALF := 1000.0
 const VIEW_SHOW := 700.0                     # 몸 아랫면 위로 이만큼(방열판) 보이게
 const VIEW_FOOT := 380.0                     # 그래도 발밑은 이만큼 남긴다
@@ -62,6 +66,9 @@ const VIEW_TOP := -3500.0
 
 var body_y := HIGH
 var push_left := 0.0                         # 앞으로 밀려 올라갈 거리
+var jolt_t := JOLT_EVERY                     # 다음 덜컹까지
+var jolt_left := 0.0                         # 이번 덜컹에서 남은 거리
+var jolt_v := 0.0
 var heat: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var hot: Array[int] = [-1, -1]               # 좌우에서 지금 달아오른 방열판 (-1 = 없음)
 var hot_t: Array[float] = [0.0, 0.0]
@@ -107,6 +114,8 @@ func reset() -> void:
 	super()
 	body_y = HIGH
 	push_left = 0.0
+	jolt_t = JOLT_EVERY
+	jolt_left = 0.0
 	hot = [-1, -1]
 	hot_t = [3.0, 6.0]
 	open = 0.0
@@ -258,8 +267,7 @@ func target_pos(from: Vector2) -> Vector2:
 func damage_part(i: int, dmg: int) -> bool:
 	var was_hot := is_hot(i)
 	var broke: bool = super(i, dmg)
-	if was_hot and not broke:                    # 비상 배기: 몸이 조금 밀려 올라간다
-		push_up(minf(dmg * PUSH_HIT, PUSH_MAX))
+	if was_hot and not broke:                    # 비상 배기 (연출만: 부수기 전에는 몸이 올라가지 않는다)
 		jets[i] = maxf(jets[i], 0.55)
 	return broke
 
@@ -279,8 +287,9 @@ func _on_part_broken(i: int) -> void:
 func damage_core(dmg: int) -> bool:
 	var left: int = core.armor_hp
 	var done: bool = super(dmg)
-	if core.armor_hp < left:
-		push_up(minf(dmg * PUSH_HIT * 0.8, PUSH_MAX))
+	var chunk := float(ARMOR_HP) / CORE_STEPS
+	if not done and ceili(core.armor_hp / chunk) < ceili(left / chunk):     # 체력의 1/4 을 깎았다 = 방열판 하나를 부순 것과 같다
+		push_up(PUSH_BREAK)
 	return done
 
 
@@ -303,13 +312,14 @@ func _break_off() -> void:
 
 func push_up(d: float) -> void:
 	push_left = minf(push_left + d, 900.0)
+	jolt_left = 0.0
+	jolt_t = JOLT_EVERY
 
 
-## 흡입 굴착을 요격당함: 드릴이 멎고 (닿아도 안전) 몸이 조금 밀려 올라간다
+## 흡입 굴착을 요격당함: 드릴이 멎고 (닿아도 안전) 하강도 그동안 멎는다
 func jam_drill() -> void:
 	jam_t = JAM_TIME
 	drill_spin = 0.0
-	push_up(PUSH_JAM)
 
 
 # ── 진행 ──────────────────────────────────────
@@ -384,14 +394,36 @@ func _step_body(dt: float) -> void:
 	if stab_t >= 0.0:
 		_step_stab(dt)
 		return
-	if hold_attacks or phase == 2 or (atk != null and atk.kind in ["divide", "bore"]):
+	if jolt_left > 0.0:                          # 덜컹: 한 단을 단숨에 떨어진다
+		var d := minf(jolt_left, jolt_v * dt)
+		jolt_left -= d
+		body_y = minf(LOW, body_y + d)
+		if jolt_left <= 0.0 or body_y >= LOW:
+			jolt_left = 0.0
+			emit(Ev.JOLT, Vector2(0.0, body_y))
+	elif not descending():
+		jolt_t = maxf(jolt_t, JOLT_WARN)         # 멈춰 있던 뒤에도 떨림이 먼저 보인다
 		return
-	body_y = minf(LOW, body_y + (DESCENT + DESCENT_STEP * (4 - parts_left())) * dt)
+	else:
+		jolt_t -= dt
+		if jolt_t <= 0.0:
+			jolt_t = JOLT_EVERY
+			jolt_left = JOLT_STEP + JOLT_MORE * (4 - parts_left())
+			jolt_v = jolt_left / JOLT_DROP
 	if body_y >= LOW:
 		stab_t = 0.0
 		stab_n = 0
 		drill_spin = 2.5
 		emit(Ev.STOMP, Vector2(0.0, FLOOR_Y))
+
+
+func descending() -> bool:
+	return not hold_attacks and phase != 2 and jam_t <= 0.0 and push_left <= 0.0 and stab_t < 0.0 and not (atk != null and atk.kind in ["divide", "bore"])
+
+
+## 덜컹 직전의 떨림 (그리기: 한 칸씩 좌우로)
+func shudder() -> float:
+	return D * (1.0 if int(t * 34.0) % 2 == 0 else -1.0) if descending() and jolt_left <= 0.0 and jolt_t < JOLT_WARN else 0.0
 
 
 ## 드릴이 용암에 꽂혔다: 잠깐 끓다가 양옆으로 용암 방울이 세 번 솟고, 스스로 물러난다 (아프지만 끝은 아니다)
@@ -410,19 +442,60 @@ func _step_stab(dt: float) -> void:
 		push_up(PUSH_STAB)
 
 
-## 몸 앞에 떠 있으면 배기가 아래로 밀어내고, 흡입 굴착은 드릴 쪽으로 끈다 (player.gd 가 자리를 옮긴다)
+## 막힌 몸에 겹치면 아래로 밀려난다 (내려온 천장이 민다). 방열판 앞에 떠 있으면 배기가 천천히 밀어낸다
 func player_drag(p: Vector2) -> Vector2:
 	if dead:
 		return Vector2.ZERO
-	var v := Vector2(0.0, DRAG_TOP * clampf((body_y - 60.0 - p.y) / 200.0, 0.0, 1.0))
-	if atk != null and atk.kind == "bore":
-		v += atk.drag(p)
-	return v
+	var deep := hull_y(p.x) + 12.0 - p.y
+	if deep > 0.0:
+		return Vector2(0.0, clampf(deep * 12.0, HULL_PUSH.x, HULL_PUSH.y))
+	return Vector2(0.0, DRAG_TOP * clampf((body_y - 60.0 - p.y) / 200.0, 0.0, 1.0))
 
 
-## 막힌 구조물 = 움직이는 천장
+## 흡입 굴착이 플레이어를 붙잡아 두는 자리 (INF = 붙잡지 않음)
+func player_hold(p: Vector2) -> Vector2:
+	return atk.hold(p) if atk != null and atk.kind == "bore" else Vector2.INF
+
+
+func player_hold_speed(p: Vector2) -> float:
+	return atk.hold_speed(p) if atk != null and atk.kind == "bore" else 0.0
+
+
+## 움직이는 천장: 아무리 높아도 방열판 가운데까지
 func wall_y_min() -> float:
-	return -INF if dead else body_y - PLAY_TOP * D
+	return -INF if dead else body_y + RAD_Y * D
+
+
+## 막힌 아랫면의 높이: 살아 있는 방열판 자리만 위로 뚫려 있다
+func hull_y(x: float) -> float:
+	if phase == 1:
+		for i in 4:
+			if part_alive(i) and absf(x - RAD_X[i] * D) < RAD_R:
+				return body_y + RAD_Y * D
+	return body_y
+
+
+## 막힌 몸에 부딪혔으면 바깥 방향 (ZERO = 아님). 때릴 수 있는 방열판 쪽으로 가는 길은 막지 않는다
+func hull_hit(p: Vector2, r: float, v: Vector2) -> Vector2:
+	if dead:
+		return Vector2.ZERO
+	var side := 1.0 if p.x >= 0.0 else -1.0
+	if open < 0.05:
+		for s in _drill_segs() if not (atk != null and atk.melee_warning()) else []:      # 요격할 수 있는 동안은 요격이 먼저
+			var off := p - Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
+			if off.length() < s[2] + r + 10.0 and v.dot(off) < 0.0:      # 피해 판정보다 바깥에서 튕긴다
+				return Vector2(off.x if absf(off.x) > 1.0 else side, maxf(off.y, absf(off.x) * 0.25)).normalized()
+	elif absf(p.x) < TOWER.x + r and p.y < body_y + TOWER.y + r and v.x * side < 0.0:
+		return Vector2(side, 0.25).normalized()
+	if v.y >= 0.0 or p.y >= hull_y(p.x) + r:
+		return Vector2.ZERO
+	if phase == 1:
+		var d := v.normalized()
+		for i in 4:
+			var to := part_pos(i) - p
+			if part_alive(i) and to.dot(d) > 0.0 and absf(to.cross(d)) < RAD_R + r:
+				return Vector2.ZERO
+	return Vector2.DOWN
 
 
 func view_bias(p: Vector2) -> Vector2:
@@ -439,15 +512,19 @@ func sway() -> Vector2:
 
 # ── 드릴에 닿으면 다친다 ───────────────────────
 func drill_harmful() -> bool:
-	return not dead and jam_t <= 0.0 and open < 0.05 and phase == 1
+	return not dead and jam_t <= 0.0 and open < 0.05 and phase == 1 and not (atk != null and atk.kind == "bore")     # 흡입 굴착은 제 판정이 따로 있다
+
+
+## 드릴의 몸통 세 토막 [위, 아래, 반지름]
+func _drill_segs() -> Array:
+	var y := body_y + drill_ext
+	return [[Vector2(0, y + 40.0), Vector2(0, y + 150.0), 82.0], [Vector2(0, y + 150.0), Vector2(0, y + 250.0), 52.0], [Vector2(0, y + 250.0), Vector2(0, y + 350.0), 18.0]]
 
 
 func hitboxes(ppos: Vector2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = super(ppos)
 	if drill_harmful():
-		var y := body_y + drill_ext
-		out.append({"id": "drill", "segs": [[Vector2(0, y + 40.0), Vector2(0, y + 150.0), 82.0], [Vector2(0, y + 150.0), Vector2(0, y + 250.0), 52.0],
-			[Vector2(0, y + 250.0), Vector2(0, y + 350.0), 18.0]], "pos": Vector2(0, ppos.y),
+		out.append({"id": "drill", "segs": _drill_segs(), "pos": Vector2(0, ppos.y),
 			"push": Vector2(1.0 if ppos.x >= 0.0 else -1.0, 0.25).normalized(), "parry_push": true, "speed": 0.0, "src": self})
 	return out
 var dodged := false                          # 판정의 src 로 쓰인다: 드릴은 회피해도 계속 위험하다
@@ -461,7 +538,10 @@ func on_parried(hb: Dictionary) -> void:
 # ── 플레이어 공격 판정 ─────────────────────────
 func strike_hit(p: Vector2, r: float) -> Dictionary:
 	if phase == 1:
-		return super(p, r)
+		var hit: Dictionary = super(p, r)
+		if not hit.is_empty():                   # 방열판은 몸 속에 박혀 있다: 늘 아래로 튕겨 나온다
+			hit["n"] = Vector2(hit["n"].x, maxf(hit["n"].y, 0.7)).normalized()
+		return hit
 	var d: Vector2 = p - core.center
 	if dead or d.length() > CORE_R + r:
 		return {}
@@ -473,6 +553,7 @@ func gauge_radius() -> float:
 
 
 # ── 패턴 고르기 ────────────────────────────────
+const BORE_LOW := LOW - 600.0                 # 이보다 내려오면 드릴 아래에 자리가 없다
 const INTRO := ["rows", "fan", "snipe", "bore", "rows", "fan", "divide"]     # 소개: 한 가지씩 보여준다
 
 
@@ -483,6 +564,10 @@ func _choose(ppos: Vector2) -> void:
 	var k := ""
 	if phase == 1 and script_i < INTRO.size():
 		k = INTRO[script_i]
+		if k == "bore" and body_y >= BORE_LOW:   # 이미 너무 내려왔다: 기다리지 않고 다음 소개로
+			script_i += 1
+			next_t = 0.05
+			return
 		if not _can(k, ppos):
 			next_t = 0.15
 			return
@@ -515,6 +600,7 @@ func _choose(ppos: Vector2) -> void:
 			start_attack(s)
 			s.start(ppos)
 		"bore":
+			lingering.clear()
 			start_attack(Bore.new())
 			bore_cd = 13.0
 		"divide":
@@ -530,8 +616,8 @@ func _can(k: String, ppos: Vector2) -> bool:
 			return answer_clear(1.2, ppos)
 		"snipe":
 			return answer_clear(1.6, ppos)
-		"bore":                                      # 탄이 걷히고, 드릴이 뻗을 자리가 있을 때만
-			return phase == 1 and bore_cd <= 0.0 and jam_t <= 0.0 and lingering.is_empty() and shots_clear(ppos) and body_y < LOW - 330.0
+		"bore":                                      # 드릴 아래에 붙잡아 둘 자리가 있을 때만 (날아다니는 탄은 빨아들여 없앤다)
+			return phase == 1 and bore_cd <= 0.0 and jam_t <= 0.0 and body_y < BORE_LOW
 		"divide":
 			return divide_cd <= 0.0 and lingering.is_empty() and (phase == 3 or jam_t <= 0.0) and absf(ppos.x) > 260.0
 	return true
@@ -544,6 +630,9 @@ func divide_cue(what: String, ppos: Vector2) -> void:
 	if what == "rows":
 		start_side(Rows.new(4))
 		return
+	if what == "lava":
+		start_side(Geyser.new())
+		return
 	var s = Snipe.new(near_port(ppos), 2 if what == "snipe2" else 1)
 	start_side(s)
 	s.start(ppos)
@@ -554,7 +643,7 @@ var o_body := Vector2.ZERO                   # 몸 기준 칸
 
 
 func _draw() -> void:
-	draw_set_transform(Vector2(0.0, body_y))
+	draw_set_transform(Vector2(shudder(), body_y))
 	_draw_hull()
 	_draw_radiators()
 	_draw_band()

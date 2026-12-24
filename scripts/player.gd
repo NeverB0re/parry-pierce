@@ -144,6 +144,7 @@ var small_guard := 0.0           # 일반 돌진이 끝난 직후: 잔탄만 맞
 var strike_pass_t := 0.0         # 적중 직후 남은 시간: 이때 시작한 일반 돌진은 맞힌 표적의 원 안쪽을 통과한다
 var pass_target := {}            # 방금 맞힌 표적 {kind, idx}
 var dash_age := 0.0
+var held := false               # 보스가 붙잡아 두는 중 (흡입 굴착): 요격 돌진만 나간다
 var intercept_lock := false     # 이번 돌진 경로에 요격할 수 있는 공격이 있다: 닿을 때까지 표적(방어막·코어·부위)은 통과한다 (요격 최우선)
 var dash_pass := false           # 지금 돌진이 그 표적의 원 안쪽을 빠져나오는 중 (원을 벗어나면 꺼진다)
 var dash_parry_t := 0.0          # 일반 돌진이 끝난 뒤 돌진패리가 아직 인정되는 시간
@@ -299,6 +300,9 @@ func release_dash() -> void:
 
 ## 쿨다운 중이면 기억했다가 끝나는 즉시 (짧은 돌진은 거의 끝났을 때만 기억)
 func _fire(kind: String) -> void:
+	if held and not (kind == "charge" and _intercept_on_path(UNLIMITED_REACH)):
+		main.on_held_struggle(position)
+		return
 	if can_dash():
 		_dash(kind)
 	elif kind == "charge" or (dash_cd <= stats.dash_buffer and dash_t <= 0.0):
@@ -608,7 +612,10 @@ func step(dt: float) -> void:
 				queued_press = false
 				press_dash()
 	if pending_kind != "" and can_dash() and not on_platform:
-		_dash(pending_kind)
+		if held:
+			pending_kind = ""
+		else:
+			_dash(pending_kind)
 	if charging:
 		charge_t += dt
 		if charge_cd > 0.0:                   # 차지 쿨다운 중: 모이지 않는다 (감속·떨림도 없음). 끝나면 0부터 모인다. 그 전에 떼면 일반 돌진
@@ -616,7 +623,7 @@ func step(dt: float) -> void:
 		if charge_t >= charge_need() and not charged_notified:
 			charged_notified = true
 			main.on_charged(position)
-		if is_charged() and charge_t >= charge_need() + CHARGE_AUTO:   # 차지 완료 후 잠시 지나면 자동 발사
+		if is_charged() and not held and charge_t >= charge_need() + CHARGE_AUTO:   # 차지 완료 후 잠시 지나면 자동 발사
 			charging = false
 			_fire("charge")
 	if parry_queue > 0.0:
@@ -689,7 +696,8 @@ func step(dt: float) -> void:
 		if vel.y > fall_cap:
 			vel.y = move_toward(vel.y, fall_cap, 2500.0 * dt)
 
-	if boss != null and not on_platform and dash_t <= 0.0:     # 보스가 기체를 끈다·밀어낸다 (돌진 중에는 이겨낸다)
+	_step_held(dt)
+	if boss != null and not held and not on_platform and dash_t <= 0.0:     # 보스가 기체를 끈다·밀어낸다 (돌진 중에는 이겨낸다)
 		position += boss.player_drag(position) * dt
 	_move(dt)
 	if frozen:
@@ -718,6 +726,38 @@ func step(dt: float) -> void:
 	queue_redraw()
 
 
+## 보스의 흡입에 붙잡힘: 중력·조종·돌진이 모두 꺾이고 붙잡는 자리로 끌려간다 (이미 요격에 들어간 돌진과 리버스 드라이브만 이겨낸다)
+func _step_held(dt: float) -> void:
+	var to: Vector2 = boss.player_hold(position) if boss != null else Vector2.INF
+	var now := to != Vector2.INF and not (dash_t > 0.0 and (intercept_lock or dash_kind == "power"))
+	if held and not now:
+		vel = vel.limit_length(200.0) if dash_t <= 0.0 else vel
+	held = now
+	if not held:
+		return
+	if dash_t > 0.0:
+		dash_t = 0.0
+		_end_dash()
+	on_platform = false
+	launch_t = 0.0
+	vel = ((to - position) / maxf(dt, 0.001)).limit_length(boss.player_hold_speed(position))
+
+
+## 단단한 몸에 부딪힘: 피해 없이 팅 하고 바깥(n)으로 튕겨 나온다
+const HULL_BOUNCE := 640.0
+
+
+func _on_hull(n: Vector2) -> void:
+	var slide := vel - n * vel.dot(n)
+	dash_t = 0.0
+	_end_dash()
+	bounce_from = position
+	bounce_lock_t = BOUNCE_LOCK_MAX
+	small_guard = maxf(small_guard, SMALL_GUARD_HIT)
+	vel = n * HULL_BOUNCE + slide.limit_length(220.0)
+	main.on_hull(position - n * RADIUS, n)
+
+
 func _move(dt: float) -> void:
 	var steps := clampi(int(ceil(vel.length() * dt / 6.0)), 1, 28)
 	var sdt := dt / steps
@@ -740,6 +780,11 @@ func _move(dt: float) -> void:
 				_on_strike(hit)
 				if frozen:
 					return
+		if dash_t > 0.0 and boss != null:             # 때릴 수 없는 단단한 몸 (표적·요격 판정이 먼저)
+			var hull: Vector2 = boss.hull_hit(position, RADIUS, vel)
+			if hull != Vector2.ZERO:
+				_on_hull(hull)
+				return
 		# 벽/천장 (사거리 무제한 돌진은 여기서 끝난다)
 		if dash_t > 0.0 and _unlimited() and ((position.x < WALL_L + RADIUS and vel.x < 0.0) or (position.x > WALL_R - RADIUS and vel.x > 0.0) or (position.y < CEILING + RADIUS and vel.y < 0.0)):
 			dash_t = minf(dash_t, 0.0001)

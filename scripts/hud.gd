@@ -53,6 +53,9 @@ func warp(t: float) -> void:
 
 const HINT_T := 6.0                    # 왼쪽 아래 조작 안내를 보이는 시간(초)
 var combo_pop := 0.0                  # 콤보가 오른 순간 1 → 0: 숫자가 커졌다 돌아온다
+var residue_pop := 0.0                # 잔류 에너지가 하나 찬 순간 1 → 0
+var residue_heal := 0.0               # 다 차서 목숨이 돌아온 순간
+var residue_lost := 0.0               # 맞아서 사라진 순간
 
 
 func clear_score() -> void:
@@ -73,6 +76,9 @@ func combo_lost(n: int) -> void:
 
 func step(dt: float) -> void:
 	combo_pop = maxf(0.0, combo_pop - dt * 6.0)
+	residue_pop = maxf(0.0, residue_pop - dt * 3.0)
+	residue_heal = maxf(0.0, residue_heal - dt * 1.2)
+	residue_lost = maxf(0.0, residue_lost - dt * 1.5)
 	if main != null: points.step(dt, main.score)
 	if main!=null and main.boss!=null:
 		boss_bar.step(dt,main.boss.get_instance_id(),main.boss.gauge_values())
@@ -148,6 +154,7 @@ func _draw() -> void:
 func _draw_status(s: Vector2) -> void:
 	for i in main.player.stats.shield_cells:
 		_draw_life(Vector2(40 + i * 42, 42), i < main.lives, main.heat_level() if i == main.lives - 1 else 0.0)   # 다음에 깨질 셀이 달아오른다
+	_draw_residue(Vector2(40 + main.player.stats.shield_cells * 42 - 6, 42))
 	var place := Loc.t(main.Stages.LIST[main.stage_idx]["name"])
 	Ui.write(self, place, 10, 36, P.BONE[5], true, 0.0, P.IRON[0])
 	Ui.write(self, "%02d:%04.1f" % [int(main.run_time) / 60, fmod(main.run_time, 60.0)], 16.0 + Ui.width(place, true), 36, P.IRON[8], false, 0.0, P.IRON[0])
@@ -223,6 +230,38 @@ func _unparry_edge(s: Vector2, sp: Vector2, marked: PackedVector2Array) -> void:
 
 ## 목숨 아이콘: 플레이어 기체 스프라이트. 잃은 목숨은 어둡게 식은 회색 + 금 간 모양
 ## 실드 셀 아이콘. heat(0~1): 잔탄 긁힘이 쌓이면 이 셀이 달아오르고 금이 간다 (깨질 셀)
+## 잔류 에너지: 목숨 옆의 마름모 다섯 칸. 퍼펙트로 하나씩 차고, 맞으면 붉게 비고, 다 차면 목숨이 하나 돌아온다
+func _draw_residue(o: Vector2) -> void:
+	const DOT := 2.0
+	const ROWS := [1, 3, 5, 7, 7, 7, 5, 3, 1]                    # 세로로 조금 긴 마름모 (도트 폭)
+	o = DotFx.on_pixels(self, o, DOT)
+	for i in main.RESIDUE_MAX:
+		var on: bool = i < main.residue
+		var at := o + Vector2(i * 18.0, 0.0)
+		var fill: Color = DotFx.P.CYAN[3] if on else DotFx.P.IRON[0]
+		var lit: Color = DotFx.P.CYAN[4] if on else DotFx.P.IRON[0]
+		if residue_heal > 0.0:
+			fill = DotFx.P.CYAN[3].lerp(DotFx.P.CYAN[5], residue_heal)
+			lit = DotFx.P.CYAN[5]
+		elif residue_lost > 0.5 and not on:
+			fill = DotFx.P.EMBER[3]
+		elif on and (main.residue == main.RESIDUE_MAX or (i == main.residue - 1 and residue_pop > 0.0)):
+			fill = DotFx.P.CYAN[4] if fmod(Time.get_ticks_msec() * 0.001, 0.5) < 0.25 or residue_pop > 0.0 else fill
+			lit = DotFx.P.CYAN[5]
+		for y in ROWS.size():
+			var w: int = ROWS[y]
+			var x0 := at.x - (w - 1) * 0.5 * DOT
+			var y0 := at.y + (y - 4) * DOT
+			draw_rect(Rect2(x0 - DOT, y0 - (DOT if w == 1 and y == 0 else 0.0), (w + 2) * DOT, DOT * (2.0 if w == 1 else 1.0)), DotFx.P.IRON[5] if not on else DotFx.P.CYAN[0])
+		for y in ROWS.size():
+			var w: int = ROWS[y]
+			var x0 := at.x - (w - 1) * 0.5 * DOT
+			var y0 := at.y + (y - 4) * DOT
+			draw_rect(Rect2(x0, y0, w * DOT, DOT), fill)
+			if y < 4:
+				draw_rect(Rect2(x0, y0, maxi(1, w / 2) * DOT, DOT), lit)
+
+
 func _draw_life(o: Vector2, alive: bool, heat := 0.0) -> void:
 	const DOT := 2.0
 	o = DotFx.on_pixels(self, o, DOT)
