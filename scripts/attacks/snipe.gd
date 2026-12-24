@@ -8,7 +8,7 @@ const P := CombatArt.P
 const TRACK := 0.86                  # 1박 전의 따라오는 조준 (보스 패턴 속도를 따른다)
 const BEAT := 0.38                   # 박자 간격. 누를 박자(3박)는 1박에서 2 × BEAT 뒤
 const LAG := 0.01                    # 3박보다 이만큼 늦게 패리 범위에 닿는다. 그 뒤 Projectiles.SNIPE_SETTLE 동안 몸으로 파고들고,
-                                     # 그 안에 누르면 모두 PERFECT 다: 조준경이 맞물리는 순간의 앞뒤(약 -0.045 ~ +0.1초)를 받아 준다
+                                     # 그 안에 누르면 모두 PERFECT 다: 조준경이 맞물리는 순간의 앞뒤(약 -0.03 ~ +0.09초)를 받아 준다
 const FLASH := 0.16                  # 2박의 번쩍임. 끝나면 발사
 const FIRE_AT := BEAT + FLASH        # 1박부터 발사까지
 const CONTACT_AT := 2.0 * BEAT + LAG # 1박부터 패리 범위에 닿기까지
