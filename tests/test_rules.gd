@@ -4316,6 +4316,7 @@ func _reactor_test() -> void:
 		b.step(DT, far)
 	_check("a broken radiator cuts the attack and throws the body far up (y %.0f)" % b.body_y, cut and b.body_y < -900.0 - 700.0)
 	_hull_test(b, p)
+	_view_test(b)
 	for i in [1, 2, 3]:
 		b.damage_part(i, 999)
 	for k in int(4.0 / DT):
@@ -4402,6 +4403,40 @@ func _drill_test(far: Vector2) -> void:
 
 
 ## 때릴 수 없는 몸은 돌진을 튕겨낸다. 방열판으로 가는 길은 열려 있다
+## 마지막 보스 카메라: 어느 천장 높이에서도 기체와 방열판이 보이고, 몸통이 화면을 다 차지하지 않는다
+func _view_test(b) -> void:
+	var keep: float = b.view_b
+	var hidden := 0
+	var no_rad := 0
+	var worst := 0.0
+	var jump := 0.0
+	var low := -INF
+	for h in [900.0 / 0.54, 1104.0 / 0.54, 1104.0 / 0.459]:
+		for py in [-60.0, -250.0, 0.0]:                     # 0 = 천장 바로 아래
+			var last := INF
+			for k in range(-1900, -349, 10):
+				b.view_b = float(k)
+				var y: float = py if py < 0.0 else k + 60.0
+				var c: float = b.view_y(y - 80.0, Vector2(0, y), h)
+				var top: float = c - h * 0.5
+				low = maxf(low, c + h * 0.5)
+				if y < top + 40.0 or y > c + h * 0.5 - 60.0:
+					hidden += 1
+				if k >= -900:
+					worst = maxf(worst, (k - top) / h)
+					if top > k + b.RAD_Y * b.D - 140.0:
+						no_rad += 1
+				if last != INF:
+					jump = maxf(jump, absf(c - last))
+				last = c
+	b.view_b = keep
+	_check("the ship never leaves the picture under the ceiling (%d)" % hidden, hidden == 0)
+	_check("a low ceiling keeps its radiators in the picture (%d)" % no_rad, no_rad == 0)
+	_check("a low ceiling never fills half of the screen (%.2f)" % worst, worst < 0.5)
+	_check("the picture moves smoothly with the ceiling (%.0f per 10)" % jump, jump <= 21.0)
+	_check("the view stays above the end of the lava (%.0f)" % low, low <= float(b.view_floor()))
+
+
 func _hull_test(b, p) -> void:
 	b.body_y = -1500.0
 	b.push_left = 0.0

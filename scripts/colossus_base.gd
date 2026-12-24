@@ -917,9 +917,14 @@ func drive_clears_terrain() -> bool:
 	return false
 
 
-## 카메라를 끌어당기는 몫 (기본 = 없음). 반응로: 맵 위의 방벽이 보이게 위로
-func view_bias(_p: Vector2) -> Vector2:
-	return Vector2.ZERO
+## 카메라 가운데의 높이. y = 플레이어를 따라가려는 높이, view_h = 화면에 보이는 높이 (기본 = 그대로)
+func view_y(y: float, _p: Vector2, _view_h: float) -> float:
+	return y
+
+
+## 화면이 내려갈 수 있는 바닥 (용암 표면 = 0)
+func view_floor() -> int:
+	return 90
 
 
 ## 플레이어가 지나갈 수 없는 벽 (보스가 정한다. 기본 = 없음). 반응로의 에너지 방벽(위)·압착판(양옆)

@@ -369,6 +369,8 @@ func reset_run() -> void:
 	player.reset(spawn, spawn_on_platform)
 	hud.clear_banner()
 	cam.position = player.position + Vector2(0, -80)
+	cam.position.y = boss.view_y(cam.position.y, player.position, get_viewport_rect().size.y / CAM_ZOOM)
+	cam.limit_bottom = boss.view_floor()
 	cam.reset_smoothing()
 
 
@@ -793,7 +795,7 @@ func _update_platform(dt: float) -> void:
 
 func _update_camera(delta: float) -> void:
 	var v: Vector2 = player.vel
-	var target: Vector2 = player.position + Vector2(v.x * 0.05, -80.0 + clampf(v.y * 0.1, -100.0, 100.0)) + boss.view_bias(player.position)
+	var target: Vector2 = player.position + Vector2(v.x * 0.05, -80.0 + clampf(v.y * 0.1, -100.0, 100.0))
 	var mode := 1.0
 	if player.aim_phase:                          # 줌아웃 + 조준 방향 보여주기는 조준·차지 중에만
 		target += player.aim * 160.0
@@ -802,7 +804,9 @@ func _update_camera(delta: float) -> void:
 		var cv: float = player.charge_view()      # 차지는 절반 넘게 모였을 때부터 서서히 (짧게 누르는 돌진에선 카메라가 출렁이지 않게)
 		target += player.aim * 160.0 * cv
 		mode = lerpf(1.0, CHARGE_ZOOM, cv)
+	target.y = boss.view_y(target.y, player.position, get_viewport_rect().size.y / (CAM_ZOOM * mode))
 	cam.position = cam.position.lerp(target, 1.0 - exp(-6.0 * delta))
+	cam.limit_bottom = boss.view_floor()
 	_step_shake(delta)
 	var z := CAM_ZOOM * mode * (1.0 + 0.14 * zoom_punch)
 	zoom_punch = move_toward(zoom_punch, 0.0, delta * 2.5)

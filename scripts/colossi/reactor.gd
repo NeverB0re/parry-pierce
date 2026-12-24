@@ -58,13 +58,17 @@ const DIVIDE_CD := Vector2(20.0, 14.0)       # 양분 사이 (외부 시스템 �
 const DRAG_TOP := 300.0                      # 방열판 앞에 떠 있으면 배기가 아래로 밀어낸다 (초당)
 const HULL_PUSH := Vector2(160.0, 1300.0)    # 막힌 몸에 겹치면 아래로 밀려나는 빠르기 (얕게 ~ 깊게)
 const TOWER := Vector2(95.0, 126.0)          # 열린 중앙 탑의 막힌 부분 (반폭, 아래로 뻗은 길이)
-const VIEW_HALF := 1000.0
-const VIEW_SHOW := 700.0                     # 몸 아랫면 위로 이만큼(방열판) 보이게
+const VIEW_SHARE := 0.58                     # 남는 화면 가운데 몸통의 몫 (나머지는 용암)
+const VIEW_LAVA := 90.0                      # 용암 표면 아래로 보통 보이는 깊이
+const VIEW_FLOOR := 880                      # 천장이 낮을 때 내려다볼 수 있는 가장 깊은 곳 (용암 그림은 900까지)
+const VIEW_LAG := 300.0
+const VIEW_SHOW := 600.0                     # 몸 아랫면 위로 이만큼(방열판) 보이게
 const VIEW_FOOT := 380.0                     # 그래도 발밑은 이만큼 남긴다
 const HULL_X := 640.0
 const VIEW_TOP := -3500.0
 
 var body_y := HIGH
+var view_b := HIGH                           # 카메라가 보는 천장 높이 (body_y 를 조금 늦게 따라간다)
 var push_left := 0.0                         # 앞으로 밀려 올라갈 거리
 var jolt_t := JOLT_EVERY                     # 다음 덜컹까지
 var jolt_left := 0.0                         # 이번 덜컹에서 남은 거리
@@ -113,6 +117,7 @@ func _ready() -> void:
 func reset() -> void:
 	super()
 	body_y = HIGH
+	view_b = HIGH
 	push_left = 0.0
 	jolt_t = JOLT_EVERY
 	jolt_left = 0.0
@@ -350,6 +355,7 @@ func _step_effects(dt: float) -> void:
 		body_y += minf(60.0 + death_t * 420.0, 900.0) * dt
 		_place_core()
 		return
+	_step_view(dt)
 	divide_cd = maxf(0.0, divide_cd - dt)
 	bore_cd = maxf(0.0, bore_cd - dt)
 	var want_open: bool = phase >= 2 or (atk != null and atk.kind == "divide" and atk.phase != "fade")
@@ -498,12 +504,28 @@ func hull_hit(p: Vector2, r: float, v: Vector2) -> Vector2:
 	return Vector2.DOWN
 
 
-func view_bias(p: Vector2) -> Vector2:
+## 플레이어를 따라가되 천장(방열판까지)도 함께 담는다. 천장이 내려와 전장이 화면보다 짧아지면
+## 전장 전체를 담고, 남는 화면을 몸통으로만 채우지 않고 위쪽 몸통과 아래쪽 용암에 나눈다
+func view_y(y: float, p: Vector2, view_h: float) -> float:
+	var half := view_h * 0.5
 	if dead:
-		return Vector2.ZERO
-	var base := p.y - 80.0
-	var want := maxf(body_y - VIEW_SHOW + VIEW_HALF, p.y - VIEW_HALF + VIEW_FOOT)
-	return Vector2(0.0, minf(0.0, want - base))
+		return minf(y, VIEW_LAVA - half)
+	var spare := view_h + view_b                 # 용암과 천장 사이를 다 담고 남는 화면
+	var hull := maxf(VIEW_SHOW, spare * VIEW_SHARE)
+	if spare - hull >= VIEW_LAVA:
+		return view_b - hull + half
+	var up := maxf(view_b - VIEW_SHOW + half, p.y - half + VIEW_FOOT)
+	return clampf(minf(y, up), view_b - VIEW_SHOW + half, VIEW_LAVA - half)
+
+
+func view_floor() -> int:
+	return VIEW_FLOOR
+
+
+## 덜컹 떨어지거나 솟구치는 것이 화면에서도 보이게, 카메라는 천장을 조금 늦게 따라간다
+func _step_view(dt: float) -> void:
+	view_b = lerpf(view_b, body_y, 1.0 - exp(-3.0 * dt))
+	view_b = clampf(view_b, body_y - VIEW_LAG, body_y + VIEW_LAG)
 
 
 func sway() -> Vector2:

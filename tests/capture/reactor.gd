@@ -18,6 +18,9 @@ var plan := [
 	["divide_lava", "divide", 128, Vector2(500, 900)],
 	["divide_lava_low", "divide", 128, Vector2(500, 1500)],
 	["divide_shots", "divide", 195, Vector2(500, 1200)],
+	["low_mid", "low_mid", 120, Vector2(500, 500)],
+	["low", "low", 120, Vector2(500, 500)],
+	["low_deep", "low_deep", 120, Vector2(700, 300)],
 	["bore_pull", "bore", 80, Vector2(700, 800)],
 	["bore_warn", "bore", 165, Vector2(520, 800)],
 	["bore_stab", "bore", 189, Vector2(620, 800)],
@@ -98,6 +101,12 @@ func _process(_d: float) -> bool:
 				if sc == "jam":
 					b.atk.set_phase("warn")
 					b.atk.on_parried({})
+			"low_mid":
+				b.body_y = -1200.0
+			"low":
+				b.body_y = -800.0
+			"low_deep":
+				b.body_y = -520.0
 			"stab":
 				b.body_y = b.LOW - 5.0
 			"core", "core_divide":

@@ -165,6 +165,25 @@ func _draw_atmo_front() -> void:
 
 
 ## 앞쪽: 출렁이는 용암 표면 (발판·발 아래쪽을 덮는다) + 떠오르는 불씨
+## 용암 속: 깊을수록 어두운 층과 가라앉는 껍질. 천장이 낮은 마지막 보스에서만 화면에 들어온다 (다른 곳은 90까지만 보인다)
+func _draw_deep() -> void:
+	for k in 3:
+		var y0: float = [130.0, 290.0, 500.0][k]
+		var layer := PackedVector2Array()
+		var x := X0
+		while x <= X1:
+			layer.append(Vector2(x, y0 + sin(x * (0.006 + 0.002 * k) + t * (0.5 - 0.12 * k) + k * 2.0) * 16.0))
+			x += 80.0
+		layer.append(Vector2(X1, 900))
+		layer.append(Vector2(X0, 900))
+		draw_colored_polygon(layer, C_LAVA_DEEP.darkened(0.2 + 0.2 * k))
+	for i in 18:
+		var w := 18.0 + float(i * 7 % 5) * 9.0
+		var p := Vector2(-1500.0 + i * 176.0 + sin(t * 0.2 + i) * 30.0, 130.0 + float(i * 53 % 9) * 62.0)
+		draw_rect(Rect2(p, Vector2(w * 2.0, 7.0)), C_LAVA_DEEP.darkened(0.7))
+		draw_rect(Rect2(p + Vector2(w * 0.5, -5.0), Vector2(w, 5.0)), C_LAVA_DEEP.lightened(0.12))
+
+
 func _draw_front() -> void:
 	var surf := PackedVector2Array()
 	var x := X0
@@ -176,6 +195,7 @@ func _draw_front() -> void:
 	body.append(Vector2(X1, 900))
 	body.append(Vector2(X0, 900))
 	draw_colored_polygon(body, C_LAVA_DEEP)
+	_draw_deep()
 	# 표면 근처 밝은 띠
 	var band := surf.duplicate()
 	for i in range(surf.size() - 1, -1, -1):
