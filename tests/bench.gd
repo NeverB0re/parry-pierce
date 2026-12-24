@@ -38,7 +38,7 @@ func _setup(i: int) -> void:
 		for k in 80:
 			b.shots.spawn(Vector2(randf_range(-900, 900), randf_range(-2600, -800)), Vector2.from_angle(randf() * TAU) * 1.0, 999.0, 1.0)
 	if i == 2 or i == 3:
-		for k in 4:
+		for k in b.part_hp.size():
 			b.damage_part(k, 99)
 		b.phase = 3
 		b.damage_core(100)
