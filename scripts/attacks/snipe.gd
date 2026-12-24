@@ -179,18 +179,22 @@ static func lock_stage(k: float) -> float:
 
 
 ## 조준경 그림 (튜토리얼도 쓴다). k: 0 = 1박, 1 = 누를 박자. 원호 네 조각 + 안쪽을 가리키는 눈금 네 개.
-## 색은 진홍 (색 규칙의 예외: 탄·조준선은 금색 그대로). 적의 조준경은 둥글고, 네모는 내 조준경(player.gd _reticle)이다. u = 도트 한 칸의 크기
+## 색은 진홍이고 누를 박자에만 금색 (색 규칙의 예외: 탄·조준선은 늘 금색). 적의 조준경은 둥글고, 네모는 내 조준경(player.gd _reticle)이다. u = 도트 한 칸의 크기
 static func draw_lock(canvas: CanvasItem, at: Vector2, k: float, from: float, to: float, lit: bool, u := DotFx.U) -> void:
 	var stage := lock_stage(k)
 	var r := roundf(lerpf(from, to, stage * 0.5) / u) * u
 	var spin := stage * PI * 0.5                            # 박자마다 90도: 멈춰 있을 때는 늘 바로 선 모양
 	var tick := maxf(3.0, roundf(to / u * 0.2)) * u
 	DotFx.arc(canvas, at, to, P.BLOOD[2], 1.0, 0.0, TAU, 0.0, u)          # 맞물릴 자리 (패리 범위)
+	# 색: 멈춰 있으면 진홍, 1박·2박에는 밝고 굵은 선홍으로 번쩍, 누를 3박에만 패리의 금색 (금색 조준경 = 지금 누른다)
+	var press := stage >= 2.0
+	var ring: Color = P.AMBER[4] if press else P.BLOOD[4 if lit else 3]
+	var notch: Color = P.AMBER[5] if press else P.BLOOD[5 if lit else 4]
 	for i in 4:
 		var turn := spin + i * PI * 0.5
 		var mid := turn + PI * 0.25                          # 눈금 사이에 원호, 눈금 자리는 비운다
-		DotFx.arc(canvas, at, r, P.BLOOD[6 if lit else 4], 2.0, mid - ARC_HALF, mid + ARC_HALF, 1.0, u, P.BLOOD[0])
+		DotFx.arc(canvas, at, r, ring, 3.0 if lit else 2.0, mid - ARC_HALF, mid + ARC_HALF, 1.0, u, P.BLOOD[0])
 		var dir := Vector2.from_angle(roundf(turn / (PI * 0.25)) * PI * 0.25).round()      # 눈금은 가로·세로·대각선으로만 (비스듬하면 삐뚤어 보인다)
 		var mark := at + (Vector2.from_angle(turn) * r / u).round() * u
 		var long := roundf(tick / dir.length() / u) * u
-		DotFx.line(canvas, mark + dir * long, mark - dir * roundf(long / u * 0.7) * u, P.BLOOD[7 if lit else 5], 1.0, 1.0, u, P.BLOOD[0])
+		DotFx.line(canvas, mark + dir * long, mark - dir * roundf(long / u * 0.7) * u, notch, 1.0, 1.0, u, P.BLOOD[0])
