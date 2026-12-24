@@ -129,6 +129,9 @@ node tools/art/pixel/sheet.js
 | `tools/art/pixel/export_fortress.js` | 요새 그림을 부품으로 나눠 게임용으로 내보낸다: 그림판 `art/pixel/fortress.png` (2048×1790), 위치표 `scripts/fortress_dots.gd` |
 | `tools/art/pixel/kraken_draft.js` | 크라켄(강철 오징어 D안) 부위 그림과 초안 |
 | `tools/art/pixel/export_kraken.js` | 크라켄 그림을 부품으로 나눠 게임용으로 내보낸다: 그림판 `art/pixel/kraken.png` (2048×2343), 위치표 `scripts/kraken_dots.gd` |
+| `tools/art/pixel/satellite_orbit.js`, `satellite_bands.js`, `satellite_draft.js` | 결계 위성 시안. `orbit`이 승인된 자홍 판, 나머지 둘은 앞선 시안이자 띠·부품 그리기 도구 |
+| `tools/art/pixel/export_satellite.js` | 결계 위성 그림을 부품으로 나눠 게임용으로 내보낸다: 그림판 `art/pixel/satellite.png` (2048×1022), 위치표 `scripts/satellite_dots.gd` |
+| `scripts/satellite_band.gdshader` | 도는 띠 셋을 도트 칸마다 계산해 칠한다. 기울기와 회전이 함께 변해 각도별 프레임으로는 장수가 너무 많다. 칸·팔레트·외곽선 규칙은 그림판과 같다 |
 | `scripts/dot_art.gd` | 게임 쪽 공용 도구: 격자에 맞춰 부위 찍기, 칸 단위 선·원·다각형 |
 | `tools/art/pixel/fx.js`, `sheet.js` | 탄·기체·이펙트, 견본표 |
 | `tools/art/pixel/export_fx.js` | 탄·기체·이펙트를 게임용으로 내보낸다 |
@@ -193,7 +196,8 @@ node tools/art/pixel/sheet.js
 - [x] 관측자의 세부를 요새 수준으로 보강하고 마감을 다듬어 게임에 넣음 (2026-12-23, 플레이 전). 판정과 박자는 그대로다
 - [x] 메인 메뉴·옵션·일시정지·항로도·HUD·결과 화면을 새 도트 화면으로 교체 (2026-12-23, 플레이 전)
 - [x] 크라켄을 강철 오징어 그림(D안)으로 게임에 넣음. 눈꺼풀 없이 시선 추적, 촉수 모션을 둥글게 (2026-12-24, 플레이 전)
+- [x] 결계 위성을 자홍 판 그림으로 게임에 넣음. 도는 띠 셋, 육각 벌집이 비치는 결계 (2026-12-24, 플레이 전)
 - [ ] 조작법 목록, 튜토리얼 안내, 코어 선택 화면 (초안을 먼저 보여 준다)
 - [x] 반응로 (v0.220, `tools/art/pixel/export_reactor.js` → `art/pixel/reactor.png`)
-- [ ] 나머지 보스
+- [ ] 모함
 - [ ] 무대 배경 (지금은 매끈한 코드 그리기)

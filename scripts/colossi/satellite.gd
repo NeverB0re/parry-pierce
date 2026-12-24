@@ -19,12 +19,19 @@ const Lattice := preload("res://scripts/attacks/lattice.gd")
 const BarrierWall := preload("res://scripts/attacks/barrier_wall.gd")
 const NodeSpray := preload("res://scripts/attacks/node_spray.gd")
 const OpenBarrage := preload("res://scripts/attacks/open_barrage.gd")
+const Dot := preload("res://scripts/dot_art.gd")
+const DotFx := preload("res://scripts/dot_fx.gd")
+const Pal := preload("res://scripts/dot_palette.gd")
+const Dots := preload("res://scripts/satellite_dots.gd")                  # 부위 도트 (tools/art/pixel/export_satellite.js)
+const BandShader := preload("res://scripts/satellite_band.gdshader")      # 도는 궤도 띠
 
 # ── 구조 ───────────────────────────────────────────────
 const CORE_POS := Vector2(0, -1950)
 const CORE_R := 58.0
 const BARRIER_R := 235.0                     # 결계 구체 반지름 (닫힌 동안의 표적 = 튕김)
-const RING_R := [560.0, 800.0, 1060.0]       # 고리 3겹 반지름 (표적인 결계·코어보다 훨씬 크다)
+const RING_R := [726.0, 874.0, 1060.0]        # 고리 3겹 반지름 (바깥 고리의 노드가 발사점, 안쪽 둘은 그림)
+const RING_FLAT := [[0.5, 0.1, 0.31, 0.0], [0.4, 0.09, 0.27, 2.0], [0.3, 0.22, 0.45, 2.6]]    # 납작함: 가운데, 폭, 빠르기, 어긋남
+const RING_ROT := [[0.3, 0.12, 0.17, 1.0], [-0.42, 0.12, 0.19, 0.0], [1.0, 0.3, 0.13, 2.0]]   # 화면에서 돌아간 각
 const RING_SPIN := [0.35, -0.22, 0.14]       # 고리 회전 속도 (rad/s, 그림)
 const NODES := 10                             # 바깥 고리의 발사 노드 수
 const ARMOR_HP := 500                        # 코어 체력 (v0.96: 클리어 2:15 목표, 열림 한 번에 100쯤 → 다섯 번)
@@ -45,15 +52,6 @@ const SEED_SPEED := 170.0
 const SEED_LIFE := 9.0
 const SEED_TO := [Vector2(-700, -900), Vector2(700, -900), Vector2(-350, -500), Vector2(350, -500), Vector2(0, -1100)]   # 천천히 흘러갈 곳 (겨누지 않는다)
 
-# ── 색 ─────────────────────────────────────────────────
-const C_HULL := Color(0.09, 0.1, 0.13)
-const C_HULL_DARK := Color(0.05, 0.055, 0.075)
-const C_RIM := Color(0.5, 0.56, 0.68)
-const C_RING := Color(0.32, 0.36, 0.46)
-const C_BARRIER := Color(0.6, 0.08, 0.36)          # 패리 불가 보라 (결계도 같은 색 언어)
-const C_BARRIER_CORE := Color(1.0, 0.62, 0.86)
-const C_CORE := Color(0.55, 0.95, 1.0)
-
 var barrier_open := false
 var open_left := 0.0
 var barrier_flash := 0.0                     # 결계에 무언가 부딪힘 (번쩍)
@@ -68,6 +66,8 @@ var node_glow: Array[float] = []
 var opens := 0                               # 연 횟수 (텔레메트리)
 var cracks := 0                              # 결계에 간 금 (CRACKS_TO_OPEN 이면 열린다)
 var guard_t := 0.0                           # 닫힌 직후 단단한 결계가 남은 시간
+var layers: Array[Node2D] = []               # 뒤에서 앞으로: 날개 · 뒤쪽 띠 · 몸통 · 앞쪽 띠 (그 앞의 등과 게이지는 이 노드가 그린다)
+var _drawn := Vector2.INF                    # 층을 마지막으로 그린 때
 
 
 func _init() -> void:
@@ -83,6 +83,7 @@ func _ready() -> void:
 	for k in 20:
 		outline.append(Vector2.from_angle(k * TAU / 20.0) * CORE_R * 1.6)
 	core = ArmoredCore.new(self, CORE_POS, outline, ARMOR_HP, Rect2(), 0, 41)
+	_make_layers()
 	reset()
 
 
@@ -109,11 +110,13 @@ func reset() -> void:
 # ── 고리 · 노드 (그림과 발사점) ────────────────────────
 ## 고리 k 의 기울기 (타원의 세로 납작함, 시간에 따라 천천히 돈다)
 func ring_flat(k: int) -> float:
-	return 0.3 + 0.22 * sin(t * (0.25 + 0.1 * k) + k * 1.3)
+	var q: Array = RING_FLAT[k]
+	return q[0] + q[1] * sin(t * q[2] + q[3])
 
 
 func ring_rot(k: int) -> float:
-	return k * 0.5 + sin(t * 0.13 + k) * 0.3
+	var q: Array = RING_ROT[k]
+	return q[0] + q[1] * sin(t * q[2] + q[3])
 
 
 ## 고리 k 위 각도 a 의 점
@@ -319,170 +322,232 @@ func _seed() -> void:
 
 
 # ── 그리기 ─────────────────────────────────────────────
+# 그림은 docs/ART_PIXEL.md 규격. 단위는 도트 칸, 원점은 코어 가운데(HUB). 궤도 띠만 셰이더가 입체로 풀어 찍는다
+const HUB := Vector2(0, -527)                # 코어 가운데의 칸 모서리 (CORE_POS)
+const DIRS := 48                             # 띠에 붙은 것들의 방향 그림 수
+const BAND_STEPS := 32                       # 띠를 덮는 조각 수
+const BAND_PAD := 15.0                       # 조각이 띠 가운데 선 밖으로 덮는 폭 (칸)
+const RIM_Z := -45.0                         # 이보다 뒤로 돌아간 등만 몸통 뒤에 가려진다 (칸)
+const WING_LAMPS := 8                        # 날개 한쪽의 이음 등
+const SHEEN_EVERY := 5.0                     # 결계 벌집을 훑는 빛의 간격 (초)
+
+
+func _make_layers() -> void:
+	for paint: Callable in [_draw_back, _draw_bands.bind(false), _draw_body, _draw_bands.bind(true)]:
+		var l := Node2D.new()
+		l.show_behind_parent = true
+		l.draw.connect(paint.bind(l) if paint.get_bound_arguments_count() == 0 else paint)
+		add_child(l)
+		layers.append(l)
+	for i: int in [1, 3]:
+		var m := ShaderMaterial.new()
+		m.shader = BandShader
+		m.set_shader_parameter("centre", HUB)
+		m.set_shader_parameter("iron", PackedColorArray(Pal.IRON.slice(0, 8)))
+		m.set_shader_parameter("front", i == 3)
+		layers[i].material = m
+
+
+func _process(_dt: float) -> void:
+	for l in layers:
+		l.self_modulate = self_modulate                    # 맞은 순간의 번쩍임은 자식에게 물려지지 않는다
+	if _drawn == Vector2(t, death_t):
+		return
+	_drawn = Vector2(t, death_t)
+	var pose := PackedVector4Array()
+	var form := PackedVector4Array()
+	for k in 3:
+		var f := ring_flat(k)
+		var q := ring_rot(k)
+		pose.append(Vector4(f, sqrt(1.0 - f * f), cos(q), sin(q)))
+		form.append(Vector4(RING_R[k] / Dot.D, Dots.RINGS[k]["w"], Dots.RINGS[k]["seg"], fposmod(t * RING_SPIN[k], TAU)))
+	for i: int in [1, 3]:
+		var m: ShaderMaterial = layers[i].material
+		m.set_shader_parameter("pose", pose)
+		m.set_shader_parameter("form", form)
+	for l in layers:
+		l.queue_redraw()
+
+
 func _draw() -> void:
-	_draw_aura()
-	_draw_wings()
-	_draw_rings(true)
-	_draw_shell()
-	_draw_hub()
-	_draw_core()
-	_draw_barrier()
-	_draw_rings(false)
-	_draw_nodes()
+	_draw_lamps(self, true)
+	_draw_charge()
 	_draw_gauge()
 	_draw_shards()
 	if ink == self:
 		draw_front(self)
 
 
-## 고리: 뒤쪽 절반(back) → 몸통 → 앞쪽 절반. 마디판과 이음매가 돈다
-func _draw_rings(back: bool) -> void:
-	for k in RING_R.size():
-		var pts := PackedVector2Array()
-		var n := 48
-		var a0 := PI if back else 0.0
-		for j in n + 1:
-			pts.append(ring_point(k, a0 + PI * j / n))
-		var w := 40.0 - k * 6.0
-		draw_polyline(pts, C_HULL_DARK if back else C_HULL, w + 8.0)
-		draw_polyline(pts, Color(C_RING, 0.55 if back else 0.9), w)
-		draw_polyline(pts, Color(C_RIM, 0.25 if back else 0.5), 2.0)
-		for j in 18:                                 # 도는 마디 + 가시
-			var a := a0 + fposmod(t * RING_SPIN[k] + j * TAU / 18.0, PI)
-			var p := ring_point(k, a)
-			draw_circle(p, w * 0.34, Color(C_RIM, 0.35 if back else 0.7))
-			if not back and j % 3 == 0:
-				var outv := (p - CORE_POS).normalized()
-				draw_line(p, p + outv * (40.0 + 10.0 * k), Color(C_HULL, 0.9), 8.0)
+func _one(c: CanvasItem, id: String, o := Vector2.ZERO) -> void:
+	Dot.put(c, Dots.SHEET, Dots.ONE[id], HUB + o)
 
 
-## 뒤쪽 후광: 위성 둘레의 옅은 보라 빛 (크기를 느끼게)
-func _draw_aura() -> void:
-	_soft_glow(CORE_POS, 1500.0, C_BARRIER, 0.16)
+func _seq(c: CanvasItem, id: String, i: int, o := Vector2.ZERO) -> void:
+	Dot.put(c, Dots.SHEET, Dots.SEQ[id][i], HUB + o)
 
 
-## 양옆 태양 전지판 날개: 경기장 밖까지 뻗는 거대한 트러스 + 패널 격자 (천천히 기운다)
-func _draw_wings() -> void:
-	for side in [-1.0, 1.0]:
-		var tilt: float = sin(t * 0.2) * 0.04 * side
-		var base: Vector2 = CORE_POS + Vector2(side * 380.0, -40.0)
-		var dirv := Vector2(side, 0).rotated(tilt)
-		var up: Vector2 = dirv.orthogonal() * side
-		var tip: Vector2 = base + dirv * 1500.0
-		draw_line(base, tip, C_HULL_DARK, 46.0)             # 트러스
-		draw_line(base, tip, Color(C_RIM, 0.35), 3.0)
-		for q in 6:                                       # 패널 6장
-			var c0: Vector2 = base + dirv * (180.0 + q * 220.0)
-			var poly := PackedVector2Array([c0 + up * 230.0, c0 + up * 230.0 + dirv * 200.0, c0 - up * 230.0 + dirv * 200.0, c0 - up * 230.0])
-			draw_colored_polygon(poly, Color(0.07, 0.1, 0.2))
-			var ol := poly.duplicate()
-			ol.append(poly[0])
-			draw_polyline(ol, Color(C_RIM, 0.4), 3.0)
-			for g in 4:                                    # 전지 격자
-				var f := (g + 1) / 5.0
-				draw_line(c0 + up * 230.0 + dirv * 200.0 * f, c0 - up * 230.0 + dirv * 200.0 * f, Color(0.25, 0.35, 0.6, 0.35), 2.0)
-				draw_line(c0 + up * (230.0 - 460.0 * f), c0 + up * (230.0 - 460.0 * f) + dirv * 200.0, Color(0.25, 0.35, 0.6, 0.35), 2.0)
-			var gl := 0.5 + 0.5 * sin(t * 1.5 + q * 0.7 + side)
-			draw_rect(Rect2(c0 + dirv * 90.0 * side - Vector2(6, 6), Vector2(12, 12)), Color(C_BARRIER_CORE, 0.15 + 0.35 * gl))
+## 띠 k 위 각도 a 의 자리 (칸, z + = 앞쪽)
+func _on_band(k: int, a: float) -> Vector3:
+	var p := (ring_point(k, a) - CORE_POS) / Dot.D
+	var f := ring_flat(k)
+	return Vector3(p.x, p.y, sin(a) * RING_R[k] / Dot.D * sqrt(1.0 - f * f))
 
 
-## 결계를 두른 외피: 큰 장갑 고리 + 방열 핀 + 표시등 (표적은 아니다, 결계 바깥의 몸통)
-func _draw_shell() -> void:
-	var r := 360.0
-	draw_arc(CORE_POS, r, 0.0, TAU, 72, C_HULL_DARK, 70.0)
-	draw_arc(CORE_POS, r + 35.0, 0.0, TAU, 72, Color(C_RIM, 0.45), 3.0)
-	draw_arc(CORE_POS, r - 35.0, 0.0, TAU, 72, Color(C_RIM, 0.3), 2.0)
-	for k in 24:
-		var a := k * TAU / 24.0 + t * 0.05
-		var d := Vector2.from_angle(a)
-		draw_line(CORE_POS + d * (r + 35.0), CORE_POS + d * (r + 80.0 + 20.0 * float(k % 2)), C_HULL, 10.0)
-		var on := 0.5 + 0.5 * sin(t * 2.5 - k * 0.6)
-		draw_circle(CORE_POS + d * r, 6.0, Color(C_BARRIER_CORE, 0.2 + 0.6 * on))
-	draw_line(CORE_POS + Vector2(0, -r - 80.0), CORE_POS + Vector2(0, -r - 700.0), C_HULL_DARK, 30.0)   # 위로 뻗은 안테나 마스트
-	draw_line(CORE_POS + Vector2(-90, -r - 520.0), CORE_POS + Vector2(90, -r - 520.0), C_HULL_DARK, 16.0)
-	draw_circle(CORE_POS + Vector2(0, -r - 700.0), 18.0, Color(C_BARRIER_CORE, 0.4 + 0.4 * sin(t * 4.0)))
+## 화면에서 띠와 수직인 바깥쪽 방향
+func _off_band(k: int, a: float) -> Vector2:
+	var q := ring_rot(k)
+	var n := Vector2(-sin(a), cos(a) * ring_flat(k)).rotated(q).orthogonal().normalized()
+	return n if n.dot(Vector2(cos(a), sin(a) * ring_flat(k)).rotated(q)) >= 0.0 else -n
 
 
-## 몸통: 결계 안쪽의 팔각 허브 + 고리를 잇는 지지대
-func _draw_hub() -> void:
-	for k in 4:
-		var a := k * PI * 0.5 + 0.4
-		draw_line(CORE_POS, ring_point(0, a), C_HULL_DARK, 30.0)
-	var oct := PackedVector2Array()
-	for k in 8:
-		oct.append(CORE_POS + Vector2.from_angle(k * TAU / 8.0 + PI / 8.0) * 175.0)
-	draw_colored_polygon(oct, C_HULL)
-	var ol := oct.duplicate()
-	ol.append(oct[0])
-	draw_polyline(ol, Color(C_RIM, 0.5), 3.0)
-	for k in 8:
-		draw_circle(oct[k] * 0.85 + CORE_POS * 0.15, 6.0, Color(C_RIM, 0.5))
+## 뒤: 태양 전지판 날개 (느리게 오르내린다) → 뒤쪽으로 돌아간 가시·포탑
+func _draw_back(c: CanvasItem) -> void:
+	var bob := Vector2(0, sin(t * 0.7) * 1.6)
+	_one(c, "wings", bob)
+	if not dead:
+		for i in WING_LAMPS:                                 # 안쪽에서 끝으로 번지는 표시등
+			if sin(t * 2.5 - i * 0.6) > 0.5:
+				for sd: float in [-1.0, 1.0]:
+					_one(c, "lamp", bob + Vector2(sd * (207 + i * 66), 0).floor())
+	_draw_mounts(c, false)
 
 
-func _draw_core() -> void:
-	if dead:
-		var kk := minf(1.0, death_t / 1.2)
-		draw_circle(CORE_POS, CORE_R + kk * 260.0, Color(C_CORE, 0.5 * (1.0 - kk)))
-		draw_arc(CORE_POS, CORE_R + kk * 480.0, 0.0, TAU, 48, Color(1, 1, 1, 1.0 - kk), 6.0)
+## 띠에 붙은 가시·포탑·추진기 (띠보다 먼저 그려 밑동이 가려진다)
+func _draw_mounts(c: CanvasItem, near: bool) -> void:
+	var far := "" if near else "_far"
+	for k in 3:
+		var ring: Dictionary = Dots.RINGS[k]
+		var spin: float = t * RING_SPIN[k]
+		for q: Array in ring["spikes"]:
+			_mount(c, k, spin + q[0], q[1], "spike1" if q[2] > 0 else "spike0", far, 3.0)
+		for a: float in ring["guns"]:
+			_mount(c, k, spin + a, 1.0, "gun", far, 0.0)
+		for a: float in [] if dead else ring["jets"]:
+			_mount(c, k, spin + a, 1.0, "jet%d" % (int(t * 14.0) % 2), far, 0.0)
+
+
+func _mount(c: CanvasItem, k: int, a: float, sd: float, id: String, far: String, gap: float) -> void:
+	var p := _on_band(k, a)
+	if (p.z >= 0.0) != far.is_empty():
 		return
-	var f: float = core.frac()
-	var beat := 0.5 + 0.5 * sin(t * (3.0 + 4.0 * f))
-	var lit := 0.35 + 0.65 * open_k
-	draw_circle(CORE_POS, CORE_R * 2.0, Color(C_CORE, (0.08 + 0.12 * beat) * lit))
-	draw_circle(CORE_POS, CORE_R, Color(C_CORE, 0.5 + 0.4 * lit).lerp(Color.WHITE, core.flash * 0.7))
-	draw_circle(CORE_POS, CORE_R * 0.45, Color(1, 1, 1, 0.6 + 0.4 * lit))
-	if core.broken:
-		draw_arc(CORE_POS, CORE_R + 20.0 + 6.0 * beat, 0.0, TAU, 40, Color(1.0, 0.95, 0.7, 0.55 + 0.4 * beat), 3.0)
+	var d := _off_band(k, a) * sd
+	_seq(c, id + far, posmod(roundi(d.angle() / TAU * DIRS), DIRS), Vector2(p.x, p.y) + d * gap)
 
 
-## 결계 구체: 닫힘 = 보라 막 + 흐르는 육각 무늬 (부딪힌 쪽이 번쩍), 열림 = 갈라진 조각이 바깥으로 벌어져 사라진다. 닫히기 전에는 깜빡인다
-func _draw_barrier() -> void:
-	if dead:
-		return
-	var k := 1.0 - open_k
-	var warn := barrier_open and open_left < CLOSE_WARN
-	if warn:                                         # 곧 닫힌다: 결계 윤곽이 깜빡이며 돌아온다
-		var b := 0.5 + 0.5 * sin(t * 20.0)
-		draw_arc(CORE_POS, BARRIER_R, 0.0, TAU, 64, Color(C_BARRIER_CORE, 0.25 + 0.5 * b), 3.0)
-	if k <= 0.01:
-		return
-	var spread := (1.0 - k) * 120.0
-	for j in 6:                                      # 여섯 조각 (열리면 바깥으로 벌어진다)
-		var a0 := j * TAU / 6.0 + t * 0.2
-		var dir := Vector2.from_angle(a0 + TAU / 12.0)
-		var c := CORE_POS + dir * spread
-		var poly := PackedVector2Array([c])
-		for q in 9:
-			poly.append(c + Vector2.from_angle(a0 + TAU / 6.0 * q / 8.0) * BARRIER_R)
-		draw_colored_polygon(poly, Color(C_BARRIER, (0.16 + 0.14 * barrier_flash) * k))
-		draw_arc(c, BARRIER_R, a0, a0 + TAU / 6.0, 10, Color(C_BARRIER_CORE, (0.6 + 0.35 * barrier_flash) * k), 4.0)
-	for j in 5:                                      # 막 위를 흐르는 호
-		var a := t * 0.6 + j * TAU / 5.0
-		draw_arc(CORE_POS, BARRIER_R - 12.0, a, a + 0.4, 8, Color(1, 0.85, 0.95, 0.35 * k), 3.0)
-	for q in cracks:                                 # 간 금: 결계 표면에 번개처럼 갈라진 흰 선
-		var a := q * 2.1 + 0.6
-		var p0 := CORE_POS + Vector2.from_angle(a) * BARRIER_R
-		var pts := PackedVector2Array([p0])
-		var d := -Vector2.from_angle(a)
-		for st in 4:
-			p0 += d.rotated(sin(q * 3.0 + st) * 0.7) * 55.0
-			pts.append(p0)
-		draw_polyline(pts, Color(1, 0.95, 1, 0.9 * k), 5.0)
-		draw_polyline(pts, Color(C_BARRIER_CORE, 0.6 * k), 12.0)
-	if guard_t > 0.0:                                # 다시 닫힌 직후: 단단하게 봉인 (두꺼운 테두리가 빛난다)
-		draw_arc(CORE_POS, BARRIER_R + 6.0, 0.0, TAU, 64, Color(1, 0.9, 1, 0.5 + 0.4 * sin(t * 12.0)), 10.0)
-	if barrier_flash > 0.0:                          # 부딪힌 쪽 물결
-		var a := barrier_hit_n.angle()
-		draw_arc(CORE_POS, BARRIER_R + 10.0, a - 0.6, a + 0.6, 16, Color(1, 1, 1, 0.8 * barrier_flash * k), 6.0)
+## 궤도 띠: 셰이더가 찍을 자리만 조각으로 덮는다
+func _draw_bands(near: bool) -> void:
+	var c: CanvasItem = layers[3 if near else 1]
+	var pts := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for k in 3:
+		for j in BAND_STEPS:
+			var a := (j + 0.5) * TAU / BAND_STEPS
+			var p := _on_band(k, a)
+			if (p.z if near else -p.z) < -40.0:
+				continue
+			var p0 := _on_band(k, a - PI / BAND_STEPS)
+			var p1 := _on_band(k, a + PI / BAND_STEPS)
+			var half := Vector2(p1.x - p0.x, p1.y - p0.y) * 0.5
+			var u := half.normalized()
+			var v := u.orthogonal() * BAND_PAD
+			u = half + u * BAND_PAD
+			var o := HUB + Vector2(p.x, p.y)
+			var n := pts.size()
+			for q: Vector2 in [o - u - v, o + u - v, o + u + v, o - u + v]:
+				pts.append(q * Dot.D)
+			idx.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), idx, pts, PackedColorArray([Color.WHITE]))
 
 
-## 바깥 고리의 발사 노드 (발광 = 곧 쏜다)
-func _draw_nodes() -> void:
+## 띠 k 의 이 자리를 앞선 다른 띠가 덮고 있는가
+func _covered(k: int, p: Vector3) -> bool:
+	for j in 3:
+		if j == k:
+			continue
+		var f := ring_flat(j)
+		var s := sqrt(1.0 - f * f)
+		var q := Vector2(p.x, p.y).rotated(-ring_rot(j))
+		var r: float = RING_R[j] / Dot.D
+		if absf(q.x) < r:
+			for v: float in [sqrt(r * r - q.x * q.x), -sqrt(r * r - q.x * q.x)]:
+				var z := (v - f * q.y) / s
+				if z > p.z + 8.0 and absf(f * z - s * q.y) <= float(Dots.RINGS[j]["w"]) + 2.0:
+					return true
+	return false
+
+
+## 띠에 박힌 등과 바깥 고리의 발사 노드 (밝아지면 곧 쏜다). 옆으로 돌아선 자리(깊이 0 근처)도 띠 위에 얹는다
+func _draw_lamps(c: CanvasItem, near: bool) -> void:
+	var far := "" if near and not dead else "_far"           # 부서지면 불이 죽는다
+	for k in 2:
+		for a: float in Dots.RINGS[k]["bulbs"]:
+			var p := _on_band(k, t * RING_SPIN[k] + a)
+			if (p.z >= RIM_Z and not _covered(k, p)) == near:
+				_seq(c, "bulb" + far, 0, Vector2(p.x, p.y))
 	for i in NODES:
-		var p := node_pos(i)
+		var p := _on_band(2, t * RING_SPIN[2] + i * TAU / NODES)
+		if (node_glow[i] > 0.05 or (p.z >= RIM_Z and not _covered(2, p))) == near:      # 곧 쏘는 노드는 늘 맨 앞
+			_seq(c, "node" + far, clampi(ceili(node_glow[i] * 3.0 - 0.15), 0, 3), Vector2(p.x, p.y))
+
+
+## 곧 쏘는 노드로 모여드는 고리: 몸통 뒤로 돌아간 노드의 예고도 가려지지 않는다
+func _draw_charge() -> void:
+	for i in NODES:
 		var g: float = node_glow[i]
-		draw_circle(p, 34.0, C_HULL_DARK)
-		draw_arc(p, 34.0, 0.0, TAU, 16, Color(C_RIM, 0.7), 4.0)
-		draw_circle(p, 12.0 + 12.0 * g, Color(C_BARRIER_CORE, 0.35 + 0.6 * g))
 		if g > 0.05:
-			draw_circle(p, 60.0 * g, Color(C_BARRIER, 0.25 * g))
+			DotFx.arc(self, node_pos(i), (17.0 + 9.0 * (1.0 - g)) * Dot.D, Pal.GEM[5 if g > 0.6 else 4], 2.0)
+
+
+## 몸통: 뒤쪽 등 → 살·톱니 고리·허브 → 코일 → 코어 → 결계 → 앞쪽 가시·포탑
+func _draw_body(c: CanvasItem) -> void:
+	_draw_lamps(c, false)
+	_one(c, "body")
+	if dead:
+		_one(c, "coil_off")
+	else:
+		_seq(c, "coil", int(t * lerpf(9.0, 20.0, open_k)) % 5)              # 열 코일의 빛이 코어로 흘러든다 (열리면 빨라진다)
+		for i in 32:                                         # 톱니 고리를 도는 표시등
+			if (i % 4 == 1 or i % 4 == 2) and sin(t * 2.5 - i * 0.6) > 0.5:
+				_one(c, "lamp", (Vector2.from_angle((i + 0.5) / 32.0 * TAU) * 109.5).floor())
+	_draw_core(c)
+	_draw_barrier(c)
+	_draw_mounts(c, true)
+
+
+func _draw_core(c: CanvasItem) -> void:
+	if dead:
+		_one(c, "core_dead")
+		var kk := death_t / 1.2
+		if kk < 1.0:                                         # 터지며 퍼지는 고리 둘
+			DotFx.arc(c, CORE_POS, CORE_R + kk * 480.0, Pal.GEM[5], 3.0)
+			DotFx.arc(c, CORE_POS, CORE_R + kk * 260.0, Pal.GEM[3], 4.0)
+		return
+	var beat: float = 0.5 + 0.5 * sin(t * (3.0 + 4.0 * core.frac()))
+	if core.flash > 0.35:
+		_one(c, "core_hit")
+	else:
+		_seq(c, "core_open" if open_k > 0.5 else "core", mini(int(beat * 4.0), 3))
+	if core.broken:                                          # 한 대면 터진다
+		DotFx.arc(c, CORE_POS, (22.0 + 2.0 * beat) * Dot.D, Pal.GEM[5 if beat > 0.5 else 4], 2.0)
+
+
+## 결계 구체: 닫힘 = 속을 자홍으로 물들인 막 + 비치는 벌집 (부딪힌 쪽이 번쩍), 열림 = 여섯 조각으로 갈라져 벌어진다. 닫히기 전에는 윤곽이 깜빡인다
+func _draw_barrier(c: CanvasItem) -> void:
+	if dead:
+		return
+	if barrier_open and open_left < CLOSE_WARN and sin(t * 20.0) > 0.0:
+		_one(c, "warn")
+	if open_k > 0.02:
+		if open_k < 0.98:
+			_seq(c, "burst", clampi(int(open_k * 7.0), 0, 6))
+		return
+	_one(c, "ward")
+	var sheen := int(fposmod(t, SHEEN_EVERY) * 14.0)
+	if sheen < Dots.SEQ["sheen"].size():
+		_seq(c, "sheen", sheen)
+	if barrier_flash > 0.0:
+		_seq(c, "hit" if barrier_flash > 0.5 else "hit_dim", posmod(roundi(barrier_hit_n.angle() / TAU * 16.0), 16))
+	for q in mini(cracks, 3):
+		_one(c, "crack%d" % q)
+	if guard_t > 0.0:                                        # 다시 닫힌 직후: 단단하게 봉인
+		_seq(c, "seal", 1 if sin(t * 12.0) > 0.0 else 0)
