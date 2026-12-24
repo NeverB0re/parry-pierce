@@ -507,6 +507,11 @@ func _draw() -> void:
 		draw_front(self)
 
 
+## 거인이 숨쉬듯 무게를 실었다 뺀다
+func sway() -> Vector2:
+	return sink(18.0, 1.7)
+
+
 ## 부위 그림 한 장 (o = 기준 칸). v 를 주면 단계·각도별 그림에서 고른다
 func _put(id: String, o := Vector2.ZERO, v := 0.0, col := Color.WHITE) -> void:
 	Dot.put(self, Dots.SHEET, Dots.ONE[id] if Dots.ONE.has(id) else Dot.frame(Dots.SEQ[id], v), o, col)

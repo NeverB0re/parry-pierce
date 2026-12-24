@@ -772,10 +772,8 @@ func hits_sniper(_hit: Dictionary, _part: int) -> bool:
 
 
 ## 몸 전체가 물에 뜬 듯 천천히 떠다닌다. 부위끼리는 도트 칸을 맞춘 채 자리만 매끄럽게 옮겨, 느린 움직임이 끊겨 보이지 않는다
-func _apply_recoil() -> void:
-	super()
-	if not dead:
-		position += Vector2(9.0 * sin(t * 0.8), 14.0 * sin(t * 1.65))
+func sway() -> Vector2:
+	return Vector2(9.0 * sin(t * 0.8), 14.0 * sin(t * 1.65))
 
 
 ## 쓰던 발사점이 그대로면 그 번호, 못 쓰게 됐으면 이어받을 번호 (snipe.gd)
