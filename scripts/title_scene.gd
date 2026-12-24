@@ -16,7 +16,12 @@ const PLAN := [
 	[4.2, FLY, 520],
 ]
 const START := 200.0                     # 첫 각도. 한 차례를 다 돌면 제자리로 온다
-const TAIL := 0.34                       # 꼬리가 남는 시간
+const TAIL := 0.34                       # 날 때 꼬리가 남는 시간
+const GLOW := 0.75                       # 돌진한 자리에 파란 잔광이 남는 시간
+const BREATH := 4.0                      # 거인이 한 번 숨쉬는 시간
+const RISE := 2.0                        # 숨쉴 때 오르내리는 폭 (도트)
+const SHOVE := 7.0                       # 꿰뚫렸을 때 밀려나는 거리 (도트)
+const SHOVE_T := 1.1                     # 밀려났다가 제자리로 돌아오는 시간
 const HULL := [Vector2(0, -5.4), Vector2(1.6, -1.2), Vector2(4.6, 3.4), Vector2(1.5, 2.6), Vector2(0, 3.6), Vector2(-1.5, 2.6), Vector2(-4.6, 3.4), Vector2(-1.6, -1.2)]
 
 var t := 1.8                             # 켜고 조금 뒤에 첫 돌진이 나온다
@@ -118,7 +123,7 @@ func _draw() -> void:
 	_fighter(true)
 	_giant()
 	_fighter(false)
-	if hit_t < 0.26: _fx(DotFx.seq("hit_mine", hit_t / 0.26), HEART)
+	if hit_t < 0.26: _fx(DotFx.seq("hit_mine", hit_t / 0.26), HEART + sway())
 	for c in chunks: Ui.box(self, roundf(c["pos"].x), roundf(c["pos"].y), c["n"], c["n"], P.EMBER[7] if c["left"] > 0.7 else P.EMBER[5])
 	Ui.put(self, "front")                              # 잔해가 싸움보다 앞에 있다
 	_ground()
@@ -141,9 +146,18 @@ func _stars() -> void:
 		Ui.box(self, q.x, q.y, 1, 1, P.BONE[5])
 
 
+## 거인이 제자리에서 벗어난 만큼: 느린 숨쉬기 + 맞은 쪽으로 왈칵 밀렸다가 천천히 돌아오기
+func sway() -> Vector2:
+	var off := Vector2(0, RISE * sin((t + lap * loop) * TAU / BREATH))
+	if hit_t < SHOVE_T:
+		var u := hit_t / SHOVE_T
+		off += hit_dir * SHOVE * (ease(u / 0.08, 0.4) if u < 0.08 else 1.0 - smoothstep(0.08, 1.0, u))
+		if hit_t < 0.2: off += hit_dir.orthogonal() * 1.5 * cos(hit_t * 60.0)
+	return off.round()
+
+
 func _giant() -> void:
-	var push := Vector2.ZERO
-	if hit_t < 0.42: push = (hit_dir * 3.0 * (1.0 - hit_t / 0.42) * cos(hit_t * 26.0)).round()
+	var push := sway()
 	Ui.put(self, "giant", push.x, push.y)
 	if hit_t < 0.12: Ui.put(self, "giant_edge", push.x, push.y)
 	# 심장: 두근… 두근. 맞으면 불이 꺼졌다가 깜빡이며 돌아온다
@@ -161,16 +175,16 @@ func _fx(f: Array, at: Vector2) -> void:
 ## 기체 그림자와 분사 꼬리. back = 거인 뒤를 지나는 부분만
 func _fighter(back: bool) -> void:
 	const STEP := 0.008
-	for i in range(int(TAIL / STEP), 0, -1):
+	for i in range(int(GLOW / STEP), 0, -1):
 		var when := t - i * STEP
 		if _behind(when) != back: continue
 		var fast: bool = _leg(when)["kind"] == DASH
-		var age := i * STEP / TAIL
+		var age := i * STEP / (GLOW if fast else TAIL)
 		if not fast and age > 0.62: continue
 		var a := _at(when)
 		var b := _at(when + STEP)
-		var w := 1 if not fast or age > 0.7 else (2 if age > 0.45 else 3)
-		var col: Color = P.CYAN[(5 if age < 0.3 else 4 if age < 0.6 else 3) if fast else (4 if age < 0.2 else 3 if age < 0.4 else 2)]
+		var w := 1 if not fast or age > 0.75 else (2 if age > 0.56 else 3 if age > 0.38 else 4 if age > 0.2 else 5)
+		var col: Color = P.CYAN[(5 if age < 0.08 else 4 if age < 0.35 else 3 if age < 0.7 else 2) if fast else (4 if age < 0.2 else 3 if age < 0.4 else 2)]
 		var n := maxi(1, int(ceilf(maxf(absf(a.x - b.x), absf(a.y - b.y)))))
 		for j in n:
 			var q := a.lerp(b, float(j) / n).round()

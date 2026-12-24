@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## 메인 화면: 시작 / 이어하기(ESC 메뉴에서 왔을 때: 멈춰 둔 판으로 돌아감) / 스테이지 선택 / 조작법 / 종료. 우하단의 미국·한국 국기 버튼으로 영어·한국어를 고른다.
-## 처음 켰을 때·항로도에서 돌아왔을 때는 전용 배경(title_scene.gd: 멈춘 거인과 가끔 돌진하는 기체)이 게임을 완전히 가린다. 메뉴는 그 아래 가로 한 줄.
+## 처음 켰을 때·항로도에서 돌아왔을 때는 전용 배경(title_scene.gd: 숨쉬는 거인과 가끔 돌진하는 기체)이 게임을 완전히 가린다. 메뉴는 그 아래 가로 한 줄.
 ## ESC 메뉴에서 왔을 때(이어하기)만 멈춘 판이 어둡게 비친다. 입력은 막힌다 (main.gd 가 title.visible 을 본다).
 ## 새 게임은 저장된 진행이 있으면 한 번 더 눌러야 시작한다 (확인).
 const HelpPanel := preload("res://scripts/help_panel.gd")
@@ -51,7 +51,8 @@ func open() -> void:
 func close() -> void:
 	visible = false
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if visible and scene.visible: scene.step(minf(dt, 0.1))      # 배경은 스스로 흐르지 않는다: 여기서 불러야 움직인다
 	if visible and root.get_viewport_rect().size!=_layout_view: _build()
 
 
