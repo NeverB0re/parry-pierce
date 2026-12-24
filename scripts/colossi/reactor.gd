@@ -43,7 +43,7 @@ const PORT_L := -11                          # 발사점 번호 (음수 = 부서
 const PORT_R := -12
 
 # ── 진행 ──────────────────────────────────────
-const JOLT_EVERY := 1.5                      # 덜컹 한 번의 간격
+const JOLT_EVERY := 1.8                      # 덜컹 한 번의 간격
 const JOLT_WARN := 0.35                      # 덜컹 직전에 몸이 떠는 시간
 const JOLT_DROP := 0.13                      # 한 단이 떨어지는 시간
 const JOLT_STEP := 135.0                     # 한 단의 거리 (방열판 하나의 체력을 깎는 동안 대략 전장의 절반)
