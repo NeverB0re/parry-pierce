@@ -47,10 +47,6 @@ static func _add(a, out: Dictionary) -> void:
 			for k in a.runs.size():
 				if a.runs[k]["phase"] == "warn":
 					out[[id, k]] = true
-		"clamp":
-			for k in a.sides.size():
-				if a.sides[k]["phase"] == "set" or a.sides[k]["phase"] == "warn":
-					out[[id, k]] = true
 		_:
 			# 연계 묶음(kids)은 빼고, 안에 든 공격이 각자 울린다.
 			if not ("kids" in a) and a.melee_warning():

@@ -1,32 +1,43 @@
 extends SceneTree
-# 반응로 캡처 (창 모드, 자동 종료): 냉각 미로 → 양분 + 줄넘기 → 압착 경고·박힘 → 드라이브 조준 → 과열 셋 → 노심 융해.
-# 인자: -- --notutorial --out=<dir> [--en]. 진행 저장·플레이 기록은 끈다
+# 마지막 보스(용암 흡열 발전소) 캡처 (창 모드, 자동 종료): 높은 자리 → 달아오른 방열판 → 보조탄 → 부채 → 저격 → 양분 → 흡입 굴착 → 용암에 꽂힘 → 노심.
+# 인자: -- --notutorial --out=<dir> [--en] [--only=이름]. 진행 저장·플레이 기록은 끈다
 var main
 var n := 0
 var out := ""
-# [이름, 장면, 찍을 프레임, 플레이어 자리]
+var only := ""
+# [이름, 장면, 찍을 물리 프레임, 플레이어 자리 (몸 아랫면에서 본 높이면 y > 0)]
 var plan := [
-	["maze_snake", "m:snake", 420, Vector2(0, -900)],
-	["maze_zigzag", "m:zigzag", 420, Vector2(0, -900)],
-	["maze_steps", "m:steps", 420, Vector2(0, -900)],
-	["maze_rooms", "m:rooms", 420, Vector2(0, -900)],
-	["maze_fork", "m:fork", 420, Vector2(0, -900)],
-	["maze_braid", "m:braid", 420, Vector2(0, -900)],
-	["divide", "divide", 200, Vector2(-500, -1350)],
-	["clamp_warn", "clamp", 60, Vector2(0, -1450)],
-	["clamp_held", "clamp", 160, Vector2(0, -1450)],
-	["drive_aim", "aim", 20, Vector2(200, -1550)],
-	["heat3", "heat3", 120, Vector2(0, -1450)],
-	["meltdown", "melt", 40, Vector2(0, -1450)],
+	["idle", "", 60, Vector2(500, 700)],
+	["hot", "hot", 130, Vector2(-420, 420)],
+	["break", "break", 14, Vector2(-520, 420)],
+	["rows", "rows", 150, Vector2(400, 800)],
+	["fan", "fan", 95, Vector2(620, 800)],
+	["snipe", "snipe", 60, Vector2(-620, 800)],
+	["divide_warn", "divide", 55, Vector2(600, 800)],
+	["divide", "divide", 210, Vector2(600, 800)],
+	["bore_pull", "bore", 95, Vector2(600, 700)],
+	["bore_warn", "bore", 150, Vector2(520, 500)],
+	["bore_grind", "bore", 196, Vector2(620, 500)],
+	["jam", "jam", 12, Vector2(420, 500)],
+	["stab", "stab", 100, Vector2(620, -500)],
+	["core_open", "core", 60, Vector2(420, 700)],
+	["core", "core", 170, Vector2(420, 700)],
+	["core_divide", "core_divide", 330, Vector2(520, 700)],
 ]
 var idx := 0
-var local := 0
+var local := -1
+var from := 0                 # 장면을 시작한 물리 프레임 (화면이 느려도 같은 순간을 찍는다)
+var fed := false
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
+		if a.begins_with("--only="):
+			only = a.trim_prefix("--only=")
+	if only != "":
+		plan = plan.filter(func(x): return x[0] in only.split(","))
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 
@@ -54,48 +65,54 @@ func _process(_d: float) -> bool:
 	var b = main.boss
 	var p = main.player
 	var sc: String = pl[1]
-	if local == 0:
+	if local < 0:
+		from = Engine.get_physics_frames()
+		fed = false
 		main.start_stage(5)
 		b = main.boss
 		main.debug.god = true
-		b.next_t = 999.0
-		p.reset(pl[3], false)
+		p.reset(Vector2(500, -900), false)
 		p.on_platform = false
-		if sc.begins_with("m:"):
-			b.start_attack(b.Maze.new(sc.substr(2), true))
+		b.hold_attacks = false
+		b.body_y = -1700.0
+		b.hot_t.assign([0.0, 0.0])
 		match sc:
+			"rows":
+				b.start_side(b.Rows.new(7))
+			"fan":
+				b.start_attack(b.Fan.new(b.PORT_R, b.cannon_origin(b.PORT_R), Vector2(620, -900), false))
+			"snipe":
+				var s = b.Snipe.new(b.PORT_L, 1)
+				b.start_attack(s)
+				s.start(Vector2(-620, -900))
 			"divide":
 				b.start_attack(b.Divide.new())
-			"clamp":
-				b.start_attack(b.Maze.new("rooms", true))
-				b.start_side(b.Clamp.new())
-			"aim":
-				b.start_attack(b.Maze.new("snake", true))
-				for k in 200:
-					b.step(1.0 / 60.0, pl[3])
-				p.aim_phase = true
-				p.aim_left = 99.0
-			"heat3", "melt":
-				for i in (3 if sc == "heat3" else 4):
-					b.pending_drive = true
-					b.damage({"kind": "shield", "x": [-900.0, 0.0, 450.0, 900.0][i]}, 12)
-				b.next_t = 999.0
-				b.atk = null
-				b.start_attack(b.Maze.new("snake", true))
-				if sc == "melt":
-					b.pending_drive = true
-					if b.damage({"kind": "shield", "x": -450.0}, 12):
-						b.die()
-	local += 1
+			"bore", "jam":
+				b.body_y = -1100.0
+				b.start_attack(b.Bore.new())
+				if sc == "jam":
+					b.atk.set_phase("warn")
+					b.atk.on_parried({})
+			"stab":
+				b.body_y = b.LOW - 5.0
+			"core", "core_divide":
+				b.body_y = -1500.0
+				for i in 4:
+					b.damage_part(i, 999)
+			"break":
+				b.heat.fill(1.0)
+				b.damage_part(0, 999)
+	local = Engine.get_physics_frames() - from
+	if sc == "core_divide" and local >= 170 and not fed:
+		fed = true
+		b.start_attack(b.Divide.new())
+	b.next_t = 999.0
 	p.invuln = 999.0
 	p.vel = Vector2.ZERO
-	p.position = pl[3]
-	if sc == "aim":
-		p.aim_phase = true
-		p.aim_left = 99.0
+	p.position = pl[3] + (Vector2(0, b.body_y) if pl[3].y > 0.0 else Vector2.ZERO)
 	main.hud.clear_banner()
-	if local == int(pl[2]):
+	if local >= int(pl[2]):
 		root.get_texture().get_image().save_png("%s/reactor_%s.png" % [out, pl[0]])
 		idx += 1
-		local = 0
+		local = -1
 	return false

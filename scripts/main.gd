@@ -866,8 +866,7 @@ func _impact(tier: int, dir: Vector2) -> void:
 func _blow(tier: int, at: Vector2, dir: Vector2) -> void:
 	_impact(tier, dir)
 	var m: Dictionary = IMPACT[tier]
-	if Stages.LIST[stage_idx]["id"] != "reactor":     # 반응로는 아직 구상 단계라 손대지 않는다
-		boss.knock(dir, m["knock"])
+	boss.knock(dir, m["knock"])
 	fx.debris(at, -dir, m["debris"][0], m["debris"][1])
 
 
@@ -1324,6 +1323,9 @@ func _drain_boss_events() -> void:
 			Ev.SNIPER_WARN:
 				if int(ev.get("beat", 1)) == 1:      # 차지음은 1박에 한 번: 발사까지 이어진다 (2박은 화면 점멸만)
 					sfx.play_cue("sniper_warn")
+			Ev.SUCTION:                          # 흡입이 시작된다: 아직 공격이 아니라 준비 소리만
+				shake = maxf(shake, 6.0)
+				sfx.play("open", 0.0, 0.0)
 			Ev.BOLT_POP:
 				fx.burst(pos, 5, HOT, 300.0, 0.25)
 			Ev.PART_BREAK:                       # 부위 파괴: 크게 터지고 떨어져 나간다

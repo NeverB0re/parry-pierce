@@ -4257,133 +4257,161 @@ func _v0125_test() -> void:
 	_check("lattice runs its four rounds in about four seconds (%.2f s)" % lt._end_t(), lt._end_t() <= 4.2)
 
 
-## 반응로 (6스테이지, v0.129): 방벽은 지나갈 수 없는 벽이고 리버스 드라이브만 뚫는다 / 꽂히면 경직·패턴 끊김·크게 밀려남 / 과열 N 번이면 끝
-## 두꺼운 보라는 완전 동조 불가 / 미로 통로 기준 / 압착 = 경고가 보이면 요격, 못 쳐내면 박혀서 전장이 좁아진다
+## 마지막 보스 (6스테이지, 용암 흡열 발전소): 천장이 내려온다 → 달아오른 방열판을 치면 밀려 올라간다 / 네 장이 부서지면 노심이 열린다
+## 양분 광선은 완전 동조 불가 / 드릴은 닿으면 아프고 돌진 무적으로는 지난다 / 흡입 굴착은 끌기만 하다가, 경고가 보이면 요격된다
 func _reactor_test() -> void:
 	main.start_stage(5)
 	var b = main.boss
 	var p = main.player
 	main.debug.god = true
 	b.next_t = 99.0
-	_check("stage 6 is the reactor with %d radiator panels" % b.HEAT_N, main.Stages.LIST[5]["id"] == "reactor" and b.HEAT_N == 5)
-	# 방벽: 위로 날아가도 못 넘는다
-	p.reset(Vector2(300, b.BARRIER_Y + 60.0), false)
+	var far := Vector2(700, -500)
+	_check("stage 6 is the plant with four radiators", main.Stages.LIST[5]["id"] == "reactor" and b.part_count() == 4)
+	# 하강: 놔두면 내려와 용암에 꽂히고, 제 힘으로 다시 올라간다
+	var y0: float = b.body_y
+	for k in int(3.0 / DT):
+		b.step(DT, far)
+	_check("the ceiling comes down on its own (%.0f in 3 s)" % (b.body_y - y0), b.body_y - y0 > 90.0)
+	b.body_y = b.LOW - 5.0
+	var stabbed := false
+	var lava := 0
+	for k in int((b.STAB_TIME + 3.0) / DT):
+		b.next_t = 99.0
+		b.step(DT, far)
+		stabbed = stabbed or b.stab_t >= 0.0
+		lava = maxi(lava, b.shots.size())
+	_check("at the bottom the drill stabs the lava, throws %d globs, and the body backs off (y %.0f)" % [lava, b.body_y],
+		stabbed and lava > 0 and b.stab_t < 0.0 and b.body_y < b.LOW - 300.0)
+	# 천장 = 몸
+	p.reset(Vector2(700, b.wall_y_min() + 100.0), false)
 	p.on_platform = false
 	p.vel = Vector2(0, -1500)
+	b.next_t = 99.0
 	_step(int(0.4 / DT))
-	_check("the energy barrier is a real wall (y %.0f, barrier %.0f)" % [p.position.y, b.BARRIER_Y], p.position.y >= b.BARRIER_Y + p.RADIUS - 1.0)
-	# 돌진·차지는 튕기고 소용없다
-	p.reset(Vector2(300, b.BARRIER_Y + 150.0), false)
-	_dash_dir("charge", Vector2.UP)
-	_step(int(0.4 / DT))
-	_check("a charge strike bounces off the barrier and does nothing (heat %d)" % b.heat, b.heat == 0)
-	_check("no aim targets while not aiming a reverse drive", b.assist_targets(p.position).is_empty())
-	b.drive_aim = true
-	_check("aiming a reverse drive reveals the cool panels as targets (%d)" % b.assist_targets(p.position).size(), b.assist_targets(p.position).size() == b.HEAT_N)
-	b.drive_aim = false
-	# 리버스 드라이브: 꿰뚫어 과열 1 + 경직(패턴 끊김, 탄 걷힘) + 크게 밀려남(무적)
-	b.next_t = 0.0
-	b.start_attack(b.Maze.new("snake", true))
-	_step(int(1.5 / DT))
-	var shots_before: int = b.shots.size()
-	p.reset(Vector2(450, b.BARRIER_Y + 150.0), false)
-	main.hitstop = 0
-	_dash_dir("power", Vector2.UP)
-	var y_hit := 0.0
-	for k in int(0.6 / DT):
-		main.hitstop = 0
-		main._physics_process(DT)
-		if b.heat == 1 and y_hit == 0.0:
-			y_hit = p.position.y
-	_check("a reverse drive pierces the barrier: heat %d, pattern cut %s, bullets cleared (%d -> %d)" % [b.heat, b.atk == null, shots_before, b.shots.size()],
-		b.heat == 1 and b.atk == null and b.shots.size() < shots_before and b.hot.count(true) == 1)
-	_check("the blast throws the pilot far down with invulnerability (y %.0f, shield %.2f)" % [p.position.y, p.shield_t],
-		p.position.y > b.BARRIER_Y + 500.0 and p.shield_t > 0.0)
-	_check("the reactor takes time to recover before the next pattern (%.1f s)" % b.next_t, b.next_t > 1.0)
-	# 과열 N 번 = 대폭발
+	_check("the hull is a moving ceiling (y %.0f, limit %.0f)" % [p.position.y, b.wall_y_min()], p.position.y >= b.wall_y_min() + p.RADIUS - 1.0)
+	# 방열판: 식은 것은 밀지 않고, 달아오른 것은 밀어 올린다. 부서지면 크게
+	main.start_stage(5)
+	b = main.boss
+	b.next_t = 99.0
+	b.body_y = -900.0
+	b.damage_part(0, 3)
+	_check("a cool radiator takes damage but does not lift the body", b.push_left == 0.0 and b.part_hp[0] == b.RAD_HP - 3)
+	b.heat[0] = 1.0
+	b.hot[0] = 0
+	b.damage_part(0, 8)
+	_check("a hot radiator vents and lifts the body (%.0f)" % b.push_left, b.push_left > 50.0)
+	b.push_left = 0.0
+	b.start_attack(b.Fan.new(b.PORT_L, b.cannon_origin(b.PORT_L), far, false))
+	b.damage_part(0, 999)
+	var cut: bool = b.atk == null
+	for k in int(2.0 / DT):
+		b.next_t = 99.0
+		b.step(DT, far)
+	_check("a broken radiator cuts the attack and throws the body far up (y %.0f)" % b.body_y, cut and b.body_y < -900.0 - 450.0)
+	for i in [1, 2, 3]:
+		b.damage_part(i, 999)
+	for k in int(4.0 / DT):
+		b.next_t = 99.0
+		b.step(DT, far)
+	_check("four broken radiators open the core (phase %d, open %.1f)" % [b.phase, b.open], b.phase == 3 and b.open >= 1.0 and not b.drill_harmful())
+	_check("the open core can be struck where it is drawn", b.strike_hit(b.core.center, 12.0).get("kind", "") == "core")
 	var won := false
-	for i in b.HEAT_N - 1:
-		b.pending_drive = true
-		won = b.damage({"kind": "shield", "x": 0.0}, 12)
-	_check("the %dth overheat melts the core down" % b.HEAT_N, won and b.heat == b.HEAT_N and b.hot.count(true) == b.HEAT_N)
+	for k in 200:
+		if won:
+			break
+		won = b.damage(b.strike_hit(b.core.center, 12.0), 8)
+		for j in 6:                            # 장갑이 깨진 직후의 짧은 보호 시간이 지나게
+			b.next_t = 99.0
+			b.step(DT, far)
+	_check("breaking the core wins the stage", won)
 	# 두꺼운 보라: 완전 동조 불가 (양분 광선·모함 주포), 가는 보라는 된다
 	main.start_stage(5)
 	b = main.boss
 	b.next_t = 99.0
+	b.body_y = -1500.0
 	var dv = b.Divide.new()
 	b.start_attack(dv)
-	for k in int((dv.WARN + 0.2) / DT):
-		b.step(DT, Vector2(-600, -1200))
-	var on_beam := Vector2(0, -1200)
-	_check("the divider beam is too thick to cross in one evade: it hurts but cannot be absorbed (hit %s, absorbable %s)" % [b.beam_hit(on_beam, 12.0) != Vector2.ZERO, b.beam_absorbable(on_beam, 28.0)],
-		b.beam_hit(on_beam, 12.0) != Vector2.ZERO and not b.beam_absorbable(on_beam, 28.0))
+	for k in int(dv.WARN / DT) - 2:
+		b.step(DT, Vector2(-600, -700))
+	var quiet: bool = b.beam_hit(Vector2(0, -700), 12.0) == Vector2.ZERO
+	for k in int(0.2 / DT):
+		b.step(DT, Vector2(-600, -700))
+	var on_beam := Vector2(0, -700)
+	_check("the divider beam warns first, then hurts, and is too thick to absorb",
+		quiet and b.beam_hit(on_beam, 12.0) != Vector2.ZERO and not b.beam_absorbable(on_beam, 28.0))
+	_check("nobody slips over the beam through the tower", b.beam_hit(Vector2(0, b.wall_y_min() + 20.0), 12.0) != Vector2.ZERO)
+	var y1: float = b.body_y
+	var sides := {}
+	for k in int((dv.ON - 0.4) / DT):
+		b.step(DT, Vector2(-600, -700))
+		for i in b.shots.size():
+			if absf(b.shots.pos[i].x) > dv.HALF:
+				sides[signf(b.shots.pos[i].x)] = true
+	_check("while the arena is split the body stays put and bullets keep coming (%s)" % str(sides.keys()), absf(b.body_y - y1) < 1.0 and sides.has(-1.0))
+	b.heat[1] = 1.0
+	b.damage_part(1, 999)
+	_check("breaking a radiator cuts the beam", b.beam_hit(on_beam, 12.0) == Vector2.ZERO)
 	var cn = load("res://scripts/attacks/carrier_cannon.gd").new()
 	var lt = load("res://scripts/attacks/lattice.gd").new()
 	_check("the carrier main cannon cannot be absorbed either, a thin lattice line can (%s, %s)" % [cn.absorbable(), lt.absorbable()], not cn.absorbable() and lt.absorbable())
-	# 미로: 통로는 돌진 한 번 거리보다 넓고, 줄 사이에 멀리 튀지 않는다. 마지막 줄 통로에 금색 주탄
-	main.start_stage(5)
-	b = main.boss
-	b.next_t = 99.0
-	var ok_lanes := true
-	var worst := ""
-	for mode in b.Maze.MODES:
-		for rep in 3:
-			var mz = b.Maze.new(mode, true)
-			b.start_attack(mz)
-			b.step(DT, Vector2(0, -900))
-			var rows: Array = mz.lanes()
-			for k in rows.size():
-				for h in rows[k]:
-					if float(h[1]) - float(h[0]) < 270.0 or float(h[0]) < -1130.0 or float(h[1]) > 1130.0:
-						ok_lanes = false
-						worst = "%s row %d narrow/outside %s" % [mode, k, str(h)]
-				if k == 0:
-					continue
-				for h in rows[k]:                       # 이 줄의 길마다 앞 줄의 길과 넉넉히 겹친다 (끊긴 길·막다른 벽 없음)
-					var best := -INF
-					for q in rows[k - 1]:
-						best = maxf(best, minf(float(h[1]), float(q[1])) - maxf(float(h[0]), float(q[0])))
-					if best < 200.0:
-						ok_lanes = false
-						worst = "%s row %d jumps (overlap %.0f)" % [mode, k, best]
-			b.atk = null
-			b.shots.clear_near(Vector2(0, -1000), 99999.0)
-	_check("all six maze patterns: lanes at least 270 wide, inside the arena, and every row overlaps the last by 200+ %s" % worst, ok_lanes)
-	b.shots.clear_near(Vector2(0, -1000), 99999.0)
-	var mz2 = b.Maze.new("snake", true)
-	b.start_attack(mz2)
-	var gold := 0
-	for k in int(20.0 / DT):
-		b.step(DT, Vector2(0, -300))
-		if b.atk != mz2:
-			break
-	for i in b.shots.size():
-		if b.shots.kind[i] == b.shots.Kind.BOLT and b.shots.mine[i] == 0:
-			gold += 1
-	_check("a maze ends with exactly one gold bolt in its last lane (%d)" % gold, gold == 1)
-	# 압착: 준비 동작엔 경고 없음 → 멈춰 경고(요격 가능) → 못 쳐내면 박혀 전장이 좁아졌다가 물러난다
-	main.start_stage(5)
-	b = main.boss
-	b.next_t = 99.0
-	var cl = b.Clamp.new()
-	b.start_side(cl)
-	b.step(DT, Vector2(0, -1000))
-	var prep_quiet: bool = not b.melee_warning() and b.clash_box(Vector2(-1000, -1000)).is_empty()
-	for k in int((cl.PREP + cl.SET + 0.1) / DT):
-		b.step(DT, Vector2(0, -1000))
-	var warned: bool = b.melee_warning() and not b.clash_box(Vector2(-1000, -1000)).is_empty()
-	var hb: Dictionary = b.clash_box(Vector2(-1000, -1000))
-	b.on_parried(hb)
-	for k in int(2.0 / DT):
-		b.step(DT, Vector2(0, -1000))
-	_check("clamp: no warning during the quick wind-up, warned and interceptable once stopped (%s, %s)" % [prep_quiet, warned], prep_quiet and warned)
-	_check("clamp: the intercepted side springs back, the other one stays jammed in (left %.0f, right %.0f)" % [b.squeeze_d[0], b.squeeze_d[1]],
-		b.squeeze_d[0] <= 0.5 and b.squeeze_d[1] > 300.0 and b.wall_x_max() < b.ARENA_X - 300.0)
-	for k in int((b.SQUEEZE_HOLD + 5.0) / DT):
-		b.step(DT, Vector2(0, -1000))
-	_check("clamp: a jammed plate stays a while, then backs off (right %.0f)" % b.squeeze_d[1], b.squeeze_d[1] <= 0.5)
+	_drill_test(far)
 	main.debug.god = false
 	main.start_stage(0)
+
+
+func _drill_test(far: Vector2) -> void:
+	main.start_stage(5)
+	var b = main.boss
+	var p = main.player
+	b.next_t = 99.0
+	b.body_y = -1300.0
+	var on_drill := func() -> bool:
+		return b.hitboxes(p.position).any(func(h: Dictionary) -> bool: return h["id"] == "drill")
+	_check("the drill is dangerous while it turns", on_drill.call())
+	# 실제로 닿으면 다친다
+	main.debug.god = false
+	p.reset(Vector2(150, b.body_y + 150.0), false)
+	p.on_platform = false
+	p.shield_t = 0.0
+	var hp0: int = main.lives
+	for k in int(0.5 / DT):
+		p.position = Vector2(20, b.body_y + 150.0) if main.lives == hp0 else p.position
+		main.hitstop = 0
+		main._physics_process(DT)
+	_check("touching the drill costs one life (%d -> %d)" % [hp0, main.lives], main.lives == hp0 - 1)
+	main.debug.god = true
+	# 흡입 굴착
+	main.start_stage(5)
+	b = main.boss
+	p = main.player
+	b.next_t = 99.0
+	b.body_y = -1300.0
+	var bo = b.Bore.new()
+	b.start_attack(bo)
+	b.step(DT, far)
+	var silent := true
+	var pulled := 0.0
+	for k in int((bo.SPIN + bo.PULL) / DT) - 3:
+		b.step(DT, far)
+		silent = silent and not b.melee_warning() and b.clash_box(far).is_empty()
+		pulled = maxf(pulled, b.player_drag(far).length())
+	_check("suction: %.1f s of pulling with no warning and nothing to intercept yet" % bo.PULL, silent and pulled > 200.0)
+	_check("suction can be flown out of (pull %.0f, thrust %.0f)" % [pulled, p.THRUST], pulled < p.THRUST)
+	_check("suction never drags into the drill", b.player_drag(Vector2(bo.SAFE_R - 1.0, far.y)).x == 0.0)
+	var same := true
+	for k in int((bo.WARN + bo.GRIND) / DT) + 3:
+		b.step(DT, far)
+		same = same and b.melee_warning() == not b.clash_box(far).is_empty()
+	_check("whenever the warning shows it can be intercepted, and only then", same)
+	b.start_attack(b.Bore.new())
+	for k in int((bo.SPIN + bo.PULL + 0.3) / DT):
+		b.step(DT, far)
+	b.on_parried(b.clash_box(far))
+	_check("an intercept stops the drill: it is safe to touch and the body is pushed up", b.atk == null and not b.drill_harmful() and b.push_left > 0.0)
+	for k in int((b.JAM_TIME + 0.2) / DT):
+		b.next_t = 99.0
+		b.step(DT, far)
+	_check("the drill starts again after a while", b.drill_harmful())
 
 
 ## 배치탄 밀도와 패리 불가 고리의 2연속을 확인한다.

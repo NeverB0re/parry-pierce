@@ -1,5 +1,7 @@
 # 6스테이지 콜로서스 — 반응로 (에너지 충전형) 기획서
 
+> **보관본 (2026-12-24).** 이 보스는 v0.220 에서 천장을 틀어막는 용암 흡열 발전소로 바뀌었다. 지금 설계는 [DESIGN_final_boss.md](DESIGN_final_boss.md). 미로 탄막(`attacks/reactor_maze.gd`)은 [추격전 보스 아이디어](IDEAS_boss.md)용으로 남겨 뒀고 지금은 쓰지 않는다.
+
 > 상태: 2026-10-23, v0.129 에 첫 구현 (`scripts/colossi/reactor.gd`, `attacks/reactor_*.gd`). 사용자 결정은 2장·2-b장·2-c장, 남은 질문은 10장.
 > 이 보스부터 새 탄막 구조(지형 탄 + 기회 탄, [RULES.md](RULES.md) 7장)를 쓴다. 규칙 점검은 9장.
 

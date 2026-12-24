@@ -935,6 +935,11 @@ func wall_y_min() -> float:
 	return -INF
 
 
+## 플레이어를 끌거나 밀어내는 빠르기 (초당. 기본 = 없음). 돌진 중에는 듣지 않는다. 마지막 보스의 흡입 굴착·배기
+func player_drag(_p: Vector2) -> Vector2:
+	return Vector2.ZERO
+
+
 ## 코어가 드러나는 연출(페이즈 2) 동안 코어는 무적이다: 날아오던 반사탄·보조탄이나 지나가던 돌진에 혼자 깨지지 않게 (v0.125, 모든 보스)
 func core_sealed() -> bool:
 	return phase == 2

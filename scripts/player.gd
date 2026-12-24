@@ -689,6 +689,8 @@ func step(dt: float) -> void:
 		if vel.y > fall_cap:
 			vel.y = move_toward(vel.y, fall_cap, 2500.0 * dt)
 
+	if boss != null and not on_platform and dash_t <= 0.0:     # 보스가 기체를 끈다·밀어낸다 (돌진 중에는 이겨낸다)
+		position += boss.player_drag(position) * dt
 	_move(dt)
 	if frozen:
 		return
