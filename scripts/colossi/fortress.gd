@@ -329,19 +329,9 @@ func _should_open() -> bool:
 
 
 ## 체력 게이지 (v0.75): 코어 포대 체력만, 코어를 바짝 두른 작은 링 (빨강). 보조 시스템·보호 몫(청록)은 따로 그리지 않는다 — 장갑 조각이 떨어지는 게 보이니까
-const GAUGE_R := 176.0               # 장갑 조각 바깥(SEG_OUT)과 하우징 사이
 
 func gauge_values() -> Vector3:
 	return Vector3(maxf(0.0, part_hp[BIG]), BIG_HP, BIG_HP)
-
-
-func gauge_radius() -> float:
-	return GAUGE_R
-
-
-func _draw_gauge() -> void:
-	if dead or gauge_vis <= 0.0: return
-	BossGauge.draw(self,gun_center(),GAUGE_R,gauge_values(),gauge_lag,gauge_hit,minf(1.0,gauge_vis/GAUGE_FADE))
 
 
 ## 겨냥 표적 (반사탄·반격 코어): 닫힌 코어 포대는 피해가 안 들어가므로, 드러났을 때만 노린다
@@ -802,7 +792,6 @@ func _draw() -> void:
 	_draw_treads()
 	_put("ram")
 	_draw_core_marks()
-	_draw_gauge()
 	_draw_debris()
 	_draw_shards()
 	if ink == self:

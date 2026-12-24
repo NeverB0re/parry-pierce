@@ -26,9 +26,13 @@ var plan := [
 	["bore_stab", "bore", 189, Vector2(620, 800)],
 	["jam", "jam", 12, Vector2(420, 500)],
 	["stab", "stab", 100, Vector2(620, -500)],
-	["core_open", "core", 60, Vector2(420, 700)],
-	["core", "core", 170, Vector2(420, 700)],
-	["core_divide", "core_divide", 330, Vector2(520, 700)],
+	["seize", "seize", 60, Vector2(420, 700)],
+	["shell", "seize", 190, Vector2(420, 700)],
+	["shell_hit", "crack", 178, Vector2(300, 420)],
+	["shell_break", "core", 190, Vector2(300, 420)],
+	["core", "core", 290, Vector2(420, 700)],
+	["fury_divide", "fury_divide", 330, Vector2(420, 420)],
+	["fury_lava", "fury_lava", 235, Vector2(520, 900)],
 ]
 var idx := 0
 var local := -1
@@ -109,17 +113,21 @@ func _process(_d: float) -> bool:
 				b.body_y = -520.0
 			"stab":
 				b.body_y = b.LOW - 5.0
-			"core", "core_divide":
-				b.body_y = -1500.0
+			"seize", "crack", "core", "fury_divide", "fury_lava":
+				b.body_y = -900.0
 				for i in 4:
 					b.damage_part(i, 999)
 			"break":
 				b.heat.fill(1.0)
 				b.damage_part(0, 999)
 	local = Engine.get_physics_frames() - from
-	if sc == "core_divide" and local >= 170 and not fed:
+	if sc in ["crack", "core", "fury_divide", "fury_lava"] and local >= 170 and b.phase == 3 and not fed:
 		fed = true
-		b.start_attack(b.Divide.new())
+		b.damage_core(999 if sc == "core" else int(b.ARMOR_HP * 0.65))
+		if sc == "fury_divide":
+			b.start_attack(b.Divide.new())
+		elif sc == "fury_lava":
+			b.start_side(b.Geyser.new())
 	b.next_t = 999.0
 	p.invuln = 999.0
 	main.residue = 3

@@ -104,9 +104,6 @@ func _setup(which: String) -> void:
 		"hp-full","hp-half","hp-low","hp-empty":
 			var b = main.boss
 			b.core.armor_hp = int(b.ARMOR_HP*({"hp-full":0.95,"hp-half":0.5,"hp-low":0.12,"hp-empty":0.0}[which]))
-			b.gauge_vis = 2.0
-			b.gauge_lag = minf(b.ARMOR_HP,b.core.armor_hp+b.ARMOR_HP*0.12)
-			b.gauge_hit = 0.15
 		"banner": pass
 		"hud-heat": main.heat = 2
 		"hud-lost": main.lives = 1

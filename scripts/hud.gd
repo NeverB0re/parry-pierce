@@ -185,7 +185,7 @@ func draw_points(ci: CanvasItem) -> void:
 
 
 func _draw_boss_bar(s: Vector2) -> void:
-	if main.state!=main.State.PLAY or banner_title!="" or main.stage_idx>=4: return
+	if main.state!=main.State.PLAY or banner_title!="": return
 	var boss=main.boss
 	if boss.dead or (main.stage_idx==0 and not boss.awake): return
 	var values: Vector3=boss.gauge_values()

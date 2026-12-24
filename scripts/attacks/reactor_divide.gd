@@ -3,7 +3,8 @@ extends "res://scripts/attacks/attack.gd"
 ## 너무 굵어 돌진 한 번의 무적으로 건널 수 없고, 퍼펙트 회피(완전 동조)도 안 된다. 빛은 탑 속에도 차 있어 위로도 못 넘는다
 ## 갈라진 동안 광선에 자극된 용암에서 유도탄이 솟고(reactor_geyser.gd), 좁아진 반쪽으로 탄막과 저격이 번갈아 온다 (순서는 PLAN, 쏘는 일은 boss.divide_cue 가 맡는다)
 ## 단계: warn → on → fade. 달아오른 방열판이 부서지면 cut() 으로 일찍 꺼진다
-## boss 에 필요한 것: body_y, mouth_y(), FLOOR_Y, divide_cue(name, ppos)
+## 발악에서는 탑이 아니라 멎은 드릴의 끝에서 나온다 (boss.beam_top·beam_column)
+## boss 에 필요한 것: body_y, mouth_y(), beam_top(), beam_column(), FLOOR_Y, divide_cue(name, ppos)
 
 const WARN := 1.2
 const ON := 7.4
@@ -14,6 +15,7 @@ const PLAN := [[0.2, "lava"], [2.2, "rows"], [3.0, "snipe"], [4.3, "lava"], [6.0
 const C_UNPARRY_CORE := Color("dba9f6")   # VIOLET[5]
 
 var cue := 0
+var top_y := INF                     # 줄기가 시작하는 높이 (꺼지는 동안은 마지막 자리 그대로)
 
 
 func _init() -> void:
@@ -22,6 +24,8 @@ func _init() -> void:
 
 
 func step(_dt: float, ppos: Vector2) -> void:
+	if phase != "fade" or top_y == INF:
+		top_y = boss.beam_top()
 	match phase:
 		"warn":
 			if t >= WARN:
@@ -51,7 +55,8 @@ func strand_width() -> float:
 func beam_hit(p: Vector2, r: float) -> Vector2:
 	if phase != "on":
 		return Vector2.ZERO
-	var half := HALF if p.y >= boss.mouth_y() else COLUMN
+	var column: float = boss.beam_column()
+	var half := HALF if p.y >= boss.mouth_y() else (column if column > 0.0 else COLUMN)
 	if absf(p.x) >= half + r:
 		return Vector2.ZERO
 	return Vector2(1.0 if p.x >= 0.0 else -1.0, 0.0)
@@ -82,7 +87,7 @@ func draw() -> void:
 				y -= 80.0
 		"on", "fade":
 			var a := 1.0 if phase == "on" else 1.0 - clampf(t / FADE, 0.0, 1.0)
-			_draw_beam(c, top + 13.0 * CombatArt.U, bot, a)      # 입술 아랫단에서 나온다
+			_draw_beam(c, top_y if top_y != INF else boss.beam_top(), bot, a)
 
 
 ## 굵은 줄기: 안쪽은 하얗고 가장자리는 층마다 다르게 일렁인다. 주둥이와 용암에 닿는 곳은 납작한 타원으로 번진다.

@@ -51,17 +51,7 @@ const IDLE_LOOK := Vector2(0, -1200)   # 플레이어를 모를 때 바라보는
 var look_at := IDLE_LOOK       # 플레이어 위치 (그림 전용: 대기 모션이 바라본다. 판정에는 쓰지 않는다)
 var drive_aim := false              # 플레이어가 패리 후 리버스 드라이브를 겨누는 중 (main 이 매 프레임). 드라이브로만 열리는 표적이 쓴다 (반응로)
 var view_c := Vector2(0, -1500)        # 화면 가운데 (main 이 매 프레임): 멀리 있는 배경 몸체(모함)를 원근으로 그릴 때 쓴다
-# 체력 게이지: 코어를 두른 링 (모든 보스 공통, _draw 에서 _draw_gauge 를 부른다)
-const GAUGE_W := 10.0
-const BossGauge := preload("res://scripts/boss_gauge.gd")
-const GAUGE_HOLD := 0.45                     # 깎인 몫(흰 꼬리)이 머무는 시간
-const GAUGE_SHOW := 2.2                      # 맞은 뒤 게이지가 보이는 시간 (평소에는 숨는다)
-const GAUGE_FADE := 0.6                      # 그중 마지막 이만큼 서서히 사라진다
-var gauge_vis := 0.0                         # 게이지가 보일 남은 시간
-var gauge_lag := -1.0                        # 흰 꼬리: 방금 깎인 만큼 잠깐 남았다가 따라 내려온다 (-1 = 아직 모름)
-var gauge_hit := 0.0                         # 방금 깎임 (번쩍·두꺼워짐)
-var gauge_seen := -1.0
-var gauge_hold := 0.0
+var hp_seen := -1.0                          # 지난 프레임의 체력 합 (깎였는지 본다, -1 = 아직 모름)
 var focus_reach := 0.0               # 이 거리 안의 표적은 더 밝게
 # 움찔 (v1.00): 큰 일격(리버스 드라이브급)을 맞으면 몸이 떨리고, 진행 중인 패턴이 잠깐 느려졌다가 원래 속도로 돌아온다 (끊기지는 않는다)
 const FLINCH_TIME := 1.0             # 느려지는 시간 (끝으로 갈수록 원래 속도로)
@@ -122,11 +112,7 @@ func reset() -> void:
 	events.clear()
 	if core != null:
 		core.reset()
-	gauge_lag = -1.0
-	gauge_seen = -1.0
-	gauge_hit = 0.0
-	gauge_hold = 0.0
-	gauge_vis = 0.0
+	hp_seen = -1.0
 	p_hurt_t = 0.0
 	p_sync = false
 	dry_t = 0.0
@@ -350,7 +336,7 @@ func step(dt: float, ppos: Vector2) -> void:
 	if core != null:
 		core.step(dt)
 	_step_shards(dt)
-	_step_gauge(dt)
+	_watch_hp()
 	_read_player(dt, ppos)
 	for i in part_flash.size():
 		part_flash[i] = maxf(0.0, part_flash[i] - dt * 4.0)
@@ -445,41 +431,14 @@ func gauge_values() -> Vector3:
 	return Vector3(hp + core.armor_hp, full + core.armor_max, core.armor_max)
 
 
-## 게이지 링 반지름 (기본: 코어 껍질 바깥)
-func gauge_radius() -> float:
-	var r := 0.0
-	for q in core.shell_poly:
-		r = maxf(r, (q - core.center).length())
-	return r + 70.0
-
-
-func _step_gauge(dt: float) -> void:
+## 체력이 깎인 순간 "피해 없이 지난 시간"을 되돌린다
+func _watch_hp() -> void:
 	if core == null:
 		return
 	var hp := gauge_values().x
-	if gauge_seen < 0.0:
-		gauge_seen = hp
-		gauge_lag = hp
-	if hp < gauge_seen - 0.01:                   # 깎임: 게이지가 나타나 번쩍이고 흰 꼬리가 잠깐 머문다
-		gauge_hit = 1.0
-		gauge_hold = GAUGE_HOLD
+	if hp < hp_seen - 0.01:
 		dry_t = 0.0
-		gauge_vis = GAUGE_SHOW
-	gauge_vis = maxf(0.0, gauge_vis - dt)
-	gauge_seen = hp
-	gauge_hold -= dt
-	if gauge_hold <= 0.0:
-		gauge_lag = move_toward(gauge_lag, hp, dt * maxf(60.0, (gauge_lag - hp) * 3.0))
-	gauge_lag = maxf(gauge_lag, hp)
-	gauge_hit = maxf(0.0, gauge_hit - dt * 3.0)
-
-
-## 체력 게이지: 코어를 두른 링. 맞을 때만 GAUGE_SHOW 동안 나타난다. 12시에서 시계 방향으로 남은 체력만큼 찬다.
-## 보호 단계(페이즈 1)에는 보호 몫(외부 시스템·방어막)이 청록으로 먼저 깎이고, 코어가 열리는 지점에 흰 눈금, 그 아래가 붉은 코어 몫.
-## 깎이면 번쩍이고 깎인 자리에 흰 꼬리가 잠깐 남는다
-func _draw_gauge() -> void:
-	if dead or core == null or gauge_vis <= 0.0: return
-	BossGauge.draw(self,core.center,gauge_radius(),gauge_values(),gauge_lag,gauge_hit,minf(1.0,gauge_vis/GAUGE_FADE),phase==1,true)
+	hp_seen = hp
 
 
 func _step_shards(dt: float) -> void:

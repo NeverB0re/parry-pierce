@@ -75,7 +75,6 @@ const W_TIP := 44.0
 const PART_AT := 3                           # 구동부가 달린 척추 마디
 const PART_HP := 16                          # 요격 피해(8)가 두 번 쌓이면 끊어진다. 강한 요격(동조 2배·PERFECT 리버스 드라이브)은 한 번에
 const PART_R := 52.0
-const GAUGE_R := 300.0                       # 체력 게이지 링 반지름 (방어막 바깥)
 const ZAP_TIME := 0.4                        # 요격 피해가 촉수 뿌리에서 코어로 흐르는 전류 줄기
 
 # ── 공격 고르기 ────────────────────────────────────────
@@ -917,7 +916,6 @@ func _draw() -> void:
 		_draw_arm(i)
 	_draw_emit_glow()
 	_draw_shield()
-	_draw_gauge()
 	_draw_zaps()
 	_draw_debris()
 	_draw_shards()
@@ -1317,15 +1315,6 @@ func _draw_shield() -> void:
 ## 체력 게이지 (colossus_base.gd): 코어 체력만 (빨강). 방어막은 게이지 없이 남은 판·뚫는 빛줄기로만 보여 준다
 func gauge_values() -> Vector3:
 	return Vector3(core.armor_hp, ARMOR_HP, ARMOR_HP)
-
-
-func _draw_gauge() -> void:
-	if dead or gauge_vis <= 0.0: return
-	BossGauge.draw(self,CORE_POS,GAUGE_R,gauge_values(),gauge_lag,gauge_hit,minf(1.0,gauge_vis/GAUGE_FADE),false,true)
-
-
-func gauge_radius() -> float:
-	return GAUGE_R
 
 
 ## 요격 피해가 촉수 뿌리에서 코어로 흐르는 전류 줄기 (지그재그, 금빛 → 사라짐)

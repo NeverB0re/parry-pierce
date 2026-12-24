@@ -377,10 +377,6 @@ func gauge_values() -> Vector3:
 	return Vector3(hp, ARMOR_HP, 0)
 
 
-func gauge_radius() -> float:
-	return CORE_R * 2.4
-
-
 # ── 모함 (배경): 원근 좌표 · 주포 ───────────────────────
 ## 선체 기준 좌표 → 지금 화면에서 모함이 보이는 월드 자리 (멀리 있어 화면을 따라 천천히 움직인다)
 func ship_to_world(local: Vector2) -> Vector2:

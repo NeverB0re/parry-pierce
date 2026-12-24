@@ -1,6 +1,5 @@
 extends SceneTree
 ## HP 정보·노출 시간 보존과 줌별 표시 폭을 확인한다. 배치 검사는 렌더 캡처에서 한다.
-const Gauge := preload("res://scripts/boss_gauge.gd")
 const Style := preload("res://scripts/ui_style.gd")
 var main
 var started := false
@@ -17,17 +16,14 @@ func _process(_dt: float) -> bool:
 	main.set_physics_process(false)
 	main.start_stage(0)
 	var boss = main.boss
-	boss._step_gauge(0.01)
-	check(boss.gauge_vis==0,"undamaged boss does not show permanent HP overlay")
 	var original: Vector3 = boss.gauge_values()
+	boss._watch_hp()
+	boss.dry_t = 5.0
+	boss._watch_hp()
+	check(boss.dry_t==5.0,"unhurt boss keeps its dry time")
 	boss.core.damage(10)
-	boss._step_gauge(0.01)
-	check(boss.gauge_values().x==original.x-10,"HP ring tracks actual damage")
-	check(boss.gauge_vis>2.0 and boss.gauge_lag==original.x,"damage exposes ring and recent loss")
-	boss._step_gauge(3.0)
-	check(boss.gauge_vis==0 and boss.gauge_lag>=boss.gauge_values().x,"ring fades without changing HP")
-	for zoom in [0.18,0.459,0.54,0.9,1.7]:
-		check(Gauge.screen_width(zoom)>=2.2 and Gauge.screen_width(zoom)<=3.4,"HP stroke stays readable and restrained "+str(zoom))
+	boss._watch_hp()
+	check(boss.gauge_values().x==original.x-10 and boss.dry_t==0.0,"damage lowers the bar and resets the dry time")
 	var base := Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
 	check(base==Vector2(1440,900) and base.y/main.CAM_ZOOM>=1650.0,"default window 1440x900 shows at least 1650 units of height")
 	check(main.fit_window_size(Vector2i(1440,900),Vector2i(1900,1100))==Vector2i(1440,900) and main.fit_window_size(Vector2i(1440,900),Vector2i(1350,690))==Vector2i(1104,690),"window shrinks to the work area and keeps its shape")

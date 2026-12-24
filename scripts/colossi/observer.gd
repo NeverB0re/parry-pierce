@@ -221,15 +221,6 @@ func gauge_values() -> Vector3:
 	return Vector3(core.armor_hp, ARMOR_HP, ARMOR_HP)
 
 
-func _draw_gauge() -> void:
-	if dead or gauge_vis <= 0.0: return
-	BossGauge.draw(self,HEART_POS,gauge_radius(),gauge_values(),gauge_lag,gauge_hit,minf(1.0,gauge_vis/GAUGE_FADE),false,true)
-
-
-func gauge_radius() -> float:
-	return HEART_S * 1.36 + 20.0
-
-
 # ── 무기 ───────────────────────────────────────────────
 ## 쉬는 대검: 칼끝을 아래로, 플레이어 쪽으로 살짝 기운다 (잠든 동안은 축 늘어져 기울어 있다)
 func sword_rest_ang() -> float:
@@ -500,7 +491,6 @@ func _draw() -> void:
 	_draw_arms()
 	_draw_head()
 	_draw_floating_sword()
-	_draw_gauge()
 	_draw_debris()
 	_draw_shards()
 	if ink == self:

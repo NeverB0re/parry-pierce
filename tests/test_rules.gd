@@ -4323,17 +4323,11 @@ func _reactor_test() -> void:
 	for k in int(4.0 / DT):
 		b.next_t = 99.0
 		b.step(DT, far)
-	_check("four broken radiators open the core (phase %d, open %.1f)" % [b.phase, b.open], b.phase == 3 and b.open >= 1.0 and not b.drill_harmful())
-	_check("the open core can be struck where it is drawn", b.strike_hit(b.core.center, 12.0).get("kind", "") == "core")
+	_reactor_fury_test(b, far)
 	var won := false
-	for k in 200:
-		if won:
-			break
+	for k in 1:
 		won = b.damage(b.strike_hit(b.core.center, 12.0), 8)
-		for j in 6:                            # 장갑이 깨진 직후의 짧은 보호 시간이 지나게
-			b.next_t = 99.0
-			b.step(DT, far)
-	_check("breaking the core wins the stage", won)
+	_check("the bare core dies to a single hit", won)
 	# 두꺼운 보라: 완전 동조 불가 (양분 광선·모함 주포), 가는 보라는 된다
 	main.start_stage(5)
 	b = main.boss
@@ -4481,6 +4475,48 @@ func _view_test(b) -> void:
 	_check("a low ceiling never fills half of the screen (%.2f)" % worst, worst < 0.5)
 	_check("the picture moves smoothly with the ceiling (%.0f per 10)" % jump, jump <= 21.0)
 	_check("the view stays above the end of the lava (%.0f)" % low, low <= float(b.view_floor()))
+
+
+## 방열판을 다 부순 뒤: 몸은 멈추고, 멎은 드릴을 쳐 껍질을 깨면 탑이 열려 노심이 한 방에 끝난다
+func _reactor_fury_test(b, far: Vector2) -> void:
+	_check("four broken radiators seize the drill and bare its shell (phase %d, spin %.1f)" % [b.phase, b.drill_spin],
+		b.phase == 3 and b.drill_spin == 0.0 and not b.drill_harmful() and b.open == 0.0 and not b.core_sealed())
+	var side := Vector2(75.0, b.body_y + 120.0)
+	var hit: Dictionary = b.strike_hit(side, 12.0)
+	_check("the seized drill can be struck from the side", hit.get("kind", "") == "core" and hit["n"].x > 0.5)
+	_check("the core is not reachable while the drill stands", b.strike_hit(Vector2(0.0, b.body_y + 20.0 * b.D + 400.0), 12.0).is_empty())
+	var y0: float = b.body_y
+	var kinds := {}
+	var most := 0
+	b.next_t = 0.0
+	seed(7)
+	for k in int(40.0 / DT):
+		b.step(DT, far)
+		for a in b.active_attacks():
+			kinds[a.kind] = true
+		most = maxi(most, b.active_attacks().size())
+	_check("the ceiling never comes down again (%.0f)" % (b.body_y - y0), absf(b.body_y - y0) < 1.0 and y0 <= b.REST + 1.0)
+	_check("the last stand uses rows, fans, snipes, lava and the beam: %s" % [kinds.keys()],
+		kinds.has("rows") and kinds.has("fan") and kinds.has("snipe") and kinds.has("geyser") and kinds.has("divide") and not kinds.has("bore"))
+	# 양분 광선은 드릴 끝에서 나온다: 그동안에도 드릴 옆을 칠 수 있다
+	b.lingering.clear()
+	b.start_attack(b.Divide.new())
+	for k in int((b.Divide.WARN + 0.3) / DT):
+		b.step(DT, far)
+	_check("the last stand's beam leaves the drill's flank open", b.open == 0.0 and b.beam_hit(side, 12.0) == Vector2.ZERO
+		and not b.strike_hit(side, 12.0).is_empty() and b.beam_hit(Vector2(100.0, b.drill_tip() + 80.0), 12.0) != Vector2.ZERO)
+	var hits := 0
+	while not b.core.broken and hits < 60:
+		b.damage(b.strike_hit(side, 12.0), 8)
+		hits += 1
+	_check("the drill's shell takes %d hits, cuts the beam and stays sealed until the tower opens" % hits,
+		hits == ceili(b.ARMOR_HP / 8.0) and b.core_sealed() and (b.atk == null or b.atk.phase == "fade"))
+	_check("the hidden core shrugs off a hit while the tower opens", not b.damage({"kind": "core"}, 8) and b.core.core_hp == 1)
+	for k in int(1.4 / DT):
+		b.next_t = 99.0
+		b.step(DT, far)
+	_check("the tower opens on the core and it can be struck where it is drawn", b.open >= 1.0 and not b.core_sealed()
+		and b.strike_hit(b.core.center, 12.0).get("kind", "") == "core" and absf(b.core.center.y - b.body_y - b.ORB.y * b.D) < 1.0)
 
 
 func _hull_test(b, p) -> void:

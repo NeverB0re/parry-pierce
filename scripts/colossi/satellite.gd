@@ -35,7 +35,6 @@ const RING_ROT := [[0.3, 0.12, 0.17, 1.0], [-0.42, 0.12, 0.19, 0.0], [1.0, 0.3, 
 const RING_SPIN := [0.35, -0.22, 0.14]       # 고리 회전 속도 (rad/s, 그림)
 const NODES := 10                             # 바깥 고리의 발사 노드 수
 const ARMOR_HP := 500                        # 코어 체력 (v0.96: 클리어 2:15 목표, 열림 한 번에 100쯤 → 다섯 번)
-const GAUGE_R := 300.0
 
 # ── 결계 ───────────────────────────────────────────────
 const OPEN_TIME := 7.0                       # 열려 있는 시간
@@ -213,10 +212,6 @@ func gauge_values() -> Vector3:
 	return Vector3(core.armor_hp, ARMOR_HP, 0)
 
 
-func gauge_radius() -> float:
-	return GAUGE_R
-
-
 ## 딜 가능: 결계가 열려 있을 때
 func core_damageable() -> bool:
 	return barrier_open
@@ -372,7 +367,6 @@ func _process(_dt: float) -> void:
 func _draw() -> void:
 	_draw_lamps(self, true)
 	_draw_charge()
-	_draw_gauge()
 	_draw_shards()
 	if ink == self:
 		draw_front(self)
