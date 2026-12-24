@@ -13,7 +13,7 @@ const HALF := 14.0
 const WALL := 1150.0
 const TOP := -3080.0
 const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
-const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
+const C_UNPARRY_CORE := Color("dba9f6")   # VIOLET[5]
 
 var lines: Array[Dictionary] = []    # {vert, at, round}
 var absorbed: Array[int] = []        # 퍼펙트 회피로 빨아들여 사라진 선

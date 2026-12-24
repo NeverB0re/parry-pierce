@@ -29,7 +29,7 @@ const PULSE_GAP := 1.3
 const PULSE_SPEED := 470.0
 const PULSE_MAX := 1500.0
 const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
-const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
+const C_UNPARRY_CORE := Color("dba9f6")   # VIOLET[5]
 
 var squad := 0
 var mode := "net"

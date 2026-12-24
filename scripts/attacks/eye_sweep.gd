@@ -13,6 +13,8 @@ func _init(o: Vector2) -> void:
 	super(o, 1)
 	kind = "eye_beam"
 	active = SWEEP
+	slow = 1.0                                       # 등속 (answer_times 도 등속으로 센다)
+	half = 14.0
 	spin = TAU / SWEEP * (1.0 if randf() < 0.5 else -1.0)
 
 

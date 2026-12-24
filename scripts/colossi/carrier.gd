@@ -939,7 +939,7 @@ func _draw_main_gun(sh: Vector2) -> void:
 		if cannon_glow > 0.0:                                          # 모을수록 포구가 달아오른다
 			draw_rect(Rect2(L + 46.0, y - 14.0, 14.0, 28.0), Color(1.0, 0.75, 0.85, 0.4 + 0.6 * cannon_glow))
 	if cannon_glow > 0.0:
-		_soft_glow(Vector2(L + 70.0, 0.0), 140.0 * cannon_glow + 30.0, Color(1.0, 0.62, 0.86), 0.5 * cannon_glow)
+		_soft_glow(Vector2(L + 70.0, 0.0), 140.0 * cannon_glow + 30.0, Color("dba9f6"), 0.5 * cannon_glow)
 	draw_set_transform_matrix(ship_x)
 
 

@@ -20,13 +20,13 @@ static func arc(ci: CanvasItem, at: Vector2, radius: float, a0: float, a1: float
 	for i in bands[0].size(): DotFx.arc(ci, at, radius, bands[1][i], bands[0][i], a0, a1, 0.0)
 
 
-## 굵기 width 인 줄기의 띠들: [[굵기(홀수 도트)…], [색…]], 바깥 것부터. 가늘어 다섯 단이 다 안 들어가면 골고루 솎아 낸다
+## 굵기 width 인 줄기의 띠들: [[굵기(홀수 도트)…], [색…]], 바깥 것부터. 가늘어 다섯 단이 다 안 들어가면 어두운 안쪽 단부터 뺀다 (선명한 보라는 남긴다)
 static func _bands(width: float) -> Array:
 	var full := DotFx.odd(width / U)
 	var count := mini((full + 1) / 2, BEAM.size())
 	var out := [[], []]
 	for i in count:
-		var band: Array = BEAM[roundi(i * (BEAM.size() - 1.0) / maxi(count - 1, 1))]
+		var band: Array = BEAM[ceili(i * (BEAM.size() - 1.0) / maxi(count - 1, 1))]
 		out[0].append(full if i == 0 else mini(DotFx.odd(full * band[0]), out[0][-1] - 2))
 		out[1].append(P.VIOLET[band[1] if count > 1 else 5])
 	return out

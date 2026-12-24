@@ -1,5 +1,5 @@
 extends "res://scripts/attacks/attack.gd"
-## 결계 폭풍 (결계 위성, 패리 불가 = 보라): 결계에서 광선 N 줄기가 사방으로 뻗어 천천히 돈다.
+## 결계 폭풍 (결계 위성, 패리 불가 = 보라): 결계에서 광선 N 줄기가 사방으로 뻗어 천천히 돌기 시작해 조금씩 빨라진다.
 ## 겉보기엔 화면을 가득 채우지만(넓고 옅은 빛무리) 실제 판정은 가는 심줄뿐 — 줄기 사이로 피하거나, 다가오는 줄기를 돌진으로 뚫는다 (완전 동조 기회).
 ## 흡수는 줄기 단위 (퍼펙트 회피로 빨아들인 줄기만 사라진다)
 ## boss 에 필요한 것: CORE_POS, BARRIER_R, set_glow(i, v), node_toward(a)
@@ -8,17 +8,20 @@ const MeleeWarn := preload("res://scripts/melee_warn.gd")
 const WIND := 1.1
 const TRACE_R := 640.0               # 예고: 줄기마다 돌아갈 길을 이 반지름의 옅은 점선 호로 그린다 (회전 방향)
 const ACTIVE := 3.6
-const SPIN := 0.3                    # 회전 (rad/s)
-const HALF := 14.0                   # 판정 반폭 (보이는 빛무리보다 훨씬 가늘다)
+const SPIN := 0.3                    # 평균 회전 (rad/s)
+const SLOW := 0.6                    # 처음 속도 (평균의 배수). 끝은 1.4배
+const HALF := 16.0                   # 판정 반폭 = 그림 9도트
 const WALL := 1150.0
 const TOP := -3080.0
-const C_UNPARRY_CORE := Color(1.0, 0.62, 0.86)
+const C_UNPARRY_CORE := Color("dba9f6")   # VIOLET[5]
 
 var origin := Vector2.ZERO
 var n := 8
 var a0 := 0.0
 var spin := SPIN
 var active := ACTIVE
+var slow := SLOW
+var half := HALF
 var rot := 0.0
 var rot_prev := 0.0
 var dodged_beams: Array[int] = []
@@ -43,7 +46,7 @@ func step(_dt: float, _ppos: Vector2) -> void:
 				boss.emit(Ev.BEAM, origin)
 		"fire":
 			rot_prev = rot
-			rot = spin * t
+			rot = spin * active * spin_up(t / active, slow)
 			if t >= active:
 				boss.finish_attack()
 
@@ -89,7 +92,7 @@ func _beam_at(p: Vector2, r: float) -> int:
 	var dist := rel.length()
 	if dist < _inner() - r:
 		return -1
-	var w := (HALF + r) / maxf(dist, 1.0)
+	var w := (half + r) / maxf(dist, 1.0)
 	var a := rel.angle()
 	for i in n:
 		if dodged_beams.has(i):
@@ -136,5 +139,5 @@ func draw() -> void:
 		var e := end_at(a)
 		if dodged_beams.has(i):                       # 퍼펙트 회피로 빨아들인 줄기는 사라진다
 			continue
-		CombatArt.beam(c, s, e, 24.0)
+		CombatArt.beam(c, s, e, half * 2.0)
 		CombatArt.node(c, e, 32.0 * fl)

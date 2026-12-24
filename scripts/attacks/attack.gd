@@ -70,6 +70,11 @@ func beam_hit(_p: Vector2, _r: float) -> Vector2:
 	return Vector2.ZERO
 
 
+## 도는 줄기의 진행 (0~1 → 0~1): 느리게 출발해 끝까지 점점 빨라진다. slow = 처음 속도 (평균 속도의 배수, 끝 속도는 2 - slow)
+static func spin_up(k: float, slow: float) -> float:
+	return k * lerpf(slow, 1.0, k)
+
+
 ## 이 보라 줄기의 두께 (판정 폭, px). 0 = 가는 심줄
 func strand_width() -> float:
 	return 0.0

@@ -213,7 +213,7 @@ func _unparry_edge(s: Vector2, sp: Vector2, marked: PackedVector2Array) -> void:
 	marked.append(p)
 	var dir := d.normalized()
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
-	var core := Color(1.0, 0.62, 0.86)
+	var core: Color = DotFx.P.VIOLET[5]
 	var a := dir * 18.0                                     # 화살표 (바깥 = 공격 쪽)
 	var o := dir.orthogonal() * 13.0
 	DotFx.fill(self, PackedVector2Array([p + a, p - a * 0.6 + o, p - a * 0.2, p - a * 0.6 - o]), Color(core, 0.75 + 0.25 * pulse), 2.0)

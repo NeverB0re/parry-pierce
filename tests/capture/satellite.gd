@@ -8,8 +8,9 @@ var zoom := 0.0
 # [이름, 공격, 찍을 프레임, 플레이어 위치, 카메라 위치, 줌]
 var plan := [
 	["idle", "", 30, Vector2(300, -900), Vector2(0, -1500), 0.42],
+	["orbit_tell", "orbit", 12, Vector2(300, -900), Vector2(0, -1400), 0.42],
 	["orbit_wind", "orbit", 40, Vector2(300, -900), Vector2(0, -1400), 0.42],
-	["orbit_sweep", "orbit", 110, Vector2(300, -900), Vector2(0, -1400), 0.42],
+	["orbit_sweep", "orbit", 80, Vector2(300, -900), Vector2(0, -1400), 0.42],
 	["wall", "wall", 140, Vector2(300, -900), Vector2(0, -1500), 0.42],
 	["burst_wind", "burst", 50, Vector2(300, -900), Vector2(0, -1500), 0.42],
 	["burst", "burst", 120, Vector2(300, -900), Vector2(0, -1500), 0.42],
