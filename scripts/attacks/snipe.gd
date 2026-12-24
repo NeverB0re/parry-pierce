@@ -14,9 +14,10 @@ const CONTACT_AT := 2.0 * BEAT + LAG # 1박부터 패리 범위에 닿기까지
 const MIN_RANGE := 360.0
 const AFTER := 0.1                   # 닿을 시각이 지난 뒤 다음 공격까지
 const VOLLEY_GAP := 0.25             # 연발: 드라이브가 끝나고(놓친 발은 곧바로) 다음 1박까지
-const RING_FROM := 130.0             # 기체를 향해 돌며 조여 드는 락온 조준경: 3박에 패리 범위에서 맞물려 멈춘다
+const RING_FROM := 130.0             # 기체를 향해 조여 드는 락온 조준경: 박자마다 한 단계씩, 3박에 패리 범위에서 맞물린다
 const RING_TO := 38.0
-const LOCK_SPIN := PI * 1.5          # 조준경이 1박부터 3박까지 도는 각도 (점점 느려진다)
+const CLICK := 0.09                  # 찰칵: 박자 직전 이만큼 동안 90도 꺾이며 한 단계 작아져 박자에 딱 멈춘다. 그 사이에는 가만히 있다
+const CLICK_LIT := 0.1               # 찰칵 멈춘 순간의 번쩍임
 const ARC_HALF := 0.54                 # 원호 한 조각의 반각 (조각 사이 틈은 약 28도)
 const TICK_FLASH := 0.14             # 1박의 점멸
 const MUZZLE_FLASH := 0.12
@@ -160,21 +161,28 @@ static func draw_aim(canvas: CanvasItem, from: Vector2, to: Vector2, charge: flo
 		DotFx.line(canvas, from, to, P.AMBER[6], 1.0, 0.0, u, P.AMBER[0], thick - 1.0)
 
 
-## 락온 조준경: 1박에 나타나 돌며 조여 들고, 3박에 패리 범위에서 바로 선 모양으로 맞물린다
+## 락온 조준경: 1박에 나타나 멈춰 있다가 2박·3박에 찰칵 꺾이며 작아진다. 마지막 찰칵이 누를 박자다
 func _draw_ring(canvas: CanvasItem) -> void:
 	if beat_t < 0.0 or beat_t > CONTACT_AT:
 		return
 	var k := clampf(beat_t / (2.0 * BEAT), 0.0, 1.0)
 	var at := DotFx.snap(ship - boss.position)              # 몸 떨림(boss.position)을 상쇄해 기체에 맞춘다
-	var lit := maxf(warning_pulse(beat_t / TICK_FLASH), warning_pulse((beat_t - BEAT) / FLASH))
-	draw_lock(canvas, at, k, RING_FROM, RING_TO, k >= 1.0 or lit > 0.4)
+	draw_lock(canvas, at, k, RING_FROM, RING_TO, k >= 1.0 or fmod(beat_t, BEAT) < CLICK_LIT)
+
+
+## 조준경의 단계: 0(1박) → 1(2박) → 2(누를 박자). 박자 직전에만 움직이고, 점점 빨라져 박자에 딱 멈춘다
+static func lock_stage(k: float) -> float:
+	var beats := clampf(k, 0.0, 1.0) * 2.0
+	var into := (beats - floorf(beats) - 1.0) * BEAT / CLICK + 1.0
+	return floorf(beats) + pow(maxf(into, 0.0), 2.0)
 
 
 ## 조준경 그림 (튜토리얼도 쓴다). k: 0 = 1박, 1 = 누를 박자. 원호 네 조각 + 안쪽을 가리키는 눈금 네 개.
 ## 색은 진홍 (색 규칙의 예외: 탄·조준선은 금색 그대로). 적의 조준경은 둥글고, 네모는 내 조준경(player.gd _reticle)이다. u = 도트 한 칸의 크기
 static func draw_lock(canvas: CanvasItem, at: Vector2, k: float, from: float, to: float, lit: bool, u := DotFx.U) -> void:
-	var r := roundf(lerpf(from, to, k) / u) * u
-	var spin := LOCK_SPIN * pow(1.0 - k, 2.0)               # 3박에 0: 점점 느려지다 멈춘다
+	var stage := lock_stage(k)
+	var r := roundf(lerpf(from, to, stage * 0.5) / u) * u
+	var spin := stage * PI * 0.5                            # 박자마다 90도: 멈춰 있을 때는 늘 바로 선 모양
 	var tick := maxf(3.0, roundf(to / u * 0.2)) * u
 	DotFx.arc(canvas, at, to, P.BLOOD[2], 1.0, 0.0, TAU, 0.0, u)          # 맞물릴 자리 (패리 범위)
 	for i in 4:

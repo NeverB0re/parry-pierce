@@ -3041,11 +3041,20 @@ func _snipe_jam_test() -> void:
 	_check("volley jam: a parry brings the next muzzle at once (%d)" % v.part, v.shot_i == 1 and v.part == 1 and not v.fired and v.beat_t < 0.0)
 	_check("volley jam: hitting it ends the volley", f.jam_snipe({"kind": "part", "idx": 1}) != Vector2.INF and f.atk != v)
 	f.player_driving = false
-	# 크라켄: 촉수는 표적이 아니라서 방어막에 꽂힌 충격이 끊는다. 탄막은 이어진다
+	# 크라켄: 부술 시스템이 없어 저격을 끊을 수 없다
 	main.start_stage(2)
 	var k = main.boss
 	_kraken_snipe_start(k, Vector2(300, -700))
-	_check("kraken jam: a shield hit ends the snipe", k.jam_snipe({"kind": "shield"}) != Vector2.INF and not k.is_lingering("snipe"))
+	var cut := false
+	for kind in ["shield", "core", "part"]:
+		for i in 8:
+			cut = cut or k.jam_snipe({"kind": kind, "idx": i}) != Vector2.INF
+	_check("kraken jam: nothing ends its snipe", not cut and k.is_lingering("snipe"))
+	# 조준경: 박자 사이에는 멈춰 있고, 박자 직전에만 한 단계 넘어간다 (0 → 1 → 2)
+	var S = load("res://scripts/attacks/snipe.gd")
+	var held: float = (S.BEAT - S.CLICK) / (2.0 * S.BEAT)
+	_check("snipe lock: holds between beats", S.lock_stage(0.0) == 0.0 and S.lock_stage(held - 0.001) == 0.0 and S.lock_stage(0.5) == 1.0 and S.lock_stage(0.5 + held - 0.001) == 1.0 and S.lock_stage(1.0) == 2.0)
+	_check("snipe lock: clicks just before the beat", S.lock_stage(0.499) > 0.9 and S.lock_stage(0.999) > 1.9)
 	# 모함: 편대장을 치면 저격이 끊기고 편대도 자리를 비운다
 	main.start_stage(4)
 	var c5 = main.boss

@@ -766,9 +766,16 @@ func sniper_muzzles() -> Array[int]:
 	return out
 
 
-## 촉수는 표적이 아니다: 방어막·코어에 들어간 충격이 저격하던 촉수까지 움츠리게 한다 (jam_snipe)
+## 크라켄은 부술 수 있는 시스템이 없다: 저격은 끊을 수 없고 패리나 돌진 무적으로만 받는다
 func hits_sniper(_hit: Dictionary, _part: int) -> bool:
-	return true
+	return false
+
+
+## 몸 전체가 물에 뜬 듯 천천히 떠다닌다. 부위끼리는 도트 칸을 맞춘 채 자리만 매끄럽게 옮겨, 느린 움직임이 끊겨 보이지 않는다
+func _apply_recoil() -> void:
+	super()
+	if not dead:
+		position += Vector2(9.0 * sin(t * 0.8), 14.0 * sin(t * 1.65))
 
 
 ## 쓰던 발사점이 그대로면 그 번호, 못 쓰게 됐으면 이어받을 번호 (snipe.gd)
