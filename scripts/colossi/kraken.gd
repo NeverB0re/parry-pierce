@@ -34,6 +34,10 @@ const Barrage := preload("res://scripts/attacks/barrage.gd")
 const Snipe := preload("res://scripts/attacks/snipe.gd")
 const Rings := preload("res://scripts/attacks/rings.gd")
 const EyeSweep := preload("res://scripts/attacks/eye_sweep.gd")
+const Dot := preload("res://scripts/dot_art.gd")
+const Dots := preload("res://scripts/kraken_dots.gd")
+const Pal := preload("res://scripts/dot_palette.gd")
+const Fx := preload("res://scripts/dot_fx.gd")
 
 # ── 구조 ───────────────────────────────────────────────
 const DROP := 640.0                          # 몸을 천장에서 이만큼 내려 걸었다 (튕겨 올라가도 천장에 붙지 않게)
@@ -92,13 +96,6 @@ const CROWD_WAIT := 1.5                      # 탄이 많아도 이만큼만 기
 const EYE_SHOT_AT := 1.5                     # 눈알 쓸기: 광선이 이만큼 돈 뒤부터 저격이 끼어들 수 있다
 
 # ── 색 ─────────────────────────────────────────────────
-const C_BODY := Color(0.06, 0.08, 0.09)
-const C_BODY_DARK := Color(0.035, 0.05, 0.06)
-const C_RIM := Color(0.4, 0.53, 0.55)
-const C_STEEL := Color(0.14, 0.17, 0.19)     # 촉수 마디판
-const C_PISTON := Color(0.62, 0.66, 0.68)
-const C_PARRY := Color(1.0, 0.88, 0.35)
-const C_GLOW := Color(1.0, 0.78, 0.42)
 
 var spines: Array[PackedVector2Array] = []
 var busy: Array = [null, null, null, null, null, null, null, null]   # 촉수를 붙잡은 공격 모듈
@@ -131,6 +128,7 @@ var rot_k := 0                               # 탄막·근접 순서
 var first_melee := true                      # 첫 근접은 연속 내려치기 (연속 요격 튜토리얼이 이때 뜬다)
 var eye_look := Vector2.ZERO                 # 광선을 쏘는 동안 광학부가 바라보는 곳 (eye_look_t 가 최근일 때만)
 var eye_look_t := -99.0
+var gaze := Vector2.ZERO                     # 홍채가 밀린 자리 (도트 칸, 그림만): 플레이어를 조금 늦게 따라간다
 
 
 func _init() -> void:
@@ -409,7 +407,7 @@ func _on_part_broken(i: int) -> void:
 			pts.append(sp[q] - cen)
 			ws.append(width_at(q))
 		var v := dir.rotated(randf_range(-0.45, 0.45)) * randf_range(1000.0, 1300.0) * (1.0 + 0.3 * c) + Vector2(0, -520.0)
-		debris.append({"pos": cen, "pts": pts, "ws": ws, "vel": v, "rot": 0.0, "rotv": randf_range(6.0, 11.0) * (1.0 if randf() < 0.5 else -1.0), "splash": false})
+		debris.append({"pos": cen, "pts": pts, "ws": ws, "vel": v, "rot": 0.0, "rotv": randf_range(6.0, 11.0) * (1.0 if randf() < 0.5 else -1.0), "splash": false, "link": a, "side": "r" if i % 2 else "l"})
 	grown[i] = 0.0
 	spines[i] = _idle_spine(i)
 	for m in lingering.duplicate():
@@ -454,8 +452,8 @@ func bolt_mult() -> float:
 
 
 # ── 척추 ───────────────────────────────────────────────
-func width_at(k: int) -> float:
-	return lerpf(W_ROOT, W_TIP, float(k) / (N - 1))
+func width_at(k: float) -> float:
+	return lerpf(W_ROOT, W_TIP, k / (N - 1))
 
 
 ## 판정 선분들 [[a, b, 반폭]] (k0 번째 마디부터 끝까지). half >= 0 이면 반폭을 그 값으로 고정
@@ -526,7 +524,6 @@ func _hunter_spine(k: int, tip: Vector2) -> PackedVector2Array:
 ## 매 프레임: 쉬는 촉수는 제자리 자세로 천천히 돌아간다 (끝난 공격이 붙잡던 촉수도 여기서 놓인다)
 func _step_effects(dt: float) -> void:
 	var live := active_attacks()
-	var ease_k := 1.0 - exp(-5.0 * dt)
 	for i in TENTS:
 		if busy[i] != null and not live.has(busy[i]):
 			busy[i] = null
@@ -537,8 +534,9 @@ func _step_effects(dt: float) -> void:
 				continue
 			var sp := spines[i]
 			for q in N:
-				sp[q] = sp[q].lerp(to[q], ease_k)
+				sp[q] = sp[q].lerp(to[q], 1.0 - exp(-lerpf(9.0, 5.0, float(q) / (N - 1)) * dt))   # 뿌리가 먼저 돌아가고 끝이 따라온다
 			spines[i] = sp
+	gaze = gaze.lerp(_gaze_target(), 1.0 - exp(-(24.0 if t - eye_look_t < 0.1 else 7.0) * dt))
 	_step_debris(dt)
 
 
@@ -894,7 +892,16 @@ func _step_debris(dt: float) -> void:
 			debris.erase(d)
 
 
-# ── 그리기 ─────────────────────────────────────────────
+# ── 그리기: 도트 그림 (tools/art/pixel/export_kraken.js 가 그린 부위를 격자에 맞춰 찍는다) ───────
+const EYE := Vector2(0, -508)                # 눈알 가운데 (도트 칸, 보스 원점 기준)
+const GAZE := 14.0                           # 홍채가 눈알 위에서 구르는 최대 도트 수
+const GAZE_PUPIL := 0.25                     # 동공은 홍채보다 이만큼 더 간다 (깊이감)
+const BEND_FROM := -560.0                    # 외투막은 이 높이 위로만 휘어 흔들린다 (눈·목깃은 제자리)
+const FIN_Y := [-800.0, -750.0, -701.0]      # 지느러미 칼날 뿌리 높이
+const HUNTER_RODS := 19                      # 사냥 촉수의 막대 수
+const SOCKET := 17.0                         # 어깨 원판(반지름 24칸)이 가려 줄 수 있는 깊이 (칸)
+
+
 func _draw() -> void:
 	for i in range(PANELS, TENTS):                       # 사냥 촉수는 몸 뒤에서
 		_draw_arm(i)
@@ -913,264 +920,356 @@ func _draw() -> void:
 		draw_front(self)
 
 
+## 부품 한 장. o = 기준 칸, v = 여러 장짜리 그림의 단계
+func _put(id: String, o := Vector2.ZERO, v := 0.0, col := Color.WHITE) -> void:
+	Dot.put(self, Dots.SHEET, Dots.ONE[id] if Dots.ONE.has(id) else Dot.frame(Dots.SEQ[id], v), o, col)
+
+
+## 방향 a 로 돌린 부품 (각도마다 따로 그린 한 장)
+func _turn(id: String, p: Vector2, a: float) -> void:
+	var step: float = Dots.SEQ[id]["step"]
+	_put(id, Dot.corner(p), fposmod(rad_to_deg(a) + step * 0.5, 360.0) - step * 0.5)
+
+
+## 작은 불티 (2×2 칸)
+func _spark(p: Vector2, col: Color = Pal.AMBER[5]) -> void:
+	draw_rect(Rect2(Dot.cell(p) * Dot.D, Vector2(2, 2) * Dot.D), col)
+
+
 ## 탄을 쏘기 전 촉수 끝·배경 다리 끝이 달아오른다
 func _draw_emit_glow() -> void:
 	for id in 8:
-		var g := emit_glow[id]
-		if g <= 0.02:
+		if emit_glow[id] > 0.02 and id < TENTS and not spines[id].is_empty():
+			CombatArt.charge(self, Fx.snap(spines[id][N - 1]), emit_glow[id], Pal.AMBER)
+	if siphon_glow > 0.02:
+		CombatArt.charge(self, Fx.snap(SIPHON), siphon_glow, Pal.AMBER)
+
+
+# ── 촉수 ──
+## 척추 마디 사이를 부드러운 곡선으로 잇는다 (마디 자리는 그대로 지난다). ripple = 가운데가 물결치는 폭 (쉬는 촉수만, 그림만)
+func _smooth(sp: PackedVector2Array, ripple: float, ph: float) -> PackedVector2Array:
+	var m := PackedVector2Array()
+	for q in sp.size():
+		var a := sp[q] - sp[maxi(0, q - 1)]
+		var b := sp[mini(sp.size() - 1, q + 1)] - sp[q]
+		var da := a.length()
+		var db := b.length()
+		if da < 0.01 or db < 0.01:
+			m.append((a + b).normalized())
+		else:
+			m.append((a / da * db + b / db * da) / (da + db))
+	var out := PackedVector2Array()
+	for q in sp.size() - 1:
+		var gap := sp[q].distance_to(sp[q + 1])
+		for e in 4:
+			var u := e * 0.25
+			var p := sp[q].bezier_interpolate(sp[q] + m[q] * gap / 3.0, sp[q + 1] - m[q + 1] * gap / 3.0, sp[q + 1], u)
+			var f := (q + u) / (sp.size() - 1)
+			out.append(p + m[q].orthogonal() * ripple * sin(f * PI) * sin(f * 7.0 - ph))
+	out.append(sp[-1])
+	return out
+
+
+## 꺾인 곳을 둥글린다: 고른 간격으로 다시 찍은 뒤 앞뒤 reach 유닛을 두 번 평균한다. 곧은 구간과 양 끝은 그대로다
+static func _round(path: PackedVector2Array, reach: float) -> PackedVector2Array:
+	const STEP := 45.0
+	var total := 0.0
+	for q in range(1, path.size()):
+		total += path[q - 1].distance_to(path[q])
+	var n := ceili(total / STEP)
+	if n < 4:
+		return path
+	var out := PackedVector2Array([path[0]])
+	var q := 1
+	var at := 0.0                                        # path[q - 1] 까지의 길이
+	for i in range(1, n):
+		var s := total * i / n
+		while q < path.size() - 1 and at + path[q - 1].distance_to(path[q]) < s:
+			at += path[q - 1].distance_to(path[q])
+			q += 1
+		out.append(path[q - 1].move_toward(path[q], s - at))
+	out.append(path[-1])
+	var w := int(reach / STEP)
+	for pass_i in 2:
+		var sum := PackedVector2Array([Vector2.ZERO])
+		for p in out:
+			sum.append(sum[-1] + p)
+		for i in out.size():
+			var h := mini(w, mini(i, out.size() - 1 - i))
+			out[i] = (sum[i + h + 1] - sum[i - h]) / (2 * h + 1)
+	return out
+
+
+## 화면에 보이는 촉수의 곡선 (그림·경고선 공용). 판정은 척추 그대로다
+func arm_path(i: int) -> PackedVector2Array:
+	var m = busy[i]
+	var calm: bool = m == null and grown[i] >= 1.0 and not dead
+	var path := _smooth(spines[i], 26.0 if calm else 0.0, t * 1.9 + i * 1.3)
+	return path if m is Constrict else _round(path, 300.0 if calm else 190.0)      # 조이는 고리는 이미 둥글고, 줄어드는 동안 판정보다 작아 보이면 안 된다
+
+
+## 꺾은선 path 위에 길이 lens 인 마디들을 늘어놓은 관절 자리 (도트가 아니라 유닛).
+## 길이가 남으면 고르게 벌어지고(마디 속대가 빠져나온다), 모자라면 끝부터 제 길이대로 놓여 뿌리 쪽 마디가 소켓 속으로 들어간다
+static func _fit(path: PackedVector2Array, lens: Array) -> PackedVector2Array:
+	var at := PackedFloat32Array([0.0])
+	for q in range(1, path.size()):
+		at.append(at[q - 1] + path[q - 1].distance_to(path[q]))
+	var total := at[at.size() - 1]
+	var want_len := 0.0
+	for l in lens:
+		want_len += l * Dot.D
+	var k := maxf(1.0, total / want_len)
+	var d := total - want_len * k
+	var out := PackedVector2Array()
+	var q := 1
+	for j in lens.size() + 1:
+		var s := clampf(d, 0.0, total)
+		while q < path.size() - 1 and at[q] < s:
+			q += 1
+		var seg := at[q] - at[q - 1]
+		out.append(path[q - 1].lerp(path[q], (s - at[q - 1]) / seg) if seg > 0.01 else path[q])
+		if j < lens.size():
+			d += lens[j] * Dot.D * k
+	return out
+
+
+## 마디 사슬의 관절 자리 [from 번째 마디부터 count 개]
+static func _joints(path: PackedVector2Array, from: int, count: int) -> PackedVector2Array:
+	var total := 0.0
+	for q in range(1, path.size()):
+		total += path[q - 1].distance_to(path[q])
+	var lens := []
+	var want := 0.0
+	for j in range(from, from + count):
+		want += Dots.LINK_LEN[j] * Dot.D
+	var times := maxi(1, ceili(total / want - 0.6))        # 아주 길게 뻗으면 같은 마디를 거듭 이어 붙인다
+	for j in range(from, from + count):
+		for e in times:
+			lens.append(Dots.LINK_LEN[j])
+	return _fit(path, lens)
+
+
+## 마디 사슬. 끝에서 뿌리 순으로 그려 뿌리 쪽 껍데기가 위에 덮인다
+func _chain(path: PackedVector2Array, from: int, count: int, side: String, hot: bool) -> void:
+	var c := _joints(path, from, count)
+	var times := (c.size() - 1) / count
+	for n in range(c.size() - 2, -1, -1):
+		var a := c[n]
+		var b := c[n + 1]
+		var gap := a.distance_to(b)
+		if gap < 1.0:
 			continue
-		var p := spines[id][N - 1] if id < TENTS and not spines[id].is_empty() else Vector2.INF
-		if p == Vector2.INF:
+		var j := from + n / times
+		var dir := (b - a) / gap
+		var over: float = gap - Dots.LINK_LEN[j] * Dot.D
+		if over < -SOCKET * Dot.D:                           # 뿌리로 거의 다 들어간 마디: 더 밀어 넣으면 어깨 원판 위로 삐져나온다. 다음 마디가 원판 밑에서 바로 시작한다
 			continue
-		draw_circle(p, 20.0 + 26.0 * g, Color(C_GLOW, 0.2 + 0.45 * g))
-		draw_circle(p, 9.0 + 6.0 * g, Color(1.0, 0.95, 0.8, 0.5 + 0.5 * g))
+		if absf(over) > 4.0:                                 # 늘어나면 한 장 더 겹쳐 이어 주고, 줄어들면 어깨 원판 밑으로 들어간다
+			_turn("link_%s%d" % [side, j], a + dir * over, dir.angle())
+		if over > -4.0:
+			_turn("link_%s%d" % [side, j], a, dir.angle())
+		var before := c[n - 1].distance_to(a) if n > 0 else 0.0      # 바로 앞 마디가 원판 밑으로 사라졌으면 이 마디를 그 밑까지 이어 틈을 막는다
+		if before >= 1.0 and before < (Dots.LINK_LEN[from + (n - 1) / times] - SOCKET) * Dot.D:
+			_turn("link_%s%d" % [side, j], a - dir * minf(before, 12.0 * Dot.D), dir.angle())
+		_put(("joint_hot_%d" if hot else "joint_%d") % j, Dot.corner(b))
 
 
 func _draw_arm(i: int) -> void:
-	var root: Vector2 = ROOTS[i]
-	if grown[i] <= 0.02:                                  # 떨어져 나간 자리: 뜯긴 소켓 + 끊긴 케이블 + 튀는 불꽃
-		draw_circle(root, 44.0, C_BODY_DARK)
-		draw_arc(root, 44.0, 0.0, TAU, 20, Color(C_RIM, 0.6), 4.0)
-		for c in 3:
-			var a := PI * 0.5 + (c - 1) * 0.5
-			draw_line(root, root + Vector2.from_angle(a + 0.2 * sin(t * 3.0 + c)) * 70.0, Color(0.1, 0.1, 0.1), 5.0)
-		draw_circle(root, 16.0, Color(C_HEART, 0.3 + 0.25 * float(int(t * 11.0 + i) % 3 == 0)))
-		return
-	var m = busy[i]
-	var striking: bool = m != null and m.delay <= 0.0 and m._harmful()
-	var lit: bool = m != null and focus_glow > 0.0 and m.delay <= 0.0 and m._clashable()
-	var revived := phase >= 2 and not dead and i < PANELS
 	var hunter := i >= PANELS
-	if not hunter and phase == 1 and part_stage[i] >= 2:                 # 한 번 요격당한 촉수: 뿌리 관절에서 불꽃이 튄다 (다음 요격이면 끊어진다)
-		if int(t * 8.0 + i) % 3 == 0:
-			draw_circle(spines[i][PART_AT] + Vector2(sin(t * 23.0 + i) * 18.0, cos(t * 19.0) * 18.0), 3.0, Color(1.0, 0.85, 0.5))
-	_draw_mech(spines[i], 0.72 if hunter else 1.0, C_BODY_DARK if hunter else C_STEEL, revived)
-	if hunter:                                           # 사냥 촉수 끝: 넓적한 곤봉
-		var sp := spines[i]
-		var d := (sp[N - 1] - sp[N - 3]).normalized()
-		draw_set_transform(sp[N - 1] - d * 40.0, d.angle())
-		draw_colored_polygon(PackedVector2Array([Vector2(-120, 0), Vector2(-20, -46), Vector2(110, -30), Vector2(150, 0), Vector2(110, 30), Vector2(-20, 46)]), C_BODY_DARK)
-		draw_polyline(PackedVector2Array([Vector2(-120, 0), Vector2(-20, -46), Vector2(110, -30), Vector2(150, 0)]), Color(C_RIM, 0.45), 3.0)
-		for q in 4:
-			draw_circle(Vector2(-40 + q * 45, 0), 9.0, Color(C_RIM, 0.4))
-		draw_set_transform(Vector2.ZERO, 0.0)
-	if striking or lit:                                  # 판정이 있는 공격 중 = 금색(패리할 수 있음) / 차지·조준 중 요격할 수 있으면 밝게
-		var c := Color(C_PARRY, 0.75) if striking else Color(1.0, 0.92, 0.6, 0.45 + 0.35 * sin(t * 12.0))
-		for k in range(m.hit_from, N - 1):
-			draw_line(spines[i][k], spines[i][k + 1], c, 5.0)
+	var root := Dot.corner(ROOTS[i])
+	if grown[i] <= 0.02:                                  # 떨어져 나간 자리: 뜯긴 소켓 + 끊긴 케이블 + 튀는 불꽃
+		if not hunter:
+			_put("stump_%d" % i)
+			var u := fmod(t * 1.7 + i * 0.37, 1.0)
+			if u < 0.4:
+				_spark(ROOTS[i] + Vector2(sin(floorf(t * 1.7 + i * 0.37) * 9.0) * 60.0 * u, 60.0 + 420.0 * u * u))
+		return
+	var sp := spines[i]
+	var path := arm_path(i)
+	var tip_a := (sp[N - 1] - sp[N - 2]).angle() if sp[N - 1].distance_to(sp[N - 2]) > 1.0 else PI * 0.5
+	if hunter:                                            # 사냥 촉수: 가는 막대와 마디 구슬, 끝은 갈라진 창날
+		var lens := []
+		lens.resize(HUNTER_RODS)
+		lens.fill(Dots.ROD_LEN)
+		var c := _fit(path, lens)
+		for n in range(HUNTER_RODS - 1, -1, -1):
+			var gap := c[n].distance_to(c[n + 1])
+			if gap < 1.0:
+				continue
+			var dir := (c[n + 1] - c[n]) / gap
+			for piece in maxi(1, ceili(gap / (Dots.ROD_LEN * Dot.D) - 0.1)):
+				_turn("rod", c[n] + dir * minf(piece * Dots.ROD_LEN * Dot.D, gap - Dots.ROD_LEN * Dot.D), dir.angle())   # 짧아진 막대는 몸 뒤로 들어간다
+			_put("knob", Dot.corner(c[n + 1]))
+		_turn("club", sp[N - 1], tip_a)
+		return
+	var hot := phase >= 2 and not dead                   # 코어 페이즈에 되살아난 촉수: 관절이 붉게 달아오른다
+	_chain(path, 0, Dots.LINK_LEN.size(), "r" if i % 2 else "l", hot)
+	var hurt: bool = phase == 1 and part_stage[i] >= 2    # 한 번 요격당한 촉수: 어깨 불이 깜빡이고 불꽃이 튄다 (다음 요격이면 끊어진다)
+	var out_light := dead or (hurt and int(t * 12.0 + i) % 3 == 0)
+	_put("boss_off" if out_light else ("boss_hot" if hot or hurt else "boss"), root)
+	if hurt:
+		for k in 2:
+			var u := fmod(t * 2.3 + k * 0.5 + i * 0.21, 1.0)
+			if u < 0.45:
+				_spark(sp[PART_AT] + Vector2(sin(floorf(t * 2.3 + k * 0.5 + i * 0.21) * 7.0 + k * 3.0) * 260.0 * u, -160.0 * u + 700.0 * u * u))
+	_turn("tip", sp[N - 1], tip_a)
 
 
-## 기계 촉수: 강철 마디판(사다리꼴) + 등줄기 + 유압 피스톤 + 관절 링·볼트 + 끝의 집게.
-## revived = 코어 페이즈에 다시 자라난 촉수 → 관절이 붉게 달아오른다
-func _draw_mech(sp: PackedVector2Array, ws: float, col: Color, revived: bool) -> void:
-	var rim := Color(C_RIM, 0.5)
-	for k in N - 1:
-		var a := sp[k]
-		var b := sp[k + 1]
-		if a.distance_to(b) < 1.0:
-			continue
-		var d := (b - a).normalized()
-		var o := d.orthogonal()
-		var wa := width_at(k) * ws * 0.5
-		var wb := width_at(k + 1) * ws * 0.5 * 0.9
-		var plate := PackedVector2Array([a + o * wa, b + o * wb, b - o * wb, a - o * wa])
-		draw_colored_polygon(plate, col)
-		draw_line(a + o * wa, b + o * wb, rim, 2.5)
-		draw_line(a - o * wa, b - o * wb, Color(C_RIM, 0.25), 2.0)
-		draw_line(a.lerp(b, 0.15) - o * wa * 0.15, a.lerp(b, 0.85) - o * wb * 0.15, Color(C_BODY_DARK, 0.9), 5.0)   # 등줄기 홈
-		var pa := a + o * wa * 0.62                       # 유압 피스톤: 실린더 + 반짝이는 막대
-		var pm := a.lerp(b, 0.55) + o * (wa + wb) * 0.31
-		var pb := b + o * wb * 0.62
-		draw_line(pa, pm, Color(C_BODY_DARK, 1.0), 7.0)
-		draw_line(pm, pb, Color(C_PISTON, 0.55), 2.5)
-	for k in range(1, N):                                 # 관절 링 + 볼트
-		var r := width_at(k) * ws * 0.36
-		draw_circle(sp[k], r, C_BODY_DARK)
-		draw_arc(sp[k], r, 0.0, TAU, 14, Color(C_RIM, 0.55), 2.5)
-		var bc := Color(C_HEART, 0.55 + 0.3 * sin(t * 6.0 + k)) if revived else Color(C_RIM, 0.7)
-		draw_circle(sp[k], r * 0.3, bc)
-	draw_circle(sp[0], width_at(0) * ws * 0.55, C_BODY_DARK)
-	draw_arc(sp[0], width_at(0) * ws * 0.55, 0.0, TAU, 20, Color(C_RIM, 0.6), 4.0)
-	var tip := sp[N - 1]                                  # 집게: 바깥으로 벌어진 두 갈래
-	var td := (tip - sp[N - 2]).normalized() if tip.distance_to(sp[N - 2]) > 1.0 else Vector2.DOWN
-	var to := td.orthogonal()
-	var wt := width_at(N - 1) * ws * 0.5
-	for s in [-1.0, 1.0]:
-		var base: Vector2 = tip + to * wt * 0.5 * s
-		var prong := PackedVector2Array([base - to * 9.0 * s, base + to * 9.0 * s, tip + td * 62.0 * ws + to * (wt + 10.0) * s])
-		draw_colored_polygon(prong, col)
-		draw_polyline(PackedVector2Array([prong[1], prong[2], prong[0]]), rim, 2.0)
+# ── 몸통 ──
+## 높이 y(칸)에서 외투막이 옆으로 밀린 칸 수
+func _bend(y: float) -> int:
+	return roundi(_sway() * pow(clampf((BEND_FROM - y) / 350.0, 0.0, 1.0), 1.5))
 
 
-## 몸통 (기계 오징어): 기다란 외투막이 눈알을 축으로 비스듬히(LEAN) 기울어 천천히 흔들리고, 끝에는 마름모 지느러미 둘이 펄럭인다.
-## 장갑판 띠(아래로 꺾인 V) · 가운데 등뼈 · 양옆을 따라 위로 물결치는 발광등 · 목깃 아래 분사구. 판정 없음 (그림만). 좌표는 DROP 전 기준
+## 외투막 끝이 흔들리는 폭 (칸): 느린 두 물결을 겹쳐 되풀이가 눈에 띄지 않게
+func _sway() -> float:
+	return 0.0 if dead else 7.0 * sin(t * 0.55) + 2.5 * sin(t * 0.93 + 1.0)
+
+
+## 숨쉬기 0~1: 천천히 부풀고 짧게 내쉰다
+func _breath() -> float:
+	if dead:
+		return 0.0
+	var u := fmod(t / 3.8, 1.0)
+	return smoothstep(0.0, 0.62, u) * (1.0 - smoothstep(0.68, 1.0, u))
+
+
+## 휘는 그림: 가로 띠로 나눠 칸 단위로 옆으로 민다 (돌리지 않으므로 도트가 뭉개지지 않는다)
+func _put_bent(id: String, rise: int) -> void:
+	var f: Array = Dots.ONE[id]
+	var y: int = f[5]
+	var end: int = f[5] + f[3]
+	while y < end:
+		var s := _bend(y)
+		var h := 1
+		while y + h < end and _bend(y + h) == s:
+			h += 1
+		Dot.put(self, Dots.SHEET, [f[0], f[1] + y - f[5], f[2], h, f[4], y], Vector2(s, -rise))
+		y += h
+
+
+## 지느러미 칼날: 뿌리에서 멀수록 크게 위아래로 민다 (세로 띠). 세 장이 시간차를 두고 물결친다
+func _put_fin(n: int, sd: int, rise: int) -> void:
+	var f: Array = Dots.ONE["fin_%s%d" % ["l" if sd < 0 else "r", n]]
+	var amp := 0.0 if dead else 11.0 * sin(t * 1.5 - n * 0.75 + (0.0 if sd < 0 else 0.45))
+	var o := Vector2(_bend(FIN_Y[n]), -rise)
+	var x := 0
+	while x < f[2]:
+		var s := _flap(f[4] + x, n, amp)
+		var w := 1
+		while x + w < f[2] and _flap(f[4] + x + w, n, amp) == s:
+			w += 1
+		Dot.put(self, Dots.SHEET, [f[0] + x, f[1], w, f[3], f[4] + x, f[5]], o + Vector2(0, s))
+		x += w
+
+
+static func _flap(x: float, n: int, amp: float) -> int:
+	return roundi(amp * pow(clampf((absf(x) - Dots.FIN_X[n]) / 200.0, 0.0, 1.0), 1.3))
+
+
+## 몸통 (강철 오징어): 눈알 위로 비스듬히 솟은 장갑 외투막 세 토막 + 칼날 지느러미 여섯 + 촉수가 모이는 목깃. 판정 없음 (그림만)
 func _draw_mantle() -> void:
-	var eye := CORE_POS - Vector2(0, DROP)
-	var lean := LEAN + 0.035 * sin(t * 0.55)
-	var xf := Transform2D(0.0, Vector2(0, DROP)) * Transform2D(lean, eye) * Transform2D(0.0, -eye)
-	draw_set_transform_matrix(xf)
-	var breathe := 1.0 + 0.025 * sin(t * 1.6)
-	var tip_y := -3900.0
-	var half := func(y: float) -> float:                         # 높이별 외투막 반폭 (아래 넓고 위로 뾰족)
-		var u := clampf((y - tip_y) / (-2150.0 - tip_y), 0.0, 1.0)
-		return 580.0 * breathe * pow(sin(u * PI * 0.5), 0.7) * (0.8 + 0.2 * u)
-	for sd in [-1.0, 1.0]:                                        # 지느러미 (외투막 뒤, 펄럭인다)
-		var flap := 0.8 + 0.2 * sin(t * 2.2 + (0.0 if sd < 0.0 else 0.6))
-		var fin := PackedVector2Array([Vector2(sd * 60.0, -3830.0), Vector2(sd * 860.0 * flap, -3480.0), Vector2(sd * 470.0, -3090.0), Vector2(sd * 220.0, -3200.0)])
-		draw_colored_polygon(fin, C_BODY_DARK)
-		draw_polyline(PackedVector2Array([fin[0], fin[1], fin[2]]), Color(C_RIM, 0.45), 4.0)
-		for q in 3:                                              # 지느러미 살
-			draw_line(Vector2(sd * 140.0, -3720.0 + q * 180.0), fin[1].lerp(fin[2], 0.2 + q * 0.3), Color(C_RIM, 0.2), 3.0)
-	var body := PackedVector2Array()
-	for q in 21:                                                  # 오른쪽 (끝 → 목깃 위) → 목깃 → 왼쪽 (끝 점은 한 번만)
-		var y := lerpf(tip_y, -2300.0, q / 20.0)
-		body.append(Vector2(half.call(y), y))
-	body.append_array(PackedVector2Array([Vector2(400, -2170), Vector2(0, -2130), Vector2(-400, -2170)]))
-	for q in 20:
-		var y := lerpf(-2300.0, tip_y, q / 20.0)
-		body.append(Vector2(-half.call(y), y))
-	draw_colored_polygon(body, C_BODY)
-	var ol := body.duplicate()
-	ol.append(body[0])
-	draw_polyline(ol, Color(C_RIM, 0.55), 4.0)
-	draw_polyline(PackedVector2Array([Vector2(-60, -3780), Vector2(-half.call(-3300.0) + 35.0, -3300), Vector2(-half.call(-2750.0) + 30.0, -2750)]), Color(0.6, 0.75, 1.0, 0.3), 7.0)   # 테두리 빛 (왼쪽 위)
-	for y in [-3600.0, -3320.0, -3040.0]:                        # 장갑판 띠: 아래로 꺾인 V + 리벳
-		var w: float = half.call(y)
-		var band := PackedVector2Array([Vector2(-w, y), Vector2(0, y + 90.0), Vector2(w, y)])
-		draw_polyline(band, C_BODY_DARK, 8.0)
-		draw_polyline(band, Color(C_RIM, 0.25), 2.0)
-		for q in 5:
-			var p := band[0].lerp(band[1], (q + 1) / 6.0) if q < 3 else band[1].lerp(band[2], (q - 2) / 3.0)
-			draw_circle(p + Vector2(0, 14), 4.0, Color(C_RIM, 0.5))
-	draw_line(Vector2(0, tip_y + 60.0), Vector2(0, -2760), C_BODY_DARK, 14.0)   # 등뼈
-	draw_line(Vector2(0, tip_y + 60.0), Vector2(0, -2760), Color(C_RIM, 0.3), 3.0)
-	for sd in [-1.0, 1.0]:                                        # 양옆 발광등: 아래에서 위로 물결친다 (살아 있는 느낌)
-		for q in 9:
-			var y := lerpf(-2380.0, -3650.0, q / 8.0)
-			var x: float = sd * half.call(y) * 0.72
-			var on := maxf(0.0, sin(q * 0.9 - t * 4.0))
-			draw_circle(Vector2(x, y), 11.0, C_BODY_DARK)
-			draw_circle(Vector2(x, y), 6.0, Color(C_GLOW, 0.15 + 0.75 * on))
-	draw_set_transform(Vector2(0, DROP))
-	var collar := PackedVector2Array([Vector2(-570, -2260), Vector2(-380, -2165), Vector2(0, -2130), Vector2(380, -2165), Vector2(570, -2260)])   # 목깃: 촉수가 모이는 띠 + 볼트 (기울지 않는다)
-	draw_polyline(collar, C_BODY_DARK, 40.0)
-	draw_polyline(collar, Color(C_RIM, 0.45), 3.0)
-	for q in 9:
-		var p := collar[0].lerp(collar[4], q / 8.0)
-		p.y = -2130.0 - 130.0 * pow(absf(p.x) / 570.0, 2.0)
-		draw_circle(p, 6.0, Color(C_RIM, 0.6))
-	draw_set_transform(Vector2.ZERO)
-	# 분사구 (먹물 포)
-	draw_circle(SIPHON, 46.0, C_BODY_DARK)
-	draw_arc(SIPHON, 46.0, 0.0, PI, 18, C_RIM, 4.0)
-	draw_circle(SIPHON, 18.0 + 14.0 * siphon_glow, Color(C_GLOW, 0.2 + 0.6 * siphon_glow))
+	var b := _breath()
+	var top := roundi(4.0 * b)
+	for sd in [-1, 1]:
+		for n in 3:
+			_put_fin(n, sd, roundi(3.0 * b))
+		_put_bent("spar_l" if sd < 0 else "spar_r", roundi(3.0 * b))
+	_put_bent("tail", top)
+	_put_bent("plate_0", 0)
+	_put_bent("plate_1", roundi(2.0 * b))
+	_put_bent("plate_2", top)
+	if not dead:                                          # 붉은 틈 창: 아래에서 위로 불빛이 물결친다 (살아 있는 느낌)
+		for w in Dots.WINDOWS:
+			if sin(t * 3.0 + w[2] * 0.016) > 0.55:
+				draw_rect(Rect2((Vector2(w[1] + _bend(w[2]) - 2, w[2] - roundi(2.0 * w[0] * b) - 1)) * Dot.D, Vector2(5, 3) * Dot.D), Pal.BLOOD[5])
+	_put("collar")
+	var u := fmod(t / 3.8, 1.0)                            # 내쉴 때 분사구에서 김이 샌다
+	if not dead and u > 0.7:
+		Fx.put(self, Fx.seq("smoke_7", (u - 0.7) / 0.3), SIPHON + Vector2(0, 40.0 + 260.0 * (u - 0.7)))
 
 
-## 동력선: 촉수 뿌리마다 자기 방어막 판으로 빛나는 선이 이어진다 (페이즈 1). 상처 입은 촉수의 선은 깜빡이고, 끊긴 선은 늘어진 채 불꽃이 튄다
+## 동력선: 촉수 뿌리마다 자기 방어막 판으로 빛나는 선이 이어진다 (페이즈 1). 상처 입은 촉수의 선은 깜빡이고, 끊긴 선은 사라져 뿌리에서 불꽃만 튄다
 func _draw_cables() -> void:
 	if phase != 1 or dead:
 		return
-	var c := Color(0.45, 0.95, 1.0)
 	for i in PANELS:
-		var root: Vector2 = ROOTS[i]
-		var a := panel_angle(i)
-		var end := CORE_POS + Vector2.from_angle(a) * (SHIELD_R + 4.0)
-		var c1 := root + Vector2(0, -170)
-		var c2 := end + Vector2.from_angle(a) * 150.0
-		var pts := PackedVector2Array()
-		var n := 14 if not panel_gone[i] else 5
-		for q in n + 1:
-			pts.append(root.bezier_interpolate(c1, c2, end, float(q) / 14.0))
-		draw_polyline(pts, C_BODY_DARK, 16.0)
-		if panel_gone[i]:                                    # 끊긴 선: 짧게 늘어져 불꽃
-			if int(t * 9.0 + i) % 4 == 0:
-				draw_circle(pts[pts.size() - 1], 5.0, Color(1.0, 0.85, 0.5))
+		if panel_gone[i]:
 			continue
-		var wounded: bool = part_hp[i] < PART_HP
-		var on := 1.0 if not wounded else (0.25 if int(t * 12.0 + i) % 3 == 0 else 1.0)
-		draw_polyline(pts, Color(c, 0.75 * on), 4.0)
-		var u := fmod(t * 0.8 + i * 0.17, 1.0)                    # 판으로 흘러가는 빛 알갱이
-		draw_circle(root.bezier_interpolate(c1, c2, end, u), 7.0, Color(0.85, 1.0, 1.0, 0.9 * on))
+		var on: bool = part_hp[i] >= PART_HP or int(t * 12.0 + i) % 3 != 0
+		_put("cable_%d" % i, Vector2.ZERO, 0.0, Color.WHITE if on else Pal.IRON[6])
+		if on:                                               # 판으로 흘러가는 빛 알갱이
+			var line: Array = Dots.CABLES[i]
+			var u := fmod(t * 0.8 + i * 0.17, 1.0) * (line.size() - 1)
+			var k := mini(int(u), line.size() - 2)
+			var p: Vector2 = (line[k] as Vector2).lerp(line[k + 1], u - k)
+			draw_rect(Rect2((p.floor() - Vector2.ONE) * Dot.D, Vector2(3, 3) * Dot.D), Pal.CYAN[5])
 
 
-## 외눈 = 동력 코어: 눈구멍 + 붉은 홍채 + 가로로 찢어진 동공(빛나는 코어). 체력바 대신 쌓인 피해가 그대로 보인다:
-## 균열이 늘어나 빛이 새고(피해 비율만큼 cracks 를 앞에서부터), 동공이 흐려지며 깜빡이고, 연기가 오른다
-func _draw_core() -> void:
-	var hc := CORE_POS
-	var f: float = core.frac()
-	var beat := 0.5 + 0.5 * sin(t * (4.2 + f * 5.0))
-	var shell: PackedVector2Array = core.shell_poly
+# ── 눈 ──
+## 시선이 향할 자리 (칸). 광선을 쏘는 동안은 동공이 광선이 나오는 곳(EYE_LOOK)에 정확히 놓인다
+func _gaze_target() -> Vector2:
 	if dead:
-		draw_colored_polygon(shell, Color(0.1, 0.05, 0.05))
-		var k := minf(1.0, death_t / 1.2)
-		draw_circle(hc, CORE_R + k * 240.0, Color(C_HEART, 0.5 * (1.0 - k)))
-		draw_arc(hc, CORE_R + k * 450.0, 0.0, TAU, 48, Color(1, 0.9, 0.7, 1.0 - k), 6.0)
-		return
-	var socket := PackedVector2Array()                       # 눈구멍 (외투막 판의 테두리)
-	for q in shell:
-		socket.append(hc + (q - hc) * 1.14)
-	draw_colored_polygon(socket, C_BODY_DARK)
-	var so := socket.duplicate()
-	so.append(socket[0])
-	draw_polyline(so, Color(C_RIM, 0.6), 5.0)
-	var flick := 1.0
-	if f > 0.55:                                             # 많이 상함: 동공 빛이 깜빡인다
-		flick = 0.55 + 0.45 * float(int(t * (8.0 + f * 10.0)) % 4 != 0)
+		return Vector2(0, 5)
+	if t - eye_look_t < 0.1:
+		return (eye_look - CORE_POS).normalized() * (EYE_LOOK / Dot.D / (1.0 + GAZE_PUPIL))
+	var to := _ppos - CORE_POS
+	var k := floorf(t * 1.1)                                # 이따금 눈동자가 살짝 튄다
+	return to.normalized() * minf(to.length() * 0.012, GAZE) + Vector2(sin(k * 12.9), cos(k * 7.7)) * 1.2
+
+
+## 외눈 = 동력 코어: 강철 받침 속 눈알이 플레이어를 따라 구른다. 체력바 대신 쌓인 피해가 그대로 보인다:
+## 균열이 늘어나고(피해 비율만큼 cracks 를 앞에서부터), 눈빛이 끊기고, 연기가 오른다
+func _draw_core() -> void:
+	var hc := Fx.snap(CORE_POS)
+	var f: float = core.frac()
+	_put("eye")
+	var g := gaze.round()
+	var at := EYE + g
+	var off: bool = dead
 	if core.broken:
-		flick = 0.55 + 0.45 * float(int(t * 14.0) % 3 != 0)
-	_draw_iris(hc, f, beat, flick)
+		off = off or int(t * 14.0) % 3 == 0
+	elif f > 0.55:                                          # 많이 상함: 눈빛이 깜빡인다
+		off = off or int(t * (8.0 + f * 10.0)) % 9 == 0
+	if off:
+		_put("iris_off", at)
+	else:
+		var hue := "_v" if eye_charge > 0.05 else ""          # 패리할 수 없는 공격을 모으는 동안 = 보라
+		var flash: Color = Color.WHITE * (1.0 + 1.5 * core.flash)
+		_put("iris" + hue, at, float(int(t * 5.0) % 6), flash)
+		var beat := fmod(t * (0.8 + f * 0.9), 1.0)            # 심장처럼 두 번 뛴다
+		var r := 1.0 + (1.0 if beat < 0.12 or (beat > 0.22 and beat < 0.32) else 0.0) + 3.0 * eye_charge
+		if _ppos.distance_to(CORE_POS) < 900.0:               # 가까이 오면 동공이 좁아진다
+			r -= 1.0
+		_put("pupil" + hue, EYE + (gaze * (1.0 + GAZE_PUPIL)).round(), r, flash)
+	_put("shine", EYE + (gaze * 0.85).round() + Vector2(-10, -11))
+	if dead:
+		var k := minf(1.0, death_t / 1.2)
+		if k < 1.0:
+			for n in 2:
+				Fx.arc(self, hc, CORE_R + k * (450.0 - 160.0 * n), Pal.BLOOD[7 if n == 0 else 5], ceilf(4.0 * (1.0 - k)))
+		return
 	var n := int(ceil(f * cracks.size()))                     # 균열: 쌓인 피해만큼
+	var hot: Color = Pal.BLOOD[6 if sin(t * (4.2 + f * 5.0)) > 0.0 else 5]
 	for k in n:
-		var cr: PackedVector2Array = cracks[k]
 		var pts := PackedVector2Array()
-		for q in cr:
-			pts.append(hc + q)
-		draw_polyline(pts, Color(0.05, 0.02, 0.02), 7.0)
-		draw_polyline(pts, Color(1.0, 0.55, 0.22, 0.55 + 0.4 * beat), 3.0)
-	var smoke := int(f * 6.0)
-	for k in smoke:
+		for q in cracks[k]:
+			pts.append(Fx.snap(CORE_POS + q))
+		Fx.path(self, pts, hot)
+	for k in int(f * 6.0):
 		var life := fmod(t * 0.5 + k * 0.17, 1.0)
-		var sp := hc + Vector2(sin(k * 2.3 + t * 0.8) * 120.0, -110.0 - life * 190.0)
-		draw_circle(sp, 14.0 + life * 30.0, Color(0.3, 0.3, 0.33, 0.35 * (1.0 - life)))
+		Fx.put(self, Fx.seq("smoke_11", life), hc + Vector2(sin(k * 2.3 + t * 0.8) * 120.0, -110.0 - life * 190.0))
 	if f > 0.3 and fmod(t * 2.0, 1.0) < 0.3:                   # 균열에서 튀는 불꽃
 		for k in 3:
 			var cr: PackedVector2Array = cracks[(int(t * 2.0) + k * 3) % maxi(1, n)]
-			draw_circle(hc + cr[cr.size() - 1] + Vector2(sin(t * 31.0 + k) * 10.0, -fmod(t * 300.0, 40.0)), 3.0, Color(1.0, 0.85, 0.5))
+			_spark(hc + cr[cr.size() - 1] + Vector2(sin(t * 31.0 + k) * 10.0, -fmod(t * 300.0, 40.0)))
 	if core.broken:
-		draw_arc(hc, CORE_R + 22.0 + 6.0 * beat, 0.0, TAU, 40, Color(1.0, 0.95, 0.7, 0.55 + 0.4 * beat), 3.0)
+		Fx.arc(self, hc, CORE_R + 22.0 + 6.0 * sin(t * 9.0), Pal.BLOOD[7], 1.0)
 	if eye_charge > 0.0:                                     # 동심원을 모은다: 보라 빛이 눈알로 빨려 든다
-		var uc := Color(0.6, 0.08, 0.36)
-		draw_circle(hc, EYE_RX * (0.6 + 0.5 * eye_charge), Color(uc, 0.25 * eye_charge))
-		draw_arc(hc, EYE_RX * 1.6 * (1.0 - eye_charge) + EYE_RX * 0.7, 0.0, TAU, 48, Color(1.0, 0.62, 0.86, 0.7 * eye_charge), 5.0)
+		Fx.arc(self, hc, EYE_RX * (0.7 + 1.6 * (1.0 - eye_charge)), Pal.VIOLET[5 if eye_charge > 0.5 else 4], 2.0)
 	if focus_glow > 0.0 and phase == 3:
 		var in_reach := hc.distance_to(focus_from) <= focus_reach + 200.0
-		draw_arc(hc, EYE_RX + 40.0, 0.0, TAU, 48, Color(1.0, 0.85, 0.55, focus_glow * (0.6 if in_reach else 0.25)), 3.0)
-
-
-## 둥근 기계 눈 (그림만, 판정은 core.shell_poly): 강철 구체 하우징(이음매·볼트·윗쪽 반사광) 한가운데의 광학부 —
-## 어두운 베젤 + 조각난 발광 홍채 고리 + 검은 렌즈 + 하얗게 달아오른 동공. 광학부가 플레이어 쪽으로 굴러간다. 동심원·광선을 모을 때는 보라로 달아오른다
-func _draw_iris(hc: Vector2, f: float, beat: float, flick: float) -> void:
-	var R := EYE_RX
-	draw_circle(hc, R, Color(0.2, 0.23, 0.26).lerp(Color(0.12, 0.1, 0.1), f))             # 하우징
-	draw_circle(hc + Vector2(R * 0.18, R * 0.22), R * 0.86, Color(0.13, 0.15, 0.17).lerp(Color(0.08, 0.07, 0.07), f))   # 아래쪽 그늘
-	draw_arc(hc, R - 6.0, PI * 1.05, PI * 1.6, 16, Color(0.75, 0.82, 0.88, 0.5), 5.0)    # 윗쪽 반사광
-	draw_arc(hc, R, 0.0, TAU, 48, Color(C_RIM, 0.8), 3.0)
-	for s2 in [-1.0, 1.0]:                                                        # 위아래 이음매 + 볼트
-		draw_arc(hc, R * 0.82, PI * 0.5 + s2 * PI * 0.5 - 0.9, PI * 0.5 + s2 * PI * 0.5 + 0.9, 16, Color(0.05, 0.06, 0.07), 3.0)
-	for k in 4:
-		draw_circle(hc + Vector2.from_angle(PI * 0.25 + k * PI * 0.5) * R * 0.86, 5.0, Color(C_RIM, 0.8))
-	var look := (eye_look if t - eye_look_t < 0.1 else _ppos) - hc               # 광학부가 플레이어 쪽으로 굴러간다 (광선을 쏠 때는 광선 쪽으로)
-	var oc := hc + look.normalized() * (EYE_LOOK if t - eye_look_t < 0.1 else minf(look.length() * 0.03, EYE_LOOK))
-	var hot := Color(C_HEART).lerp(Color(1.0, 0.62, 0.86), eye_charge).lerp(Color.WHITE, core.flash * 0.5)
-	draw_circle(oc, 98.0, Color(0.04, 0.045, 0.05))                              # 베젤
-	draw_arc(oc, 98.0, 0.0, TAU, 40, Color(C_RIM, 0.6), 3.0)
-	_soft_glow(oc, 120.0, hot, (0.22 + 0.12 * beat) * flick)
-	for k in 8:                                                                   # 조각난 홍채 고리 (조리개 판 여덟)
-		var a := k * TAU / 8.0 + t * 0.3
-		draw_arc(oc, 68.0, a + 0.06, a + TAU / 8.0 - 0.06, 6, Color(hot, (0.75 + 0.25 * beat) * flick), 22.0)
-	draw_circle(oc, 46.0, Color(0.08, 0.02, 0.02))                                # 렌즈
-	draw_circle(oc, (15.0 + 10.0 * eye_charge + 4.0 * beat), Color(1.0, 0.92, 0.8, flick))   # 동공
-	draw_circle(oc + Vector2(-22, -22), 7.0, Color(1, 1, 1, 0.55))                # 렌즈 반짝임
+		Fx.arc(self, hc, EYE_RX + 40.0, Pal.BLOOD[6 if in_reach else 4], 1.0)
 
 
 ## 방어막: 페이즈 1 = 청록 판 여섯 장 (판마다 촉수 하나의 동력선, 그 촉수가 상처 입으면 깜빡이고 끊기면 떨어져 나간다. 부딪힌 쪽이 번쩍), 페이즈 2 = 금이 가며 사라진다 (파편은 damage_part 가 뿌린다)
@@ -1180,45 +1279,37 @@ func _draw_shield() -> void:
 	var k := 1.0 if phase == 1 else 1.0 - clampf(open_t / SHIELD_SHATTER * 3.0, 0.0, 1.0)
 	if k <= 0.0:
 		return
-	var c := Color(0.45, 0.95, 1.0)
-	var hc := CORE_POS
-	var sf := shield_frac() if phase == 1 else 0.0           # 판이 떨어져 나갈수록 안쪽 막도 옅어진다 = 뚫고 들어가기 쉽다
-	draw_circle(hc, SHIELD_R - 14.0, Color(c, (0.03 + 0.09 * sf + 0.1 * shield_flash) * k))
-	var half := PI / PANELS - 0.08
-	for j in PANELS:                                          # 떨어져 나간 자리는 비어 있다
-		var a := panel_angle(j)
+	var hc := Fx.snap(CORE_POS)
+	for j in PANELS:                                          # 떨어져 나간 자리는 점선만 남는다
 		if panel_gone[j]:
-			draw_arc(hc, SHIELD_R - 4.0, a - half, a + half, 10, Color(c, 0.12 * k), 2.0)
+			_put("gone_%d" % j)
 			continue
 		if part_alive(j) and part_hp[j] < PART_HP and int(t * 12.0 + j) % 3 == 0:   # 상처 입은 촉수의 판: 꺼질 듯 깜빡인다
 			continue
-		var poly := PackedVector2Array()
-		for q in 9:
-			poly.append(hc + Vector2.from_angle(a - half + 2.0 * half * q / 8.0) * SHIELD_R)
-		for q in 9:
-			poly.append(hc + Vector2.from_angle(a + half - 2.0 * half * q / 8.0) * (SHIELD_R - 20.0))
-		draw_colored_polygon(poly, Color(c, (0.22 + 0.2 * shield_flash) * k))
-		draw_arc(hc, SHIELD_R, a - half, a + half, 10, Color(c, (0.8 + 0.2 * shield_flash) * k), 4.0)
-		draw_arc(hc, SHIELD_R - 20.0, a - half, a + half, 10, Color(c, 0.35 * k), 2.0)
+		if phase == 2 and int(t * 20.0 + j) % 3 == 0:
+			continue
+		_put("panel_%d" % j)
+		var near := absf(angle_difference(panel_angle(j), shield_hit_n.angle())) < 0.9
+		if shield_flash > (0.25 if near else 0.75):               # 부딪힌 쪽 판이 하얗게
+			_put("panel_lit_%d" % j, Vector2.ZERO, 0.0, Pal.CYAN[5 if shield_flash > 0.6 else 4])
 	if pierce > 0.0 and phase == 1:                           # 방금 뚫은 일격: 방어막이 약할수록 창이 코어 깊이까지 들어간다
 		var from := hc + pierce_n * (SHIELD_R + 30.0)
 		var depth := lerpf(0.25, 1.0, (pierce_k - SHIELD_PASS_MIN) / (SHIELD_PASS_MAX - SHIELD_PASS_MIN))
-		var to := from.lerp(hc, depth)
-		draw_line(from, to, Color(1.0, 0.85, 0.5, 0.5 * pierce), 10.0 + 22.0 * pierce_k)
-		draw_line(from, to, Color(1, 1, 1, pierce), 3.0 + 6.0 * pierce_k)
-		draw_circle(to, (18.0 + 60.0 * pierce_k) * pierce, Color(1.0, 0.8, 0.45, 0.6 * pierce))
+		var to := Fx.snap(from.lerp(hc, depth))
+		Fx.line(self, Fx.snap(from), to, Pal.CYAN[3], ceilf((3.0 + 6.0 * pierce_k) * pierce))
+		Fx.line(self, Fx.snap(from), to, Pal.CYAN[5], ceilf((1.0 + 2.0 * pierce_k) * pierce), 0.0)
+		CombatArt.glow(self, to, (5.0 + 16.0 * pierce_k) * pierce, Pal.CYAN)
 	if shield_flash > 0.0:                                    # 부딪힌 쪽 물결
 		var a := shield_hit_n.angle()
-		draw_arc(hc, SHIELD_R + 8.0, a - 0.6, a + 0.6, 16, Color(1, 1, 1, 0.8 * shield_flash * k), 6.0)
-		draw_arc(hc, SHIELD_R + 22.0 * (1.0 - shield_flash), a - 0.4, a + 0.4, 12, Color(c, 0.6 * shield_flash * k), 3.0)
+		Fx.arc(self, hc, SHIELD_R + 8.0 + 26.0 * (1.0 - shield_flash), Pal.CYAN[4 if shield_flash > 0.4 else 2], ceilf(2.0 * shield_flash), a - 0.6, a + 0.6)
 	if phase == 2:                                            # 깨지는 중: 금
 		for j in 8:
 			var a := j * TAU / 8.0 + 0.2
 			var p0 := hc + Vector2.from_angle(a) * SHIELD_R
-			draw_polyline(PackedVector2Array([p0, p0 + Vector2.from_angle(a + 2.6) * 60.0, p0 + Vector2.from_angle(a + 2.2) * 110.0]), Color(1, 1, 1, 0.8 * k), 3.0)
+			Fx.path(self, PackedVector2Array([Fx.snap(p0), Fx.snap(p0 + Vector2.from_angle(a + 2.6) * 60.0), Fx.snap(p0 + Vector2.from_angle(a + 2.2) * 110.0)]), Pal.CYAN[5], 1.0, 0.0)
 
 
-## 체력 게이지 (colossus_base.gd): 코어 체력만 (빨강). 방어막은 게이지 없이 막의 두께·금·뚫는 빛줄기로만 보여 준다
+## 체력 게이지 (colossus_base.gd): 코어 체력만 (빨강). 방어막은 게이지 없이 남은 판·뚫는 빛줄기로만 보여 준다
 func gauge_values() -> Vector3:
 	return Vector3(core.armor_hp, ARMOR_HP, ARMOR_HP)
 
@@ -1226,8 +1317,6 @@ func gauge_values() -> Vector3:
 func _draw_gauge() -> void:
 	if dead or gauge_vis <= 0.0: return
 	BossGauge.draw(self,CORE_POS,GAUGE_R,gauge_values(),gauge_lag,gauge_hit,minf(1.0,gauge_vis/GAUGE_FADE),false,true)
-
-
 
 
 func gauge_radius() -> float:
@@ -1239,30 +1328,27 @@ func _draw_zaps() -> void:
 	for z in zaps:
 		var u := float(z["t"]) / ZAP_TIME
 		var from: Vector2 = ROOTS[int(z["from"])]
-		var to := CORE_POS
 		var pts := PackedVector2Array()
-		var dd := (to - from).orthogonal().normalized()
+		var dd := (CORE_POS - from).orthogonal().normalized()
 		for q in 9:
-			var f := q / 8.0
 			var j := 0.0 if q == 0 or q == 8 else sin(q * 7.3 + t * 40.0) * 26.0
-			pts.append(from.lerp(to, f) + dd * j)
+			pts.append(Fx.snap(from.lerp(CORE_POS, q / 8.0) + dd * j))
 		var head := mini(8, int(u * 3.0 * 8.0) + 1)             # 앞쪽으로 뻗어 나가다 닿으면 전체가 빛나고 사라진다
-		var a := 1.0 - maxf(0.0, u - 0.35) / 0.65
-		draw_polyline(pts.slice(0, head + 1), Color(1.0, 0.75, 0.35, 0.5 * a), 12.0)
-		draw_polyline(pts.slice(0, head + 1), Color(1.0, 0.95, 0.8, a), 4.0)
+		var w := 3.0 if u < 0.5 else (2.0 if u < 0.75 else 1.0)
+		Fx.path(self, pts.slice(0, head + 1), Pal.AMBER[4 if u < 0.6 else 3], w)
+		if u < 0.6:
+			Fx.path(self, pts.slice(0, head + 1), Pal.AMBER[6], 1.0, 0.0)
 
 
-## 떨어져 나간 촉수 토막: 마디판 + 관절 + 끊긴 단면의 불씨
+## 떨어져 나간 촉수 토막: 마디 서너 개가 통째로 돌며 날아간다. 끊긴 쪽은 달아오른 관절
 func _draw_debris() -> void:
 	for d in debris:
-		draw_set_transform(d["pos"], float(d["rot"]))
-		var pts: PackedVector2Array = d["pts"]
-		var ws: PackedFloat32Array = d["ws"]
-		for q in pts.size() - 1:
-			var dd := (pts[q + 1] - pts[q]).normalized()
-			var o := dd.orthogonal()
-			draw_colored_polygon(PackedVector2Array([pts[q] + o * ws[q] * 0.5, pts[q + 1] + o * ws[q + 1] * 0.45, pts[q + 1] - o * ws[q + 1] * 0.45, pts[q] - o * ws[q] * 0.5]), C_STEEL)
-			draw_circle(pts[q + 1], ws[q + 1] * 0.36, C_BODY_DARK)
-		draw_circle(pts[0], ws[0] * 0.4, Color(C_HEART, 0.5))
-		draw_circle(pts[0], ws[0] * 0.2, Color(1.0, 0.85, 0.5, 0.8))
-	draw_set_transform(Vector2.ZERO, 0.0)
+		var pts := PackedVector2Array()
+		for q in d["pts"]:
+			pts.append(d["pos"] + (q as Vector2).rotated(float(d["rot"])))
+		var from: int = d["link"]
+		var count := mini(4, Dots.LINK_LEN.size() - from)
+		_chain(pts, from, count, d["side"], false)
+		_put("joint_hot_%d" % from, Dot.corner(pts[0]))
+		if from + count == Dots.LINK_LEN.size():
+			_turn("tip", pts[-1], (pts[-1] - pts[-2]).angle())

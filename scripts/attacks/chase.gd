@@ -13,6 +13,8 @@ const STANDOFF := 430.0              # 축이 플레이어에게서 떨어져 �
 const REACH := 600.0                 # 끝마디 길이 (감아치는 반경)
 const SPAN := 2.4                    # 감아치는 각도
 const MAX_FROM_ROOT := 2100.0
+const COIL := 60.0                   # 감아치기 전 끝마디 가운데가 휘두를 쪽으로 불룩한 거리
+const LATE := 0.4                    # 감아치는 동안 끝이 뒤처지는 각도
 
 var pivot := Vector2.ZERO
 var th := 0.0
@@ -53,19 +55,19 @@ func _act(dt: float, ppos: Vector2) -> void:
 				set_phase("set")
 		"set":
 			th = lerp_angle(th, th0, minf(1.0, t / (SET * tm)))
-			boss.spines[tents[0]] = _pose(th, 1.0)
+			boss.spines[tents[0]] = _pose(th, 1.0, minf(1.0, t / (SET * tm)))
 			if t >= SET * tm:
 				th = th0
 				set_phase("warn")
 		"warn":
-			boss.spines[tents[0]] = _pose(th0, 1.0)
+			boss.spines[tents[0]] = _pose(th0, 1.0, 1.0)
 			if t >= WARN * tm:
 				set_phase("whip")
 				boss.emit(Ev.SWING, pivot)
 		"whip":
 			var k := minf(1.0, t / WHIP)
 			th = lerpf(th0, th1, k * k * (3.0 - 2.0 * k))
-			boss.spines[tents[0]] = _pose(th, 1.0)
+			boss.spines[tents[0]] = _pose(th, 1.0, 1.0 - smoothstep(0.0, 0.8, k), LATE * whip(k))
 			if k >= 1.0:
 				set_phase("hold")
 		"hold":
@@ -73,17 +75,22 @@ func _act(dt: float, ppos: Vector2) -> void:
 				boss.finish_attack()
 
 
-## 척추: 뿌리 → 축(곡선) → 축에서 a 방향으로 끝마디 (길이 REACH × len_k)
-func _pose(a: float, len_k: float) -> PackedVector2Array:
+## 척추: 뿌리 → 축(곡선) → 축에서 a 방향으로 끝마디 (길이 REACH × len_k).
+## lead_k = 가운데가 휘두를 쪽으로 불룩한 정도, late = 끝이 뒤처진 각도
+func _pose(a: float, len_k: float, lead_k := 0.0, late := 0.0) -> PackedVector2Array:
 	var root: Vector2 = boss.ROOTS[tents[0]]
-	var c1 := root + Vector2(0, 300)
-	var c2 := pivot - Vector2.from_angle(a) * 300.0
+	var into := (pivot - root).normalized()
+	var h := pivot.distance_to(root) * 0.35                    # 축이 뿌리에 가까우면 손잡이도 짧게: 고리를 틀며 꺾이지 않는다
+	var c1 := root + Vector2(0, h)
+	var c2 := pivot - (into * 1.2 + Vector2.from_angle(a)).normalized() * h
 	var sp := PackedVector2Array()
 	for q in 5:
 		sp.append(root.bezier_interpolate(c1, c2, pivot, q / 5.0))
 	var d := Vector2.from_angle(a)
+	var turn := signf(th1 - th0)
 	for q in 7:
-		sp.append(pivot + d * REACH * len_k * (q / 6.0))
+		var f := q / 6.0
+		sp.append(pivot + d.rotated(-turn * late * f) * REACH * len_k * f + d.orthogonal() * turn * COIL * lead_k * sin(f * PI))
 	return sp
 
 
@@ -118,6 +125,6 @@ func draw() -> void:
 		return
 	var level := 1 if phase == "set" else 2
 	MeleeWarn.zone(c, _area, level, boss.t)
-	MeleeWarn.limb(c, boss.spines[tents[0]], level, boss.t)
+	MeleeWarn.limb(c, boss.arm_path(tents[0]), level, boss.t)
 	MeleeWarn.arc_trace(c, pivot, REACH * 0.7, th0, th1, trace_t / MeleeWarn.TRACE_TIME)
 	MeleeWarn.tag(c, pivot + Vector2.from_angle((th0 + th1) * 0.5) * REACH * 0.55, level, boss.t)

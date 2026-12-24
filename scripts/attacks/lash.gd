@@ -17,6 +17,8 @@ const ANG_MAX := PI + 0.3
 var th0 := 0.0
 var th1 := 0.0
 var th := 0.0
+const COIL := 100.0                   # 들고 있는 동안 가운데가 휘두를 쪽으로 불룩한 거리
+const LATE := 0.3                     # 휘두르는 동안 끝이 뒤처지는 각도
 var arrow_r := REACH * 0.5            # 방향 화살표 반지름 = 겨눌 때 플레이어까지 거리 (화살표가 플레이어 곁을 지난다)
 var _from := PackedVector2Array()
 var _area := PackedVector2Array()
@@ -55,15 +57,17 @@ func aim_at(ppos: Vector2) -> void:
 	th = th0
 
 
-func _line(a: float, reach := REACH) -> PackedVector2Array:
+## 뿌리에서 a 방향으로 뻗은 촉수. lead_k = 가운데가 휘두를 쪽으로 불룩한 정도, late = 끝이 뒤처진 각도 (둘 다 쓸고 갈 범위 안쪽으로만 휜다)
+func _line(a: float, reach := REACH, lead_k := 0.0, late := 0.0) -> PackedVector2Array:
 	var root: Vector2 = boss.ROOTS[tents[0]]
 	var sp := PackedVector2Array()
 	var n: int = boss.N
 	var d := Vector2.from_angle(a)
 	var side := d.orthogonal()
+	var turn := signf(th1 - th0)
 	for q in n:
 		var f := float(q) / (n - 1)
-		sp.append(root + d * reach * f + side * sin(f * PI) * 30.0 * sin(boss.t * 3.0 + tents[0]))
+		sp.append(root + d.rotated(-turn * late * pow(f, 1.4)) * reach * f + side * sin(f * PI) * (30.0 * sin(boss.t * 3.0 + tents[0]) + turn * COIL * lead_k))
 	return sp
 
 
@@ -78,23 +82,23 @@ func _act(_dt: float, ppos: Vector2) -> void:
 			if k < PREP_TRACK:
 				aim_at(ppos)
 			var back := (th0 - th1) * 0.18 * sin(k * PI)       # 반대쪽으로 살짝 젖혔다가
-			boss.spines[tents[0]] = blend(_from, _line(th0 + back, REACH * lerpf(0.8, 1.0, k)), smoothstep(0.0, 0.5, k))
+			boss.spines[tents[0]] = blend_wave(_from, _line(th0 + back, REACH * lerpf(0.8, 1.0, k), k), k)
 			if k >= 1.0:
 				_area = _sector()
 				set_phase("set")
 		"set":
-			boss.spines[tents[0]] = _line(th0)
+			boss.spines[tents[0]] = _line(th0, REACH, 1.0)
 			if t >= SET * tm:
 				set_phase("warn")
 		"warn":
-			boss.spines[tents[0]] = _line(th0)
+			boss.spines[tents[0]] = _line(th0, REACH, 1.0)
 			if t >= WARN * tm:
 				set_phase("swing")
 				boss.emit(Ev.SWING, boss.spines[tents[0]][boss.N - 1])
 		"swing":
 			var k := minf(1.0, t / TIME)
 			th = lerpf(th0, th1, k * k * (3.0 - 2.0 * k) * 0.35 + k * 0.65)
-			boss.spines[tents[0]] = _line(th)
+			boss.spines[tents[0]] = _line(th, REACH, 1.0 - smoothstep(0.0, 0.8, k), LATE * whip(k))
 			if k >= 1.0:
 				set_phase("hold")
 		"hold":
@@ -147,6 +151,6 @@ func draw() -> void:
 	var area := _area if not _area.is_empty() else _sector()
 	MeleeWarn.zone(c, area, level, boss.t)
 	var root: Vector2 = boss.ROOTS[tents[0]]
-	MeleeWarn.limb(c, boss.spines[tents[0]], level, boss.t)
+	MeleeWarn.limb(c, boss.arm_path(tents[0]), level, boss.t)
 	MeleeWarn.arc_trace(c, root, arrow_r, th0, th1, trace_t / MeleeWarn.TRACE_TIME)
 	MeleeWarn.tag(c, root + Vector2.from_angle((th0 + th1) * 0.5) * REACH * 0.6, level, boss.t, order)

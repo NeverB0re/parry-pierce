@@ -10,6 +10,7 @@ const MeleeWarn := preload("res://scripts/melee_warn.gd")
 const RECOIL := 0.5
 const STAGGER := 1.0
 const KNOCK := 680.0                  # 요격당하면 촉수 끝이 부딪힌 방향으로 이만큼 날아간다 (과장되게, 끝으로 갈수록 크게)
+const WAVE_LAG := 0.35                # 준비 동작에서 촉수 끝이 뿌리보다 늦게 움직이기 시작하는 정도 (준비 시간의 비율)
 const LEAD_K := 1.5                   # 첫 타: 처음 내려치기(판정)까지의 예고가 이만큼 느리다 (차지를 준비할 시간)
 
 var tents: Array[int] = []           # 붙잡은 촉수 번호
@@ -235,3 +236,17 @@ static func blend(a: PackedVector2Array, b: PackedVector2Array, k: float) -> Pac
 	for q in a.size():
 		out.append(a[q].lerp(b[q], k))
 	return out
+
+
+## 준비 동작용 blend: 뿌리 쪽이 먼저 움직이고 끝이 늦게 따라온다 (k = 1 이면 모두 b)
+static func blend_wave(a: PackedVector2Array, b: PackedVector2Array, k: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q in a.size():
+		var lag := WAVE_LAG * q / (a.size() - 1)
+		out.append(a[q].lerp(b[q], smoothstep(lag, lag + 1.0 - WAVE_LAG, k)))
+	return out
+
+
+## 휘두르는 동안 끝이 뒤처지는 정도 0 → 1 → 0 (k = 휘두른 정도). 처음과 끝에는 0 이라 판정 범위의 양 끝은 그대로다
+static func whip(k: float) -> float:
+	return 16.0 * k * k * (1.0 - k) * (1.0 - k)

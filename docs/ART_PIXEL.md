@@ -126,6 +126,8 @@ node tools/art/pixel/sheet.js
 | `tools/art/pixel/export_observer.js` | 관측자 그림을 게임용으로 내보낸다: 그림판 `art/pixel/observer.png`, 위치표 `scripts/observer_dots.gd`, 팔레트 `scripts/dot_palette.gd` |
 | `tools/art/pixel/fortress.js` | 탄막 요새 전체 그림과 상태별 초안 (문 닫힘·열림·부위 파괴) |
 | `tools/art/pixel/export_fortress.js` | 요새 그림을 부품으로 나눠 게임용으로 내보낸다: 그림판 `art/pixel/fortress.png` (2048×1790), 위치표 `scripts/fortress_dots.gd` |
+| `tools/art/pixel/kraken_draft.js` | 크라켄(강철 오징어 D안) 부위 그림과 초안 |
+| `tools/art/pixel/export_kraken.js` | 크라켄 그림을 부품으로 나눠 게임용으로 내보낸다: 그림판 `art/pixel/kraken.png` (2048×2343), 위치표 `scripts/kraken_dots.gd` |
 | `scripts/dot_art.gd` | 게임 쪽 공용 도구: 격자에 맞춰 부위 찍기, 칸 단위 선·원·다각형 |
 | `tools/art/pixel/fx.js`, `sheet.js` | 탄·기체·이펙트, 견본표 |
 | `tools/art/pixel/export_fx.js` | 탄·기체·이펙트를 게임용으로 내보낸다 |
@@ -189,6 +191,7 @@ node tools/art/pixel/sheet.js
 - [x] 탄막 요새를 새 그림으로 게임에 넣음 (2026-12-23, 플레이 전). 몸이 10% 작아진 만큼 판정과 발사점도 함께 옮겼다
 - [x] 관측자의 세부를 요새 수준으로 보강하고 마감을 다듬어 게임에 넣음 (2026-12-23, 플레이 전). 판정과 박자는 그대로다
 - [x] 메인 메뉴·옵션·일시정지·항로도·HUD·결과 화면을 새 도트 화면으로 교체 (2026-12-23, 플레이 전)
+- [x] 크라켄을 강철 오징어 그림(D안)으로 게임에 넣음. 눈꺼풀 없이 시선 추적, 촉수 모션을 둥글게 (2026-12-24, 플레이 전)
 - [ ] 조작법 목록, 튜토리얼 안내, 코어 선택 화면 (초안을 먼저 보여 준다)
 - [ ] 나머지 보스 (반응로는 구상 단계라 제외)
 - [ ] 무대 배경 (지금은 매끈한 코드 그리기)

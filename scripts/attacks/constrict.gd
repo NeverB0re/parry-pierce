@@ -45,7 +45,7 @@ func _act(_dt: float, ppos: Vector2) -> void:
 				center = ppos
 			r = R0 * lerpf(1.5, 1.0, smoothstep(0.0, 1.0, k))
 			for j in 2:
-				boss.spines[tents[j]] = blend(_from[j], _pose(j), smoothstep(0.0, 0.7, k))
+				boss.spines[tents[j]] = blend_wave(_from[j], _pose(j), k)
 			if k >= 1.0:
 				r = R0
 				set_phase("set")
@@ -82,7 +82,7 @@ func _pose(j: int) -> PackedVector2Array:
 	var a0: float = COIL_START[j]
 	var e := center + Vector2.from_angle(a0) * r * (1.0 + COIL_IN * 0.5)
 	var c1 := root + Vector2(0, 320)
-	var c2 := e + Vector2.from_angle(a0) * 300.0
+	var c2 := e - Vector2.from_angle(a0).orthogonal() * signf(COIL_TURN) * 420.0      # 고리와 같은 방향으로 감겨 들어와야 이음매가 꺾이지 않는다
 	var sp := PackedVector2Array()
 	for q in 4:
 		sp.append(root.bezier_interpolate(c1, c2, e, q / 4.0))
