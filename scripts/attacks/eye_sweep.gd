@@ -5,6 +5,7 @@ extends "res://scripts/attacks/radial_burst.gd"
 
 const Rings := preload("res://scripts/attacks/rings.gd")
 const SWEEP := 6.0                   # 한 바퀴 도는 시간
+const HALF_SWEEP := 20.0             # 판정 반폭 = 그림 11도트 (결계 위성의 궤도 광선과 같은 굵기)
 
 var ring_sent := false
 
@@ -14,7 +15,7 @@ func _init(o: Vector2) -> void:
 	kind = "eye_beam"
 	active = SWEEP
 	slow = 1.0                                       # 등속 (answer_times 도 등속으로 센다)
-	half = 14.0
+	half = HALF_SWEEP
 	spin = TAU / SWEEP * (1.0 if randf() < 0.5 else -1.0)
 
 

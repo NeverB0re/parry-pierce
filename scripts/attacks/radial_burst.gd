@@ -140,4 +140,4 @@ func draw() -> void:
 		if dodged_beams.has(i):                       # 퍼펙트 회피로 빨아들인 줄기는 사라진다
 			continue
 		CombatArt.beam(c, s, e, half * 2.0)
-		CombatArt.node(c, e, 32.0 * fl)
+		CombatArt.node(c, e, half * 2.0 * fl)

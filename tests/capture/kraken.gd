@@ -37,6 +37,7 @@ var plan := [
 	["close", "idle", 30, Vector2(300, -1500), Vector2(-150, -1700), 0.6],
 ]
 var idx := 0
+var zoom := 0.0
 var local := 0
 
 
@@ -66,6 +67,8 @@ func _process(_d: float) -> bool:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=")
+		if a.begins_with("--zoom="):
+			zoom = a.trim_prefix("--zoom=").to_float()
 	while only != "" and idx < plan.size() and not (plan[idx][0] as String).begins_with(only):
 		idx += 1
 	if idx >= plan.size():
@@ -138,6 +141,8 @@ func _process(_d: float) -> bool:
 	p.position = pl[3]
 	main.cam.position = pl[4]
 	main.cam.zoom = Vector2(pl[5], pl[5])
+	if zoom > 0.0:                                   # 플레이 화면 크기로 볼 때 (0.54 · 0.459)
+		main.cam.zoom = Vector2(zoom, zoom)
 	main.hud.clear_banner()
 	if local == int(pl[2]):
 		root.get_texture().get_image().save_png("%s/kraken_%s.png" % [out, pl[0]])
