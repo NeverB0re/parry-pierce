@@ -368,7 +368,7 @@ func reset_run() -> void:
 	_raise_platform(true)
 	player.reset(spawn, spawn_on_platform)
 	hud.clear_banner()
-	cam.position = player.position + Vector2(0, -80)
+	cam.position = player.position
 	cam.position.y = boss.view_y(cam.position.y, player.position, get_viewport_rect().size.y / CAM_ZOOM)
 	cam.limit_bottom = boss.view_floor()
 	cam.reset_smoothing()
@@ -795,7 +795,7 @@ func _update_platform(dt: float) -> void:
 
 func _update_camera(delta: float) -> void:
 	var v: Vector2 = player.vel
-	var target: Vector2 = player.position + Vector2(v.x * 0.05, -80.0 + clampf(v.y * 0.1, -100.0, 100.0))
+	var target: Vector2 = player.position + Vector2(v.x * 0.05, clampf(v.y * 0.1, -100.0, 100.0))
 	var mode := 1.0
 	if player.aim_phase:                          # 줌아웃 + 조준 방향 보여주기는 조준·차지 중에만
 		target += player.aim * 160.0

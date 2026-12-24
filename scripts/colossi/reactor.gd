@@ -508,6 +508,7 @@ func hull_hit(p: Vector2, r: float, v: Vector2) -> Vector2:
 ## 전장 전체를 담고, 남는 화면을 몸통으로만 채우지 않고 위쪽 몸통과 아래쪽 용암에 나눈다
 func view_y(y: float, p: Vector2, view_h: float) -> float:
 	var half := view_h * 0.5
+	y -= 80.0
 	if dead:
 		return minf(y, VIEW_LAVA - half)
 	var spare := view_h + view_b                 # 용암과 천장 사이를 다 담고 남는 화면

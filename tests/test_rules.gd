@@ -43,6 +43,7 @@ func _process(_d: float) -> bool:
 	_carrier_combo_test()
 	_v0125_test()
 	_reactor_test()
+	_camera_test()
 	_feedback_art_test()
 	_impact_test()
 	_combo_test()
@@ -4404,6 +4405,51 @@ func _drill_test(far: Vector2) -> void:
 
 ## 때릴 수 없는 몸은 돌진을 튕겨낸다. 방열판으로 가는 길은 열려 있다
 ## 마지막 보스 카메라: 어느 천장 높이에서도 기체와 방열판이 보이고, 몸통이 화면을 다 차지하지 않는다
+## 모든 보스의 카메라: 바닥에서 천장까지 훑으며 화면 높이만 본다 (docs/RULES.md "카메라")
+func _camera_test() -> void:
+	for i in main.Stages.LIST.size():
+		main.start_stage(i)
+		var b = main.boss
+		var id: String = main.Stages.LIST[i]["id"]
+		for h in [900.0 / 0.54, 1104.0 / 0.54, 1104.0 / 0.459]:
+			var tight := 0          # 플레이어 위아래에 공간이 모자란 자리
+			var lost := 0           # 실제로 싸우는 높이(플레이 기록의 5~95%, -2600…-750)에서 보스 중심이 화면 밖인 자리
+			var n := 0
+			var back := 0           # 플레이어와 거꾸로 움직인 자리
+			var jump := 0.0
+			var lo := INF
+			var hi := -INF
+			var last := INF
+			var from := -3040 if id != "reactor" else int(b.view_b) + 260      # 천장 보스는 몸통 아래만 날 수 있다
+			for y in range(from, -39, 20):
+				n += 1
+				for lead in [-260.0, 0.0, 260.0]:       # 속도·조준으로 앞서 보기
+					var c: float = b.view_y(y + lead, Vector2(0, y), h)
+					var top: float = c - h * 0.5
+					var bottom: float = c + h * 0.5
+					# 전장 끝 너머까지 보여줄 필요는 없다
+					if top > maxf(y - h * 0.15, -3240.0) or bottom < minf(y + h * 0.15, 85.0) or top < -3251.0 or bottom > float(b.view_floor()) + 1.0:
+						tight += 1
+					if lead != 0.0:
+						continue
+					var f: float = b.view_focus()
+					if y <= -750 and y >= -2600 and (f < top + 100.0 or f > bottom - 100.0):
+						lost += 1
+					if last != INF:
+						jump = maxf(jump, absf(c - last))
+						if c < last - 0.5:
+							back += 1
+					last = c
+					lo = minf(lo, c)
+					hi = maxf(hi, c)
+			var tag := "%s camera %d" % [id, int(h)]
+			_check("%s: room above and below the ship everywhere (%d)" % [tag, tight], tight == 0)
+			if id != "reactor":     # 천장 보스는 따로 (_view_test)
+				_check("%s: the boss stays in the picture (%d of %d heights lost)" % [tag, lost, n], lost == 0)
+				_check("%s: follows smoothly, never backwards (%.0f per 20, %d)" % [tag, jump, back], jump <= 21.0 and back == 0)
+				_check("%s: moves less than the ship (%.0f of 3000)" % [tag, hi - lo], hi - lo < 2000.0)
+
+
 func _view_test(b) -> void:
 	var keep: float = b.view_b
 	var hidden := 0
@@ -4417,7 +4463,7 @@ func _view_test(b) -> void:
 			for k in range(-1900, -349, 10):
 				b.view_b = float(k)
 				var y: float = py if py < 0.0 else k + 60.0
-				var c: float = b.view_y(y - 80.0, Vector2(0, y), h)
+				var c: float = b.view_y(y, Vector2(0, y), h)
 				var top: float = c - h * 0.5
 				low = maxf(low, c + h * 0.5)
 				if y < top + 40.0 or y > c + h * 0.5 - 60.0:

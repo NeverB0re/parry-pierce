@@ -58,6 +58,7 @@ const SHIP_ANCHOR := Vector2(0, -2600)      # 모함이 정박한 곳 (월드). 
 const SHIP_PAR := 0.35                       # 화면 가운데에서 SHIP_ANCHOR 쪽으로 이만큼 (작을수록 멀리 있어 화면에 붙어 있다)
 const SHIP_SCALE := 0.8                      # 멀리 있지만 화면을 가득 채울 만큼 거대하다
 const DECK_CORE := Vector2(0, 40)            # 갑판 속 코어 자리 (선체 기준)
+const VIEW_MID := -1500.0                   # 코어가 나오기 전 카메라가 끌리는 높이
 const CORE_POS := Vector2(0, -2050)          # 떨어져 나온 코어가 내려와 머무는 곳 (월드, 최후의 발악)
 const CORE_R := 60.0
 const HANGARS := [Vector2(-760, 70), Vector2(0, 100), Vector2(760, 70)]   # 편대마다 격납고 (선체 기준)
@@ -345,6 +346,11 @@ func bolt_mult() -> float:
 ## 패턴 속도: 편대가 전멸할수록 남은 편대가 빨라진다 (움찔하면 잠깐 느려지는 것은 그대로)
 func pattern_scale() -> float:
 	return super() * (1.0 + FURY_TEMPO * squads_lost())
+
+
+## 편대는 플레이어를 둘러싸고 움직이므로 끌릴 곳이 없다: 코어가 나오기 전엔 전장 한가운데를 본다
+func view_focus() -> float:
+	return CORE_POS.y if phase >= 2 else VIEW_MID
 
 
 func target_pos(from: Vector2) -> Vector2:

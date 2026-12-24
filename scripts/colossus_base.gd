@@ -917,14 +917,36 @@ func drive_clears_terrain() -> bool:
 	return false
 
 
-## 카메라 가운데의 높이. y = 플레이어를 따라가려는 높이, view_h = 화면에 보이는 높이 (기본 = 그대로)
-func view_y(y: float, _p: Vector2, _view_h: float) -> float:
-	return y
+# ── 카메라 규칙 (docs/RULES.md "카메라") ────────────────
+# 줌은 그대로 두고 높이만 정한다. 뒤에 적은 것이 앞의 것을 이긴다:
+# ① 플레이어를 따라간다 ② 보스가 제 쪽으로 조금 끌어당긴다 ③ 보스의 중심을 화면에 담는다
+# ④ 플레이어의 위아래에 움직일 공간을 남긴다 ⑤ 전장 밖은 보이지 않는다
+const VIEW_PULL := 0.4                       # 보스까지 거리의 이만큼 당겨진다
+const VIEW_PULL_MAX := 0.15                  # 당기는 한도 (화면 높이의 몫)
+const VIEW_BOSS_R := 240.0                   # 보스 중심에서 이만큼은 화면 안에
+const VIEW_ROOM := 0.2                       # 플레이어 위아래에 남기는 공간 (화면 높이의 몫)
+const VIEW_CEIL := -3250.0                   # 화면이 올라갈 수 있는 끝
+const VIEW_LAVA_EDGE := 90.0                 # 플레이어가 용암에 붙어도 이만큼 아래까지는 늘 보인다
+
+## 카메라가 끌리는 보스의 중심 높이
+func view_focus() -> float:
+	return core.center.y
+
+
+## 카메라 가운데의 높이. y = 플레이어 높이 + 앞서 보기(속도·조준), p = 플레이어, view_h = 화면에 보이는 높이
+func view_y(y: float, p: Vector2, view_h: float) -> float:
+	var half := view_h * 0.5
+	var f := view_focus()
+	var c := y + clampf((f - p.y) * VIEW_PULL, -view_h * VIEW_PULL_MAX, view_h * VIEW_PULL_MAX)
+	c = clampf(c, f + VIEW_BOSS_R - half, f - VIEW_BOSS_R + half)
+	var room := view_h * VIEW_ROOM
+	c = clampf(c, minf(p.y + room, VIEW_LAVA_EDGE) - half, maxf(p.y - room, VIEW_CEIL) + half)
+	return clampf(c, VIEW_CEIL + half, float(view_floor()) - half)
 
 
 ## 화면이 내려갈 수 있는 바닥 (용암 표면 = 0)
 func view_floor() -> int:
-	return 90
+	return 300
 
 
 ## 플레이어가 지나갈 수 없는 벽 (보스가 정한다. 기본 = 없음). 반응로의 에너지 방벽(위)·압착판(양옆)
