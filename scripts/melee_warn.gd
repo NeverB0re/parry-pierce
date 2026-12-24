@@ -2,6 +2,7 @@ extends RefCounted
 ## 근접공격 예고 표시. 모든 근접공격(팔 휘두르기·프레스 …)이 같은 모양을 쓴다:
 ##   진홍색 빗금 위험구간 + 점멸하는 테두리 + ⚠ 표지. 글자는 쓰지 않는다 (설명은 튜토리얼). 화면 위 ⚠ 는 hud.gd 가 boss.melee_warning() 으로 따로 그린다.
 ## 색 규칙: 금 = 패리 가능, 검붉은 보라 = 패리 불가, 진홍 빗금 = 근접(돌진 무적으로 못 피함).
+## 은은하게 (0.216 플레이 의견): 빗금은 성기고 가늘게, 테두리는 늘 한 칸. 뒤의 기체·탄이 먼저 보여야 한다
 ## 단계(level): 0 준비 중(윤곽만) → 1 위치 고정(빗금, 일정) → 2 곧 닿음(빗금·테두리가 빠르게 점멸)
 
 const C := Color(1.0, 0.16, 0.12)         # 근접 = 진홍
@@ -18,8 +19,8 @@ static func zone(ci: CanvasItem, poly: PackedVector2Array, level: int, now: floa
 	var outline := poly.duplicate()
 	outline.append(poly[0])
 	if level >= 1:
-		_hatch(ci, poly, R[2] if level == 1 else R[3 if blink < 0.5 else 4], now, 0.0 if level == 1 else 1.0)
-	DotFx.path(ci, outline, R[3] if level == 0 else R[5 if level == 1 or blink < 0.5 else 7], 1.0 if level < 2 else 2.0)
+		_hatch(ci, poly, R[2] if level == 1 or blink < 0.5 else R[3], now, 0.0 if level == 1 else 1.0)
+	DotFx.path(ci, outline, R[2 if level == 0 else (3 if level == 1 or blink < 0.5 else 4)], 1.0)
 
 
 ## ⚠ 표지 (pos = 삼각형 중심). 글자 없음. order >= 0 (연타 순번)이면 아래에 점을 order + 1 개 찍는다
@@ -68,8 +69,7 @@ static func _square(ci: CanvasItem, at: Vector2, size: float, color: Color) -> v
 ## 공격하는 촉수·팔 강조: 척추를 따라 진홍 테두리 (어느 몸통이 치는지 보인다)
 static func limb(ci: CanvasItem, spine: PackedVector2Array, level: int, now: float) -> void:
 	var blink := 1.0 if level < 2 else 0.6 + 0.4 * sin(now * 24.0)
-	DotFx.path(ci, spine, R[4 if blink > 0.6 else 3], 1.0, 0.0, CombatArt.U, R[0], 1.0)
-	DotFx.path(ci, spine, R[6 if blink > 0.6 else 5], 1.0, 0.0)
+	DotFx.path(ci, spine, R[4 if blink > 0.6 else 3], 1.0, 1.0, CombatArt.U, R[0])
 
 
 ## 위험 줄무늬: 45도 빗금이 다각형 안쪽만 천천히 흘러간다 (speed: 0 보통, 1 빠르게)
@@ -80,12 +80,12 @@ static func _hatch(ci: CanvasItem, poly: PackedVector2Array, color: Color, now: 
 		lo = lo.min(p)
 		hi = hi.max(p)
 	var h := hi.y - lo.y
-	var step := 12.0 * CombatArt.U                      # 도트로 딱 떨어지는 간격: 빗금마다 굵기와 계단이 똑같다
+	var step := 16.0 * CombatArt.U                      # 도트로 딱 떨어지는 간격: 빗금마다 굵기와 계단이 똑같다
 	var x := lo.x - h - fposmod(now * 36.0 * (1.0 + speed), step)
 	while x < hi.x:
 		var seg := PackedVector2Array([Vector2(x, hi.y), Vector2(x + h, lo.y)])
 		for part in Geometry2D.intersect_polyline_with_polygon(seg, poly):
-			var a := DotFx.on_grid(ci, part[0])
+			var a := DotFx.on_grid(ci, part[0]) + Vector2(0.5 * CombatArt.U, 0.0)
 			var n := roundf((part[-1].x - part[0].x) / CombatArt.U) * CombatArt.U
-			ci.draw_line(a, a + Vector2(n, -n), color, 3.0 / sqrt(2.0) * CombatArt.U)      # 칸 가운데를 지나는 45도 줄: 어느 줄에서나 가로 세 칸
+			ci.draw_line(a, a + Vector2(n, -n), color, 2.0 / sqrt(2.0) * CombatArt.U)      # 칸 경계를 지나는 45도 줄: 어느 줄에서나 가로 두 칸
 		x += step
