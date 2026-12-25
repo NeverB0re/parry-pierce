@@ -200,5 +200,5 @@ node tools/art/pixel/sheet.js
 - [x] 결계 위성을 자홍 판 그림으로 게임에 넣음. 도는 띠 셋, 육각 벌집이 비치는 결계 (2026-12-24, 플레이 전)
 - [ ] 조작법 목록, 튜토리얼 안내, 코어 선택 화면 (초안을 먼저 보여 준다)
 - [x] 반응로 (v0.220, `tools/art/pixel/export_reactor.js` → `art/pixel/reactor.png`)
-- [ ] 모함
+- [x] 모함을 강철 고래 그림(C안)으로 게임에 넣음 (`tools/art/pixel/export_carrier.js` → `art/pixel/carrier.png`). 편대기 32방향, 관성 비행·분사·포구 불꽃, 출격 때만 열리는 격납고 셔터 (2026-12-25, 플레이 전)
 - [ ] 무대 배경 (지금은 매끈한 코드 그리기)

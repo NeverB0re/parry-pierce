@@ -77,6 +77,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 						var i: int = order[k]
 						_shot(i, ppos, fired % 3 == 2)
 						boss.set_drone_glow(i, 1.0)
+						boss.kick_drone(i)
 						fired += 1
 					if fired >= total and t >= _stream_time(total - 1) + 0.5:
 						boss.finish_attack()
@@ -105,6 +106,7 @@ func _fan(i: int, ppos: Vector2) -> void:
 		else:
 			boss.shots.spawn(o + d * 50.0, d * SPEED * m, LIFE, 0.0, 0.0, Projectiles.Kind.SMALL)
 	boss.set_drone_glow(i, 1.0)
+	boss.kick_drone(i)
 
 
 func _shot(i: int, ppos: Vector2, gold: bool) -> void:
