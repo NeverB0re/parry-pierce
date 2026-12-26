@@ -87,4 +87,4 @@ func draw() -> void:
 	var q := origin.lerp(target, k * k)                                                # 원근으로 다가오는 포탄: 점점 커진다
 	var sz := lerpf(18.0, 70.0, k * k)
 	CombatArt.DotFx.ribbon(c, PackedVector2Array([q, origin.lerp(target, maxf(0.0, k * k - 0.1))]), sz, CombatArt.P.AMBER)
-	CombatArt.DotFx.put(c, CombatArt.DotFx.Dots.ONE["small" if sz < 28.0 else ("bolt" if sz < 44.0 else "shell")], q)
+	CombatArt.DotFx.put(c, CombatArt.DotFx.Dots.ONE["small" if sz < 28.0 else ("bolt" if sz < 44.0 else "bomb")], q)

@@ -25,7 +25,8 @@ const ONE={};const one=(n,f)=>ONE[n]=make(f);
 // 외곽선을 뺀 속만 한 장 더 (탄이 겹칠 때 속을 덧그린다)
 const core=L=>{const M=L.slice(),rim=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(L[y*W+x]&&!(at(L,x-1,y)&&at(L,x+1,y)&&at(L,x,y-1)&&at(L,x,y+1)))rim.push(y*W+x);const ink=L[rim[0]];for(const k of rim)if(L[k]===ink)M[k]=0;return M;};
 const both=(n,f)=>{one(n,f);ONE[n+'_core']=make(L=>{f(L);L.set(core(L));});};
-for(const [s,p] of [['','amber'],['_mine','cyan']]){both('bolt'+s,L=>F.bolt(cv,L,C,p));both('bolt_hot'+s,L=>F.bolt(cv,L,C,p,1));both('small'+s,L=>F.small(cv,L,C,p));one('shell'+s,L=>F.shell(cv,L,C,.6,p));}
+for(const [s,p] of [['','amber'],['_mine','cyan']]){both('bolt'+s,L=>F.bolt(cv,L,C,p));both('bolt_hot'+s,L=>F.bolt(cv,L,C,p,1));both('small'+s,L=>F.small(cv,L,C,p));one('shell'+s,L=>F.shell(cv,L,C,p));}
+one('bomb',L=>F.bomb(cv,L,C));   // 모함 함포의 폭발탄 (피하는 포탄)
 one('warning',L=>F.warn(cv,L,C));one('warning_violet',L=>F.warn(cv,L,C,'violet'));
 // ---- 차례대로 바뀌는 효과 ----
 const SEQ={wingman:each(2,f=>make(L=>F.wingman(cv,L,C,f)))};
