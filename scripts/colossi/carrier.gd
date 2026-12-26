@@ -52,9 +52,22 @@ const LEADER_R := 74.0
 # ── 편대의 자리 ────────────────────────────────────────
 enum { REAR, FRONT, CRASHING, CRASHED, FLED }   # 편대 상태: 뒤에서 대기 / 앞에서 싸움 / 편대장이 튕겨 나가며 충돌 중 / 전멸(편대장은 모함에 처박힘) / 편대장이 달아남
 const ENTER_TIME := 0.9                      # 앞(결승은 포위 자리)으로 나오는 시간. 다 나오기 전에는 맞지 않는다
-const FRONT_R := 560.0                       # 앞에 나온 편대는 플레이어에서 이만큼 떨어져
+const FRONT_R := Vector2(860, 660)           # 앞에 나온 편대는 플레이어에서 이만큼 떨어져 {좌우, 위} (v0.232: 560 은 답답하다)
 const FRONT_SWING := 62.0                    # 머리 위에서 좌우로 이만큼(도)까지만 옮긴다 (아래쪽 자리는 쓰지 않는다)
-const FRONT_SPEED := 180.0                   # 자리를 옮기는 빠르기 (u/s). 플레이어가 멀리 가 버리면 그만큼 빨라진다
+# 편대는 플레이어에 매달려 있지 않다 (v0.232): 하늘의 한 곳을 골라 몇 초 떠 있다가 스스로 옮긴다. 플레이어가 너무 다가오거나 멀어지면 조금 뜸을 들인 뒤 새 자리를 고른다
+const FRONT_STAY := Vector2(2.0, 3.4)        # 한 자리에 머무는 시간
+const FRONT_NEAR := 0.66                     # 플레이어와의 거리가 정한 거리의 이 배보다 가까우면 / FRONT_FAR 배보다 멀면 옮긴다
+const FRONT_FAR := 1.45
+const VIEW_TOP := 740.0                      # 앞 기체는 화면 위로 이보다 올라가지 않는다
+const VIEW_BOTTOM := 540.0                   # 〃 아래로 이보다 내려가지 않는다 (하단 체력바)
+const FRONT_REACT := Vector2(0.25, 0.5)      # 〃 알아차리는 데 걸리는 시간
+const VIEW_Y := 690.0                        # 화면 가운데에서 위아래로 이만큼 벗어난 자리는 버리고 다시 잡는다 (좌우는 경기장이 화면보다 좁다)
+const FRONT_EASE := 2.3                      # 자리를 옮기는 빠르기 (rad/s, 서서히 떠나 서서히 멎는다)
+const FRONT_TURN := 1.1                      # 대형이 플레이어 쪽으로 돌아서는 빠르기
+const STAND_NEAR := 0.62                     # 공격하는 기체: 한 번 잡은 자리를 지킨다. 이 배보다 가까워지거나 STAND_FAR 배보다 멀어지면 다시 잡는다
+const STAND_FAR := 1.45
+const STAND_GAP := 340.0                     # 〃 다른 기체가 있거나 가려는 자리와 이만큼 벌린다
+const STAND_AGAIN := 0.6                     # 〃 다시 잡는 간격
 const VIC := [Vector2(0, -130), Vector2(200, 65), Vector2(-200, 65)]   # 앞 편대의 삼각 대형 {좌우, 플레이어 쪽}: 편대장은 뒤, 편대원 둘은 앞 좌우. 셋의 간격이 늘 같다
 const VIC_ROLL := 40.0                       # 대형째 좌우로 이만큼(도) 기울며 난다. 기울면 편대원 하나가 편대장 앞을 가린다 (가리는 때는 넷에 하나쯤)
 const VIC_SPEED := 0.8                       # 〃 빠르기 (rad/s)
@@ -63,15 +76,24 @@ const REAR_VIC := [Vector2.ZERO, Vector2(-105, 72), Vector2(-105, -72)]   # 뒤 
 const SEP_WING := 180.0                      # 같은 층의 기체끼리 지키는 거리: 편대원끼리
 const SEP_LEAD := 225.0                      # 〃 편대장과 편대원
 const SEP_BOTH := 320.0                      # 〃 편대장끼리
-const SEP_PUSH := 1.6                        # 가까워지면 모자란 거리의 이 배만큼 자리를 비킨다
+const SEP_PUSH := 2.6                        # 가까워지면 모자란 거리의 이 배만큼 자리를 비킨다
+const SEP_YIELD := 5.0                       # 〃 상대가 공격하는 중이면 쉬는 쪽이 크게 비킨다
 const REAR_SLOTS := [Vector2(-420, -175), Vector2(820, -185)]   # 뒤에 있는 편대가 도는 하늘 (선체 기준, 등줄기 앞)
 const REAR_SCALE := 0.5                      # 뒤에 있는 드론은 작게
-const FINAL_R := Vector2(760, 520)           # 결승 포위 타원 (아래쪽 체력바에 닿지 않게 납작하다)
+const FINAL_LOW := 0.72                      # 〃 아래쪽 반은 이만큼 납작하다 (하단 체력바)
+const FINAL_R := Vector2(980, 650)           # 결승 포위 타원 (아래쪽 체력바에 닿지 않게 납작하다)
 const FINAL_SPIN := 0.25                     # 〃 회전 (rad/s)
+const FINAL_SLACK := 200.0                   # 〃 플레이어가 가운데에서 이만큼 벗어날 때까지는 따라가지 않는다
+const FINAL_EASE := 2.5                      # 〃 벗어난 만큼 따라붙는 빠르기
+const SPACE := 520.0                         # 돌진하지 않는 기체는 플레이어가 이 안으로 들어오면 미끄러지듯 비켜난다
+const SPACE_PUSH := 1.5
+const SPACE_MAX := 260.0                     # 〃 한 번에 비키는 거리의 끝 (대형이 뭉개지지 않게)
+const SPACE_LEAD := 0.3                      # 〃 플레이어가 이만큼 뒤에 있을 곳을 보고 비켜난다 (초)
 const CRASH_LEG := 0.32                      # 튕겨 나간 편대장이 다음 편대원에 부딪히기까지
 # 드론은 관성으로 난다 (v0.229): 자리로 끌리는 힘이 속도를 바꾸고, 속도가 위치를 바꾼다 — 출발은 서서히, 도착은 살짝 지나쳤다가 멎는다
 const FLY_LEAD := 7.0                        # 편대장이 자리로 끌리는 빠르기 (rad/s, 육중하다)
 const FLY_WING := 8.6                        # 〃 편대원 (날렵하다)
+const FLY_CALM := 4.2                        # 〃 공격하지 않을 때 (느긋하게)
 const FLY_FAR := 5.0                         # 〃 앞뒤로 오가는 동안 (날아가는 길이 보이게)
 const FLY_DAMP := 0.85                       # 1 보다 작으면 살짝 지나쳤다가 돌아온다
 const FLY_CARRY := 1400.0                    # 돌진이 끝난 뒤 이어지는 속도의 상한
@@ -136,7 +158,17 @@ var front := -1                              # 앞에 나온 편대 (-1 = 교대
 var enter_t := 0.0                           # 앞(결승 자리)으로 나온 지 얼마나
 var front_p := Vector2(0, -2000)             # 앞에 나온 편대의 자리 (월드)
 var vic_flip := false                        # 앞 편대원 둘이 좌우를 바꿔 앉았는가 (공격 뒤 가까운 쪽 자리로 돌아와 서로 가로지르지 않는다)
-var front_ph := 0.0                          # 〃 좌우로 옮기는 위상
+var front_v := Vector2.ZERO                  # 〃 빠르기
+var front_goal := Vector2(0, -2000)          # 〃 옮겨 가려는 곳
+var front_stay := 0.0                        # 〃 자리를 옮기기까지 남은 시간
+var front_dir := Vector2.DOWN                # 대형이 보는 쪽 (플레이어를 천천히 따라 돈다)
+var final_c := Vector2(0, -1450)             # 결승 포위의 가운데
+var near_p := Vector2.INF                    # 플레이어의 실제 위치 (look_at 은 늦게 따라간다)
+var near_v := Vector2.ZERO                   # 〃 빠르기
+var dstand: Array[Vector2] = []              # 공격하는 드론이 잡은 자리 (INF = 없음)
+var dbusy: Array[bool] = []                  # 이번 프레임에 공격이 부리는 드론
+var dstand_t: Array[float] = []              # 〃 잡은 때
+var dstood: Array[bool] = []                 # 〃 이번 프레임에도 쓰는가
 var crash := {}                              # 튕겨 나가는 편대장 {s, t, from, wings}
 var wreck: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]   # 처박힌 편대장의 자리 (선체 기준)
 var tilt := 0.0                              # 모함이 기운 각도 (rad)
@@ -235,6 +267,9 @@ func reset() -> void:
 		dglow.append(0.0)
 		dscale.append(0.2)
 		dheld.append(false)
+		dstand.append(Vector2.INF)
+		dstand_t.append(0.0)
+		dstood.append(false)
 		dlast.append(h)
 		dvel.append(Vector2.ZERO)
 		dacc.append(Vector2.ZERO)
@@ -242,8 +277,10 @@ func reset() -> void:
 		dthrust.append(0.0)
 		dkick.append(0.0)
 		dtrail.append(PackedVector2Array())
-	front_p = look_at + Vector2(0, -FRONT_R)
-	front_ph = 0.0
+	_reset_front()
+	final_c = look_at
+	near_p = Vector2.INF
+	near_v = Vector2.ZERO
 	deployed = false
 	door_t = 0.0
 	active = -1
@@ -395,8 +432,26 @@ func _apart(i: int) -> Vector2:
 		if v.length() >= need:
 			continue
 		var d := v.normalized() if v.length() > 1.0 else Vector2.from_angle(i * 2.4)
-		out += d * (need - v.length()) * SEP_PUSH
+		if dstand[i].is_finite() and dstand[j].is_finite() and (dstand[i] - dstand[j]).dot(d) < 0.0:      # 서로 엇갈려 갈 길이면 막아서지 않고 같은 쪽으로 돌아 지나친다
+			d = (d + d.orthogonal() * 1.6).normalized()
+		out += d * (need - v.length()) * (SEP_YIELD if dbusy[j] and not dbusy[i] else SEP_PUSH)
 	return out
+
+
+## 쉬는 기체가 플레이어가 바짝 다가오면 비켜나는 만큼 (공격하는 기체는 잡은 자리를 지킨다). 다가오는 길에서 옆으로 벗어난다 (밀려가지 않게)
+func _space(i: int) -> Vector2:
+	var p := near_p + near_v * SPACE_LEAD
+	var v := dpos[i] - p
+	var d := v.length()
+	if not near_p.is_finite() or d >= SPACE:
+		return Vector2.ZERO
+	var out := v / d if d > 1.0 else Vector2.UP
+	var sp := near_v.length()
+	if sp > 80.0:
+		var side := (near_v / sp).orthogonal()
+		var g := side.dot(out)
+		out = (out + side * (1.0 if g > 0.0 or absf(g) < 0.05 and i % 2 == 0 else -1.0) * minf(1.0, sp / 400.0)).normalized()
+	return out * minf((SPACE - d) * SPACE_PUSH, SPACE_MAX)
 
 
 func _fore(i: int) -> bool:
@@ -423,11 +478,8 @@ func home_slot(i: int) -> Vector2:
 
 ## 앞에 나온 편대: 삼각 대형을 이룬 채 대형째 좌우로 기울며 난다 (셋의 간격은 늘 같다)
 func front_slot(i: int) -> Vector2:
-	var c := Vector2(clampf(front_p.x, ARENA.position.x + VIC_EDGE, ARENA.end.x - VIC_EDGE), clampf(front_p.y, ARENA.position.y + VIC_EDGE, ARENA.end.y - VIC_EDGE))
-	var d := (look_at - c).normalized()              # 플레이어 쪽
-	if d.length() < 0.1:
-		d = Vector2.DOWN
-	d = d.rotated(deg_to_rad(VIC_ROLL) * sin(t * VIC_SPEED))
+	var c := in_arena(front_p, VIC_EDGE)
+	var d := front_dir.rotated(deg_to_rad(VIC_ROLL) * sin(t * VIC_SPEED))
 	var k := i % PER
 	if k > 0 and vic_flip:
 		k = PER - k
@@ -475,7 +527,7 @@ func fan_dir(s: int, slot: float, step: float, ppos: Vector2) -> Vector2:
 func final_slot(s: int) -> Vector2:
 	var a := final_a + s * TAU / SQUADS
 	var r := FINAL_R * (1.0 + 0.06 * sin(t * 0.9 + s))
-	return look_at + Vector2(cos(a) * r.x, sin(a) * r.y)
+	return final_c + Vector2(cos(a) * r.x, sin(a) * r.y * (FINAL_LOW if sin(a) > 0.0 else 1.0))
 
 
 ## 플레이어에서 v 쪽으로 물러설 때의 방향: 1막에서는 플레이어 아래쪽에 서지 않고, 결승에서는 비스듬한 아래까지만 (하단 체력바에 가리지 않게)
@@ -490,14 +542,90 @@ func upper_dir(v: Vector2) -> Vector2:
 	return d
 
 
-## 앞에 나온 편대의 자리를 옮긴다: 플레이어 머리 위에서 좌우로 천천히. 플레이어가 멀리 가 버리면 서둘러 따라간다
+func _reset_front() -> void:
+	front_goal = in_arena(look_at + Vector2(0, -FRONT_R.y), VIC_EDGE)
+	front_p = front_goal
+	front_v = Vector2.ZERO
+	front_dir = Vector2.DOWN
+	front_stay = randf_range(FRONT_STAY.x, FRONT_STAY.y)
+
+
+## 앞에 나온 편대가 다음에 떠 있을 곳: 플레이어 위쪽 부채꼴에서, 너무 가깝지 않고 지금 자리에서 적당히 떨어진 곳
+func _pick_front() -> Vector2:
+	var best := front_goal
+	var bs := -INF
+	for k in 10:
+		var a := deg_to_rad(randf_range(-FRONT_SWING, FRONT_SWING))
+		var q := in_arena(look_at + Vector2(sin(a) * FRONT_R.x, -cos(a) * FRONT_R.y), VIC_EDGE)
+		var room := minf(0.0, q.distance_to(look_at) - FRONT_R.y * 0.95)      # 경기장 끝에 밀려 가까워진 자리는 피한다
+		var v := room * 3.0 - absf(q.distance_to(front_p) - 420.0)
+		if v > bs:
+			bs = v
+			best = q
+	return best
+
+
+## 앞에 나온 편대의 자리: 하늘의 한 곳에 떠 있다가 스스로 옮긴다. 플레이어의 움직임을 그대로 따라가지 않는다
 func _step_front(dt: float) -> void:
-	front_ph += dt * 0.32
-	var a := -PI * 0.5 + deg_to_rad(FRONT_SWING) * sin(front_ph)
-	var goal := _in_arena(look_at + Vector2.from_angle(a) * FRONT_R)
-	if goal.distance_to(look_at) < FRONT_R * 0.75:   # 경기장 꼭대기: 머리 위에 자리가 없으면 옆으로
-		goal.x = look_at.x + FRONT_R * (-1.0 if look_at.x > 0.0 else 1.0)
-	front_p = front_p.move_toward(goal, (FRONT_SPEED + maxf(0.0, front_p.distance_to(goal) - 200.0) * 2.5) * dt)
+	front_stay -= dt
+	var d := front_goal.distance_to(look_at)
+	if d < FRONT_R.y * FRONT_NEAR or d > FRONT_R.x * FRONT_FAR or absf(front_goal.y - view_c.y) > VIEW_Y - 70.0:
+		front_stay = minf(front_stay, randf_range(FRONT_REACT.x, FRONT_REACT.y))
+	if front_stay <= 0.0:
+		front_goal = _pick_front()
+		front_stay = randf_range(FRONT_STAY.x, FRONT_STAY.y)
+	var h := minf(dt, 0.05)
+	front_v += ((front_goal - front_p) * FRONT_EASE * FRONT_EASE - front_v * 2.0 * FRONT_EASE) * h
+	front_p += front_v * h
+	var to := (look_at - front_p).normalized()
+	if to.length() > 0.1:
+		front_dir = Vector2.from_angle(lerp_angle(front_dir.angle(), to.angle(), 1.0 - exp(-FRONT_TURN * dt)))
+
+
+## 공격하러 나선 드론이 설 자리: goal 을 한 번 잡으면 플레이어가 움직여도 그 자리를 지킨다 (r = 떨어질 거리). 거리가 크게 틀어졌을 때만 다시 잡는다
+func stand_drone(i: int, goal: Vector2, ppos: Vector2, r: float) -> Vector2:
+	var d := dstand[i].distance_to(ppos)
+	if not dstand[i].is_finite() or (t - dstand_t[i] >= STAND_AGAIN and (d < r * STAND_NEAR or d > r * STAND_FAR or absf(dstand[i].y - view_c.y) > VIEW_Y)):
+		dstand[i] = _free_spot(i, _roomy(goal, ppos, r), ppos, r)
+		dstand_t[i] = t
+	dstood[i] = true
+	want_drone(i, dstand[i])
+	return dstand[i]
+
+
+## p 둘레에서 화면 안이고, 다른 기체의 자리·플레이어와 겹치지 않는 가장 가까운 곳
+func _free_spot(i: int, p: Vector2, ppos: Vector2, r: float) -> Vector2:
+	var top := maxf(ARENA.position.y, view_c.y - VIEW_Y + 40.0)
+	var best := p
+	var bs := INF
+	for ring in 5:
+		for k in (1 if ring == 0 else 12):
+			var q := p + Vector2.from_angle(k * TAU / 12.0) * ring * 110.0
+			q = _in_arena(Vector2(clampf(q.x, ARENA.position.x + VIC_EDGE, ARENA.end.x - VIC_EDGE), maxf(q.y, top)))   # 옆에 편대원이 설 틈
+			var cost := q.distance_to(p) + maxf(0.0, r * 0.85 - q.distance_to(ppos)) * 3.0
+			if act == 1:
+				cost += maxf(0.0, q.y - ppos.y + r * 0.2) * 2.0      # 1막은 플레이어 아래쪽에 서지 않는다
+			for j in part_count():
+				if j == i or not part_alive(j) or not _fore(j):
+					continue
+				var o := dstand[j] if dstand[j].is_finite() else dwant[j]
+				cost += maxf(0.0, STAND_GAP - q.distance_to(o)) * 4.0
+			if cost < bs:
+				bs = cost
+				best = q
+	return best
+
+
+## 경기장 끝에 밀려 플레이어와 가까워진 자리는 위로 비켜 r 만큼 벌린다 (위가 막히면 반대쪽 옆)
+func _roomy(p: Vector2, ppos: Vector2, r: float) -> Vector2:
+	var q := _in_arena(p)
+	if q.distance_to(ppos) >= r * 0.9:
+		return q
+	var dx := clampf(q.x - ppos.x, -r * 0.95, r * 0.95)
+	var up := Vector2(ppos.x + dx, ppos.y - sqrt(r * r - dx * dx))
+	if up.y >= ARENA.position.y:
+		return up
+	return _in_arena(Vector2(ppos.x + r * (-1.0 if ppos.x > 0.0 else 1.0), q.y))
 
 
 ## 앞 편대가 공격에 나가 있는 동안, 편대원 둘이 지금 있는 쪽에 맞춰 돌아올 자리를 정해 둔다
@@ -661,8 +789,7 @@ func set_front(s: int) -> void:
 	front = s
 	squad_state[s] = FRONT
 	enter_t = 0.0
-	front_p = _in_arena(look_at + Vector2(0, -FRONT_R))
-	front_ph = 0.0
+	_reset_front()
 
 
 ## 부서진 드론 i 가 꽂힐 자리 (선체 기준)
@@ -844,6 +971,14 @@ func _step_effects(dt: float) -> void:
 			emit(Ev.CORE_STAGE, ship_to_world(f["to"]), {"stage": burns.size(), "fell": 1})
 
 
+func step(dt: float, ppos: Vector2) -> void:
+	if dt > 0.0:
+		var v := (ppos - near_p) / dt if near_p.is_finite() else Vector2.ZERO
+		near_v = near_v.lerp(v.limit_length(900.0), 1.0 - exp(-8.0 * dt))
+		near_p = ppos
+	super(dt, ppos)
+
+
 func _step_phase(dt: float) -> void:
 	tilt = lerpf(tilt, deg_to_rad(TILT[squads_lost()]), 1.0 - exp(-1.4 * dt))
 	ship_drop = lerpf(ship_drop, SINK[squads_lost()], 1.0 - exp(-1.4 * dt))
@@ -876,10 +1011,16 @@ func _step_phase(dt: float) -> void:
 	_step_front(dt)
 	_step_flip()
 	final_a += FINAL_SPIN * dt
+	var drift := (near_p if near_p.is_finite() else look_at) - final_c
+	if act == 1:
+		final_c = look_at
+	elif drift.length() > FINAL_SLACK:
+		final_c += drift.normalized() * (drift.length() - FINAL_SLACK) * (1.0 - exp(-FINAL_EASE * dt))
 	var lead_cmd: Array[bool] = []               # 편대장이 공격에 불려 나갔는가 (편대장 패턴): 편대원이 좌우로 비켜 따라붙는다
 	for s in SQUADS:
 		var l := leader_of(s)
 		lead_cmd.append(part_alive(l) and dcmd[l])
+	dbusy = dcmd.duplicate()
 	for i in part_count():
 		if not part_alive(i):
 			continue
@@ -903,11 +1044,16 @@ func _step_phase(dt: float) -> void:
 			dtrail[i] = PackedVector2Array()
 		else:
 			if not dheld[i]:
-				dwant[i] += _apart(i)
-			_fly(i, dt, (FLY_LEAD if is_leader(i) else FLY_WING) if near else (POST_FLY if _posted(i) else FLY_FAR))
+				dwant[i] += _apart(i) + (_space(i) if fore and not dbusy[i] else Vector2.ZERO)
+				if fore:
+					dwant[i].y = clampf(dwant[i].y, view_c.y - VIEW_TOP, view_c.y + VIEW_BOTTOM)
+			_fly(i, dt, ((FLY_LEAD if is_leader(i) else FLY_WING) if dcmd[i] or lead_cmd[s] else FLY_CALM) if near else (POST_FLY if _posted(i) else FLY_FAR))
 		daim[i] = lerp_angle(daim[i], daim_want[i], 1.0 - exp(-8.0 * dt))
 		dscale[i] = lerpf(dscale[i], 1.0 if fore else (POST_SCALE if _posted(i) else REAR_SCALE), 1.0 - exp(-SCALE_K * dt))
 		_steer(i, dt, near)
+		if not dstood[i]:
+			dstand[i] = Vector2.INF
+		dstood[i] = false
 		dcmd[i] = false
 		dheld[i] = false
 	if phase == 1 and not hold_attacks:

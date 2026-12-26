@@ -18,11 +18,11 @@ const AIM_FIRST := 0.6               # 첫 돌진(과 나란히 돌진)도 준�
 const WARN_FIRST := 1.0              # 첫 돌진은 멈춘 뒤 경고를 더 길게: 보고 준비할 시간
 const STRIKE := 0.3
 const RECOVER := 0.3
-const STAND := 520.0                 # 겨누는 자리 = 플레이어에서 이만큼
+const STAND := 660.0                 # 겨누는 자리 = 플레이어에서 이만큼
 const REACH := 1100.0                # 들이받는 거리 (플레이어를 지나 반대쪽까지)
 const LINE_GAP := 190.0              # 나란히 설 때 간격
 const HALF := 46.0                   # 몸통 판정 반폭
-const LANCE_STAND := 760.0
+const LANCE_STAND := 820.0
 const LANCE_REACH := 1500.0
 const LANCE_HALF := 80.0             # 편대장 몸통 판정 (굵다)
 const AIM_BACK := 0.25               # lance: 되돌아 꿰뚫기 전 겨누기와 멈춤
@@ -117,8 +117,7 @@ func _run(r: Dictionary, k: int, ppos: Vector2, dt: float) -> void:
 			boss.want_drone(i, ppos + Vector2.from_angle(a) * 720.0)
 			boss.aim_drone(i, a + PI)
 		"aim":
-			_place(r, k, ppos)
-			boss.want_drone(i, r["from"])
+			_place(r, ppos)
 			boss.aim_drone(i, (ppos - boss.drone_pos(i)).angle())
 			if tt >= _aim_time(k):
 				r["slip"] = boss.drone_pos(i) - Vector2(r["from"])
@@ -180,21 +179,21 @@ func _prev_done(k: int) -> bool:
 	return ph == "recover" or ph == "done" or (ph == "knocked" and float(pr["t"]) >= 0.3)
 
 
-## 자리 잡는 동안 설 곳: 플레이어를 따라간다. line 은 셋이 같은 쪽에서 나란히, chain 은 플레이어 둘레로 벌려 선다
-func _place(r: Dictionary, k: int, ppos: Vector2) -> void:
+## 겨누는 동안 설 곳: 처음에 한 번 잡고 그 자리를 지킨다 (chain 은 플레이어가 크게 벗어나면 다시 잡는다). line 은 셋이 같은 쪽에서 나란히, chain 은 플레이어 둘레로 벌려 선다
+func _place(r: Dictionary, ppos: Vector2) -> void:
 	var i: int = r["i"]
 	if r.get("pierce", false):                           # 되돌아 꿰뚫기: 선 자리에서 그대로 몸을 돌린다
 		r["from"] = boss.drone_pos(i)
-		return
-	var stand: float = r["stand"]
-	var p := ppos + _vel * 0.15
-	if mode == "line":
-		var side: Vector2 = boss.fan_dir(squad, 0.0, 0.0, ppos)
-		r["from"] = boss.in_arena(p + side * stand, LINE_GAP) - side.orthogonal() * float(r["slot"]) * LINE_GAP   # 대형째 경기장 안으로 (끝에서 뭉개지지 않게)
 	elif mode == "chain":
-		r["from"] = boss.in_arena(p + boss.fan_dir(squad, r["slot"], FAN, ppos) * stand)
-	else:
-		r["from"] = boss.in_arena(p + boss.upper_dir(boss.drone_pos(i) - ppos) * stand)
+		r["from"] = boss.stand_drone(i, ppos + boss.fan_dir(squad, r["slot"], FAN, ppos) * float(r["stand"]), ppos, r["stand"])
+	elif not r.has("from"):
+		var stand: float = r["stand"]
+		if mode == "line":
+			var side: Vector2 = boss.fan_dir(squad, 0.0, 0.0, ppos)
+			r["from"] = boss.in_arena(ppos + side * stand, LINE_GAP) - side.orthogonal() * float(r["slot"]) * LINE_GAP   # 대형째 경기장 안으로 (끝에서 뭉개지지 않게)
+		else:
+			r["from"] = boss.in_arena(ppos + boss.upper_dir(boss.drone_pos(i) - ppos) * stand)
+	boss.want_drone(i, r["from"])
 
 
 ## 닿을 때 플레이어가 있을 곳까지 앞질러 겨누는 만큼 (tt = 멈춘 지 얼마나)

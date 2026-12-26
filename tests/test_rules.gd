@@ -4049,6 +4049,15 @@ func _carrier_test() -> void:
 	for k in 3:
 		b.step(DT, pp)
 	_check("carrier gun leader: losing the leader cancels its sniper shot", not b.is_lingering("snipe") and b.atk == null)
+	# 자리는 허공에 잡는다: 플레이어가 조금 움직여도 겨누는 편대장은 따라오지 않는다
+	_carrier_front(b, 0, pp)
+	b.start_attack(b.SquadGun.new(0, "stream"))
+	for k in int(0.9 / DT):
+		b.step(DT, pp)
+	var stood: Vector2 = b.part_pos(0)
+	for k in int(0.5 / DT):
+		b.step(DT, pp + Vector2(minf(k * DT * 500.0, 200.0), 0))
+	_check("carrier: an attacking drone holds its own place in the sky instead of tracking the player (moved %.0f of 200)" % (b.part_pos(0).x - stood.x), absf(b.part_pos(0).x - stood.x) < 100.0)
 	_carrier_front(b, 2, pp)
 	var pv = b.SquadVeil.new(2, "pulse")
 	b.start_attack(pv)

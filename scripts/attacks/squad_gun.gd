@@ -9,7 +9,7 @@ extends "res://scripts/attacks/attack.gd"
 const Projectiles := preload("res://scripts/projectiles.gd")
 const Snipe := preload("res://scripts/attacks/snipe.gd")
 const WIND := 0.45
-const STAND := 540.0                 # 쏘는 동안 플레이어에서 이만큼 (고리보다 가깝게)
+const STAND := 700.0                 # 쏘는 자리 = 플레이어에서 이만큼. 한 번 잡으면 그 자리를 지킨다 (stand_drone)
 const FAN := 26.0                    # 셋이 플레이어 둘레로 이만큼(도)씩 벌려 선다 (한자리에 뭉치지 않게)
 const FAN_ROUNDS := 3
 const FAN_GAP := 0.65
@@ -54,7 +54,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 		slots = boss.fan_slots(ids, ppos)
 	for i in ids:                                       # 플레이어 쪽으로 다가서서 플레이어를 겨눈다
 		var d: Vector2 = boss.upper_dir(boss.drone_pos(i) - ppos) if mode == "snipe" else boss.fan_dir(squad, slots.get(i, 0.0), FAN, ppos)
-		boss.want_drone(i, ppos + d * STAND)
+		boss.stand_drone(i, ppos + d * STAND, ppos, STAND)
 		boss.aim_drone(i, (ppos - boss.drone_pos(i)).angle())
 	match phase:
 		"wind":

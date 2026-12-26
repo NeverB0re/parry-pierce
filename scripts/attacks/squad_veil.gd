@@ -14,17 +14,18 @@ const FADE := 0.3
 const R0 := 860.0
 const R1 := 60.0
 const SPIN := 0.4
+const FORM_FOLLOW := 3.0             # net: 엮는 동안 가운데가 플레이어를 뒤따르는 빠르기
 const FOLLOW := 2.2                  # net: 그물 가운데가 플레이어를 따라가는 빠르기
 const SWEEP := 760.0
 const LINE_HALF := 900.0
 const HALF := 14.0                   # 판정 반폭
-const CROSS_STAND := 640.0
+const CROSS_STAND := 760.0
 const CROSS_FAN := 32.0              # 기체끼리 플레이어 둘레로 이만큼(도)씩 벌려 선다
 const CROSS_AIM := 0.8
 const CROSS_LOCK := 0.25
 const CROSS_FIRE := 0.35
 const CROSS_LEN := 1700.0
-const PULSE_STAND := 480.0
+const PULSE_STAND := 660.0
 const PULSE_WIND := 0.8
 const PULSE_GAP := 1.3
 const PULSE_SPEED := 470.0
@@ -104,8 +105,8 @@ func _net(dt: float, ppos: Vector2) -> void:
 	if ids.is_empty():
 		boss.finish_attack()
 		return
-	if phase == "form":                                   # 그물을 엮는 동안은 플레이어를 바로 따라간다 (밖에서 에워싼다)
-		c = ppos
+	if phase == "form":                                   # 그물을 엮는 동안은 플레이어를 뒤따른다 (밖에서 에워싼다)
+		c = c.lerp(ppos, 1.0 - exp(-FORM_FOLLOW * dt)) if t > 0.1 else ppos
 	elif phase == "fire":                                 # 조여 드는 동안도 그물째 플레이어를 따라간다
 		c = c.lerp(ppos, 1.0 - exp(-FOLLOW * dt))
 	for k in ids.size():
@@ -174,7 +175,7 @@ func _cross(dt: float, ppos: Vector2) -> void:
 		match l["phase"]:
 			"aim":                                            # 플레이어 둘레 자리에서 플레이어를 겨눈다 (따라온다)
 				var d: Vector2 = boss.fan_dir(squad, l["slot"], CROSS_FAN, ppos)
-				boss.want_drone(i, ppos + d * CROSS_STAND)
+				boss.stand_drone(i, ppos + d * CROSS_STAND, ppos, CROSS_STAND)
 				l["from"] = boss.drone_pos(i)
 				l["to"] = Vector2(l["from"]) + (ppos - Vector2(l["from"])).normalized() * CROSS_LEN
 				boss.aim_drone(i, (ppos - boss.drone_pos(i)).angle())
@@ -207,10 +208,11 @@ func _pulse(ppos: Vector2) -> void:
 		pulse_max = 3
 		pulse_gap = PULSE_GAP * 0.8
 	if boss.part_alive(l):
-		if pulse_at == Vector2.INF or t < PULSE_WIND * 0.5:      # 모으는 앞쪽 절반 동안만 자리를 잡고, 그 뒤로는 그 자리에 멈춘다
-			var d: Vector2 = boss.upper_dir(boss.drone_pos(l) - ppos)
-			pulse_at = ppos + d * PULSE_STAND
-		boss.want_drone(l, pulse_at)
+		if pulse_n < pulse_max:                                  # 고리를 다 낼 때까지 잡은 자리에 멈춰 있다가 대형으로 돌아간다
+			if pulse_at == Vector2.INF:
+				var d: Vector2 = boss.upper_dir(boss.drone_pos(l) - ppos)
+				pulse_at = boss.stand_drone(l, ppos + d * PULSE_STAND, ppos, PULSE_STAND)
+			boss.want_drone(l, pulse_at)
 		boss.aim_drone(l, (ppos - boss.drone_pos(l)).angle())
 		var next_at := PULSE_WIND + pulse_n * pulse_gap
 		if pulse_n < pulse_max:
