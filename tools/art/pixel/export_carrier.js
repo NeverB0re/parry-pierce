@@ -45,8 +45,13 @@ const wreck=(L,a,k,z)=>{const o=cv.layer(),bit=(x,y)=>{const [u,v]=local(x,y,a);
  each(L,(x,y,c,i)=>{if(bit(x,y))return;const e=[[1,0],[-1,0],[0,1],[0,-1]].some(([p,q])=>L[i+p+q*W]&&bit(x+p,y+q));o[i]=e?((x+y)%3?B[2]:B[4]):c;});
  for(const [u,v,r] of [[-6,-9,3.6],[8,3,3]]){const [[cx,cy]]=turn([0,0],a,[[u*z,v*z]]);for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){const d=Math.hypot(i,j),x=Math.round(cx)+i,y=Math.round(cy)+j;if(d<=r*z&&o[(y+cv.CY)*W+x+cv.CX])put(o,x,y,d<r*z*.4?B[3]:I[0]);}}return o;};
 G.flame=false;
+// 편대기 철판: 모함(iron)보다 밝고, 편대마다 색조가 다르다. 모함 앞에서 묻히지 않게 (v0.230)
+const HULL=[['#0c0a0b','#292524','#48413c','#6b6158','#908478','#b0a497','#cbc1b4','#e2dace','#f8f4ec'],
+ ['#0e080b','#2f2025','#533a40','#7b585e','#a17c82','#c09ea2','#d9c0c1','#ecdcda','#fcf5f2'],
+ ['#0b0914','#232038','#3e3a5e','#5d5888','#827cb0','#a59fcc','#c4bfe0','#dedaf0','#f7f4fe']].map(r=>r.map(c=>{X.PAL.push(c);X.RGB.push([1,3,5].map(i=>parseInt(c.substr(i,2),16)));return X.PAL.length-1;}));
+const hull=(L,k)=>{for(let i=0;i<L.length;i++){const t=I.indexOf(L[i]);if(t>=0)L[i]=HULL[k][t];}return L;};
 for(const [z,s] of [[1,''],[.75,'m'],[.5,'s']])KINDS.forEach((n,k)=>{G.z=z;const L_=[],X_=[],W_=[],eL=[],eX=[],eW=[];
- for(let i=0;i<TURNS;i++){const a=Math.PI/2-i/TURNS*TAU,l=lay(L=>lead[n](L,[0,0],a)),w=lay(L=>wing[n](L,[0,0],a)),x=wreck(l,a,k,z);L_.push(trim(l));X_.push(trim(x));W_.push(trim(w));if(z===1){eL.push(trim(ring(l,I[8])));eX.push(trim(ring(x,I[8])));eW.push(trim(ring(w,I[8])));}}
+ for(let i=0;i<TURNS;i++){const a=Math.PI/2-i/TURNS*TAU,l=hull(lay(L=>lead[n](L,[0,0],a)),k),w=hull(lay(L=>wing[n](L,[0,0],a)),k),x=wreck(l,a,k,z);L_.push(trim(l));X_.push(trim(x));W_.push(trim(w));if(z===1){eL.push(trim(ring(l,I[8])));eX.push(trim(ring(x,I[8])));eW.push(trim(ring(w,I[8])));}}
  seq['L'+k+s]=L_;seq['X'+k+s]=X_;seq['W'+k+s]=W_;if(z===1){seq['eL'+k]=eL;seq['eX'+k]=eX;seq['eW'+k]=eW;}});G.z=1;
 // 분사 불꽃: 원점이 노즐. 길이 다섯 단계 × 32방향을 한 줄로 (길이*32 + 방향)
 const flame=(q,w,ls)=>ls.flatMap(l=>[...Array(TURNS)].map((_,i)=>trim(lay(L=>{const k=kit(L,[0,0],Math.PI/2-i/TURNS*TAU);

@@ -55,9 +55,15 @@ const ENTER_TIME := 0.9                      # 앞(결승은 포위 자리)으�
 const FRONT_R := 560.0                       # 앞에 나온 편대는 플레이어에서 이만큼 떨어져
 const FRONT_SWING := 62.0                    # 머리 위에서 좌우로 이만큼(도)까지만 옮긴다 (아래쪽 자리는 쓰지 않는다)
 const FRONT_SPEED := 180.0                   # 자리를 옮기는 빠르기 (u/s). 플레이어가 멀리 가 버리면 그만큼 빨라진다
-const LEADER_BACK := 150.0                   # 편대장은 편대원 뒤
-const WEAVE := 230.0                         # 편대원 둘이 편대장 앞을 이만큼 좌우로 오간다 (번갈아 가려서 편대장을 바로 노릴 틈이 절반쯤 난다)
-const WEAVE_SPEED := 1.25                    # 〃 빠르기 (rad/s)
+const VIC := [Vector2(0, -130), Vector2(200, 65), Vector2(-200, 65)]   # 앞 편대의 삼각 대형 {좌우, 플레이어 쪽}: 편대장은 뒤, 편대원 둘은 앞 좌우. 셋의 간격이 늘 같다
+const VIC_ROLL := 40.0                       # 대형째 좌우로 이만큼(도) 기울며 난다. 기울면 편대원 하나가 편대장 앞을 가린다 (가리는 때는 넷에 하나쯤)
+const VIC_SPEED := 0.8                       # 〃 빠르기 (rad/s)
+const VIC_EDGE := 230.0                      # 대형의 가운데는 경기장 끝에서 이만큼 안쪽 (끝에서 뭉개지지 않게)
+const REAR_VIC := [Vector2.ZERO, Vector2(-105, 72), Vector2(-105, -72)]   # 뒤 편대: 편대원이 편대장 뒤 좌우로 비스듬히 {진행 방향, 옆}
+const SEP_WING := 180.0                      # 같은 층의 기체끼리 지키는 거리: 편대원끼리
+const SEP_LEAD := 225.0                      # 〃 편대장과 편대원
+const SEP_BOTH := 320.0                      # 〃 편대장끼리
+const SEP_PUSH := 1.6                        # 가까워지면 모자란 거리의 이 배만큼 자리를 비킨다
 const REAR_SLOTS := [Vector2(-420, -175), Vector2(820, -185)]   # 뒤에 있는 편대가 도는 하늘 (선체 기준, 등줄기 앞)
 const REAR_SCALE := 0.5                      # 뒤에 있는 드론은 작게
 const FINAL_R := Vector2(760, 520)           # 결승 포위 타원 (아래쪽 체력바에 닿지 않게 납작하다)
@@ -99,11 +105,20 @@ const LEAD_DUE := 2                          # 편대장 패턴이 이만큼 차
 const FURY_TEMPO := 0.15                     # 결판난 편대 하나마다 다음 편대의 패턴 속도
 const FURY_BOLT := 0.08                      # 〃 탄 속도
 const FURY_MAX := 2                          # 결승도 마지막 편대만큼만 사납다
-const HARASS_EVERY := Vector2(2.2, 3.2)      # 지원 사격 간격 (결판난 편대마다 짧아진다)
+const HARASS_EVERY := Vector2(1.3, 2.3)      # 지원 사격 간격. 화면 끝까지 나오는 1초가 더 든다 (결판난 편대마다 짧아진다)
 const HARASS_VEIL := 1.3                     # 결계 편대가 앞에 있으면 지원 사격을 더 성기게
 const HARASS_WIND := 0.45                    # 쏘기 전 그 드론이 빛난다
 const HARASS_SPEED := 290.0                  # 금탄 (결승의 편대장)
 const HARASS_FAR := 380.0                    # 〃 뒤에서 쏠 때 (멀리서 오므로 더 빠르게)
+# 지원 사격은 뒤에서 몰래 쏘지 않는다 (v0.230): 쏠 기체가 화면 좌우 끝으로 날아와 모습을 보이고, 포구를 밝힌 뒤 쏘고 돌아간다
+const POST_X := 1235.0                       # 쏘는 자리: 화면 가운데에서 좌우로 (벽 바깥, 화면 끝 바로 안쪽)
+const POST_Y := [-300.0, -80.0, 140.0, 340.0]   # 〃 화면 가운데에서 위아래로
+const POST_FAR := 900.0                      # 〃 플레이어에서 적어도 이만큼 떨어져
+const POST_CLEAR := 380.0                    # 〃 앞 편대에서 적어도 이만큼 떨어져
+const POST_SCALE := 0.75                     # 〃 그림 크기 (앞 편대와 뒤 편대의 중간)
+const POST_FLY := 6.0                        # 〃 로 나는 빠르기
+const POST_FASTER := 1.3                     # 〃 가 멀수록 탄을 빠르게 (거리 1000 부터, 이 배까지)
+const POST_REST := 0.35                      # 쏘고 나서 잠깐 머문다
 const RUSH_CLEAR := 450.0                    # 돌격은 플레이어 둘레 이만큼에 남은 탄이 없을 때만 시작
 const RUSH_WAIT := 2.0                       # 돌격이 탄이 비키길 기다리는 최대 시간
 const COVER_SPEED := 215.0                   # 지원 잔탄(주황)은 느리게
@@ -120,6 +135,7 @@ var squad_order: Array[int] = [0, 1, 2]      # 앞에 나오는 순서
 var front := -1                              # 앞에 나온 편대 (-1 = 교대 중·결승)
 var enter_t := 0.0                           # 앞(결승 자리)으로 나온 지 얼마나
 var front_p := Vector2(0, -2000)             # 앞에 나온 편대의 자리 (월드)
+var vic_flip := false                        # 앞 편대원 둘이 좌우를 바꿔 앉았는가 (공격 뒤 가까운 쪽 자리로 돌아와 서로 가로지르지 않는다)
 var front_ph := 0.0                          # 〃 좌우로 옮기는 위상
 var crash := {}                              # 튕겨 나가는 편대장 {s, t, from, wings}
 var wreck: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]   # 처박힌 편대장의 자리 (선체 기준)
@@ -155,6 +171,8 @@ var harass_t := 2.5                          # 다음 지원 사격까지
 var rush_wait := 0.0                        # 돌격이 탄이 비키길 기다린 시간
 var harass_i := -1                           # 지원 사격을 준비 중인 드론 (-1 = 없음)
 var harass_wind := 0.0
+var harass_post := Vector2.ZERO              # 쏘는 자리 (화면 가운데 기준, 0 = 제자리에서 쏜다: 결승)
+var harass_shot := false                     # 이번 지원 사격을 쏘았는가
 var harass_gold := false                     # 이번 지원 사격이 금탄인가 (주황 잔탄과 번갈아)
 var flung: Array[Dictionary] = []            # 부서져 모함으로 날아가는 드론 {from, dir, t, to(선체 기준), i}
 var burns: Array[Dictionary] = []            # 선체에 꽂혀 타는 자리 {pos(선체 기준), t}
@@ -239,6 +257,8 @@ func reset() -> void:
 	rush_wait = 0.0
 	harass_i = -1
 	harass_wind = 0.0
+	harass_post = Vector2.ZERO
+	harass_shot = false
 	harass_gold = false
 	flung.clear()
 	burns.clear()
@@ -344,6 +364,46 @@ func set_drone_glow(i: int, v: float) -> void:
 	dglow[i] = maxf(dglow[i], v)
 
 
+## 경기장 안으로 당긴 자리 (edge = 끝에서 이만큼 안쪽까지)
+func in_arena(p: Vector2, edge := 0.0) -> Vector2:
+	var a := ARENA.grow(-edge)
+	return Vector2(clampf(p.x, a.position.x, a.end.x), clampf(p.y, a.position.y, a.end.y))
+
+
+## p 에서 d 쪽으로 경기장 끝까지의 거리
+func arena_ray(p: Vector2, d: Vector2) -> float:
+	var x := INF if absf(d.x) < 0.001 else ((ARENA.end.x if d.x > 0.0 else ARENA.position.x) - p.x) / d.x
+	var y := INF if absf(d.y) < 0.001 else ((ARENA.end.y if d.y > 0.0 else ARENA.position.y) - p.y) / d.y
+	return maxf(0.0, minf(x, y))
+
+
+## 그려지는 기수 방향
+func drone_face(i: int) -> Vector2:
+	return Vector2.from_angle(dface[i])
+
+
+## 같은 층(앞/뒤)의 기체 i 가 다른 기체와 너무 가까우면 비켜야 할 만큼
+func _apart(i: int) -> Vector2:
+	var out := Vector2.ZERO
+	var fi := _fore(i)
+	for j in part_count():
+		if j == i or not part_alive(j) or _fore(j) != fi or squad_state[squad_of(j)] == CRASHED and act == 1:
+			continue
+		var n := int(is_leader(i)) + int(is_leader(j))
+		var need: float = [SEP_WING, SEP_LEAD, SEP_BOTH][n] * (1.0 if fi else REAR_SCALE)
+		var v := dpos[i] - dpos[j]
+		if v.length() >= need:
+			continue
+		var d := v.normalized() if v.length() > 1.0 else Vector2.from_angle(i * 2.4)
+		out += d * (need - v.length()) * SEP_PUSH
+	return out
+
+
+func _fore(i: int) -> bool:
+	var st: int = squad_state[squad_of(i)]
+	return act == 2 or st == FRONT or st == CRASHING
+
+
 func _in_arena(p: Vector2) -> Vector2:
 	return Vector2(clampf(p.x, ARENA.position.x, ARENA.end.x), clampf(p.y, ARENA.position.y, ARENA.end.y))
 
@@ -361,32 +421,54 @@ func home_slot(i: int) -> Vector2:
 	return rear_slot(i)
 
 
-## 앞에 나온 편대: 편대장은 뒤에서 버티고, 편대원 둘이 그 앞을 좌우로 오가며 번갈아 가린다 (한 기가 가운데를 지날 때 다른 기는 끝에 있다)
+## 앞에 나온 편대: 삼각 대형을 이룬 채 대형째 좌우로 기울며 난다 (셋의 간격은 늘 같다)
 func front_slot(i: int) -> Vector2:
-	var d := (front_p - look_at).normalized()
+	var c := Vector2(clampf(front_p.x, ARENA.position.x + VIC_EDGE, ARENA.end.x - VIC_EDGE), clampf(front_p.y, ARENA.position.y + VIC_EDGE, ARENA.end.y - VIC_EDGE))
+	var d := (look_at - c).normalized()              # 플레이어 쪽
 	if d.length() < 0.1:
-		d = Vector2.UP
+		d = Vector2.DOWN
+	d = d.rotated(deg_to_rad(VIC_ROLL) * sin(t * VIC_SPEED))
 	var k := i % PER
-	var p := front_p
-	if k == 0:
-		p += d * (LEADER_BACK + 16.0 * cos(t * 1.4)) + d.orthogonal() * 34.0 * sin(t * 0.7)
-	else:
-		var w := t * WEAVE_SPEED + (k - 1) * PI * 0.5
-		p += d.orthogonal() * WEAVE * sin(w) + d * ((k - 1.5) * 50.0 + 26.0 * sin(w * 2.0))   # 끝에서 휘감아 도는 누운 8 자
-	return p
+	if k > 0 and vic_flip:
+		k = PER - k
+	return c + d.orthogonal() * VIC[k].x + d * (VIC[k].y + 12.0 * sin(t * 1.7 + k * 2.1))
 
 
-## 뒤에 있는 편대: 모함 갑판 위 하늘을 납작한 타원으로 돈다. 편대원은 편대장이 지난 길을 비스듬히 뒤따른다
+## 뒤에 있는 편대: 모함 갑판 위 하늘을 납작한 타원으로 돈다. 편대원은 편대장의 뒤 좌우에 붙어 난다
 func rear_slot(i: int) -> Vector2:
 	var s := squad_of(i)
 	var n := 0                                   # 뒤에 있는 편대들 가운데 몇 번째인가
 	for q in s:
 		n += 1 if squad_state[q] == REAR or squad_state[q] == FLED else 0
-	var k := i % PER
-	var a := (t * 0.95 + s * 2.1) * (1.0 if n % 2 == 0 else -1.0)
-	a -= [0.0, 0.42, 0.62][k] * (1.0 if n % 2 == 0 else -1.0)
-	var r: Vector2 = Vector2(330, 70) * [1.0, 1.16, 0.84][k]
-	return ship_to_world(REAR_SLOTS[n % REAR_SLOTS.size()] + Vector2(cos(a), sin(a)) * r)
+	var way := 1.0 if n % 2 == 0 else -1.0
+	var a := (t * 0.95 + s * 2.1) * way
+	var h := Vector2(-sin(a) * 330.0, cos(a) * 70.0).normalized() * way      # 나아가는 쪽
+	var o: Vector2 = REAR_VIC[i % PER]
+	return ship_to_world(REAR_SLOTS[n % REAR_SLOTS.size()] + Vector2(cos(a) * 330.0, sin(a) * 70.0) + h * o.x + h.orthogonal() * o.y)
+
+
+## 공격하러 나선 기체들이 플레이어 둘레로 벌려 설 순서: 지금 있는 방향 순서대로 -1 ~ 1 (서로 길을 가로지르지 않는다). 혼자면 0
+func fan_slots(ids: Array, ppos: Vector2) -> Dictionary:
+	var out := {}
+	if ids.size() == 1:
+		return {ids[0]: 0.0}
+	var base := (squad_center(squad_of(ids[0])) - ppos).angle()
+	var order := ids.duplicate()
+	order.sort_custom(func(a, b): return angle_difference(base, (dpos[a] - ppos).angle()) < angle_difference(base, (dpos[b] - ppos).angle()))
+	for k in order.size():
+		out[order[k]] = k - (order.size() - 1) * 0.5
+	return out
+
+
+## 〃 slot 번째 자리의 방향 (플레이어에서 본 쪽). 가운데는 편대가 떠 있는 쪽이고, step 도씩 벌린다. 벌린 끝이 플레이어 아래로 내려가지 않게 가운데를 위로 당긴다
+func fan_dir(s: int, slot: float, step: float, ppos: Vector2) -> Vector2:
+	if act == 2:
+		return upper_dir(dpos[leader_of(s)] - ppos)
+	var a := angle_difference(-PI * 0.5, (front_p - ppos).angle())
+	if ppos.y > ARENA.position.y + 520.0:
+		var top := maxf(0.0, deg_to_rad(75.0 - step))
+		a = clampf(a, -top, top)
+	return Vector2.from_angle(-PI * 0.5 + a + deg_to_rad(step) * slot)
 
 
 ## 결승: 편대장 셋이 플레이어를 가운데 둔 납작한 타원 위를 돈다
@@ -418,6 +500,20 @@ func _step_front(dt: float) -> void:
 	front_p = front_p.move_toward(goal, (FRONT_SPEED + maxf(0.0, front_p.distance_to(goal) - 200.0) * 2.5) * dt)
 
 
+## 앞 편대가 공격에 나가 있는 동안, 편대원 둘이 지금 있는 쪽에 맞춰 돌아올 자리를 정해 둔다
+func _step_flip() -> void:
+	if front < 0 or act == 2:
+		return
+	var a := front * PER + 1
+	var b := a + 1
+	if not part_alive(a) or not part_alive(b) or not (dcmd[a] or dcmd[b]):
+		return
+	var keep := dpos[a].distance_to(front_slot(a)) + dpos[b].distance_to(front_slot(b))
+	vic_flip = not vic_flip
+	if dpos[a].distance_to(front_slot(a)) + dpos[b].distance_to(front_slot(b)) > keep - 60.0:
+		vic_flip = not vic_flip
+
+
 ## 편대장 패턴 동안 편대원 i 의 자리: 앞으로 나선 편대장의 좌우 조금 뒤 (자리를 내주고 붙어 따라간다)
 const ESCORT_SIDE := 225.0
 const ESCORT_BACK := 70.0
@@ -428,7 +524,7 @@ func escort_slot(i: int) -> Vector2:
 	var d := (look_at - l).normalized()
 	if d.length() < 0.1:
 		d = Vector2.DOWN
-	var sd := 1.0 if i % PER == 1 else -1.0
+	var sd := 1.0 if (i % PER == 1) != (vic_flip and squad_of(i) == front) else -1.0
 	return l - d * ESCORT_BACK + d.orthogonal() * ESCORT_SIDE * sd
 
 
@@ -778,6 +874,7 @@ func _step_phase(dt: float) -> void:
 				next_t = minf(next_t, 0.1)
 			enter_t += dt
 	_step_front(dt)
+	_step_flip()
 	final_a += FINAL_SPIN * dt
 	var lead_cmd: Array[bool] = []               # 편대장이 공격에 불려 나갔는가 (편대장 패턴): 편대원이 좌우로 비켜 따라붙는다
 	for s in SQUADS:
@@ -792,9 +889,11 @@ func _step_phase(dt: float) -> void:
 			dheld[i] = false
 			dlast[i] = dpos[i]
 			continue
-		var fore := act == 2 or squad_state[s] == FRONT or squad_state[s] == CRASHING
+		var fore := _fore(i)
 		if not dcmd[i]:
 			dwant[i] = _in_arena(escort_slot(i)) if not is_leader(i) and lead_cmd[s] else home_slot(i)
+			if _posted(i):
+				dwant[i] = view_c + harass_post
 			daim_want[i] = (look_at - dpos[i]).angle()
 		var near := fore and (enter_t >= ENTER_TIME or dcmd[i])
 		if squad_state[s] == CRASHED and act == 1:
@@ -803,9 +902,11 @@ func _step_phase(dt: float) -> void:
 			dlast[i] = dpos[i]
 			dtrail[i] = PackedVector2Array()
 		else:
-			_fly(i, dt, (FLY_LEAD if is_leader(i) else FLY_WING) if near else FLY_FAR)
+			if not dheld[i]:
+				dwant[i] += _apart(i)
+			_fly(i, dt, (FLY_LEAD if is_leader(i) else FLY_WING) if near else (POST_FLY if _posted(i) else FLY_FAR))
 		daim[i] = lerp_angle(daim[i], daim_want[i], 1.0 - exp(-8.0 * dt))
-		dscale[i] = lerpf(dscale[i], 1.0 if fore else REAR_SCALE, 1.0 - exp(-SCALE_K * dt))
+		dscale[i] = lerpf(dscale[i], 1.0 if fore else (POST_SCALE if _posted(i) else REAR_SCALE), 1.0 - exp(-SCALE_K * dt))
 		_steer(i, dt, near)
 		dcmd[i] = false
 		dheld[i] = false
@@ -846,8 +947,9 @@ func _steer(i: int, dt: float, near: bool) -> void:
 	dthrust[i] = lerpf(dthrust[i], power, 1.0 - exp(-14.0 * dt))
 	var tr := dtrail[i]
 	tr.insert(0, dpos[i] - f * (20.0 if is_leader(i) else 10.0) * D * dscale[i])
-	if tr.size() > TRAIL_N:
-		tr.resize(TRAIL_N)
+	var keep := TRAIL_N if _fore(i) else 6          # 뒤 기체의 긴 자취는 경고선처럼 보인다: 짧게
+	if tr.size() > keep:
+		tr.resize(keep)
 	dtrail[i] = tr
 
 
@@ -863,7 +965,32 @@ func support_ids() -> Array[int]:
 	return out
 
 
-## 지원 사격: 뒤에 있는 드론 하나가 잠깐 빛난 뒤 플레이어 쪽으로 성긴 주황 잔탄 셋 ↔ 금색 탄 한 발.
+## 지원 사격을 하러 화면 끝으로 나선 기체인가 (1막)
+func _posted(i: int) -> bool:
+	return i == harass_i and harass_post != Vector2.ZERO
+
+
+## 쏘는 자리 고르기: 화면 좌우 끝 가운데 플레이어와 앞 편대에서 떨어진 곳. 없으면 플레이어에서 가장 먼 곳
+func _pick_post() -> Vector2:
+	var ok: Array[Vector2] = []
+	var best := Vector2.ZERO
+	var far := -1.0
+	for x in [-POST_X, POST_X]:
+		for y in POST_Y:
+			var q := Vector2(x, y)
+			var d := (view_c + q).distance_to(look_at)
+			if d > far:
+				far = d
+				best = q
+			if d >= POST_FAR and (front < 0 or range(front * PER, front * PER + PER).all(func(j): return dpos[j].distance_to(view_c + q) >= POST_CLEAR)):
+				ok.append(q)
+	if ok.is_empty():
+		return best
+	ok.sort_custom(func(a, b): return (view_c + a).distance_to(look_at) < (view_c + b).distance_to(look_at))
+	return ok[randi() % mini(4, ok.size())]          # 가까운 넷 가운데 (너무 멀면 탄이 한참 뒤에 온다)
+
+
+## 지원 사격: 뒤에 있는 드론 하나가 화면 끝으로 나와, 잠깐 빛난 뒤 플레이어 쪽으로 성긴 주황 잔탄 셋 ↔ 금색 탄 한 발. 결승의 편대장은 제자리에서.
 ## 돌격 편대 앞과 결승에서는 금탄만. 근접 예고·돌진·저격 중과, 편대 패턴에 모함 패턴이 겹친 동안에는 쉰다 (동시에 둘까지)
 func _harass(dt: float) -> void:
 	var quiet := melee_warning() or attack_kind() == "squad_rush" or is_lingering("snipe") or (active >= 0 and _ship_firing()) or enter_t < ENTER_TIME
@@ -871,21 +998,32 @@ func _harass(dt: float) -> void:
 		if quiet or not support_ids().has(harass_i):
 			harass_i = -1
 			return
+		if _posted(harass_i) and harass_wind <= 0.0 and dpos[harass_i].distance_to(view_c + harass_post) > 110.0:
+			return                                   # 아직 나오는 중
+		if _posted(harass_i) and harass_wind <= 0.0 and dpos[harass_i].distance_to(look_at) < POST_FAR:
+			harass_post = _pick_post()               # 나오는 사이 플레이어가 다가왔다: 다른 자리로
+			if dpos[harass_i].distance_to(view_c + harass_post) > 110.0:
+				return
 		harass_wind += dt
-		set_drone_glow(harass_i, harass_wind / HARASS_WIND)
 		daim_want[harass_i] = (look_at - dpos[harass_i]).angle()
+		if harass_shot:
+			if harass_wind >= HARASS_WIND + POST_REST:
+				harass_i = -1
+			return
+		set_drone_glow(harass_i, harass_wind / HARASS_WIND)
 		if harass_wind >= HARASS_WIND:
 			var o := dpos[harass_i]
 			var d := (look_at - o).normalized()
+			var fast := bolt_mult() * (clampf(o.distance_to(look_at) / 1000.0, 1.0, POST_FASTER) if act == 1 else 1.0)
 			if harass_gold or _front_kind() == "" or _front_kind() == "rush":   # 교대 중이거나 돌격 편대 앞이면 잔탄을 깔지 않는다 (돌격과 겹친다)
-				shots.spawn(o + d * 50.0, d * (HARASS_SPEED if act == 2 else HARASS_FAR) * bolt_mult(), 6.0, 0.0, 0.0, Projectiles.Kind.BOLT, Projectiles.STRAY)
+				shots.spawn(o + d * 50.0, d * (HARASS_SPEED if act == 2 else HARASS_FAR) * fast, 6.0, 0.0, 0.0, Projectiles.Kind.BOLT, Projectiles.STRAY)
 			else:
 				for k in 3:
 					var e := d.rotated((k - 1) * COVER_SPREAD)
-					shots.spawn(o + e * 50.0, e * COVER_SPEED * bolt_mult(), 8.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+					shots.spawn(o + e * 50.0, e * COVER_SPEED * fast, 8.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 			kick_drone(harass_i)
 			emit(Ev.BOLT, o)
-			harass_i = -1
+			harass_shot = true
 		return
 	harass_t -= dt * (1.0 + 0.3 * fury())
 	if harass_t > 0.0 or quiet:
@@ -897,6 +1035,8 @@ func _harass(dt: float) -> void:
 	harass_i = idle[randi() % idle.size()]
 	harass_gold = act == 2 or _front_kind() == "rush" or not harass_gold
 	harass_wind = 0.0
+	harass_shot = false
+	harass_post = _pick_post() if act == 1 else Vector2.ZERO
 
 
 func _front_kind() -> String:
@@ -1355,7 +1495,7 @@ func _draw_drones(fore: bool) -> void:
 				_draw_drone(_on_hull(wreck[s] / D), i, WRECK_SCALE, WRECK_TINT, 2.4 - dface[i])
 				_fire(_on_hull(wreck[s] / D) + Vector2(4, 3) * D, i, FIRE_TINT)
 			continue
-		var tint := REAR_TINT.lerp(Color.WHITE, clampf((dscale[i] - REAR_SCALE) / (1.0 - REAR_SCALE), 0.0, 1.0))
+		var tint := REAR_TINT.lerp(Color.WHITE, clampf((dscale[i] - REAR_SCALE) / (POST_SCALE - REAR_SCALE), 0.0, 1.0))   # 지원하러 나선 기체도 또렷하게
 		if fore and active >= 0 and s != active:
 			tint = tint.lerp(REAR_TINT, 0.35)
 		_draw_drone(dpos[i], i, dscale[i], tint, 0.0, fore, true)

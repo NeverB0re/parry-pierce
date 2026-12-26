@@ -19,6 +19,7 @@ const SWEEP := 760.0
 const LINE_HALF := 900.0
 const HALF := 14.0                   # 판정 반폭
 const CROSS_STAND := 640.0
+const CROSS_FAN := 32.0              # 기체끼리 플레이어 둘레로 이만큼(도)씩 벌려 선다
 const CROSS_AIM := 0.8
 const CROSS_LOCK := 0.25
 const CROSS_FIRE := 0.35
@@ -28,8 +29,8 @@ const PULSE_WIND := 0.8
 const PULSE_GAP := 1.3
 const PULSE_SPEED := 470.0
 const PULSE_MAX := 1500.0
-const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
-const C_UNPARRY_CORE := Color("dba9f6")   # VIOLET[5]
+const V := CombatArt.P.VIOLET
+const POP := 0.22                    # 켜지는 순간 번쩍이는 시간
 
 var squad := 0
 var mode := "net"
@@ -37,6 +38,7 @@ var c := Vector2.ZERO
 var a0 := 0.0
 var spin := SPIN
 var dodged_edges: Array[int] = []
+var ring: Array = []                # net: 기체가 그물에 앉는 순서
 var lances: Array = []               # cross: {i, phase, t, from, to, dodged}
 var pulses: Array = []               # pulse: {o, t0, dodged}
 var pulse_n := 0
@@ -85,15 +87,25 @@ func _slot(n: int, k: int) -> Vector2:
 	return m
 
 
+## 살아 있는 기체를 그물에 앉는 순서로 (자리 잡으며 서로 가로지르지 않게, 시작할 때 플레이어에서 본 방향 순서로 한 번 정한다)
+func _ring() -> Array:
+	return ring.filter(func(i): return boss.part_alive(i))
+
+
 func _net(dt: float, ppos: Vector2) -> void:
-	var ids: Array = boss.squad_alive(squad)
+	if ring.is_empty():
+		var now: Array = boss.squad_alive(squad)
+		if not now.is_empty():
+			var fan: Dictionary = boss.fan_slots(now, ppos)
+			ring = now.duplicate()
+			ring.sort_custom(func(x, y): return fan[x] < fan[y])
+			a0 = (boss.drone_pos(ring[0]) - ppos).angle() if now.size() >= 3 else (boss.squad_center(squad) - ppos).angle()
+	var ids := _ring()
 	if ids.is_empty():
 		boss.finish_attack()
 		return
 	if phase == "form":                                   # 그물을 엮는 동안은 플레이어를 바로 따라간다 (밖에서 에워싼다)
 		c = ppos
-		if t < 0.05:
-			a0 = (boss.squad_center(squad) - ppos).angle()
 	elif phase == "fire":                                 # 조여 드는 동안도 그물째 플레이어를 따라간다
 		c = c.lerp(ppos, 1.0 - exp(-FOLLOW * dt))
 	for k in ids.size():
@@ -118,7 +130,7 @@ func _net(dt: float, ppos: Vector2) -> void:
 
 
 func _edges() -> Array:
-	var ids: Array = boss.squad_alive(squad)
+	var ids := _ring()
 	var out := []
 	if ids.size() >= 3:
 		for k in 3:
@@ -139,9 +151,10 @@ func _edges() -> Array:
 func _cross(dt: float, ppos: Vector2) -> void:
 	if lances.is_empty():
 		var order: Array = boss.squad_alive(squad).duplicate()
+		var slots: Dictionary = boss.fan_slots(order, ppos)
 		order.reverse()
 		for i in order:
-			lances.append({"i": i, "phase": "wait", "t": 0.0, "dodged": false})
+			lances.append({"i": i, "slot": slots[i], "phase": "wait", "t": 0.0, "dodged": false})
 		if lances.is_empty():
 			boss.finish_attack()
 			return
@@ -160,7 +173,7 @@ func _cross(dt: float, ppos: Vector2) -> void:
 		var tt: float = l["t"]
 		match l["phase"]:
 			"aim":                                            # 플레이어 둘레 자리에서 플레이어를 겨눈다 (따라온다)
-				var d: Vector2 = boss.upper_dir(boss.drone_pos(i) - ppos)
+				var d: Vector2 = boss.fan_dir(squad, l["slot"], CROSS_FAN, ppos)
 				boss.want_drone(i, ppos + d * CROSS_STAND)
 				l["from"] = boss.drone_pos(i)
 				l["to"] = Vector2(l["from"]) + (ppos - Vector2(l["from"])).normalized() * CROSS_LEN
@@ -292,44 +305,49 @@ func unparry_point(ppos: Vector2) -> Vector2:
 
 
 # ── 그리기 ─────────────────────────────────────────────
-func _line(cv: CanvasItem, a: Vector2, b: Vector2, k: float) -> void:
-	CombatArt.beam(cv, a, b, 22.0, k)
-	CombatArt.node(cv, b, 16.0 * k)
+## 예고와 발사는 굵기와 밝기가 겹치지 않는다: 예고 = 1도트 어두운 보라 실선, 발사 = 하얀 심의 굵은 줄기 + 양끝 불빛
+
+## 예고선. hot = 곧 쏜다 (빠르게 깜빡인다)
+func _thin(cv: CanvasItem, a: Vector2, b: Vector2, hot: bool) -> void:
+	CombatArt.DotFx.line(cv, a, b, V[4 if hot and sin(boss.t * 50.0) > 0.0 else 3], 1.0, 0.0)
+
+
+## 켜진 광선. age = 켜진 지 몇 초, k = 1 → 0 으로 사그라든다. 켜지는 순간 크게 번쩍인다
+func _line(cv: CanvasItem, a: Vector2, b: Vector2, age: float, k: float) -> void:
+	var pop := maxf(0.0, 1.0 - age / POP)
+	CombatArt.beam(cv, a, b, 28.0 + 26.0 * pop, k)
+	CombatArt.node(cv, a, (24.0 + 26.0 * pop) * k)
+	CombatArt.node(cv, b, (18.0 + 12.0 * pop) * k)
 
 
 func draw() -> void:
 	var cv: CanvasItem = boss.ink
-	var blink := 0.6 + 0.4 * sin(boss.t * 22.0)
 	match mode:
 		"net":
 			var es := _edges()
 			if phase == "form":                                 # 그물을 엮는다: 기체에서 다음 기체 쪽으로 가는 선이 자란다 (무해)
 				var kk := clampf(t / FORM, 0.0, 1.0)
-				for e in es:
-					var b: Vector2 = Vector2(e[0]).lerp(e[1], kk)
-					CombatArt.DotFx.line(cv, e[0], b, Color(C_UNPARRY, 0.05 + 0.12 * kk), CombatArt.DotFx.odd(60.0 * kk / CombatArt.U), 0.0)
-					CombatArt.DotFx.line(cv, e[0], b, Color(C_UNPARRY_CORE, 0.32 + 0.4 * kk * blink), 1.0, 0.0)
+				for e in es: _thin(cv, e[0], Vector2(e[0]).lerp(e[1], kk), t > FORM - 0.3)
 				return
 			var a := 1.0 if phase == "fire" else 1.0 - clampf(t / FADE, 0.0, 1.0)
 			for k in es.size():
 				if not dodged_edges.has(k):
-					_line(cv, es[k][0], es[k][1], a)
+					_line(cv, es[k][0], es[k][1], t if phase == "fire" else POP, a)
 		"cross":
 			for l in lances:
 				if not l.has("from") or l["dodged"]:
 					continue
 				match l["phase"]:
 					"aim", "lock":                                # 겨누는 가는 선 (따라온다), 멈추면 빠르게 깜빡인다
-						var w := 1.0 if l["phase"] == "aim" else 2.0
-						CombatArt.DotFx.line(cv, l["from"], l["to"], CombatArt.DotFx.fade(C_UNPARRY_CORE, (0.45 if l["phase"] == "aim" else 0.8) * blink), w, 0.0)
+						_thin(cv, l["from"], l["to"], l["phase"] == "lock")
 					"fire":
-						_line(cv, l["from"], l["to"], 1.0)
+						_line(cv, l["from"], l["to"], l["t"], 1.0)
 		"pulse":
 			var l: int = boss.leader_of(squad)
 			if boss.part_alive(l) and pulse_n < 2:              # 모으는 고리
 				var next_at := PULSE_WIND + pulse_n * PULSE_GAP
 				var kk := clampf(1.0 - (next_at - t) / PULSE_WIND, 0.0, 1.0)
-				CombatArt.DotFx.arc(cv, boss.drone_pos(l), 240.0 * (1.0 - kk) + 60.0, CombatArt.DotFx.fade(C_UNPARRY_CORE, (0.25 + 0.5 * kk) * blink), 1.0, 0.0, TAU, 0.0)
+				CombatArt.DotFx.arc(cv, boss.drone_pos(l), 240.0 * (1.0 - kk) + 60.0, V[4 if next_at - t < 0.3 and sin(boss.t * 50.0) > 0.0 else 3], 1.0, 0.0, TAU, 0.0)
 			for p in pulses:
 				if p["dodged"]:
 					continue
@@ -337,4 +355,6 @@ func draw() -> void:
 				if rr > PULSE_MAX:
 					continue
 				var fade := 1.0 - maxf(0.0, rr - PULSE_MAX * 0.8) / (PULSE_MAX * 0.2)
-				CombatArt.arc(cv, p["o"], rr, 0.0, TAU, 96, 36.0, fade)
+				var pop := maxf(0.0, 1.0 - (t - float(p["t0"])) / POP)
+				if pop > 0.0: CombatArt.node(cv, p["o"], 90.0 * pop)
+				CombatArt.arc(cv, p["o"], rr, 0.0, TAU, 96, 38.0 + 22.0 * pop, fade)

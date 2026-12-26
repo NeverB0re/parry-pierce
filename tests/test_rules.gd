@@ -3968,6 +3968,27 @@ func _carrier_test() -> void:
 	_check("carrier: ship patterns overlap only with compatible squads, never with melee (%s) %s" % [str(overlaps.keys()), bad_overlap],
 		not overlaps.is_empty() and bad_overlap == "" and not overlaps.has("squad_rush+big_shell") and not overlaps.has("squad_rush+cannon") and not overlaps.has("squad_veil+cannon"))
 	_check("carrier: the squads behind give supporting fire for every squad in front (%s frames)" % str(harassed), harassed[0] > 0 and harassed[1] > 0 and harassed[2] > 0)
+	# 지원 사격은 화면 좌우 끝에서, 플레이어와 떨어져서만 쏜다 (뒤에서 갑자기 나타나는 탄 금지)
+	var posts := 0
+	var near_post := INF
+	var in_post := INF
+	var out_post := 0.0
+	for s in 3:
+		_carrier_front(b, s, pp)
+		var shot_was := false
+		for k in int(30.0 / DT):
+			var q := Vector2(500.0 * sin(k * DT * 0.8), -1450.0 + 250.0 * cos(k * DT * 0.6))
+			b.view_c = Vector2(clampf(q.x, -67.0, 67.0), q.y - 100.0)
+			b.step(DT, q)
+			var now: bool = b.harass_i >= 0 and b.harass_shot
+			if now and not shot_was:
+				posts += 1
+				near_post = minf(near_post, b.dpos[b.harass_i].distance_to(q))
+				in_post = minf(in_post, absf(b.dpos[b.harass_i].x - b.view_c.x))
+				out_post = maxf(out_post, absf(b.dpos[b.harass_i].x - b.view_c.x))
+			shot_was = now
+	_check("carrier: supporting fire comes only from the screen's side edges, well away from the player (%d shots, player >= %.0f, sideways %.0f~%.0f)" % [posts, near_post, in_post, out_post],
+		posts >= 6 and near_post >= 700.0 and in_post >= 1050.0 and out_post <= 1333.0)
 	# 모함 패턴은 번갈아. 탄막 편대가 앞에 없으면 대형 포탄이 한 번 더 이어질 수 있고, 결계 편대 앞에서는 포탄만
 	_carrier_front(b, 0, pp)
 	b.last_ship = ""
