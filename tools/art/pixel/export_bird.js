@@ -9,11 +9,12 @@ const trim=(L,sh=0)=>{let x0=W,y0=H,x1=-1,y1=-1;for(let y=0;y<H;y++)for(let x=0;
 const lay=f=>{const L=cv.layer();f(L);return L;},diff=(a,b,ok=()=>true)=>{const L=cv.layer();for(let i=0;i<a.length;i++)if(a[i]&&a[i]!==b[i]&&ok(i%W-cv.CX,Math.floor(i/W)-cv.CY))L[i]=a[i];return L;};
 // ── 앞모습 ── 몸 쪽 그림은 기울기마다 한 벌 (seq 의 차례 = TILT 의 차례)
 const TILT=[-.16,-.08,0,.08,.16],cc=pt('C',545,315);
-for(const n of ['body','head','dead0','cell0','dead1','cell1','lit','gone_b','gone_f','ring_b','ring_f','jet','jet_low'])seq[n]=[];
+for(const n of ['body','head','dead0','cell0','dead1','cell1','sho0','shod0','sho1','shod1','lit','gone_b','gone_f','ring_b','ring_f','jet','jet_low'])seq[n]=[];
 for(const tilt of TILT){
- const body=o=>lay(L=>front(L,0,{only:'body',part:'trunk',open:0,d:[1,1],nocell:[1,1],tilt,...o})),base=body({}),c0=[cc[0]*Math.cos(tilt)-cc[1]*Math.sin(tilt),cc[0]*Math.sin(tilt)+cc[1]*Math.cos(tilt)],inCore=(x,y)=>Math.hypot(x-c0[0],y-c0[1])<32;
+ const body=o=>lay(L=>front(L,0,{only:'body',part:'trunk',open:0,d:[1,1],nocell:[1,1],sho:[2,2],tilt,...o})),base=body({}),c0=[cc[0]*Math.cos(tilt)-cc[1]*Math.sin(tilt),cc[0]*Math.sin(tilt)+cc[1]*Math.cos(tilt)],inCore=(x,y)=>Math.hypot(x-c0[0],y-c0[1])<32;
  seq.body.push(trim(base));seq.head.push(trim(lay(L=>front(L,0,{only:'body',part:'head',tilt}))));
  [0,1].forEach(i=>{const side=x=>i?x>0:x<0,n=[1,1],d=[1,1];n[i]=0;seq['dead'+i].push(trim(diff(body({nocell:n}),base,side)));d[i]=0;seq['cell'+i].push(trim(diff(body({nocell:n,d}),base,side)));});
+ [0,1].forEach(i=>{for(const [n,v] of [['sho',0],['shod',1]]){const q=[2,2];q[i]=v;seq[n+i].push(trim(diff(body({sho:q}),base,x=>i?x>0:x<0)));}});
  seq.lit.push(trim(diff(body({open:1}),base,(x,y)=>!inCore(x,y))));
  if(!tilt)seq.core=[.2,.4,.6,.8,1].map(k=>trim(diff(body({open:k}),base,inCore)));
  for(let i=0;i<4;i++){G_.rp=i/4;for(const k of ['b','f'])seq['ring_'+k].push(trim(lay(L=>front(L,0,{only:'r'+k,tilt}))));}G_.rp=0;

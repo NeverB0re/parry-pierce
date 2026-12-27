@@ -1,5 +1,6 @@
 extends "res://scripts/colossus_base.gd"
 ## 강철 새 (docs/DESIGN_steel_bird.md): 줄곧 떠서 싸우는 거대 비행체.
+## 어깨 포대 2개는 부숴도 되고 안 부숴도 되는 표적: 저격과 다연장 미사일이 거기서 나온다.
 ## 1페이즈 = 하단 동력셀 2개, 2페이즈 = 열린 가슴 코어(피해 누적), 추격 = 항적을 두 번 따라가 등의 셀 → 등의 코어.
 ## 몸의 자리는 at 하나로 정해지고 표적·포구·그림이 모두 따라간다. 급강하와 추격은 공격 모듈이 at 을 직접 옮긴다 (steered).
 
@@ -12,12 +13,15 @@ const Cut := preload("res://scripts/attacks/bird_cut.gd")
 const Gust := preload("res://scripts/attacks/bird_gust.gd")
 const Dive := preload("res://scripts/attacks/bird_dive.gd")
 const Rotary := preload("res://scripts/attacks/bird_rotary.gd")
+const Missile := preload("res://scripts/attacks/bird_missile.gd")
+const Cross := preload("res://scripts/attacks/bird_cross.gd")
 const Chase := preload("res://scripts/attacks/bird_chase.gd")
 const ChaseSky := preload("res://scripts/colossi/bird_sky.gd")
 const D := DotArt.D
 
 const HOME := Vector2(0, -1420)          # 떠 있는 자리 (몸 가운데)
 const ROAM := Vector2(95, 42)            # 제자리에서 맴도는 폭
+const CLEAR_WAIT := 2.4                  # 급강하 전에 앞 탄막이 지나가기를 기다리는 한도
 const PERCH := Rect2(-260, -1560, 520, 270)   # 공격마다 옮겨 앉는 자리의 범위 (몸 가운데)
 const FLAP := 2.0                        # 날갯짓 한 번 (초). 서두르면 빨라진다
 const FLAP_UP := 0.56                    # 그중 치켜드는 동안
@@ -31,7 +35,10 @@ const CELL_R := 122.0
 const CELL_HP := 90
 const ARMOR_HP := 100
 const GUN_N := 7                         # 한 날개의 포구 수
-const SHOULDER := Vector2(58, -96) * D   # 어깨 포대
+const SHOULDER := Vector2(64, -92) * D   # 어깨 포대 (발사통 묶음의 한가운데)
+const SHOULDER_R := 100.0
+const SHOULDER_HP := 45
+const FLASH_TIME := 0.13                 # 발사 불꽃이 남는 시간
 const LIGHT := Color("bfefff")           # 새의 빛 (공격 색과 겹치지 않는 청백)
 const CHASE_ZOOM := 0.85
 const RAIL_Y := -700.0                   # 추격 때 기체가 달리는 높이
@@ -55,12 +62,15 @@ var jolt := 0.0                          # 쏠 때마다 몸이 밀려 오르는
 var look := 0.0                          # 고개가 향한 쪽 -1~1
 var sky := ChaseSky.new()
 var glow: Array[float] = []              # 포구 14 + 어깨 2 의 달아오름
+var flash: Array[float] = []             # 방금 쏜 포구의 불꽃 1 → 0
 var cool: Array[float] = [0.0, 0.0]      # 방금 쏜 날개의 식는 시간
 var chest := 0.0                         # 가슴이 열린 정도
 var chest_hurt := 0.0                    # 맞을 때마다 닫히려 든다
 var wind := Vector2.ZERO                 # 기체를 미는 바람 (초당)
 var beat := 0                            # 리듬에서 지금 몇째 박
 var last_mid := ""
+var mid_next := ""
+var clear_t := 0.0
 var seen_p := Vector2(0, -600)
 var side_next := 0
 # 추격
@@ -110,12 +120,16 @@ func reset() -> void:
 	sky.reset()
 	glow.resize(GUN_N * 2 + 2)
 	glow.fill(0.0)
+	flash.resize(GUN_N * 2 + 2)
+	flash.fill(0.0)
 	cool = [0.0, 0.0]
 	chest = 0.0
 	chest_hurt = 0.0
 	wind = Vector2.ZERO
 	beat = 0
 	last_mid = ""
+	mid_next = ""
+	clear_t = 0.0
 	side_next = randi() % 2
 	run = 0
 	chase_k = 0.0
@@ -139,20 +153,60 @@ func _place_core() -> void:
 
 
 # ── 표적 ───────────────────────────────────────────────
+## 부위 번호: 0·1 하단 동력셀 (부숴야 코어가 열린다), 2·3 어깨 포대 (왼쪽, 오른쪽)
 func part_count() -> int:
-	return 2
+	return 4
 
 
-func part_max_hp(_i: int) -> int:
-	return CELL_HP
+func part_max_hp(i: int) -> int:
+	return CELL_HP if i < 2 else SHOULDER_HP
 
 
 func part_pos(i: int) -> Vector2:
+	if i >= 2:
+		return cannon_origin(GUN_N * 2 + i - 2)
 	return at + turn(Vector2(CELL_AT.x * (-1.0 if i == 0 else 1.0), CELL_AT.y))
 
 
-func part_radius(_i: int) -> float:
-	return CELL_R
+func part_radius(i: int) -> float:
+	return CELL_R if i < 2 else SHOULDER_R
+
+
+func part_targetable(i: int) -> bool:
+	return part_alive(i) and run == 0 and not back_view
+
+
+func _should_open() -> bool:
+	return phase == 1 and cell_dead(0) and cell_dead(1)
+
+
+func bolt_mult() -> float:                   # 어깨 포대를 부순다고 탄이 빨라지지는 않는다
+	var cells := int(cell_dead(0)) + int(cell_dead(1))
+	return (1.0 + bolt_speedup * cells + (bolt_speedup_core if phase == 3 else 0.0)) * (1.0 + LEVEL_SPEEDUP * level)
+
+
+func damage_part(i: int, dmg: int) -> bool:
+	if i >= 2:
+		dry_t = 0.0
+	return super(i, dmg)
+
+
+## 화살표와 반사탄은 꼭 부숴야 하는 것만 가리킨다
+func target_pos(from: Vector2) -> Vector2:
+	if phase >= 2 or (cell_dead(0) and cell_dead(1)):
+		return core.center
+	if cell_dead(0) or cell_dead(1):
+		return part_pos(1 if cell_dead(0) else 0)
+	return part_pos(0 if part_pos(0).distance_to(from) <= part_pos(1).distance_to(from) else 1)
+
+
+func assist_targets(from := Vector2.ZERO) -> Array[Dictionary]:
+	var out := super(from)
+	if phase >= 2 and not dead:
+		for i in [2, 3]:
+			if part_targetable(i):
+				out.append({"pos": part_pos(i), "r": SHOULDER_R})
+	return out
 
 
 func _rim_part(_i: int) -> bool:
@@ -171,7 +225,28 @@ func cell_dead(i: int) -> bool:
 	return part_hp.size() > i and part_hp[i] <= 0
 
 
+func shoulder_dead(side: int) -> bool:
+	return part_hp.size() > side + 2 and part_hp[side + 2] <= 0
+
+
+## 살아 있는 어깨 포대의 포구 번호 (14 왼쪽, 15 오른쪽)
+func live_shoulders() -> Array[int]:
+	var out: Array[int] = []
+	for s in 2:
+		if not shoulder_dead(s):
+			out.append(GUN_N * 2 + s)
+	return out
+
+
 func _on_part_broken(i: int) -> void:
+	if i >= 2:                               # 어깨 포대: 이 포대가 맡던 몫만 사라지고 싸움은 이어진다
+		shots.clear_near(part_pos(i), 450.0)
+		for k in 4:
+			_spawn_shard(part_pos(i) + Vector2(randf_range(-50, 50), randf_range(-50, 50)), randf_range(14, 26), Vector2((-1.0 if i == 2 else 1.0) * randf_range(60, 460), randf_range(-560, -80)))
+		glow[GUN_N * 2 + i - 2] = 0.0
+		if shoulder_dead(3 - i) and atk != null and (atk.kind == "snipe" or atk.kind == "bird_missile"):
+			_drop_attack()
+		return
 	shots.clear_near(part_pos(i), 750.0)
 	for k in 5:
 		_spawn_shard(part_pos(i) + Vector2(randf_range(-70, 70), randf_range(-60, 60)), randf_range(18, 34), Vector2(randf_range(-420, 420), randf_range(-520, 60)))
@@ -242,15 +317,20 @@ func _flee() -> void:
 func gauge_values() -> Vector3:
 	if run > 0:
 		return Vector3(ARMOR_HP * (1.0 if run == 1 else 0.5), ARMOR_HP, ARMOR_HP)
-	return super()
+	if core == null:
+		return Vector3.ZERO
+	var hp := 0.0                            # 어깨 포대는 체력바에 넣지 않는다 (부수지 않아도 이긴다)
+	for i in 2:
+		hp += maxf(0.0, float(part_hp[i])) if i < part_hp.size() else 0.0
+	return Vector3(hp + core.armor_hp, CELL_HP * 2.0 + core.armor_max, core.armor_max)
 
 
 func strike_hit(p: Vector2, r: float) -> Dictionary:
 	if run == 0:
-		for i in 2:
+		for i in part_count():
 			if part_hp[i] > 0:
 				var d := p - part_pos(i)
-				if d.length() <= CELL_R + r:
+				if d.length() <= part_radius(i) + r:
 					return {"kind": "part", "idx": i, "n": _down(d)}
 	if phase == 1 or core_sealed():             # 셀이 남은 동안 가슴은 닫혀 있다
 		return {}
@@ -318,25 +398,50 @@ func aim_cannon(c: int, _angle: float, _weight := 1.0) -> Vector2:
 	return cannon_origin(c)
 
 
+## 저격 모듈이 부른다. 1.0 = 방금 쏘았다
 func set_glow(c: int, v: float) -> void:
-	glow[c] = v
+	if v >= 1.0:
+		fired(c)
+	else:
+		glow[c] = v
+
+
+## 이 포구가 left 초 뒤에 쏜다: 마지막 span 초 동안 달아올라 탄이 나오는 바로 그 순간 가장 밝다.
+## 쏠 때까지 프레임마다 부른다 → 불빛이 먼저 꺼져 탄과 끊기는 일이 없다
+func arm(c: int, left: float, span := 0.5) -> void:
+	glow[c] = clampf(1.0 - left / span, 0.0, 0.99)
+
+
+## 쏘았다: 달아오른 빛이 그대로 발사 불꽃으로 터진다
+func fired(c: int, power := 1.0) -> void:
+	glow[c] = 0.0
+	flash[c] = 1.0
+	if c < GUN_N * 2:
+		kick_back(c / GUN_N, power)
+	else:
+		jolt = minf(26.0, jolt + 5.0 * power)
 
 
 func glow_of(c: int) -> float:
 	return glow[c]
 
 
-## 저격은 기체가 있는 쪽 날개의 아래쪽 포구가 맡는다
+## 저격은 어깨 포대가 맡는다. 부서졌으면 남은 쪽이 대신한다
 func sniper_port(side: int) -> int:
-	return side * GUN_N + 4
+	return sniper_muzzle(GUN_N * 2 + side)
 
 
 func sniper_muzzle(c: int) -> int:
-	return c
+	var side := c - GUN_N * 2
+	return GUN_N * 2 + 1 - side if shoulder_dead(side) and not shoulder_dead(1 - side) else c
 
 
 func sniper_next(c: int) -> int:
-	return sniper_port(1 - c / GUN_N)
+	return sniper_muzzle(GUN_N * 2 + 1 - (c - GUN_N * 2))
+
+
+func hits_sniper(hit: Dictionary, part: int) -> bool:
+	return hit.get("kind", "") == "part" and int(hit["idx"]) == part - GUN_N * 2 + 2
 
 
 ## 지금 날개의 그림 번호 (자세 × 접힘). 몸이 기운 만큼 날개도 함께 돈다
@@ -438,6 +543,8 @@ func _step_effects(dt: float) -> void:
 	var open := 0.0
 	if run == 0 and (phase == 3 or (phase == 2 and open_t > 0.5)):
 		open = 1.0
+	for c in flash.size():
+		flash[c] = maxf(0.0, flash[c] - dt / FLASH_TIME)
 	chest_hurt = maxf(0.0, chest_hurt - dt)
 	if chest_hurt > 0.0:
 		open = minf(open, 0.45)
@@ -450,27 +557,50 @@ func _step_effects(dt: float) -> void:
 		stall = 1.0
 
 
-## 리듬은 정해져 있고 가운데 박의 내용만 뽑는다.
-## 1페이즈: 날개 포격 → (저격·절단 광선·급강하) → 돌풍 / 2페이즈: 회전 포격 → (저격·절단 광선) → 연속 급강하
+## 리듬은 정해져 있고 사이 박의 내용만 뽑는다.
+## 1페이즈: 대칭 포격 → 사이 → 교차 광선 → 사이 → 돌풍 / 2페이즈: 쌍둥이 나선 → 사이 → 교차 광선(왕복) → 사이 → 연속 급강하
+## 사이 = 저격·다연장 미사일(어깨 포대가 남아 있을 때만)·조준 광선·급강하. 교차 광선 바로 뒤에는 조준 광선이 오지 않는다
 func _choose(ppos: Vector2) -> void:
 	if phase == 2 or run > 0:
 		next_t = 0.2
 		return
 	var hot := phase == 3
+	var b := beat % 5
+	if b in [1, 3] and mid_next == "":
+		mid_next = _pick_mid(hot, b == 3)
+	if (mid_next == "dive" or b == 4 and hot) and clear_t < CLEAR_WAIT and not shots_clear(ppos):   # 급강하는 앞 탄막이 지나간 뒤에
+		clear_t += 0.1
+		next_t = 0.1
+		return
+	clear_t = 0.0
 	_move_perch(ppos)
-	match beat % 3:
+	match b:
 		0:
 			start_attack(Rotary.new() if hot else Volley.new())
-		1:
-			var pool: Array[String] = ["snipe", "cut"]
-			if not hot:
-				pool.append("dive")
-			pool.erase(last_mid)
-			last_mid = pool.pick_random()
-			_start_mid(last_mid, ppos, hot)
 		2:
+			start_attack(Cross.new(2 if hot else 1))
+		4:
 			start_attack(Dive.new(3) if hot else Gust.new())
+		_:
+			last_mid = mid_next
+			mid_next = ""
+			if last_mid in ["snipe", "missile"] and live_shoulders().is_empty() or last_mid == "dive" and hot:
+				last_mid = _pick_mid(hot, b == 3)      # 기다리는 사이에 어깨가 부서졌거나 페이즈가 넘어갔다
+			_start_mid(last_mid, ppos, hot)
 	beat += 1
+
+
+func _pick_mid(hot: bool, after_cross: bool) -> String:
+	var pool: Array[String] = []
+	if not live_shoulders().is_empty():
+		pool.append_array(["snipe", "missile"])
+	if not after_cross:
+		pool.append("cut")
+	if not hot:
+		pool.append("dive")
+	if pool.size() > 1:
+		pool.erase(last_mid)
+	return pool.pick_random() if not pool.is_empty() else "cut"
 
 
 func _start_mid(k: String, ppos: Vector2, hot: bool) -> void:
@@ -479,9 +609,13 @@ func _start_mid(k: String, ppos: Vector2, hot: bool) -> void:
 			var s = Snipe.new(sniper_port(0 if ppos.x < at.x else 1), 3 if hot else 2)
 			start_attack(s)
 			s.start(ppos)
+		"missile":
+			start_attack(Missile.new(4 if hot else 3))
 		"cut":
 			side_next = 1 - side_next
-			start_attack(Cut.new(side_next, 3 if hot else 2))
+			start_attack(Cut.new(side_next, 4 if hot else 3))
+		"cross":
+			start_attack(Cross.new(2 if hot else 1))
 		"dive":
 			start_attack(Dive.new(2))
 
@@ -527,6 +661,11 @@ func soft_hit(hb: Dictionary) -> bool:
 
 func view_zoom() -> float:
 	return lerpf(1.0, CHASE_ZOOM * (1.0 - 0.07 * smoothstep(0.0, 1.0, sky.surge)), smoothstep(0.0, 1.0, chase_k))   # 치고 나갈 때 잠깐 더 빠진다
+
+
+## 카메라가 끌리는 높이 = 어깨 포대 (저격과 미사일이 나오는 곳이라 화면에 있어야 한다). 맴도는 몸을 쫓지 않고 한 곳에 고정한다
+func view_focus() -> float:
+	return HOME.y + SHOULDER.y
 
 
 func view_y(y: float, p: Vector2, vh: float) -> float:
@@ -575,9 +714,41 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if not back_view and run == 0:
 		_draw_part_marks()
+		if phase == 3 and focus_glow > 0.0:
+			for i in [2, 3]:
+				if part_alive(i):
+					_soft_glow(part_pos(i), SHOULDER_R * 1.5, C_HEART, focus_glow * (0.2 if part_pos(i).distance_to(focus_from) <= focus_reach else 0.07))
 	_draw_shards()
 	if ink == self:
 		draw_front(self)
+
+
+func draw_front(on: CanvasItem) -> void:
+	if not back_view and not dead:
+		_draw_muzzles(on)
+	super(on)
+
+
+## 포구의 불꽃: 쏠 방향으로 뻗는 불길이 길어지다가 발사 순간 활짝 터진다. 둥근 탄과 헷갈리지 않게 언제나 뾰족하다
+func _draw_muzzles(on: CanvasItem) -> void:
+	const FX := CombatArt.DotFx
+	for c in glow.size():
+		var v := glow[c]
+		var f := flash[c]
+		if v <= 0.04 and f <= 0.0:
+			continue
+		var o := cannon_origin(c)
+		var a := gun_angle(c) if c < GUN_N * 2 else (seen_p - o).angle()
+		var dir := Vector2.from_angle(a)
+		if f > 0.0:
+			for k in [-0.62, 0.62, 0.0]:
+				var long := (30.0 if k == 0.0 else 17.0) * (0.45 + 0.55 * f) * D
+				FX.taper(on, o, o + dir.rotated(k) * long, (7.0 * f + 1.0) * D, 0.0, CombatArt.P.AMBER[5 if k == 0.0 else 4])
+			FX.taper(on, o, o + dir * 16.0 * f * D, 4.0 * f * D, 0.0, CombatArt.P.AMBER[6])
+		if v > 0.04:
+			var lick := 1.0 + 0.16 * sin(t * 40.0 + c * 2.1)
+			FX.taper(on, o - dir * 3.0 * D, o + dir * (3.0 + 15.0 * v * lick) * D, (2.0 + 5.0 * v) * D, 0.0, CombatArt.P.AMBER[3])
+			FX.taper(on, o - dir * 2.0 * D, o + dir * (1.0 + 9.0 * v * lick) * D, (1.0 + 3.0 * v) * D, 0.0, CombatArt.P.AMBER[5])
 
 
 func _draw_ghost(col: Color) -> void:
@@ -607,6 +778,10 @@ func _draw_front() -> void:
 		_put("core", int(ceil(chest * 5.0)) - 1, shift)
 		if core.flash > 0.0:
 			_put("core", int(ceil(chest * 5.0)) - 1, shift, Color(2.0, 2.0, 2.0, core.flash * 0.7))
+	for i in 2:
+		_put(("shod%d" if shoulder_dead(i) else "sho%d") % i, tilt_i, Vector2.ZERO)
+		if part_flash[i + 2] > 0.0 and not shoulder_dead(i):
+			_put("sho%d" % i, tilt_i, Vector2.ZERO, Color(2.2, 2.2, 2.2, part_flash[i + 2] * 0.7))
 	for i in 2:
 		_put(("dead%d" if cell_dead(i) else "cell%d") % i, tilt_i, Vector2.ZERO)
 		if not cell_dead(i) and part_flash[i] > 0.0:

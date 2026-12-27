@@ -8,12 +8,21 @@ var only := ""
 # [이름, 장면, 장면이 시작된 뒤 찍을 물리 프레임, 플레이어 자리]. 추격 장면은 자동 조종이 길을 따라간다
 var plan := [
 	["idle", "", 60, Vector2(420, -620)],
+	["charge", "volley", 49, Vector2(-420, -620)],
 	["volley", "volley", 110, Vector2(-420, -620)],
+	["petal", "volley", 185, Vector2(-420, -620)],
 	["gust", "gust", 110, Vector2(300, -700)],
 	["rotary", "rotary", 130, Vector2(420, -620)],
+	["rotary2", "rotary", 260, Vector2(420, -620)],
 	["snipe", "snipe", 60, Vector2(-520, -520)],
-	["cut_warn", "cut", 40, Vector2(420, -620)],
-	["cut", "cut", 90, Vector2(420, -620)],
+	["missile", "missile", 100, Vector2(-300, -620)],
+	["missile2", "missile", 165, Vector2(-300, -620)],
+	["cross_warn", "cross", 60, Vector2(420, -620)],
+	["cross", "cross", 135, Vector2(420, -620)],
+	["cross_mid", "cross", 165, Vector2(420, -620)],
+	["cut_warn", "cut", 55, Vector2(420, -620)],
+	["cut", "cut", 70, Vector2(420, -620)],
+	["shoulder", "shoulder", 40, Vector2(420, -620)],
 	["dive_warn", "dive", 95, Vector2(300, -700)],
 	["dive", "dive", 150, Vector2(300, -700)],
 	["dive_hold", "dive", 175, Vector2(620, -700)],
@@ -137,6 +146,8 @@ func _begin(sc: String, at: Vector2) -> void:
 			pass
 		"cell":
 			b.damage_part(0, 999)
+		"shoulder":
+			b.damage_part(3, 999)
 		"open":
 			for i in 2:
 				b.damage_part(i, 999)

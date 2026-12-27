@@ -26,6 +26,11 @@ func _run() -> void:
 	await process_frame
 	seed(20261227)
 	_phases()
+	_shoulders()
+	_charge()
+	_mirror()
+	_cross()
+	_aimed()
 	_gust()
 	_alive()
 	_walls()
@@ -78,6 +83,179 @@ func _phases() -> void:
 		_tick()
 	_check(b.back_view and b.atk.phase == "maze", "chase reaches the maze (%s)" % b.atk.phase)
 	_check(absf(main.player.position.y - b.chase_y()) < 20.0, "ship runs on the rail (%.0f)" % main.player.position.y)
+
+
+## 어깨 포대: 노릴 수 있지만 꼭 부술 필요는 없다. 부서진 쪽에서는 저격도 미사일도 나오지 않는다
+func _shoulders() -> void:
+	_start()
+	var b = main.boss
+	_check(b.part_count() == 4 and b.part_targetable(2) and b.part_targetable(3), "both shoulder batteries are targets")
+	for i in [2, 3]:
+		_check(int(b.strike_hit(b.part_pos(i), 40.0).get("idx", -1)) == i, "a strike on battery %d hits it" % i)
+	b.damage_part(2, 999)
+	b.damage_part(3, 999)
+	for i in 30:
+		_tick()
+	_check(b.phase == 1 and b.live_shoulders().is_empty(), "batteries alone do not open the chest")
+	for i in 40:
+		b.last_mid = ""
+		_check_quiet(not b._pick_mid(false, i % 2 == 0) in ["snipe", "missile"], "no snipe or missile without batteries")
+	_start()
+	b = main.boss
+	b.damage_part(0, 999)
+	b.damage_part(1, 999)
+	for i in 200:
+		main.player.invuln = 999.0
+		_tick()
+	_check(b.phase == 3 and b.live_shoulders().size() == 2, "cells open the chest with both batteries alive")
+	var hp: float = b.core.armor_hp
+	b.damage_part(2, 999)
+	for i in 20:
+		main.player.invuln = 999.0
+		b.next_t = 999.0
+		_tick()
+	_check(b.phase == 3 and is_equal_approx(b.core.armor_hp, hp) and b.live_shoulders().size() == 1, "breaking a battery later changes nothing else")
+	for k in ["snipe", "missile"]:
+		b.shots.clear()
+		b.force_attack(k, main.player.position)
+		var wrong := 0
+		for i in 200:
+			main.player.invuln = 999.0
+			b.next_t = 999.0
+			var had: int = b.shots.size()
+			_tick()
+			for j in range(had, b.shots.size()):
+				if b.shots.pos[j].distance_to(b.part_pos(2)) < 90.0:
+					wrong += 1
+		_check(wrong == 0, "%s never leaves the broken battery (%d)" % [k, wrong])
+
+
+## 달아오른 불빛은 발사 순간까지 이어진다: 쏘기 직전이 가장 밝고, 쏘지 않은 채 꺼지지 않는다
+func _charge() -> void:
+	for k in ["volley", "rotary", "gust", "snipe", "missile", "cross", "cut"]:
+		_start()
+		var b = main.boss
+		b.next_t = 999.0
+		b.force_attack(k, main.player.position)
+		var was: Array = b.glow.duplicate()
+		var shots := 0
+		var dim := 1.0
+		var lost := 0
+		for i in 600:
+			main.player.invuln = 999.0
+			b.next_t = 999.0
+			_tick()
+			for c in b.glow.size():
+				if b.flash[c] > 0.95:
+					shots += 1
+					dim = minf(dim, was[c])
+				elif was[c] - b.glow[c] > 0.25:
+					lost += 1
+			was = b.glow.duplicate()
+			if b.atk == null:
+				break
+		_check(shots > 0 and dim >= 0.75, "%s: every shot leaves at full charge (%d shots, dimmest %.2f)" % [k, shots, dim])
+		_check(lost == 0, "%s: no charge goes out without a shot (%d)" % [k, lost])
+
+
+## 무늬를 그리는 잔탄은 거울처럼 양쪽에서 나온다
+func _mirror() -> void:
+	for k in ["volley", "rotary", "missile", "gust"]:
+		_start()
+		var b = main.boss
+		b.next_t = 999.0
+		b.force_attack(k, main.player.position)
+		var odd := 0
+		var total := 0
+		for i in 420:
+			main.player.invuln = 999.0
+			b.next_t = 999.0
+			var had: int = b.shots.size()
+			b.shots.clear()
+			_tick()
+			var l: Array[Vector2] = []
+			for j in b.shots.size():
+				if b.shots.kind[j] == b.Projectiles.Kind.SMALL:
+					l.append(b.shots.vel[j])
+			total += l.size()
+			for v in l:
+				var twin := false
+				for w in l:
+					if absf(v.x + w.x) < 2.0 and absf(v.y - w.y) < 2.0:
+						twin = true
+						break
+				if not twin:
+					odd += 1
+		_check(total > 20 and odd == 0, "%s: small shots come in mirrored pairs (%d of %d alone)" % [k, odd, total])
+
+
+## 교차 베기: 겹치는 자리에서 한 번 회피하면 두 줄기를 다 지난다. 가만히 있으면 맞는다
+func _cross() -> void:
+	for y in [-520.0, -640.0, -760.0]:
+		_check(_cross_run(y, false) > 0, "crossing beams hit a ship that stays (y %.0f)" % y)
+		_check(_cross_run(y, true) == 0, "one dash at the crossing clears both beams (y %.0f)" % y)
+
+
+func _cross_run(y: float, dash: bool) -> int:
+	_start()
+	var b = main.boss
+	var p = main.player
+	b.next_t = 999.0
+	b.force_attack("cross", p.position)
+	var a = b.atk
+	var before: int = main.lives
+	var gone := false
+	for i in 260:
+		b.next_t = 999.0
+		b.shots.clear()
+		if not gone:
+			p.vel = Vector2.ZERO
+			p.position = Vector2(b.at.x, y)
+			main.aim_test = Vector2(300, 0)
+			var m: Vector2 = a.meet()
+			if dash and m.is_finite() and (m.y - y) * cos(a.th) < 85.0:
+				gone = true
+				p.press_dash()
+				p.release_dash()
+		_tick()
+		if main.lives < before:
+			return before - main.lives
+		if b.atk != a:
+			break
+	if dash:
+		_check(gone and a.dodged, "the dash counts as passing both beams (y %.0f)" % y)
+	return 0
+
+
+## 조준 보라 빔: 겨눈 방향이 굳은 뒤에는 따라오지 않아, 비켜서면 맞지 않는다
+func _aimed() -> void:
+	_start()
+	var b = main.boss
+	var p = main.player
+	b.next_t = 999.0
+	b.force_attack("cut", p.position)
+	var a = b.atk
+	var hurt := 0
+	var fired := 0
+	var was := ""
+	for i in 420:
+		b.next_t = 999.0
+		p.vel = Vector2.ZERO
+		if a.phase == "track":
+			p.position = Vector2(300, -700)
+		elif a.phase == "lock":
+			p.position = Vector2(-260, -700)
+		if a.phase == "fire" and was != "fire":
+			fired += 1
+			_check(a.beam_hit(Vector2(300, -700), 10.0) != Vector2.ZERO, "the beam goes where it was aimed")
+		was = a.phase
+		p.invuln = 999.0
+		if a.phase == "fire" and a.beam_hit(p.position, 24.0) != Vector2.ZERO:
+			hurt += 1
+		_tick()
+		if b.atk != a:
+			break
+	_check(fired == 3 and hurt == 0, "aimed beam fires three times and misses a ship that moved (%d, %d)" % [fired, hurt])
 
 
 func _gust() -> void:

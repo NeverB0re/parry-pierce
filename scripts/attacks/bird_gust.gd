@@ -2,14 +2,15 @@ extends "res://scripts/attacks/attack.gd"
 const Projectiles := preload("res://scripts/projectiles.gd")
 ## 역분사 돌풍 (강철 새 1페이즈의 맺는 박): 날개를 치켜들었다가 추진구를 앞으로 뿜는다. 피해는 없고 기체와 떠 있던 잔탄이 바깥으로 밀린다.
 ## 이동으로 이길 수 있는 세기이고 돌진하면 벗어난다. 용암 쪽으로는 밀지 않는다. 셀을 부순 쪽은 바람이 약해 숨을 곳이 된다.
-## 바람 속으로 어깨 포대의 금색 탄이 박자를 맞춰 오고(바람에 밀리지 않는다), 날개가 흘린 잔탄 줄기가 바람을 타고 휘어 쏟아진다.
+## 바람 속으로 두 어깨 포대의 금색 탄이 박자를 맞춰 오고(바람에 밀리지 않는다), 날개가 흘린 잔탄 줄기가 바람을 타고 휘어 쏟아진다.
 
 const WIND := 1.0
 const BLOW := 3.0
 const COOL := 0.6
 const FORCE := 260.0                 # 초당 밀리는 거리
 const WEAK := 0.45                   # 셀이 부서진 쪽
-const GOLD_GAP := 0.5
+const GOLD_FROM := 0.4
+const GOLD_GAP := 0.72               # 두 어깨가 함께 쏘는 간격
 const GOLD_SPEED := 390.0
 const SHED_GAP := 0.34               # 잔탄 줄기 사이
 const SHED_SPEED := 330.0
@@ -47,13 +48,22 @@ func step(dt: float, ppos: Vector2) -> void:
 				for g in range(sheds % 2, 7, 2):
 					for s in 2:
 						if s * 7 + g in boss.live_guns(s):
-							boss.shots.spawn(boss.cannon_origin(s * 7 + g), Vector2((-0.24 if s == 1 else 0.24), 1.0) * SHED_SPEED * boss.bolt_mult(), 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+							boss.shots.spawn(boss.cannon_origin(s * 7 + g), Vector2((-1.0 if s == 1 else 1.0) * (0.24 + 0.3 * sin(sheds * 0.9)), 1.0) * SHED_SPEED * boss.bolt_mult(), 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 				sheds += 1
-			if t >= 0.4 + golds * GOLD_GAP and t < BLOW - 0.2:
-				var o: Vector2 = boss.cannon_origin(14 + golds % 2)
-				boss.shots.spawn(o, (ppos - o).normalized() * GOLD_SPEED * boss.bolt_mult(), 8.0)
-				boss.emit(Ev.BOLT, o)
-				golds += 1
+			var guns: Array[int] = boss.live_shoulders()
+			if guns.is_empty():
+				guns = [5 + 7 * (golds % 2)]             # 어깨가 다 부서졌으면 날개 포구 하나가 대신한다
+			var due := GOLD_FROM + golds * GOLD_GAP
+			if due < BLOW - 0.2:
+				for c in guns:
+					boss.arm(c, due - t)
+				if t >= due:
+					for c in guns:
+						var o: Vector2 = boss.cannon_origin(c)
+						boss.shots.spawn(o, (ppos - o).normalized() * GOLD_SPEED * boss.bolt_mult(), 8.0)
+						boss.emit(Ev.BOLT, o)
+						boss.fired(c, 0.6)
+					golds += 1
 			if t >= BLOW:
 				set_phase("cool")
 				boss.release()

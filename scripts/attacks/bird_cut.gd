@@ -1,34 +1,34 @@
 extends "res://scripts/attacks/attack.gd"
-## 절단 광선 (강철 새, 패리 불가 = 보라): 한쪽 날개의 포신이 한 점에 모여 굵은 광선이 되고, 플레이어가 있던 자리를 비스듬히 베고 지나간다.
-## 돌진으로 뚫는다. 끝나면 다른 날개가 곧바로 이어받는다 (두 줄기가 동시에 나오는 일은 없다).
-## 베는 동안 쉬는 날개가 금색 탄을 두 발 겨눠 쏜다: 뚫을 때와 튕길 때를 함께 본다.
+## 조준 광선 (강철 새, 패리 불가 = 보라): 한쪽 날개의 포신이 한 점에 모이고, 조준선이 플레이어를 따라오다가
+## 멈춰 깜박인 뒤 그 방향으로 굵은 광선을 곧게 쏜다. 멈춘 줄을 벗어나거나 돌진으로 뚫는다.
+## 두 날개가 번갈아 잇는다 (동시에 나오는 일은 없다). 쏘는 순간 쉬던 날개가 금색 탄을 겨눠, 피한 자리를 다시 묻는다.
 
-const MeleeWarn := preload("res://scripts/melee_warn.gd")
-const WIND := 1.0
-const WIND_NEXT := 0.8
-const SWEEP := 1.2
-const GOLD_AT := [0.25, 0.7]         # 베는 동안 쉬는 날개가 쏘는 때 (비율)
-const GOLD_SPEED := 400.0
-const ARC := 0.56                     # 플레이어 방향에서 양옆으로 이만큼 (라디안)
-const HALF := 20.0
+const TRACK := 0.62
+const TRACK_NEXT := 0.4              # 이어받는 줄기의 조준
+const LOCK := 0.42
+const LOCK_NEXT := 0.36
+const FIRE := 0.42
+const GOLD_SPEED := 420.0
+const HALF := 32.0
 const NODE := Vector2(560, 330)      # 광선이 모이는 점 (몸 기준, 오른쪽 날개)
 const C_CORE := Color("dba9f6")      # 공용 팔레트 VIOLET[5]
 
 var side := 1
 var left := 1
-var wind := WIND                     # 이번 예고의 길이: 이어받는 줄기는 짧다
-var golds := 0
-var from := 0.0
-var to := 0.0
+var track := TRACK
+var lock := LOCK
 var th := 0.0
-var prev := 0.0
 
 
 func _init(s: int, count := 1) -> void:
 	kind = "bird_cut"
-	phase = "aim"
+	phase = "track"
 	side = s
 	left = count
+
+
+func strand_width() -> float:
+	return HALF * 2.0
 
 
 func node() -> Vector2:
@@ -36,39 +36,30 @@ func node() -> Vector2:
 
 
 func step(_dt: float, ppos: Vector2) -> void:
+	var charge := track + lock
+	var rest_gun := (1 - side) * 7 + 5       # 쉬는 날개에서 금색 탄을 쏠 포구
 	match phase:
-		"aim":                               # 베는 길은 예고를 시작할 때 정해지고 바뀌지 않는다
-			var a := (ppos - node()).angle()
-			var dir := 1.0 if side == 0 else -1.0    # 날개 바깥 아래에서 안쪽으로
-			from = a + ARC * dir
-			to = a - ARC * dir
-			th = from
-			prev = from
-			dodged = false
-			golds = 0
+		"track":
 			boss.settle()
-			set_phase("wind")
-		"wind":
-			boss.pose_want = [0.4, -0.35] if side == 0 else [-0.35, 0.4]
-			for g in 7:
-				boss.set_glow(side * 7 + g, minf(1.0, t / wind))
-			if t >= wind:
-				set_phase("sweep")
+			th = (ppos - node()).angle()
+			_charge(charge - t, charge)
+			if t >= track:
+				set_phase("lock")
+		"lock":                              # 여기서부터 방향은 바뀌지 않는다
+			_charge(lock - t, charge)
+			boss.arm(rest_gun, lock - t, 0.35)
+			if t >= lock:
+				dodged = false
+				for g in 7:
+					boss.fired(side * 7 + g, 0.3)
 				boss.emit(Ev.BEAM, node())
-				boss.kick_back(side, 2.0)
-		"sweep":
-			var k := minf(1.0, t / SWEEP)
-			prev = th
-			th = lerpf(from, to, spin_up(k, 0.4))
-			if golds < GOLD_AT.size() and k >= GOLD_AT[golds]:
-				var o: Vector2 = boss.cannon_origin((1 - side) * 7 + 5)
+				var o: Vector2 = boss.cannon_origin(rest_gun)
 				boss.shots.spawn(o, (ppos - o).normalized() * GOLD_SPEED * boss.bolt_mult(), 8.0)
 				boss.emit(Ev.BOLT, o)
-				boss.kick_back(1 - side)
-				golds += 1
-			if k >= 1.0:
-				for g in 7:
-					boss.set_glow(side * 7 + g, 0.0)
+				boss.fired(rest_gun)
+				set_phase("fire")
+		"fire":
+			if t >= FIRE:
 				boss.cool[side] = 0.7
 				left -= 1
 				if left <= 0:
@@ -76,8 +67,16 @@ func step(_dt: float, ppos: Vector2) -> void:
 					boss.finish_attack()
 				else:
 					side = 1 - side
-					wind = WIND_NEXT
-					set_phase("aim")
+					track = TRACK_NEXT
+					lock = LOCK_NEXT
+					dodged = false
+					set_phase("track")
+
+
+func _charge(until: float, span: float) -> void:
+	boss.pose_want = [0.4, -0.35] if side == 0 else [-0.35, 0.4]
+	for g in 7:
+		boss.arm(side * 7 + g, until, span)
 
 
 func unparry_point(_ppos: Vector2) -> Vector2:
@@ -96,32 +95,40 @@ func end_at(a: float) -> Vector2:
 
 
 func beam_hit(p: Vector2, r: float) -> Vector2:
-	if phase != "sweep" or dodged:
+	if phase != "fire" or dodged:
 		return Vector2.ZERO
+	var dir := Vector2.from_angle(th)
 	var rel := p - node()
-	var w := (HALF + r) / maxf(rel.length(), 1.0)
-	var mid := (prev + th) * 0.5
-	if absf(angle_difference(mid, rel.angle())) > absf(th - prev) * 0.5 + w:
+	if rel.dot(dir) < -HALF or absf(rel.cross(dir)) > HALF + r:
 		return Vector2.ZERO
-	return Vector2.from_angle(th + signf(to - from) * PI * 0.5)
+	return dir.orthogonal() * (1.0 if dir.orthogonal().dot(rel) >= 0.0 else -1.0)
 
 
 func draw() -> void:
-	if dodged or phase == "aim":
+	if dodged:
 		return
 	var c: CanvasItem = boss.ink
 	var n := node()
-	var k := clampf(t / wind, 0.0, 1.0) if phase == "wind" else 1.0
+	var k := 1.0
+	if phase == "track":
+		k = clampf(t / track, 0.0, 1.0)
 	for g in 7:                              # 포신들에서 한 점으로 모이는 가는 빛
 		var o: Vector2 = boss.cannon_origin(side * 7 + g)
 		CombatArt.DotFx.line(c, o, o.lerp(n, k), Color(C_CORE, 0.25 + 0.4 * k), 1.0, 0.0)
-	if phase == "wind":
-		var blink := 0.65 + 0.35 * sin(boss.t * 24.0)
-		CombatArt.DotFx.line(c, n, end_at(from), Color(C_CORE, 0.32 + 0.55 * k * blink), 1.0 + k, 0.0)
-		MeleeWarn.arc_trace(c, n, 700.0, from, to, t / MeleeWarn.TRACE_TIME)
-		CombatArt.node(c, n, HALF * (0.5 + k))
-		return
 	var e := end_at(th)
-	CombatArt.beam(c, n, e, HALF * 2.0)
-	CombatArt.node(c, n, HALF * 1.7)
-	CombatArt.node(c, e, HALF * 2.2)
+	match phase:
+		"track":
+			CombatArt.DotFx.line(c, n, e, Color(C_CORE, 0.3 + 0.3 * k), 1.0, 0.0)
+			CombatArt.node(c, n, HALF * (0.4 + 0.6 * k))
+		"lock":                              # 멈췄다: 실제 폭의 두 가장자리가 가운데로 모이며 깜박인다
+			var q := clampf(t / lock, 0.0, 1.0)
+			var on := 0.95 if fmod(t, 0.12) < 0.07 else 0.45
+			var w := Vector2.from_angle(th).orthogonal() * HALF * (1.0 - 0.8 * q)
+			CombatArt.DotFx.line(c, n + w, e + w, Color(C_CORE, on), 1.0, 0.0)
+			CombatArt.DotFx.line(c, n - w, e - w, Color(C_CORE, on), 1.0, 0.0)
+			CombatArt.node(c, n, HALF * (1.0 + 0.7 * q))
+		"fire":
+			var fade := 1.0 - smoothstep(0.7, 1.0, t / FIRE)
+			CombatArt.beam(c, n, e, HALF * 2.0 * maxf(fade, 0.25))
+			CombatArt.node(c, n, HALF * 1.8 * maxf(fade, 0.4))
+			CombatArt.node(c, e, HALF * 2.4 * maxf(fade, 0.4))
