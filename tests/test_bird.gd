@@ -31,6 +31,7 @@ func _run() -> void:
 	_mirror()
 	_cross()
 	_aimed()
+	_double()
 	_gust()
 	_alive()
 	_walls()
@@ -276,6 +277,42 @@ func _gust() -> void:
 	print("  gust strongest %.0f px/s" % most)
 
 
+## 추격의 광선 방: 한 방에서 두 번 이어 지나간다. 벽에 붙어 있어도, 어디에 서 있어도 두 번 다 피해야 한다
+func _double() -> void:
+	for run in [1, 2]:
+		for side in [-1.0, 0.0, 1.0]:
+			_to_maze(run)
+			var b = main.boss
+			var p = main.player
+			var a = b.atk
+			var hits: Array[float] = []
+			var dirs: Array[float] = []
+			var on := false
+			var time := 0.0
+			while a.phase == "maze" and time < 30.0:
+				time += DT
+				p.invuln = 999.0
+				p.vel = Vector2.ZERO
+				if a.beam_t >= 0.0 and a.beam_i < a.rooms.size():
+					var g: Vector2 = a.gap_at(a.rooms[a.beam_i] + a.ROOM_TIME * 0.5)
+					p.position.x = g.x + side * (a.ROOM_HALF + a.FORGIVE)
+					_check_quiet(a.leg == 0 or a.wall_hit(Vector2(g.x, p.position.y), 24.0) == Vector2.ZERO, "the room stays open for both passes")
+				var hit: bool = a.beam_hit(p.position, 20.0) != Vector2.ZERO
+				if hit and not on:
+					hits.append(time)
+					dirs.append(signf(a.beam_to - a.beam_from))
+				on = hit
+				_tick()
+				a.dodged = false
+			var want: int = a.rooms.size() * 2
+			# 벽에 붙으면 광선이 거기서 돌아서므로 두 번째는 곧바로 이어 닿는다
+			_check(hits.size() >= (want if side == 0.0 else a.rooms.size()), "run %d side %d: both passes reach the ship (%d of %d)" % [run, int(side), hits.size(), want])
+			if side == 0.0:
+				for i in range(1, hits.size(), 2):
+					_check(dirs[i] == -dirs[i - 1], "run %d: the second pass comes back" % run)
+					_check(hits[i] - hits[i - 1] > p.FLIP_COOLDOWN + 0.3, "run %d: time to flip again (%.2f s)" % [run, hits[i] - hits[i - 1]])
+
+
 func _controls() -> void:
 	_to_maze()
 	var b = main.boss
@@ -393,7 +430,7 @@ func _pilot(b, p) -> void:
 		var x: float = a.path_x(p.position)
 		if a.phase == "maze" and a.beam_t >= 0.0:
 			var d: float = a.beam_x - p.position.x
-			if a.beam_t >= a.BEAM_WARN and absf(d) < 110.0 and absf(d) > 0.0 and signf(d) != signf(a.beam_to - a.beam_from) and not p.flipping:
+			if a.sweeping() and absf(d) < 110.0 and absf(d) > 0.0 and signf(d) != signf(a.beam_to - a.beam_from) and not p.flipping:
 				to = Vector2(signf(d) * 300.0, -100)
 				main.aim_test = to
 				p.press_dash()

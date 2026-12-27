@@ -33,6 +33,8 @@ var plan := [
 	["maze", "chase:maze", 260, Vector2.ZERO],
 	["beam_warn", "chase:beam", 25, Vector2.ZERO],
 	["beam", "chase:beam", 95, Vector2.ZERO],
+	["beam_back_warn", "chase:beam", 165, Vector2.ZERO],
+	["beam_back", "chase:beam", 222, Vector2.ZERO],
 	["gather", "chase:gather", 60, Vector2.ZERO],
 	["shell", "chase:shell", 38, Vector2.ZERO],
 	["stagger", "chase:stagger", 14, Vector2.ZERO],

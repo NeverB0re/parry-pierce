@@ -17,15 +17,16 @@ const FALL := 640.0
 const HALF_GAP := [0.0, 205.0, 180.0]    # 길의 반폭 (구간 1, 2)
 const FORGIVE := 10.0                    # 보이는 불길의 가장자리에서 이만큼은 봐준다
 const SLOPE := [0.0, 230.0, 320.0]       # 길이 옆으로 흐르는 평균 빠르기
-const LENGTH := [0.0, 11.0, 13.5]        # 미로 길이 (초)
+const LENGTH := [0.0, 12.0, 17.0]        # 미로 길이 (초)
 const ROOMS := [0, 1, 2]                 # 광선 방의 수
 const ROOM_HALF := 560.0
-const ROOM_TIME := 2.7
-const BEAM_WARN := 0.9
-const BEAM_TIME := 1.6
+const ROOM_TIME := 4.4
+const BEAM_WARN := [0.9, 0.55]           # 방마다 두 번 이어 쓴다: 가로지르고, 끝에서 잠깐 멈췄다가 더 빠르게 되돌아온다
+const BEAM_TIME := [1.55, 1.25]
+const BEAM_EDGE := 15.0                  # 방의 벽에서 이만큼 안쪽까지 쓴다 (벽에 붙어서는 피할 수 없다)
 const BEAM_HALF := 24.0
 const GATHER := 1.5
-const SHELL_SPEED := 620.0
+const SHELL_SPEED := 720.0
 const STAGGER := 2.3
 const C_CORE := Color("dba9f6")
 const FIRE_STEP := 4                     # 불길을 그리는 줄의 두께 (도트)
@@ -43,6 +44,7 @@ var length := 0.0
 var fall := FALL
 var rooms: Array[float] = []             # 방의 줄이 나오기 시작하는 시각
 var beam_i := 0
+var leg := 0                             # 이 방에서 몇 번째로 쓰는가 (0 = 가로지르기, 1 = 되돌아오기)
 var beam_t := -1.0                       # 음수 = 광선 없음
 var beam_from := 0.0
 var beam_to := 0.0
@@ -75,6 +77,7 @@ func _lay_path() -> void:
 	rooms.clear()
 	clock = 0.0
 	beam_i = 0
+	leg = 0
 	beam_t = -1.0
 	dodged = false
 	rail_top = fly_y() + SPAWN_Y
@@ -213,34 +216,51 @@ func _step_maze(dt: float, ppos: Vector2) -> void:
 	clock += dt
 	_step_beam(dt, ppos)
 	var x := beam_x if beam_t >= 0.0 else gap_at(clock).x
-	boss.at.x = lerpf(boss.at.x, x, 1.0 - exp(-(12.0 if beam_t >= BEAM_WARN else 5.0) * dt))
+	boss.at.x = lerpf(boss.at.x, x, 1.0 - exp(-(12.0 if sweeping() or leg > 0 else 5.0) * dt))
 	boss.at.y = fly_y() + 14.0 * sin(t * 3.1) * (1.0 if boss.run == 1 else 2.0)
 	if clock >= length + travel() * 0.55 and beam_t < 0.0:
 		from = boss.at
 		set_phase("gather")
 
 
-## 방이 기체 높이에 닿을 즈음 예고가 시작되고, 광선이 기체가 있는 쪽으로 방을 가로지른다
+func warning() -> bool:
+	return beam_t >= 0.0 and beam_t < BEAM_WARN[leg]
+
+
+func sweeping() -> bool:
+	return beam_t >= BEAM_WARN[leg]
+
+
+## 방이 기체 높이에 닿을 즈음 예고가 시작되고, 광선이 기체가 있는 쪽으로 방을 가로지른 뒤 곧바로 되돌아온다
 func _step_beam(dt: float, ppos: Vector2) -> void:
 	if beam_t < 0.0:
-		if beam_i >= rooms.size() or clock < rooms[beam_i] + travel() - BEAM_WARN * 0.6:
+		if beam_i >= rooms.size() or clock < rooms[beam_i] + travel() - BEAM_WARN[0] * 0.6:
 			return
 		var g := gap_at(rooms[beam_i] + ROOM_TIME * 0.5)
 		var s := -1.0 if ppos.x > g.x else 1.0       # 기체의 반대쪽 끝에서 시작
-		beam_from = g.x + s * (ROOM_HALF - 60.0)
-		beam_to = g.x - s * (ROOM_HALF - 60.0)
+		beam_from = g.x + s * (ROOM_HALF - BEAM_EDGE)
+		beam_to = g.x - s * (ROOM_HALF - BEAM_EDGE)
 		beam_x = beam_from
 		beam_t = 0.0
 		dodged = false
 		return
-	var was := beam_t
+	var waiting := warning()
 	beam_t += dt
-	if was < BEAM_WARN and beam_t >= BEAM_WARN:
+	if waiting and sweeping():
 		boss.emit(Ev.BEAM, _beam_top())
-	beam_x = lerpf(beam_from, beam_to, spin_up(clampf((beam_t - BEAM_WARN) / BEAM_TIME, 0.0, 1.0), 0.5))
-	if beam_t >= BEAM_WARN + BEAM_TIME:
-		beam_t = -1.0
-		beam_i += 1
+	beam_x = lerpf(beam_from, beam_to, spin_up(clampf((beam_t - BEAM_WARN[leg]) / BEAM_TIME[leg], 0.0, 1.0), 0.5))
+	if beam_t < BEAM_WARN[leg] + BEAM_TIME[leg]:
+		return
+	if leg == 0:                                 # 끝에 닿았다: 방향을 뒤집어 한 번 더
+		leg = 1
+		beam_t = 0.0
+		beam_to = beam_from
+		beam_from = beam_x
+		dodged = false
+		return
+	leg = 0
+	beam_t = -1.0
+	beam_i += 1
 
 
 func _beam_top() -> Vector2:
@@ -332,7 +352,7 @@ func assist_targets(_from_p: Vector2, _out: Array[Dictionary]) -> void:
 
 
 func beam_hit(p: Vector2, r: float) -> Vector2:
-	if dodged or beam_t < BEAM_WARN or absf(p.x - beam_x) > BEAM_HALF + r or p.y < _beam_top().y:
+	if dodged or not sweeping() or absf(p.x - beam_x) > BEAM_HALF + r or p.y < _beam_top().y:
 		return Vector2.ZERO
 	return Vector2(signf(p.x - beam_x) if p.x != beam_x else 1.0, 0.0)
 
@@ -404,8 +424,8 @@ func draw() -> void:
 	if beam_t >= 0.0 and not dodged:
 		var a := _beam_top()
 		var b := Vector2(beam_x, boss.chase_y() + 700.0)
-		if beam_t < BEAM_WARN:
-			var k := beam_t / BEAM_WARN
+		if warning():
+			var k: float = beam_t / BEAM_WARN[leg]
 			var blink := 0.65 + 0.35 * sin(boss.t * 24.0)
 			CombatArt.DotFx.line(c, a, b, Color(C_CORE, 0.35 + 0.55 * k * blink), 1.0 + k, 0.0)
 			var y: float = boss.chase_y() - 150.0       # 쓸고 갈 쪽
