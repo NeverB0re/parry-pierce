@@ -13,10 +13,16 @@ const Gust := preload("res://scripts/attacks/bird_gust.gd")
 const Dive := preload("res://scripts/attacks/bird_dive.gd")
 const Rotary := preload("res://scripts/attacks/bird_rotary.gd")
 const Chase := preload("res://scripts/attacks/bird_chase.gd")
+const ChaseSky := preload("res://scripts/colossi/bird_sky.gd")
 const D := DotArt.D
 
 const HOME := Vector2(0, -1420)          # 떠 있는 자리 (몸 가운데)
-const HOVER := Vector2(110, 34)          # 맴도는 폭
+const ROAM := Vector2(95, 42)            # 제자리에서 맴도는 폭
+const PERCH := Rect2(-260, -1560, 520, 270)   # 공격마다 옮겨 앉는 자리의 범위 (몸 가운데)
+const FLAP := 2.0                        # 날갯짓 한 번 (초). 서두르면 빨라진다
+const FLAP_UP := 0.56                    # 그중 치켜드는 동안
+const FLAP_POSE := Vector2(-0.44, 0.32)  # 가장 치켜든 자세, 가장 내리친 자세
+const HEAD := Vector2(0, -95)            # 고개를 돌리는 축 (도트)
 const CORE_R := 105.0
 const CORE_AT := Vector2(0, -6) * D      # 가슴 코어
 const BACK_CORE := Vector2(0, -80) * D   # 등의 셀·코어 (추격)
@@ -26,7 +32,6 @@ const CELL_HP := 90
 const ARMOR_HP := 100
 const GUN_N := 7                         # 한 날개의 포구 수
 const SHOULDER := Vector2(58, -96) * D   # 어깨 포대
-const REST := 5                          # 쉬는 날개 자세
 const LIGHT := Color("bfefff")           # 새의 빛 (공격 색과 겹치지 않는 청백)
 const CHASE_ZOOM := 0.85
 const RAIL_Y := -700.0                   # 추격 때 기체가 달리는 높이
@@ -36,6 +41,19 @@ var at := HOME
 var steered := false                     # 공격 모듈이 몸을 옮기는 중
 var pose := [0.0, 0.0]                   # 날개 자세 (0 왼쪽, 1 오른쪽). 음수 = 치켜듦
 var pose_want := [INF, INF]              # INF = 스스로 날갯짓
+var fold := [0.0, 0.0]                   # 깃을 접은 정도 0~1
+var fold_want := [INF, INF]              # INF = 날갯짓을 따른다
+var flap_t := 0.0                        # 날갯짓의 어디인가 0~1
+var perch := HOME                        # 지금 맴도는 자리
+var calm := false                        # 조준하는 동안: 자리를 지키고 날갯짓을 줄인다
+var fly_v := Vector2.ZERO
+var was_at := HOME
+var seen_v := Vector2.ZERO               # 실제로 움직인 빠르기 (잔상용)
+var lean := 0.0                          # 몸의 기울기 (라디안, 양수 = 오른쪽으로)
+var tilt_i := 2                          # 그 기울기의 그림 번호
+var jolt := 0.0                          # 쏠 때마다 몸이 밀려 오르는 정도
+var look := 0.0                          # 고개가 향한 쪽 -1~1
+var sky := ChaseSky.new()
 var glow: Array[float] = []              # 포구 14 + 어깨 2 의 달아오름
 var cool: Array[float] = [0.0, 0.0]      # 방금 쏜 날개의 식는 시간
 var chest := 0.0                         # 가슴이 열린 정도
@@ -51,15 +69,14 @@ var chase_k := 0.0                       # 카메라·배경이 추격으로 넘
 var back_view := false
 var bank := 0.0                          # 기울기 -0.14 ~ 0.14
 var stall := 0.0                         # 추진이 꺼진 정도 (거대탄을 모을 때)
-var scroll := 0.0                        # 위로 달려온 거리
 var view_h := 1960.0
 
 
 func _init() -> void:
 	open_time = 2.0
-	attack_gap = Vector2(0.3, 0.6)
+	attack_gap = Vector2(0.15, 0.35)
 	core_assist_r = 180.0
-	bolt_speedup = 0.05
+	bolt_speedup = 0.07
 	bolt_speedup_core = 0.1
 	flinch_on_hit = false
 
@@ -78,6 +95,19 @@ func reset() -> void:
 	steered = false
 	pose = [0.0, 0.0]
 	pose_want = [INF, INF]
+	fold = [0.0, 0.0]
+	fold_want = [INF, INF]
+	flap_t = 0.0
+	perch = HOME
+	calm = false
+	fly_v = Vector2.ZERO
+	was_at = HOME
+	seen_v = Vector2.ZERO
+	lean = 0.0
+	tilt_i = 2
+	jolt = 0.0
+	look = 0.0
+	sky.reset()
 	glow.resize(GUN_N * 2 + 2)
 	glow.fill(0.0)
 	cool = [0.0, 0.0]
@@ -92,14 +122,13 @@ func reset() -> void:
 	back_view = false
 	bank = 0.0
 	stall = 0.0
-	scroll = 0.0
 	core_assist_r = 180.0
 	next_t = 1.6
 	_place_core()
 
 
 func core_at() -> Vector2:
-	return at + (BACK_CORE if back_view else CORE_AT)
+	return at + (BACK_CORE if back_view else turn(CORE_AT))
 
 
 func _place_core() -> void:
@@ -119,7 +148,7 @@ func part_max_hp(_i: int) -> int:
 
 
 func part_pos(i: int) -> Vector2:
-	return at + Vector2(CELL_AT.x * (-1.0 if i == 0 else 1.0), CELL_AT.y)
+	return at + turn(Vector2(CELL_AT.x * (-1.0 if i == 0 else 1.0), CELL_AT.y))
 
 
 func part_radius(_i: int) -> float:
@@ -161,7 +190,9 @@ func _drop_attack() -> void:
 ## 공격 모듈이 쥐고 있던 것(몸·날개·바람·포구 불빛)을 모두 놓는다
 func release() -> void:
 	steered = false
+	calm = false
 	pose_want = [INF, INF]
+	fold_want = [INF, INF]
 	wind = Vector2.ZERO
 	glow.fill(0.0)
 
@@ -239,13 +270,25 @@ func drive_clears_terrain() -> bool:
 	return true
 
 
+# ── 자세 ───────────────────────────────────────────────
+## 몸 기준의 점을 지금 그림의 기울기만큼 돌린다
+func turn(v: Vector2) -> Vector2:
+	return v.rotated(Dots.TILT[tilt_i]) if tilt_i != 2 else v
+
+
+## 기울면 어깨가 옮겨 간다: 날개 그림을 통째로 옮길 도트
+func wing_shift(side: int) -> Vector2:
+	var pv := Vector2(Dots.PIVOT.x * (-1.0 if side == 0 else 1.0), Dots.PIVOT.y)
+	return (turn(pv) - pv).round()
+
+
 # ── 포구 ───────────────────────────────────────────────
 ## 포구 번호: 0~6 왼쪽 날개(위→아래), 7~13 오른쪽 날개, 14·15 어깨 포대
 func cannon_origin(c: int) -> Vector2:
 	if c >= GUN_N * 2:
-		return at + Vector2(SHOULDER.x * (-1.0 if c == GUN_N * 2 else 1.0), SHOULDER.y)
+		return at + turn(Vector2(SHOULDER.x * (-1.0 if c == GUN_N * 2 else 1.0), SHOULDER.y))
 	var g: Array = Dots.GUNS[pose_frame(c / GUN_N)][c % GUN_N]
-	return at + Vector2(g[0] * (-1.0 if c < GUN_N else 1.0), g[1]) * D
+	return at + (Vector2(g[0] * (-1.0 if c < GUN_N else 1.0), g[1]) + wing_shift(c / GUN_N)) * D
 
 
 func gun_angle(c: int) -> float:
@@ -296,12 +339,25 @@ func sniper_next(c: int) -> int:
 	return sniper_port(1 - c / GUN_N)
 
 
+## 지금 날개의 그림 번호 (자세 × 접힘). 몸이 기운 만큼 날개도 함께 돈다
 func pose_frame(side: int) -> int:
+	var want: float = pose[side] + Dots.TILT[tilt_i] * (-1.0 if side == 0 else 1.0)
+	return _near(Dots.FOLDS, fold[side]) * Dots.POSE.size() + _near(Dots.POSE, want)
+
+
+static func _near(list: Array, v: float) -> int:
 	var best := 0
-	for i in Dots.POSE.size():
-		if absf(Dots.POSE[i] - pose[side]) < absf(Dots.POSE[best] - pose[side]):
+	for i in list.size():
+		if absf(list[i] - v) < absf(list[best] - v):
 			best = i
 	return best
+
+
+## 한 발 쏠 때마다: 날개가 튀고 몸이 밀려 오른다
+func kick_back(side: int, power := 1.0) -> void:
+	cool[side] = 0.6
+	pose[side] -= 0.05 * power
+	jolt = minf(26.0, jolt + 7.0 * power)
 
 
 # ── 진행 ───────────────────────────────────────────────
@@ -313,18 +369,69 @@ func step(dt: float, ppos: Vector2) -> void:
 
 
 func _fly(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var aiming: bool = calm or (atk != null and atk.kind == "snipe")
+	# 날갯짓: 깃을 접으며 천천히 치켜들고, 펴서 빠르게 내리친다. 서둘러 옮길수록 잦다
+	flap_t = fposmod(flap_t + dt / FLAP * (1.0 + minf(0.7, fly_v.length() / 700.0)), 1.0)
+	var up := flap_t < FLAP_UP
+	var u := flap_t / FLAP_UP if up else (flap_t - FLAP_UP) / (1.0 - FLAP_UP)
+	var beat_k := smoothstep(0.0, 1.0, u)
+	var size := 0.4 if aiming else 1.0
+	var flap := lerpf(FLAP_POSE.y, FLAP_POSE.x, beat_k if up else 1.0 - beat_k) * size
+	var tuck := sin(PI * u) * 0.8 * size if up else 0.0
+	jolt = lerpf(jolt, 0.0, 1.0 - exp(-9.0 * dt))
 	if not steered:
-		var to := HOME + Vector2(sin(t * 0.55) * HOVER.x, sin(t * 1.15) * HOVER.y)
-		if phase == 2:                       # 셀을 모두 잃은 순간: 추력이 꺼져 내려앉았다가 되살아난다
-			to.y += 90.0 * sin(PI * clampf(open_t / open_time, 0.0, 1.0))
-		at = at.lerp(to, 1.0 - exp(-3.2 * dt))
+		var to := perch
+		if not aiming:
+			to += Vector2(sin(t * 0.8) * ROAM.x, sin(t * 1.6) * ROAM.y)
+		if phase == 2:                       # 셀을 모두 잃은 순간: 날개가 처지며 내려앉았다가 활짝 펴며 되살아난다
+			var k := clampf(open_t / open_time, 0.0, 1.0)
+			to = Vector2(at.x, HOME.y + 230.0 * sin(PI * minf(1.0, k * 1.15)))
+			pose_want = [0.44, 0.44] if k < 0.5 else [-0.6, -0.6]
+			fold_want = [1.0, 1.0] if k < 0.5 else [0.0, 0.0]
+			if k >= 0.95:
+				pose_want = [INF, INF]
+				fold_want = [INF, INF]
+		fly_v += ((to - at) * 7.5 - fly_v * 4.6) * dt
+		at += fly_v * dt
+		if pose_want[0] == INF and pose_want[1] == INF:      # 내리치면 떠오르고 치켜들면 가라앉는다
+			at.y += (1.0 if up else -1.27) * 62.0 * size * dt
+		at.y -= jolt * 5.0 * dt
+	else:
+		fly_v = Vector2.ZERO
 	for s in 2:
+		var side := -1.0 if s == 0 else 1.0
 		var w: float = pose_want[s]
+		var f: float = fold_want[s]
 		if w == INF:
-			w = 0.05 * sin(t * 1.5) - 0.01
-		pose[s] = lerpf(pose[s], w, 1.0 - exp(-7.0 * dt))
+			w = flap - side * lean * 0.6
+		if f == INF:
+			f = tuck if pose_want[s] == INF else 0.0
+		pose[s] = lerpf(pose[s], w, 1.0 - exp(-11.0 * dt))
+		fold[s] = lerpf(fold[s], f, 1.0 - exp(-11.0 * dt))
 		cool[s] = maxf(0.0, cool[s] - dt)
+	var want := 0.0 if back_view or run > 0 else clampf(fly_v.x / 330.0, -1.0, 1.0) * 0.16 + sin(t * 0.9) * 0.045 * size
+	lean = lerpf(lean, clampf(want, -0.17, 0.17), 1.0 - exp(-5.0 * dt))
+	tilt_i = _near(Dots.TILT, lean) if absf(lean - Dots.TILT[tilt_i]) > 0.05 else tilt_i     # 경계에서 떨지 않게
+	look = lerpf(look, clampf((seen_p.x - at.x) / 700.0, -1.0, 1.0), 1.0 - exp(-4.0 * dt))
+	seen_v = (at - was_at) / dt
+	was_at = at
 	_place_core()
+
+
+## 다음 공격을 펼칠 자리로 옮겨 앉는다. 기체가 있는 쪽을 따라가되 늘 조금 비껴 앉는다
+func _move_perch(ppos: Vector2) -> void:
+	var x := clampf(ppos.x * 0.3 + randf_range(-190.0, 190.0), PERCH.position.x, PERCH.end.x)
+	if absf(x - at.x) < 130.0:
+		x = clampf(at.x + (190.0 if at.x < 0.0 else -190.0), PERCH.position.x, PERCH.end.x)
+	perch = Vector2(x, randf_range(PERCH.position.y, PERCH.end.y))
+
+
+## 조준·돌풍: 지금 자리(또는 x)에 멈춰 선다
+func settle(x := INF) -> void:
+	calm = true
+	perch = Vector2(at.x if x == INF else x, clampf(at.y, PERCH.position.y, PERCH.end.y))
 
 
 func _step_effects(dt: float) -> void:
@@ -335,7 +442,8 @@ func _step_effects(dt: float) -> void:
 	if chest_hurt > 0.0:
 		open = minf(open, 0.45)
 	chest = move_toward(chest, open, dt * (5.0 if chest_hurt > 0.0 else 1.6))
-	scroll += dt * 1500.0 * chase_k
+	if chase_k > 0.0:
+		sky.step(dt, chase_k, at.x, seen_p.x)
 	if dead and back_view:                   # 꿰뚫린 뒤: 기울며 떨어진다
 		at += Vector2(120.0, 160.0 + death_t * 700.0) * dt
 		bank = move_toward(bank, 0.14, dt * 0.2)
@@ -349,6 +457,7 @@ func _choose(ppos: Vector2) -> void:
 		next_t = 0.2
 		return
 	var hot := phase == 3
+	_move_perch(ppos)
 	match beat % 3:
 		0:
 			start_attack(Rotary.new() if hot else Volley.new())
@@ -360,21 +469,21 @@ func _choose(ppos: Vector2) -> void:
 			last_mid = pool.pick_random()
 			_start_mid(last_mid, ppos, hot)
 		2:
-			start_attack(Dive.new(randi_range(2, 3)) if hot else Gust.new())
+			start_attack(Dive.new(3) if hot else Gust.new())
 	beat += 1
 
 
 func _start_mid(k: String, ppos: Vector2, hot: bool) -> void:
 	match k:
 		"snipe":
-			var s = Snipe.new(sniper_port(0 if ppos.x < at.x else 1), 2)
+			var s = Snipe.new(sniper_port(0 if ppos.x < at.x else 1), 3 if hot else 2)
 			start_attack(s)
 			s.start(ppos)
 		"cut":
 			side_next = 1 - side_next
-			start_attack(Cut.new(side_next, 2 if hot else 1))
+			start_attack(Cut.new(side_next, 3 if hot else 2))
 		"dive":
-			start_attack(Dive.new(1))
+			start_attack(Dive.new(2))
 
 
 ## 검사·연습용: 이름으로 공격 하나를 바로 시작한다
@@ -417,7 +526,7 @@ func soft_hit(hb: Dictionary) -> bool:
 
 
 func view_zoom() -> float:
-	return lerpf(1.0, CHASE_ZOOM, smoothstep(0.0, 1.0, chase_k))
+	return lerpf(1.0, CHASE_ZOOM * (1.0 - 0.07 * smoothstep(0.0, 1.0, sky.surge)), smoothstep(0.0, 1.0, chase_k))   # 치고 나갈 때 잠깐 더 빠진다
 
 
 func view_y(y: float, p: Vector2, vh: float) -> float:
@@ -444,13 +553,20 @@ func _put(n: String, i: int, o: Vector2, col := Color.WHITE) -> void:
 	DotArt.put(self, Dots.SHEET, seq[clampi(i, 0, seq.size() - 1)], o, col)
 
 
-func _one(n: String, o: Vector2, col := Color.WHITE) -> void:
-	DotArt.put(self, Dots.SHEET, Dots.ONE[n], o, col)
-
-
 func _draw() -> void:
 	if chase_k > 0.01:
-		_draw_sky()
+		var k := smoothstep(0.0, 1.0, chase_k)
+		sky.draw(self, k, chase_cam_y() - view_h * 0.75, view_h * 1.6)
+		if atk is Chase:
+			atk.draw_fire(self)
+		if back_view:
+			sky.draw_bird_trail(self, at.y, k * (1.0 - stall))
+			if not dead:
+				sky.draw_ship_trail(self, seen_p, k)
+	if not back_view and seen_v.length() > 1100.0:     # 빠르게 가를 때의 잔상
+		for i in range(2, 0, -1):
+			draw_set_transform(((at - seen_v * 0.02 * i) / D).round() * D)
+			_draw_ghost(Color(0.45, 0.8, 0.95, 0.3 / i))
 	draw_set_transform((at / D).round() * D)
 	if back_view:
 		_draw_back()
@@ -464,32 +580,49 @@ func _draw() -> void:
 		draw_front(self)
 
 
+func _draw_ghost(col: Color) -> void:
+	for s in 2:
+		_put("wing_l" if s == 0 else "wing_r", pose_frame(s), wing_shift(s), col)
+	_put("body", tilt_i, Vector2.ZERO, col)
+
+
 func _draw_front() -> void:
 	var both := cell_dead(0) and cell_dead(1)
-	var tick := int(t * 12.0)
+	var tick := tilt_i * 3 + int(t * 12.0) % 3
+	var ring := tilt_i * 4 + int(t * 8.0) % 4
 	if both:
-		_one("gone_b", Vector2.ZERO)
-		_put("jet_low", tick % 3, Vector2.ZERO)
+		_put("gone_b", tilt_i, Vector2.ZERO)
+		_put("jet_low", tick, Vector2.ZERO)
 	else:
-		_put("ring_b", int(t * 8.0) % 4, Vector2.ZERO)
-		_put("jet", tick % 3, Vector2.ZERO)
-	_put("wing_l", pose_frame(0), Vector2.ZERO)
-	_put("wing_r", pose_frame(1), Vector2.ZERO)
+		_put("ring_b", ring, Vector2.ZERO)
+		_put("jet", tick, Vector2.ZERO)
+	_put("wing_l", pose_frame(0), wing_shift(0))
+	_put("wing_r", pose_frame(1), wing_shift(1))
 	_draw_guns()
-	_one("body", Vector2.ZERO)
+	_put("body", tilt_i, Vector2.ZERO)
+	_draw_head()
 	if chest > 0.05:
-		_one("lit", Vector2.ZERO, Color(1, 1, 1, chest))
-		_put("core", int(ceil(chest * 5.0)) - 1, Vector2.ZERO)
+		_put("lit", tilt_i, Vector2.ZERO, Color(1, 1, 1, chest))
+		var shift := ((turn(CORE_AT) - CORE_AT) / D).round()
+		_put("core", int(ceil(chest * 5.0)) - 1, shift)
 		if core.flash > 0.0:
-			_put("core", int(ceil(chest * 5.0)) - 1, Vector2.ZERO, Color(2.0, 2.0, 2.0, core.flash * 0.7))
+			_put("core", int(ceil(chest * 5.0)) - 1, shift, Color(2.0, 2.0, 2.0, core.flash * 0.7))
 	for i in 2:
-		_one(("dead%d" if cell_dead(i) else "cell%d") % i, Vector2.ZERO)
+		_put(("dead%d" if cell_dead(i) else "cell%d") % i, tilt_i, Vector2.ZERO)
 		if not cell_dead(i) and part_flash[i] > 0.0:
-			_one("cell%d" % i, Vector2.ZERO, Color(2.2, 2.2, 2.2, part_flash[i] * 0.7))
+			_put("cell%d" % i, tilt_i, Vector2.ZERO, Color(2.2, 2.2, 2.2, part_flash[i] * 0.7))
 	if both:
-		_one("gone_f", Vector2.ZERO)
+		_put("gone_f", tilt_i, Vector2.ZERO)
 	else:
-		_put("ring_f", int(t * 8.0) % 4, Vector2.ZERO)
+		_put("ring_f", ring, Vector2.ZERO)
+
+
+## 머리는 몸과 따로 돈다: 늘 기체 쪽을 내려다본다
+func _draw_head() -> void:
+	var i := clampi(tilt_i - int(roundf(look * 1.4)), 0, Dots.TILT.size() - 1)
+	var at_neck := turn(HEAD) - HEAD.rotated(Dots.TILT[i])
+	var nod := clampf((seen_p.y - at.y) / 1400.0, 0.0, 1.0) * 2.0 + jolt * 0.1
+	_put("head", i, (at_neck + Vector2(look * 3.0, nod)).round())
 
 
 ## 달아오르는 포신: 띠를 따라 빛이 차오른다 (식는 중에는 붉게 남는다)
@@ -497,10 +630,11 @@ func _draw_guns() -> void:
 	for s in 2:
 		var row: Array = Dots.GUNS[pose_frame(s)]
 		var sx := -1.0 if s == 0 else 1.0
+		var o := wing_shift(s) * D
 		for g in GUN_N:
 			var v: float = glow[s * GUN_N + g]
-			var a := Vector2(row[g][3] * sx, row[g][4]) * D
-			var b := Vector2(row[g][5] * sx, row[g][6]) * D
+			var a := Vector2(row[g][3] * sx, row[g][4]) * D + o
+			var b := Vector2(row[g][5] * sx, row[g][6]) * D + o
 			if v > 0.02:
 				draw_line(a, a.lerp(b, minf(1.0, v)), Color(1.0, 0.83, 0.42, minf(1.0, v + 0.3)), D * 2.0)
 			elif cool[s] > 0.0:
@@ -516,25 +650,3 @@ func _draw_back() -> void:
 	_put(name, b, Vector2.ZERO)
 	if core.flash > 0.0:
 		_put(name, b, Vector2.ZERO, Color(2.0, 2.0, 2.0, core.flash * 0.5))
-
-
-## 추격의 하늘: 용암 지대를 벗어나 위로 솟는다. 구름 띠와 속도선이 아래로 흘러 달리는 느낌을 준다
-func _draw_sky() -> void:
-	var k := smoothstep(0.0, 1.0, chase_k)
-	var top := chase_cam_y() - view_h * 0.75
-	var h := view_h * 1.6
-	draw_rect(Rect2(-2600, top, 5200, h), Color(0.035, 0.05, 0.085, k))
-	for i in 9:                                  # 먼 구름 띠 (느리게)
-		var span := h + 500.0
-		var y := top - 250.0 + fposmod(i * 397.0 + scroll * 0.35, span)
-		var x := sin(i * 12.9) * 900.0
-		var w := 700.0 + 380.0 * absf(sin(i * 4.1))
-		for j in 3:
-			var ww := w * (1.0 - j * 0.26)
-			draw_rect(Rect2(DotArt.D * roundf((x - ww * 0.5) / D), DotArt.D * roundf((y + j * 26.0) / D), DotArt.D * roundf(ww / D), D * 7.0), Color(0.09, 0.125, 0.19, 0.75 * k))
-	for i in 46:                                 # 속도선 (빠르게)
-		var fast := 0.8 + 0.6 * absf(sin(i * 7.7))
-		var len := 90.0 + 150.0 * absf(sin(i * 3.3))
-		var y := top - 300.0 + fposmod(i * 211.0 + scroll * fast, h + 600.0)
-		var x := roundf(fposmod(i * 733.0, 4400.0) / D) * D - 2200.0
-		draw_rect(Rect2(x, roundf(y / D) * D, D, len), Color(0.5, 0.68, 0.86, 0.16 * k * fast))

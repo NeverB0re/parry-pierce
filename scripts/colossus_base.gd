@@ -618,6 +618,16 @@ func clash_box(ppos: Vector2) -> Dictionary:
 	return first
 
 
+## 지형이 된 공격(불타는 항적)에 닿았는가 → 밀려날 방향, 아니면 ZERO
+func wall_hit(p: Vector2, r: float) -> Vector2:
+	if not dead:
+		for a in active_attacks():
+			var push: Vector2 = a.wall_hit(p, r)
+			if push != Vector2.ZERO:
+				return push
+	return Vector2.ZERO
+
+
 ## 패리 불가 공격(레이저 등) 판정 → 밀려날 방향, 안 맞으면 ZERO
 func beam_hit(p: Vector2, r: float) -> Vector2:
 	if dead:

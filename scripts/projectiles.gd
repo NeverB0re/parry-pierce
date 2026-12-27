@@ -12,6 +12,8 @@ const DotFx := preload("res://scripts/dot_fx.gd")
 
 const R := 16.0                       # 주탄 판정 반지름
 const RADII := [16.0, 16.0, 10.0, 24.0, 40.0]  # 종류별 판정 반지름
+const GIANT_R := 74.0                  # 거대탄 (강철 새의 마지막 탄: steer 에 GIANT 를 담은 대구경 포탄) 의 판정 반지름
+const GIANT := 1.0
 const WARMUP := 0.3                   # 발사 직후 50% 속도에서 출발해 이 시간 동안 100%까지
 const WARMUP_FLOOR := 0.5
 const HOMING_TIME := 3.6              # 유도탄은 발사 후 이 시간 동안만 방향을 튼다
@@ -127,6 +129,10 @@ func remove(i: int) -> void:
 	wake.remove_at(i)
 
 
+func radius(i: int) -> float:
+	return GIANT_R if kind[i] == Kind.SHELL and steer[i] == GIANT else RADII[kind[i]]
+
+
 func is_lava(i: int) -> bool:
 	return kind[i] == Kind.LAVA
 
@@ -167,7 +173,7 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 		var lf := life[i] - dt
 		var bounded := mine[i] == 0 and (kind[i] == Kind.SHELL or orb_r[i] > 0.0)   # 주포 탄과 호위탄은 바닥·벽에 닿아도 사라지지 않는다 (수명으로만 사라진다)
 		if bounded and kind[i] == Kind.SHELL:            # 주포 탄은 튕긴다 (호위탄은 _follow_groups 로 따라온다)
-			var rr: float = RADII[kind[i]]
+			var rr := radius(i)
 			if p.y > KILL_FLOOR - rr:
 				p.y = KILL_FLOOR - rr
 				v.y = -absf(v.y)
@@ -250,7 +256,7 @@ func hitboxes_near(p: Vector2, reach: float, out: Array[Dictionary]) -> void:
 	for i in pos.size():
 		if mine[i] == 1:
 			continue
-		var r: float = RADII[kind[i]]
+		var r := radius(i)
 		var contact := pos[i]
 		if grp[i] == SNIPE and not wake[i].is_empty() and wake[i][0] != contact:
 			contact = Geometry2D.get_closest_point_to_segment(p, wake[i][0], contact)
@@ -275,7 +281,7 @@ func reflect_near(p: Vector2, reach: float, target: Vector2) -> int:
 	for i in pos.size():
 		if mine[i] == 1 or kind[i] == Kind.LAVA:
 			continue
-		if pos[i].distance_to(p) <= reach + RADII[kind[i]]:
+		if pos[i].distance_to(p) <= reach + radius(i):
 			reflect_one(i, target)
 			n += 1
 	return n
@@ -316,7 +322,7 @@ func take_hits(boss) -> Array[Dictionary]:
 	var i := pos.size() - 1
 	while i >= 0:
 		if mine[i] == 1:
-			var hit: Dictionary = boss.strike_hit(pos[i], RADII[kind[i]])
+			var hit: Dictionary = boss.strike_hit(pos[i], radius(i))
 			if not hit.is_empty():
 				if kind[i] == Kind.SHELL:                  # 되돌린 대구경 포탄 (탄막 요새: 반격 코어로 돌려보낸 주포 탄은 크게 들어간다)
 					hit["shell"] = true
@@ -339,7 +345,7 @@ func draw_tails(ci: CanvasItem) -> void:
 		var k := kind[i]
 		var d := vel[i].normalized()
 		if d == Vector2.ZERO: continue
-		var r: float = RADII[k]*DRAW_SCALE
+		var r := radius(i)*DRAW_SCALE
 		if grp[i] == SNIPE: r *= SNIPE_DRAW_SCALE
 		var p0 := pos[i] - d * r * 0.65
 		var half_width := r * (0.25 if k == Kind.SMALL else 0.32)
@@ -410,6 +416,10 @@ func draw_bodies(ci: CanvasItem) -> void:
 			var look: Array = looks[k * 4 + mine[i] * 2 + int(grp[i] == SNIPE)]
 			ci.draw_texture_rect_region(DotFx.Dots.SHEET, Rect2(pos[i] + look[0], look[1]), look[2])
 	for i in large:
+		if radius(i) == GIANT_R:
+			var turning: Array = DotFx.Dots.SEQ["shell_big_mine" if mine[i] == 1 else "shell_big"]
+			DotFx.put(ci, turning[tick % turning.size()], pos[i])
+			continue
 		DotFx.put(ci, frame(kind[i], mine[i] == 1, grp[i] == SNIPE, vel[i], tick), pos[i])
 
 

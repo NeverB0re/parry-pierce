@@ -4,8 +4,8 @@
 // 추격 뒷모습은 구도를 따르지 않고 새로 잡았다 [사용자, 2026-12-27]: 곧게 위로, 좌우 대칭, 날개를 뒤로 젖힘. 좌표 Y = 등 코어 기준 도트
 const M=require('./bird_draft_lib.js'),{put,poly,cv,X,F,shot,OUT,W,H,I,S,E,B,Z,h2,SD}=M;
 const K=.9,k5=K/5,OY=-5,RY=-66,CY=X.R.cyan;let tilt=0;
-// 게임용 내보내기(export_bird.js)가 만지는 값: pv 회전축, sh 그릴 때 내릴 도트, jl 불꽃을 따로 받을 층, jf 불꽃 장면, rp 고리 회전
-const G_={pv:[0,0],sh:0,jl:null,jf:0,rp:0};
+// 게임용 내보내기(export_bird.js)가 만지는 값: pv 회전축, sh 그릴 때 내릴 도트, jl 불꽃을 따로 받을 층, jf 불꽃 장면, rp 고리 회전, fd 날개 접힘(0~1)
+const G_={pv:[0,0],sh:0,jl:null,jf:0,rp:0,fd:0};
 const G=[B[2],B[3],B[4],B[5],B[6],E[5],E[6],E[7]];   // 약점 빛: 어두운 구리 → 주황 → 흰빛
 const front5=(ox,oy)=>(x,y)=>[(x-ox)*k5,(y-oy)*k5+OY];
 const MAP={F:front5(545,940),C:front5(545,315),L:front5(545,-285),W:front5(-305,1315),V:front5(-255,465),Y:(x,y)=>[x,y+RY]};
@@ -62,13 +62,16 @@ function core(L,c,r,open,turn=0){if(open>0&&open<1){core(L,c,r,true,turn);for(le
 function ring(L,cy,rx,ry,th,n,half,gone,nuts){const c0=pt('L',545,cy);rx*=k5;ry*=k5;th*=k5;for(let i=0;i<n;i++){const a0=(i+.03+G_.rp)/n*6.2832+Math.PI/2-Math.PI/n,a1=a0+.94/n*6.2832,m=(a0+a1)/2;if((Math.sin(m)>-.12)!==(half===1))continue;if(gone&&i%3===1)continue;
   const k=h2(i,3),o=gone?[Math.cos(m)*(6+k*26),k*26]:[0,0],r=gone?(k-.5)*1.1:0,h=a=>th*(.74+.26*Math.sin(a))/2,cx=Math.cos(m)*rx,yy=Math.sin(m)*ry,q=[];for(let j=0;j<=4;j++){const a=a0+(a1-a0)*j/4;q.push([Math.cos(a)*rx,Math.sin(a)*ry-h(a)]);}for(let j=4;j>=0;j--){const a=a0+(a1-a0)*j/4;q.push([Math.cos(a)*rx,Math.sin(a)*ry+h(a)]);}
   P(L,q.map(([x,y])=>{const u=x-cx,v=y-yy;return [c0[0]+cx+u*Math.cos(r)-v*Math.sin(r)+o[0],c0[1]+yy+u*Math.sin(r)+v*Math.cos(r)+o[1]];}),half?(x,y)=>y-c0[1]-yy-o[1]<-th*.12?5:4:(x,y)=>2,{hi:half?2:1});
-  if(half&&!gone){const p=[Math.round(c0[0]+cx),Math.round(c0[1]+yy+1)];if(nuts){nut(L,p,Math.max(5,th*.36*Math.max(.7,Math.abs(Math.sin(m)))));poly(L,hex(p,th*.17),1,{hi:0});}else for(let x=-3;x<=3;x++){put(L,p[0]+x,p[1],I[8]);put(L,p[0]+x,p[1]+1,I[1]);}}}}
+  if(half&&!gone){const p=rot([c0[0]+cx,c0[1]+yy+1]).map(Math.round);if(nuts){nut(L,p,Math.max(5,th*.36*Math.max(.7,Math.abs(Math.sin(m)))));poly(L,hex(p,th*.17),1,{hi:0});}else for(let x=-3;x<=3;x++){put(L,p[0]+x,p[1],I[8]);put(L,p[0]+x,p[1]+1,I[1]);}}}}
 const pack=(L,s)=>{pl(L,s,'F','755,480 815,365 850,350 850,560 800,600 765,560',3,[['755,480 815,365 830,360 800,480 800,600 765,560',4]]);pl(L,s,'F','865,555 945,555 955,605 860,605',2);
  pl(L,s,'F','820,365 840,347 950,347 972,378 982,540 966,556 850,556 832,540',5,[],{hi:2});pl(L,s,'F','838,378 850,362 945,362 958,386 966,530 956,542 858,542 846,530',4,[],{hi:0});
  for(const [x,y] of [[869,397],[927,397],[873,453],[932,453],[879,509],[938,509]]){const c=at('F',s,x,y);M.ball(L,c,4,6);M.ball(L,c,3,0);put(L,c[0]+1,c[1]+1,I[5]);put(L,c[0]-1,c[1]-1,I[3]);}};
 const GUNS=[['W',480,540,1135,80,75],['W',490,660,1255,490,74],['W',450,790,1225,905,72],['V',445,60,1140,430,74],['V',365,175,880,725,74],['V',260,275,590,920,72],['V',140,375,285,985,68]];
+// 깃마다 접힐 때 더 도는 각도(오른쪽 기준): 부채가 아래로 모인다. 치켜들면 조금 벌어진다
+const FOLD=[1.12,.88,.65,.42,.18,-.03,-.2];
+const feather=(i,s)=>{const [m,a,b,c,d,w]=GUNS[i],p=pt(m,a,b),q=pt(m,c,d);p[0]*=s;q[0]*=s;const e=Math.max(-.12,Math.min(.12,tilt*.4))*(3-i)/3+s*G_.fd*FOLD[i],l=1-.1*G_.fd,x=(q[0]-p[0])*l,y=(q[1]-p[1])*l;return [p,[p[0]+x*Math.cos(e)-y*Math.sin(e),p[1]+x*Math.sin(e)+y*Math.cos(e)],w*k5];};
 function wing(L,s){const at2=(m,x,y)=>{const p=pt(m,x,y);return [p[0]*s,p[1]];};
- const g=GUNS.map(([m,a,b,c,d,w],i)=>{const p=at2(m,a,b),q=at2(m,c,d),e=tilt*.4*(3-i)/3,x=q[0]-p[0],y=q[1]-p[1];return [p,[p[0]+x*Math.cos(e)-y*Math.sin(e),p[1]+x*Math.sin(e)+y*Math.cos(e)],w*k5];});
+ const g=GUNS.map((_,i)=>feather(i,s));
  for(let i=0;i<6;i++){const e=j=>{const [p,q]=g[j];return rot([p[0]+(q[0]-p[0])*.6,p[1]+(q[1]-p[1])*.6]);},[a,b]=[e(i),e(i+1)],n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1]));for(let k=0;k<=n;k++){const u=k/n,o=Math.sin(u*3.14)*4,v=Math.hypot(...a);put(L,a[0]+(b[0]-a[0])*u+a[0]/v*o,a[1]+(b[1]-a[1])*u+a[1]/v*o,S[7]);}}
  for(const [i,m,x,y] of [[0,'W',340,620],[1,'W',330,660],[2,'W',290,720],[3,'W',250,800],[4,'W',210,860],[5,'V',150,230],[6,'V',90,280]])limb(L,at2(m,x,y),g[i][0],4,4);
  for(let i=6;i>=0;i--)gun(L,...g[i]);
@@ -77,13 +80,14 @@ function wing(L,s){const at2=(m,x,y)=>{const p=pt(m,x,y);return [p[0]*s,p[1]];};
  pl(L,s,'W','518,346 520,425 385,598 330,640 250,655 163,688 188,610 228,540',5,[['518,346 505,375 250,560 163,688 188,610 228,540',6],['520,425 385,598 330,640 250,655 330,570 500,410',4]],{hi:2});
  pl(L,s,'W','345,505 362,488 384,502 380,520 364,526',3,[],{hi:0});nut(L,at('W',s,315,632),58*k5);}
 // o: only 한 층만(rb·jet·wing·body·rf), open 코어 0~1, gone 고리 조각남, d [왼,오른] 셀 부서짐, nocell 셀 없이
-function front(L,st,o={}){tilt=0;const open=o.open??(st===2?1:0),dead=o.gone??st===2,on=n=>!o.only||o.only===n,dd=s=>o.d?o.d[s>0?1:0]:dead;
+function front(L,st,o={}){tilt=o.tilt||0;const open=o.open??(st===2?1:0),dead=o.gone??st===2,on=n=>!o.only||o.only===n,dd=s=>o.d?o.d[s>0?1:0]:dead;
  if(on('rb')){ring(L,505,415,95,118,14,0,dead,1);ring(L,716,280,46,74,12,0,dead,0);}
  // 가운데 불꽃: 다리 사이에서 고리를 지나 아래로
  const c=pt('L',545,250);if(on('jet'))jet(L,c,0,18,dead?92:138,7);
  if(on('wing'))for(const s of SD)wing(L,s);
- if(on('body'))trunk(L,o,open,dd);
+ if(on('body')){if(o.part!=='head')trunk(L,o,open,dd);if(o.part!=='trunk')head(L);}
  if(on('rf')){ring(L,716,280,46,74,12,1,dead,0);ring(L,505,415,95,118,14,1,dead,1);if(dead&&!o.only)M.spark(L,pt('L',545,600),16,21);}
+ tilt=0;
 }
 function trunk(L,o,open,dd){
  for(const s of SD){// 다리 포드
@@ -119,7 +123,9 @@ function trunk(L,o,open,dd){
   ln(L,s,'F','624,704 620,742',I[0]);}
  sy(L,'F','545,752 585,738 655,672 680,712 676,742 602,806 545,822',4,[['545,752 585,738 655,672 662,690 590,770 545,782',5]]);
  pl(L,1,'F','514,636 576,636 580,705 510,705',5,[['514,636 535,636 535,705 510,705',7]]);{const c=at('F',1,545,718);M.ball(L,c,8,6);M.ball(L,c,5,0);put(L,c[0]-2,c[1]+3,I[4]);put(L,c[0]-1,c[1]+3,I[4]);ln(L,1,'F','545,768 545,816',I[7]);}
- // 머리: 볏 다섯 갈래
+}
+// 머리: 볏 다섯 갈래. 게임에서는 따로 떼어 플레이어 쪽으로 돌린다
+function head(L){
  for(const s of SD){pl(L,s,'F','782,68 742,205 700,322 684,300 668,250',5,[['782,68 700,250 690,310 668,250',6]],{hi:1});pl(L,s,'F','808,280 768,342 700,432 694,362',5,[['808,280 730,350 694,392 694,362',6]]);pl(L,s,'F','698,440 725,428 752,446 728,464 700,468',5);
   pl(L,s,'F','606,210 640,214 668,262 640,280 606,276',3);
   pl(L,s,'F','545,272 664,268 672,292 700,318 704,370 692,440 670,500 640,528 600,520 545,470',5,[['610,272 664,268 672,292 700,318 700,345 600,392 575,380',6],['704,370 692,440 670,500 640,528 640,450 680,400',4]],{hi:1});
@@ -170,5 +176,5 @@ function back(L,st,b=0){tilt=b;const pw=st?.72:1,Y=(s,x,y)=>[x*s,y+RY];
 const bow=(L,b)=>{tilt=b;for(const s of SD)[[1.09,4,CY[2]],[1.18,9,S[5]]].forEach(([m,o,c],j)=>{const q=[[26,-166],[64,-152],[112,-130],[160,-98],[196,-58],[218,-8],[230,50],[236,100]];for(let k=0;k<7;k++)for(let i=0;i<34;i++){const t=i/34;if((k*34+i+j*40)%58>40)continue;const [a,d]=[q[k],q[k+1]],p=rot([(a[0]+(d[0]-a[0])*t)*m*s,(a[1]+(d[1]-a[1])*t)*m+RY+o]);put(L,p[0],p[1],c);put(L,p[0],p[1]+1,c);}});tilt=0;};
 const streak=(L)=>{for(let i=0;i<110;i++){const x=(h2(i,41)-.5)*W,k=Math.abs(x)/W*2,y=(h2(i,42)-.5)*H*1.1,l=14+k*90*(.4+h2(i,43));if(k<.3)continue;for(let j=0;j<l;j++)put(L,x,y+j,S[j<l*.6?(k>.6?4:3):2]);}};
 const scene={'1-fight':L=>front(L,0),'2-core':L=>front(L,2),'3-chase':L=>{streak(L);bow(L,0);back(L,0);},'4-pierce':L=>{streak(L);bow(L,.12);back(L,1,.12);}};
-module.exports={front,back,scene,wing,rot,pt,loc,GUNS,TAIL,k5,G_,setTilt:v=>{tilt=v;},getTilt:()=>tilt};
+module.exports={front,back,scene,wing,feather,rot,pt,loc,GUNS,TAIL,k5,G_,setTilt:v=>{tilt=v;},getTilt:()=>tilt};
 if(require.main===module){const sheet=new Uint8Array(W*2*H*2*4);Object.keys(scene).forEach((k,i)=>{const L=cv.layer();scene[k](L);F.ship(cv,L,i<2?[cv.CX-170,cv.CY+178]:[cv.CX-60,cv.CY+206],0);X.png(OUT+`bird-c3-${k}.png`,W*2,H*2,shot(L));const p=shot(L,1),x0=(i&1)*W,y0=(i>>1)*H;for(let y=0;y<H;y++)sheet.set(p.subarray(y*W*4,(y+1)*W*4),((y0+y)*W*2+x0)*4);});X.png(OUT+'bird-c3-all.png',W*2,H*2,sheet);console.log('ok');}

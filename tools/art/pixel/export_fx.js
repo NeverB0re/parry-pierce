@@ -29,7 +29,7 @@ for(const [s,p] of [['','amber'],['_mine','cyan']]){both('bolt'+s,L=>F.bolt(cv,L
 one('bomb',L=>F.bomb(cv,L,C));   // 모함 함포의 폭발탄 (피하는 포탄)
 one('warning',L=>F.warn(cv,L,C));one('warning_violet',L=>F.warn(cv,L,C,'violet'));
 // ---- 차례대로 바뀌는 효과 ----
-const SEQ={wingman:each(2,f=>make(L=>F.wingman(cv,L,C,f)))};
+const SEQ={wingman:each(2,f=>make(L=>F.wingman(cv,L,C,f))),shell_big:each(6,f=>make(L=>F.shellBig(cv,L,C,'amber',f))),shell_big_mine:each(6,f=>make(L=>F.shellBig(cv,L,C,'cyan',f)))};
 const BOOM=[8,11,14,18,23,32,42,50];
 for(const s of BOOM)for(const [n,p] of [['fire','fire'],['blue','cyan']])SEQ[`${n}_${s}`]=each(6,f=>make(L=>{F.boom(cv,L,C,s,f,s,p);if(s>=18&&f>0&&f<5)F.shards(cv,L,C,s>30?12:8,s*(.7+f*.24),f+s);}));
 for(const s of BOOM)for(const [n,p] of [['slam','bone'],['slam_mine','cyan']])SEQ[`${n}_${s}`]=each(6,f=>make(L=>F.slam(cv,L,C,s,f,s,p)));

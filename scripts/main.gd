@@ -881,6 +881,10 @@ func _blow(tier: int, at: Vector2, dir: Vector2) -> void:
 
 func _check_attacks() -> void:
 	var p: Vector2 = player.position
+	var wall: Vector2 = boss.wall_hit(p, Player.RADIUS)
+	if wall != Vector2.ZERO and not player.is_immune():
+		hurt_player(wall, "bird_wall")
+		return
 	var graze: float = Player.RADIUS + Player.PERFECT_EVADE_GRAZE
 	if player.can_evade_reward() and boss.beam_hit(p, graze) != Vector2.ZERO and boss.beam_absorbable(p, graze):   # 두꺼운 보라는 완전 동조 불가 (v0.129)
 		player.try_evade_reward(true)                   # 패리 불가 공격을 돌진 직후 스침 = 강한 퍼펙트 회피 (완전 동조, 4배)

@@ -65,6 +65,11 @@ func melee_warning() -> bool:
 	return false
 
 
+## 지형이 된 공격(불타는 항적) → 밀려날 방향. 보라와 달리 회피 보상도 흡수도 없다
+func wall_hit(_p: Vector2, _r: float) -> Vector2:
+	return Vector2.ZERO
+
+
 ## 패리 불가 판정 → 밀려날 방향 (안 맞으면 ZERO)
 func beam_hit(_p: Vector2, _r: float) -> Vector2:
 	return Vector2.ZERO

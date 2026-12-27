@@ -27,6 +27,8 @@ func _run() -> void:
 	seed(20261227)
 	_phases()
 	_gust()
+	_alive()
+	_walls()
 	_controls()
 	_missed()
 	for i in SEEDS:
@@ -181,6 +183,8 @@ func _ride(n: int) -> void:
 			aimed = 0
 			if b.atk != null and b.atk.kind == "bird_chase" and b.atk.phase == "shell":
 				var s: int = b.atk._shell()
+				if s >= 0:
+					_check_quiet(b.shots.size() == 1 and b.shots.radius(s) >= 70.0, "one giant shell with no escort (%d shots)" % b.shots.size())
 				if s >= 0 and b.shots.pos[s].distance_to(p.position) < 150.0 and not held:
 					main._parry_input(true)
 					held = true
@@ -230,6 +234,52 @@ func _clear() -> void:
 	for i in 60 * 12:
 		_tick()
 	_check(main.profile.is_cleared(_index()), "clear is recorded")
+
+
+## 보스는 멈춘 그림이 아니다: 몸이 돌아다니고 기울며 날개가 여러 자세를 오간다
+func _alive() -> void:
+	_start()
+	var b = main.boss
+	var box := Rect2(b.at, Vector2.ZERO)
+	var poses := {}
+	var tilts := {}
+	for i in 600:
+		main.player.invuln = 999.0
+		main.player.position = Vector2(500.0 if i < 300 else -500.0, -600.0)
+		b.next_t = 999.0
+		_tick()
+		box = box.expand(b.at)
+		poses[b.pose_frame(1)] = true
+		tilts[b.tilt_i] = true
+	_check(box.size.x > 150.0 and box.size.y > 60.0, "body roams (%s)" % box.size)
+	_check(poses.size() >= 8, "wings flap through many poses (%d)" % poses.size())
+	print("  alive: roam %s, poses %d, tilts %d" % [box.size, poses.size(), tilts.size()])
+
+
+## 불타는 항적: 길을 벗어나면 패리 중이어도 실드를 잃고 길 쪽으로 밀린다. 탄이 아니라 지형이다
+func _walls() -> void:
+	for guard in [false, true]:
+		_to_maze()
+		var b = main.boss
+		var p = main.player
+		for i in 600:
+			p.invuln = 999.0
+			main.aim_test = Vector2(clampf(b.atk.path_x(p.position) - p.position.x, -300, 300), -300)
+			_tick()
+			if b.atk.clock > b.atk.travel() + 1.0:
+				break
+		_check(b.shots.size() == 0, "maze walls are not bullets (%d)" % b.shots.size())
+		var mid: float = b.atk.path_x(p.position)
+		p.position.x = mid + 420.0
+		p.invuln = 0.0
+		main.lives = 3
+		if guard:
+			main._parry_input(true)
+		_tick()
+		_check(main.lives == 2, "leaving the path costs a shield (parrying %s, lives %d)" % [guard, main.lives])
+		_check(p.vel.x < 0.0, "the wall throws the ship back toward the path (%.0f)" % p.vel.x)
+		if guard:
+			main._parry_input(false)
 
 
 var quiet := {}

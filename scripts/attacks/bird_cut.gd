@@ -1,18 +1,23 @@
 extends "res://scripts/attacks/attack.gd"
 ## 절단 광선 (강철 새, 패리 불가 = 보라): 한쪽 날개의 포신이 한 점에 모여 굵은 광선이 되고, 플레이어가 있던 자리를 비스듬히 베고 지나간다.
-## 돌진으로 뚫는다. 2페이즈에는 끝난 뒤 다른 날개가 이어받는다 (두 줄기가 동시에 나오는 일은 없다).
+## 돌진으로 뚫는다. 끝나면 다른 날개가 곧바로 이어받는다 (두 줄기가 동시에 나오는 일은 없다).
+## 베는 동안 쉬는 날개가 금색 탄을 두 발 겨눠 쏜다: 뚫을 때와 튕길 때를 함께 본다.
 
 const MeleeWarn := preload("res://scripts/melee_warn.gd")
 const WIND := 1.0
 const WIND_NEXT := 0.8
-const SWEEP := 1.5
-const ARC := 0.5                     # 플레이어 방향에서 양옆으로 이만큼 (라디안)
+const SWEEP := 1.2
+const GOLD_AT := [0.25, 0.7]         # 베는 동안 쉬는 날개가 쏘는 때 (비율)
+const GOLD_SPEED := 400.0
+const ARC := 0.56                     # 플레이어 방향에서 양옆으로 이만큼 (라디안)
 const HALF := 20.0
 const NODE := Vector2(560, 330)      # 광선이 모이는 점 (몸 기준, 오른쪽 날개)
 const C_CORE := Color("dba9f6")      # 공용 팔레트 VIOLET[5]
 
 var side := 1
 var left := 1
+var wind := WIND                     # 이번 예고의 길이: 이어받는 줄기는 짧다
+var golds := 0
 var from := 0.0
 var to := 0.0
 var th := 0.0
@@ -40,18 +45,27 @@ func step(_dt: float, ppos: Vector2) -> void:
 			th = from
 			prev = from
 			dodged = false
+			golds = 0
+			boss.settle()
 			set_phase("wind")
 		"wind":
-			boss.pose_want = [0.1, INF] if side == 0 else [INF, 0.1]
+			boss.pose_want = [0.4, -0.35] if side == 0 else [-0.35, 0.4]
 			for g in 7:
-				boss.set_glow(side * 7 + g, minf(1.0, t / WIND))
-			if t >= WIND:
+				boss.set_glow(side * 7 + g, minf(1.0, t / wind))
+			if t >= wind:
 				set_phase("sweep")
 				boss.emit(Ev.BEAM, node())
+				boss.kick_back(side, 2.0)
 		"sweep":
 			var k := minf(1.0, t / SWEEP)
 			prev = th
 			th = lerpf(from, to, spin_up(k, 0.4))
+			if golds < GOLD_AT.size() and k >= GOLD_AT[golds]:
+				var o: Vector2 = boss.cannon_origin((1 - side) * 7 + 5)
+				boss.shots.spawn(o, (ppos - o).normalized() * GOLD_SPEED * boss.bolt_mult(), 8.0)
+				boss.emit(Ev.BOLT, o)
+				boss.kick_back(1 - side)
+				golds += 1
 			if k >= 1.0:
 				for g in 7:
 					boss.set_glow(side * 7 + g, 0.0)
@@ -62,6 +76,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 					boss.finish_attack()
 				else:
 					side = 1 - side
+					wind = WIND_NEXT
 					set_phase("aim")
 
 
@@ -96,7 +111,7 @@ func draw() -> void:
 		return
 	var c: CanvasItem = boss.ink
 	var n := node()
-	var k := clampf(t / WIND, 0.0, 1.0) if phase == "wind" else 1.0
+	var k := clampf(t / wind, 0.0, 1.0) if phase == "wind" else 1.0
 	for g in 7:                              # 포신들에서 한 점으로 모이는 가는 빛
 		var o: Vector2 = boss.cannon_origin(side * 7 + g)
 		CombatArt.DotFx.line(c, o, o.lerp(n, k), Color(C_CORE, 0.25 + 0.4 * k), 1.0, 0.0)

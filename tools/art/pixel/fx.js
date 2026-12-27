@@ -18,6 +18,10 @@ function homing(cv,L,c,ang=0,p='enemy',ph=0){const t=i=>p==='enemy'?R.amber[i]:R
  paint(cv,L,c,24,(i,j)=>{if(inside(i,j,0)){const e=Math.hypot(i,j);return e<3.6?t(6):inside(i,j,3.4)?t(5):inside(i,j,1.7)?t(4):t(3);}
   if(inside(i-1,j,0)||inside(i+1,j,0)||inside(i,j-1,0)||inside(i,j+1,0))return R.steel[0];});}
 // 요새의 거대 탄: 금탄(bolt)을 그대로 키운 금색 구슬에 얇은 강철 테만 두른다. 금색이 지름의 3/4 — 껍질이 두꺼우면 폭탄으로 보여 패리할 탄인지 헷갈린다
+// 강철 새의 거대탄: 무쇠 고리 여섯 조각이 큰 금빛 불덩이를 물고 돈다 (f = 도는 단계 0~5)
+function shellBig(cv,L,c,p='amber',f=0){const O=R.steel[0],t=i=>tone(p,p==='amber'?i:i-1);paint(cv,L,c,31,(i,j)=>{const d=Math.hypot(i,j);if(d>30.4)return;const a=((Math.atan2(j,i)/(Math.PI/3)+f/6)%1+1)%1,l=(i+j)/30;
+  if(d>22.6){if(a<.1)return d<28?t(d<25?5:4):undefined;if(d>29.3||d<23.6||a<.16||a>.94)return O;if(Math.hypot((a-.55)*27,d-26.5)<1.4)return O;return d>28?R.steel[l<0?7:4]:l<-.5?R.steel[6]:l<.3?R.steel[5]:R.steel[3];}
+  if(d>21.6)return O;const w=d+(i+j)*.1+Math.sin(Math.atan2(j,i)*5-d*.42+f*Math.PI/3)*1.7;return d<9?t(6):w<12.5?t(5):w<17?t(4):w<20?t(3):t(2);});}
 function shell(cv,L,c,p='amber'){const O=R.steel[0],t=i=>tone(p,p==='amber'?i:i-1);paint(cv,L,c,16,(i,j)=>{const d=Math.hypot(i,j);if(d>15.4)return;if(d>14.4)return O;
   if(d>12.4){const l=(i+j)/15;return l<-.5?R.steel[6]:l<.3?R.steel[5]:R.steel[3];}
   if(d>11.4)return O;const l=d+(i+j)*.16;return d<5?t(6):d<7.4?t(5):l>11.6?t(2):l>9.4?t(3):t(4);});}
@@ -131,4 +135,4 @@ function chunk(cv,L,c,r,ang,p,seed){const n=5+(seed&1),v=[...Array(n)].map((_,i)
  paint(cv,L,c,Math.ceil(r*1.2)+1,(i,j)=>{let m=1e9,e=0;for(let s=0;s<n;s++){const a=v[s],b=v[(s+1)%n],x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y),d=(x*(j-a[1])-y*(i-a[0]))/l;if(d<m){m=d;e=(y-x)/l;}}
   if(m<-.35)return;if(m<.65)return R[p][k[0]];const lit=e*-1;return R[p][m<1.65?(lit>.25?k[4]:lit<-.25?k[1]:k[3]):(i+j<0?k[3]:k[2])];});}
 function trail(cv,L,a,b){for(let k=0;k<5;k++){const t=k/5,c=[lerp(b[0],a[0],t),lerp(b[1],a[1],t)],r=5-k;paint(cv,L,c,r,(i,j,x,y)=>{if(Math.hypot(i,j)<r&&(k<2||chk(x,y)))return R.cyan[k<1?4:k<3?3:2];});}}
-module.exports={slam,paint,chunk,HULL_CRACKS,cracked,wingman,bolt,small,homing,shell,bomb,ship,flame,retro,boom,shards,ringfx,parry,hit,intercept,twinkle,warn,smoke,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,CMAP,rot};
+module.exports={slam,paint,chunk,HULL_CRACKS,cracked,wingman,bolt,small,homing,shell,shellBig,bomb,ship,flame,retro,boom,shards,ringfx,parry,hit,intercept,twinkle,warn,smoke,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,CMAP,rot};

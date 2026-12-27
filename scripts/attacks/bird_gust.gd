@@ -2,18 +2,21 @@ extends "res://scripts/attacks/attack.gd"
 const Projectiles := preload("res://scripts/projectiles.gd")
 ## 역분사 돌풍 (강철 새 1페이즈의 맺는 박): 날개를 치켜들었다가 추진구를 앞으로 뿜는다. 피해는 없고 기체와 떠 있던 잔탄이 바깥으로 밀린다.
 ## 이동으로 이길 수 있는 세기이고 돌진하면 벗어난다. 용암 쪽으로는 밀지 않는다. 셀을 부순 쪽은 바람이 약해 숨을 곳이 된다.
-## 바람 속으로 어깨 포대의 금색 탄이 드문드문 온다 (바람에 밀리지 않는다).
+## 바람 속으로 어깨 포대의 금색 탄이 박자를 맞춰 오고(바람에 밀리지 않는다), 날개가 흘린 잔탄 줄기가 바람을 타고 휘어 쏟아진다.
 
 const WIND := 1.0
-const BLOW := 2.6
+const BLOW := 3.0
 const COOL := 0.6
-const FORCE := 230.0                 # 초당 밀리는 거리
+const FORCE := 260.0                 # 초당 밀리는 거리
 const WEAK := 0.45                   # 셀이 부서진 쪽
-const GOLD_GAP := 0.75
-const GOLD_SPEED := 340.0
+const GOLD_GAP := 0.5
+const GOLD_SPEED := 390.0
+const SHED_GAP := 0.34               # 잔탄 줄기 사이
+const SHED_SPEED := 330.0
 const C_AIR := Color("bfefff")
 
 var golds := 0
+var sheds := 0
 var power := 0.0
 
 
@@ -30,13 +33,22 @@ func _push(p: Vector2) -> float:
 func step(dt: float, ppos: Vector2) -> void:
 	match phase:
 		"wind":
-			boss.pose_want = [-0.2, -0.2]
+			boss.settle()
+			boss.pose_want = [-0.62, -0.62]      # 한껏 치켜든다
+			boss.fold_want = [0.0, 0.0]
 			if t >= WIND:
 				set_phase("blow")
 				boss.emit(Ev.SUCTION, boss.at)
 		"blow":
 			power = move_toward(power, 1.0, dt * 3.0)
-			boss.pose_want = [0.1 + 0.05 * sin(t * 9.0), 0.1 + 0.05 * sin(t * 9.0)]
+			var w := 0.16 - 0.3 * cos(t * 8.0)       # 몰아치는 날갯짓
+			boss.pose_want = [w, w]
+			if t >= 0.2 + sheds * SHED_GAP and t < BLOW - 0.3:
+				for g in range(sheds % 2, 7, 2):
+					for s in 2:
+						if s * 7 + g in boss.live_guns(s):
+							boss.shots.spawn(boss.cannon_origin(s * 7 + g), Vector2((-0.24 if s == 1 else 0.24), 1.0) * SHED_SPEED * boss.bolt_mult(), 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+				sheds += 1
 			if t >= 0.4 + golds * GOLD_GAP and t < BLOW - 0.2:
 				var o: Vector2 = boss.cannon_origin(14 + golds % 2)
 				boss.shots.spawn(o, (ppos - o).normalized() * GOLD_SPEED * boss.bolt_mult(), 8.0)
