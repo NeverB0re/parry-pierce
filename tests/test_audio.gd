@@ -161,7 +161,7 @@ func _run() -> void:
 	# 전투 음악의 겹: 원래 곡과 같이 돌고 체력이 줄 때만 들린다
 	var rise: AudioStreamPlayer = music.layers[music.active]["rise"]
 	var peak: AudioStreamPlayer = music.layers[music.active]["peak"]
-	for id in ["observer", "fortress", "kraken", "satellite", "carrier", "reactor"]:
+	for id in ["observer", "fortress", "kraken", "satellite", "carrier", "reactor", "bird"]:
 		var whole: float = load("res://assets/music/tension/%s.wav" % id).get_length()
 		for layer in music.LAYERS:
 			var track: AudioStreamWAV = load("res://assets/music/layers/%s-%s.wav" % [id, layer])

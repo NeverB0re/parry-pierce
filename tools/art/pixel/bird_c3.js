@@ -4,11 +4,13 @@
 // 추격 뒷모습은 구도를 따르지 않고 새로 잡았다 [사용자, 2026-12-27]: 곧게 위로, 좌우 대칭, 날개를 뒤로 젖힘. 좌표 Y = 등 코어 기준 도트
 const M=require('./bird_draft_lib.js'),{put,poly,cv,X,F,shot,OUT,W,H,I,S,E,B,Z,h2,SD}=M;
 const K=.9,k5=K/5,OY=-5,RY=-66,CY=X.R.cyan;let tilt=0;
+// 게임용 내보내기(export_bird.js)가 만지는 값: pv 회전축, sh 그릴 때 내릴 도트, jl 불꽃을 따로 받을 층, jf 불꽃 장면, rp 고리 회전
+const G_={pv:[0,0],sh:0,jl:null,jf:0,rp:0};
 const G=[B[2],B[3],B[4],B[5],B[6],E[5],E[6],E[7]];   // 약점 빛: 어두운 구리 → 주황 → 흰빛
 const front5=(ox,oy)=>(x,y)=>[(x-ox)*k5,(y-oy)*k5+OY];
 const MAP={F:front5(545,940),C:front5(545,315),L:front5(545,-285),W:front5(-305,1315),V:front5(-255,465),Y:(x,y)=>[x,y+RY]};
 const pt=(m,x,y)=>MAP[m](x,y),T=(m,str)=>str.trim().split(/\s+/).map(p=>pt(m,...p.split(',').map(Number)));
-const rot=([x,y])=>[x*Math.cos(tilt)-y*Math.sin(tilt),x*Math.sin(tilt)+y*Math.cos(tilt)],inv=(x,y)=>[x*Math.cos(tilt)+y*Math.sin(tilt),-x*Math.sin(tilt)+y*Math.cos(tilt)];
+const rot=([x,y])=>{const [a,b]=G_.pv,c=Math.cos(tilt),d=Math.sin(tilt);x-=a;y-=b;return [a+x*c-y*d,b+x*d+y*c+G_.sh];},inv=(x,y)=>{const [a,b]=G_.pv,c=Math.cos(tilt),d=Math.sin(tilt);x-=a;y-=b+G_.sh;return [a+x*c+y*d,b-x*d+y*c];};
 const P=(L,pts,t,o)=>{const q=pts.map(rot);if(Math.min(...q.map(p=>p[1]))<H-cv.CY-2&&Math.max(...q.map(p=>p[1]))>-cv.CY)poly(L,q,typeof t==='function'?(x,y)=>{const [a,b]=inv(x+.5,y+.5);return t(a,b);}:t,o);};
 const has=(q,x,y)=>{let r=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])r=!r;}return r;};
 // 장갑판: 바탕 단계 + 면(facet)마다 다른 밝기. 면은 판 밖으로 새지 않는다
@@ -29,7 +31,7 @@ const tri=(k,b)=>b+(k>.3?1:k>-.3?0:-1),cyl4=(k,b)=>b+(k>.62?0:k>.2?2:k>-.2?1:k>-
 const cyl=(L,c,a,v0,v1,w0,w1,b,o)=>part(L,c,a,[[-w0,v0],[w0,v0],[w1,v1],[-w1,v1]],(u,v,d)=>cyl4(u/(w0+(w1-w0)*(v-v0)/(v1-v0))*d,b),o);
 const limb=(L,p,q,w,b)=>cyl(L,p,Math.atan2(q[0]-p[0],q[1]-p[1]),0,Math.hypot(q[0]-p[0],q[1]-p[1]),w,w,b);
 // 분사 불꽃: 갈라진 혀 여럿 + 끝에서 떨어져 나온 불씨
-const jet=(L,c,a,w,l,sd)=>{const j=i=>.8+.36*h2(i,sd);for(const [k,f,g] of [[2,1,1],[3,.8,.8],[4,.58,.62],[5,.36,.44]])part(L,c,a,[[-w*f*.8,0],[w*f*.8,0],[w*f*1.05,l*g*.16],[w*f*1.3,l*g*.44*j(k)],[w*f*.74,l*g*.36],[w*f*.62,l*g*.66*j(k+9)],[w*f*.34,l*g*.58],[0,l*g],[-w*f*.3,l*g*.6],[-w*f*.7,l*g*.62*j(k+5)],[-w*f*.72,l*g*.34],[-w*f*1.25,l*g*.42*j(k+3)],[-w*f*1.05,l*g*.14]],-CY[k],{out:0});
+const jet=(L,c,a,w,l,sd,keep)=>{if(G_.jl&&!keep)L=G_.jl;sd+=G_.jf*23;l*=1+.09*((G_.jf*2)%3-1)*(G_.jf?1:0);const j=i=>.8+.36*h2(i,sd);for(const [k,f,g] of [[2,1,1],[3,.8,.8],[4,.58,.62],[5,.36,.44]])part(L,c,a,[[-w*f*.8,0],[w*f*.8,0],[w*f*1.05,l*g*.16],[w*f*1.3,l*g*.44*j(k)],[w*f*.74,l*g*.36],[w*f*.62,l*g*.66*j(k+9)],[w*f*.34,l*g*.58],[0,l*g],[-w*f*.3,l*g*.6],[-w*f*.7,l*g*.62*j(k+5)],[-w*f*.72,l*g*.34],[-w*f*1.25,l*g*.42*j(k+3)],[-w*f*1.05,l*g*.14]],-CY[k],{out:0});
  for(let i=0;i<3;i++){const u=(h2(i,sd,5)-.5)*w*1.5,v=l*(.8+.13*i);part(L,c,a,[[u-1,v],[u+1,v],[u+.8,v+4+i],[u-.8,v+4+i]],-CY[i===1?4:3],{out:0});}};
 // 총열 깃. p 관절, q 끝, w 몸통 반폭. fire>0 이면 총열 대신 분사구(추격)
 function gun(L,p,q,w,o={}){const a=Math.atan2(q[0]-p[0],q[1]-p[1]),l=Math.hypot(q[0]-p[0],q[1]-p[1]),f=o.fire,h=f?l*.76:l*.665,m=f?l*.34:l*.315,t=5;
@@ -51,13 +53,13 @@ function cell(L,c,a,w,l,dead,sd=1){
  const e=(r,h0)=>[...Array(10)].map((_,i)=>{const b=i/10*6.283;return [Math.cos(b)*w*r,l*.42+Math.sin(b)*w*r*.5];});part(L,c,a,e(.72),2,{hi:0});part(L,c,a,e(.44),(u,v)=>-G[v<l*.42?6:4]);}
 const hex=(c,r)=>[...Array(6)].map((_,i)=>{const a=(i+.5)*Math.PI/3;return [c[0]+Math.sin(a)*r,c[1]+Math.cos(a)*r];}),disc=(c,r)=>[...Array(24)].map((_,i)=>[c[0]+Math.sin(i/24*6.2832)*r,c[1]+Math.cos(i/24*6.2832)*r]);
 // 코어: 둥근 화로 + 육각 심 + 물림쇠 여섯. open 0 = 육각 덮개가 닫혀 틈으로만 빛남
-function core(L,c,r,open,turn=0){P(L,disc(c,r+3),1,{hi:0});
+function core(L,c,r,open,turn=0){if(open>0&&open<1){core(L,c,r,true,turn);for(let i=0;i<6;i++){const a=(i+.5)*Math.PI/3,b=a+Math.PI/3,m=(a+b)/2,k=.12+.62*open,g=-.55*Math.sin(m)-.8*Math.cos(m),q=(t,z)=>[c[0]+Math.sin(t)*r*z,c[1]+Math.cos(t)*r*z];P(L,[q(a+.04,k),q(b-.04,k),q(b-.03,.88),q(a+.03,.88)],g>.3?6:g>-.4?5:4,{hi:1});}return;}P(L,disc(c,r+3),1,{hi:0});
  P(L,disc(c,r),(x,y)=>{const d=Math.hypot(x-c[0],y-c[1])/r;return -G[open?(d>.92?2:d>.86?4:d>.76?3:d>.7?5:4):(d>.9?0:d>.84?1:0)];});
- if(open){P(L,hex(c,r*.64),-G[5],{hi:0});P(L,hex(c,r*.46),-G[4],{hi:0,out:0});P(L,hex(c,r*.39),-G[6],{hi:0,out:0});P(L,hex(c,r*.22),-G[7],{hi:0,out:0});}
+ if(open===true||open===1){P(L,hex(c,r*.64),-G[5],{hi:0});P(L,hex(c,r*.46),-G[4],{hi:0,out:0});P(L,hex(c,r*.39),-G[6],{hi:0,out:0});P(L,hex(c,r*.22),-G[7],{hi:0,out:0});}
  else{P(L,hex(c,r*.8),-G[3],{hi:0});for(let i=0;i<6;i++){const a=(i+.5)*Math.PI/3,b=a+Math.PI/3,m=(a+b)/2,q=(t,k)=>[c[0]+Math.sin(t)*r*k+Math.sin(m)*r*.05,c[1]+Math.cos(t)*r*k+Math.cos(m)*r*.05],g=-.55*Math.sin(m)-.8*Math.cos(m);P(L,[[c[0]+Math.sin(m)*r*.09,c[1]+Math.cos(m)*r*.09],q(a+.07,.72),q(b-.07,.72)],g>.3?6:g>-.4?5:4,{hi:0,out:0});}}
  for(let i=0;i<6;i++){const a=i*Math.PI/3+turn,u=[Math.sin(a),Math.cos(a)],n=[-u[1],u[0]];P(L,[[.62,-.14],[1,-.2],[1,.2],[.62,.14]].map(([p,q])=>[c[0]+(u[0]*p+n[0]*q)*r,c[1]+(u[1]*p+n[1]*q)*r]),open?4:5,{hi:2});}}
 // 고리 가속기: 앞쪽 조각마다 볼트. gone = 조각나 떨어짐
-function ring(L,cy,rx,ry,th,n,half,gone,nuts){const c0=pt('L',545,cy);rx*=k5;ry*=k5;th*=k5;for(let i=0;i<n;i++){const a0=(i+.03)/n*6.2832+Math.PI/2-Math.PI/n,a1=a0+.94/n*6.2832,m=(a0+a1)/2;if((Math.sin(m)>-.12)!==(half===1))continue;if(gone&&i%3===1)continue;
+function ring(L,cy,rx,ry,th,n,half,gone,nuts){const c0=pt('L',545,cy);rx*=k5;ry*=k5;th*=k5;for(let i=0;i<n;i++){const a0=(i+.03+G_.rp)/n*6.2832+Math.PI/2-Math.PI/n,a1=a0+.94/n*6.2832,m=(a0+a1)/2;if((Math.sin(m)>-.12)!==(half===1))continue;if(gone&&i%3===1)continue;
   const k=h2(i,3),o=gone?[Math.cos(m)*(6+k*26),k*26]:[0,0],r=gone?(k-.5)*1.1:0,h=a=>th*(.74+.26*Math.sin(a))/2,cx=Math.cos(m)*rx,yy=Math.sin(m)*ry,q=[];for(let j=0;j<=4;j++){const a=a0+(a1-a0)*j/4;q.push([Math.cos(a)*rx,Math.sin(a)*ry-h(a)]);}for(let j=4;j>=0;j--){const a=a0+(a1-a0)*j/4;q.push([Math.cos(a)*rx,Math.sin(a)*ry+h(a)]);}
   P(L,q.map(([x,y])=>{const u=x-cx,v=y-yy;return [c0[0]+cx+u*Math.cos(r)-v*Math.sin(r)+o[0],c0[1]+yy+u*Math.sin(r)+v*Math.cos(r)+o[1]];}),half?(x,y)=>y-c0[1]-yy-o[1]<-th*.12?5:4:(x,y)=>2,{hi:half?2:1});
   if(half&&!gone){const p=[Math.round(c0[0]+cx),Math.round(c0[1]+yy+1)];if(nuts){nut(L,p,Math.max(5,th*.36*Math.max(.7,Math.abs(Math.sin(m)))));poly(L,hex(p,th*.17),1,{hi:0});}else for(let x=-3;x<=3;x++){put(L,p[0]+x,p[1],I[8]);put(L,p[0]+x,p[1]+1,I[1]);}}}}
@@ -66,7 +68,7 @@ const pack=(L,s)=>{pl(L,s,'F','755,480 815,365 850,350 850,560 800,600 765,560',
  for(const [x,y] of [[869,397],[927,397],[873,453],[932,453],[879,509],[938,509]]){const c=at('F',s,x,y);M.ball(L,c,4,6);M.ball(L,c,3,0);put(L,c[0]+1,c[1]+1,I[5]);put(L,c[0]-1,c[1]-1,I[3]);}};
 const GUNS=[['W',480,540,1135,80,75],['W',490,660,1255,490,74],['W',450,790,1225,905,72],['V',445,60,1140,430,74],['V',365,175,880,725,74],['V',260,275,590,920,72],['V',140,375,285,985,68]];
 function wing(L,s){const at2=(m,x,y)=>{const p=pt(m,x,y);return [p[0]*s,p[1]];};
- const g=GUNS.map(([m,a,b,c,d,w])=>[at2(m,a,b),at2(m,c,d),w*k5]);
+ const g=GUNS.map(([m,a,b,c,d,w],i)=>{const p=at2(m,a,b),q=at2(m,c,d),e=tilt*.4*(3-i)/3,x=q[0]-p[0],y=q[1]-p[1];return [p,[p[0]+x*Math.cos(e)-y*Math.sin(e),p[1]+x*Math.sin(e)+y*Math.cos(e)],w*k5];});
  for(let i=0;i<6;i++){const e=j=>{const [p,q]=g[j];return rot([p[0]+(q[0]-p[0])*.6,p[1]+(q[1]-p[1])*.6]);},[a,b]=[e(i),e(i+1)],n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1]));for(let k=0;k<=n;k++){const u=k/n,o=Math.sin(u*3.14)*4,v=Math.hypot(...a);put(L,a[0]+(b[0]-a[0])*u+a[0]/v*o,a[1]+(b[1]-a[1])*u+a[1]/v*o,S[7]);}}
  for(const [i,m,x,y] of [[0,'W',340,620],[1,'W',330,660],[2,'W',290,720],[3,'W',250,800],[4,'W',210,860],[5,'V',150,230],[6,'V',90,280]])limb(L,at2(m,x,y),g[i][0],4,4);
  for(let i=6;i>=0;i--)gun(L,...g[i]);
@@ -74,19 +76,24 @@ function wing(L,s){const at2=(m,x,y)=>{const p=pt(m,x,y);return [p[0]*s,p[1]];};
  pl(L,s,'W','250,768 270,772 268,800 215,878 196,872 198,850',1,[],{hi:0});ln(L,s,'W','258,782 208,864',CY[4]);ln(L,s,'W','262,786 212,868',CY[3]);
  pl(L,s,'W','518,346 520,425 385,598 330,640 250,655 163,688 188,610 228,540',5,[['518,346 505,375 250,560 163,688 188,610 228,540',6],['520,425 385,598 330,640 250,655 330,570 500,410',4]],{hi:2});
  pl(L,s,'W','345,505 362,488 384,502 380,520 364,526',3,[],{hi:0});nut(L,at('W',s,315,632),58*k5);}
-function front(L,st){tilt=0;const open=st===2,dead=st===2;
- ring(L,505,415,95,118,14,0,dead,1);ring(L,716,280,46,74,12,0,dead,0);
+// o: only 한 층만(rb·jet·wing·body·rf), open 코어 0~1, gone 고리 조각남, d [왼,오른] 셀 부서짐, nocell 셀 없이
+function front(L,st,o={}){tilt=0;const open=o.open??(st===2?1:0),dead=o.gone??st===2,on=n=>!o.only||o.only===n,dd=s=>o.d?o.d[s>0?1:0]:dead;
+ if(on('rb')){ring(L,505,415,95,118,14,0,dead,1);ring(L,716,280,46,74,12,0,dead,0);}
  // 가운데 불꽃: 다리 사이에서 고리를 지나 아래로
- const c=pt('L',545,250);jet(L,c,0,18,dead?92:138,7);
- for(const s of SD)wing(L,s);
+ const c=pt('L',545,250);if(on('jet'))jet(L,c,0,18,dead?92:138,7);
+ if(on('wing'))for(const s of SD)wing(L,s);
+ if(on('body'))trunk(L,o,open,dd);
+ if(on('rf')){ring(L,716,280,46,74,12,1,dead,0);ring(L,505,415,95,118,14,1,dead,1);if(dead&&!o.only)M.spark(L,pt('L',545,600),16,21);}
+}
+function trunk(L,o,open,dd){
  for(const s of SD){// 다리 포드
   pl(L,s,'L','688,152 742,232 757,295 792,330 803,440 806,515 742,518 706,460 650,325 638,240 655,180',4,[['688,152 742,232 757,295 700,310 690,230',5],['700,310 757,295 792,330 803,440 750,450',5],['750,450 803,440 806,515 770,517',5]]);
   ln(L,s,'L','650,325 757,293',I[0]);ln(L,s,'L','706,460 803,440',I[0]);ln(L,s,'L','708,466 803,446',I[7]);bolt(L,s,'L',697,237);
   pl(L,s,'L','706,332 735,330 752,424 726,428',0,[],{hi:0});ln(L,s,'L','719,342 737,418',CY[4]);ln(L,s,'L','724,342 742,418',CY[3]);
   // 엉덩이 호스와 동력셀
   limb(L,((p)=>[p[0]*s,p[1]])(pt('L',735,60)),((p)=>[p[0]*s,p[1]])(pt('L',815,95)),6,3);
-  for(let i=0;i<5;i++){const p=at('L',s,762+i*15,42+i*i*2.6);M.ball(L,p,4,dead?2:3);if(!dead){for(const [x,y,g] of [[0,-2,4],[-1,-1,5],[0,-1,4],[-2,0,4],[-1,0,3],[0,1,3]])put(L,p[0]+x,p[1]+y,G[g]);}}
-  const e=pt('L',882,222);cell(L,[e[0]*s,e[1]],s*Math.atan2(100,205),17,61,dead,s>0?5:9);}
+  for(let i=0;i<5;i++){const p=at('L',s,762+i*15,42+i*i*2.6);M.ball(L,p,4,dd(s)?2:3);if(!dd(s)){for(const [x,y,g] of [[0,-2,4],[-1,-1,5],[0,-1,4],[-2,0,4],[-1,0,3],[0,1,3]])put(L,p[0]+x,p[1]+y,G[g]);}}
+  const e=pt('L',882,222);if(!(o.nocell&&o.nocell[s>0?1:0]))cell(L,[e[0]*s,e[1]],s*Math.atan2(100,205),17,61,dd(s),s>0?5:9);}
  // 몸통 뒤판과 허리
  for(const s of SD){pl(L,s,'C','545,80 700,80 815,110 838,200 832,320 795,395 735,480 660,560 545,560',3,[['815,110 838,200 832,320 795,395 770,300 790,200',4]]);
   pl(L,s,'C','632,505 680,498 690,540 668,625 635,650',2);pl(L,s,'C','644,522 662,518 660,600 646,612',1,[],{hi:0});ln(L,s,'C','652,528 652,600',CY[4]);ln(L,s,'C','656,528 654,592',CY[2]);}
@@ -120,7 +127,6 @@ function front(L,st){tilt=0;const open=st===2,dead=st===2;
   pl(L,s,'F','545,434 562,440 590,468 628,506 600,568 545,636',s<0?7:5,[['545,434 562,440 590,468 568,480 552,470',s<0?8:6],['628,506 600,568 545,636 575,540',s<0?6:4]],{hi:0,out:0});ln(L,s,'F','545,434 562,440 590,468 628,506 600,568 545,636',I[0]);ln(L,s,'F','572,484 572,496',I[0]);}
  ln(L,1,'F','545,440 545,622',I[8]);
  pl(L,1,'F','545,34 598,185 612,218 612,312 562,382 528,382 478,312 478,218 492,185',5,[['545,34 545,280 478,312 478,218 492,185',6],['545,280 612,312 562,382 545,382',4]],{hi:0});ln(L,1,'F','545,44 545,372',I[8]);ln(L,1,'F','508,232 508,214 580,214 580,232',I[0]);ln(L,1,'F','512,220 576,220',I[7]);ln(L,1,'F','545,282 480,312',I[3]);ln(L,1,'F','545,282 610,312',I[3]);
- ring(L,716,280,46,74,12,1,dead,0);ring(L,505,415,95,118,14,1,dead,1);if(dead)M.spark(L,pt('L',545,600),16,21);
 }
 // 뒷모습(추격): 날개를 뒤로 젖히고 곧게 위로 솟구친다. 대칭이라 좌우 기울기만으로 회피 동작을 만들 수 있다
 // st 0 = 등의 마지막 동력셀이 코어를 덮음, 1 = 셀이 부서져 코어가 드러나고 날개 한쪽이 상함
@@ -155,7 +161,7 @@ function back(L,st,b=0){tilt=b;const pw=st?.72:1,Y=(s,x,y)=>[x*s,y+RY];
  sy(L,'Y','0,-160 7,-124 8,-108 4,-96 0,-92',5,[['0,-160 3,-124 3,-108 0,-96',6]]);ln(L,1,'Y','0,-156 0,-96',I[8]);
  // 코어, 양옆 보조 추진통, 그 위를 덮은 마지막 동력셀
  const c=Y(1,0,-14);core(L,c,25,st);
- for(const s of SD){const p=Y(s,31,-44),a=s*.1;if(!st||s<0)jet(L,loc(p,a,[0,60]),a,7,22*pw,51+s);cyl(L,p,a,-2,46,8,10,4);cyl(L,p,a,4,7,8.6,8.6,2,{out:0});cyl(L,p,a,32,36,10,10,2,{out:0});cyl(L,p,a,44,58,10.6,9,3);part(L,p,a,[[-9.4,55.5],[9.4,55.5],[9,58],[-9,58]],-CY[3],{out:0});}
+ for(const s of SD){const p=Y(s,31,-44),a=s*.1;if(!st||s<0)jet(L,loc(p,a,[0,60]),a,7,22*pw,51+s,1);cyl(L,p,a,-2,46,8,10,4);cyl(L,p,a,4,7,8.6,8.6,2,{out:0});cyl(L,p,a,32,36,10,10,2,{out:0});cyl(L,p,a,44,58,10.6,9,3);part(L,p,a,[[-9.4,55.5],[9.4,55.5],[9,58],[-9,58]],-CY[3],{out:0});}
  if(!st){for(const s of SD)for(const y of [-34,6])pl(L,s,'Y',`12,${y-4} 24,${y-3} 24,${y+4} 12,${y+4}`,3,[],{hi:2});cell(L,c,0,17,70,0);}
  else{M.spark(L,rot(Y(1,-20,-40)),12,31);M.spark(L,rot(Y(1,22,16)),14,33);}
  tilt=0;}
@@ -164,5 +170,5 @@ function back(L,st,b=0){tilt=b;const pw=st?.72:1,Y=(s,x,y)=>[x*s,y+RY];
 const bow=(L,b)=>{tilt=b;for(const s of SD)[[1.09,4,CY[2]],[1.18,9,S[5]]].forEach(([m,o,c],j)=>{const q=[[26,-166],[64,-152],[112,-130],[160,-98],[196,-58],[218,-8],[230,50],[236,100]];for(let k=0;k<7;k++)for(let i=0;i<34;i++){const t=i/34;if((k*34+i+j*40)%58>40)continue;const [a,d]=[q[k],q[k+1]],p=rot([(a[0]+(d[0]-a[0])*t)*m*s,(a[1]+(d[1]-a[1])*t)*m+RY+o]);put(L,p[0],p[1],c);put(L,p[0],p[1]+1,c);}});tilt=0;};
 const streak=(L)=>{for(let i=0;i<110;i++){const x=(h2(i,41)-.5)*W,k=Math.abs(x)/W*2,y=(h2(i,42)-.5)*H*1.1,l=14+k*90*(.4+h2(i,43));if(k<.3)continue;for(let j=0;j<l;j++)put(L,x,y+j,S[j<l*.6?(k>.6?4:3):2]);}};
 const scene={'1-fight':L=>front(L,0),'2-core':L=>front(L,2),'3-chase':L=>{streak(L);bow(L,0);back(L,0);},'4-pierce':L=>{streak(L);bow(L,.12);back(L,1,.12);}};
-module.exports={front,back,scene};
+module.exports={front,back,scene,wing,rot,pt,loc,GUNS,TAIL,k5,G_,setTilt:v=>{tilt=v;},getTilt:()=>tilt};
 if(require.main===module){const sheet=new Uint8Array(W*2*H*2*4);Object.keys(scene).forEach((k,i)=>{const L=cv.layer();scene[k](L);F.ship(cv,L,i<2?[cv.CX-170,cv.CY+178]:[cv.CX-60,cv.CY+206],0);X.png(OUT+`bird-c3-${k}.png`,W*2,H*2,shot(L));const p=shot(L,1),x0=(i&1)*W,y0=(i>>1)*H;for(let y=0;y<H;y++)sheet.set(p.subarray(y*W*4,(y+1)*W*4),((y0+y)*W*2+x0)*4);});X.png(OUT+'bird-c3-all.png',W*2,H*2,sheet);console.log('ok');}

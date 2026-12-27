@@ -54,6 +54,7 @@ fi
 if want rules; then
 run test_rules.gd
 run test_danger_cue.gd
+run test_bird.gd
 fi
 if want units; then
 run test_desktop_scope.gd
@@ -82,6 +83,8 @@ run smoke.gd -- --stage=4
 run smoke_stages.gd -- --stage=4
 run smoke.gd -- --stage=5
 run smoke_stages.gd -- --stage=5
+run smoke.gd -- --stage=6
+run smoke_stages.gd -- --stage=6
 fi
 if ! want trace; then exit "$fail"; fi
 

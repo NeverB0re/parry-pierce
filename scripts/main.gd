@@ -805,6 +805,7 @@ func _update_camera(delta: float) -> void:
 		var cv: float = player.charge_view()      # 차지는 절반 넘게 모였을 때부터 서서히 (짧게 누르는 돌진에선 카메라가 출렁이지 않게)
 		target += player.aim * 160.0 * cv
 		mode = lerpf(1.0, CHARGE_ZOOM, cv)
+	mode *= boss.view_zoom()
 	target.y = boss.view_y(target.y, player.position, get_viewport_rect().size.y / (CAM_ZOOM * mode))
 	cam.position = cam.position.lerp(target, 1.0 - exp(-6.0 * delta))
 	cam.limit_bottom = boss.view_floor()
@@ -943,7 +944,7 @@ func _check_attacks() -> void:
 			var cause: String = hb["id"]
 			if cause == "bolt" and hb["lava"]:
 				cause = "lava_glob"
-			hurt_player(hb["push"], cause)
+			hurt_player(hb["push"], cause, not boss.soft_hit(hb))
 			boss.on_hit_player(hb)
 			return
 
@@ -1258,7 +1259,7 @@ func _press(hb: Dictionary) -> bool:
 
 ## 패리한 탄: 보통은 사라진다. 반격 코어가 있으면 사라지지 않고 플레이어 탄이 되어 표적으로 빠르게 되돌아간다
 func _parried_bullet(hb: Dictionary) -> void:
-	if not player.stats.counter or hb["id"] != "bolt":
+	if not player.stats.counter or hb["id"] != "bolt" or boss.soft_hit(hb):
 		boss.on_parried(hb)
 		return
 	boss.shots.reflect_one(int(hb["idx"]), boss.target_pos(player.position))

@@ -93,4 +93,16 @@ static func voices() -> Dictionary:
 			var first := (_pulse(TAU * 174.0 * t) + 0.5 * sin(TAU * 613.0 * t)) * exp(-t * 26.0)
 			var second := (1.0 if t >= 0.075 else 0.0) * (sin(_glide(age, 132.0, 47.0, 14.0)) * 1.3 + 0.55 * sin(TAU * 427.0 * age) * exp(-age * 9.0)) * exp(-age * 7.0)
 			return tanh(first + second + 0.5 * _noise(t, 5200.0) * exp(-t * 45.0))],
+
+		# 강철 새: 칼날처럼 얇고 높은 광선, 발톱 두 벌이 쇳소리로 맞물리는 덮침
+		"bird_beam": [0.7, func(t: float) -> float:
+			var edge := _pulse(_glide(t, 1760.0, 330.0, 9.0)) * exp(-t * 4.6)
+			var hum := sin(TAU * 98.0 * t + 1.6 * sin(TAU * 49.0 * t)) * exp(-t * 3.6)
+			return tanh(0.85 * edge + 0.95 * hum + 0.55 * _noise(t, 9800.0) * exp(-t * 16.0))],
+		"bird_press": [0.6, func(t: float) -> float:
+			var late := maxf(0.0, t - 0.06)
+			var dive := sin(_glide(t, 210.0, 44.0, 11.0)) * exp(-t * 6.0)
+			var claw := (sin(TAU * 1480.0 * t) + 0.7 * sin(TAU * 2210.0 * t)) * exp(-t * 20.0)
+			claw += (1.0 if t >= 0.06 else 0.0) * (sin(TAU * 1130.0 * late) + 0.6 * sin(TAU * 1870.0 * late)) * exp(-late * 15.0)
+			return tanh(1.35 * dive + 0.5 * claw + 0.6 * _noise(t, 6400.0) * exp(-t * 24.0))],
 	}

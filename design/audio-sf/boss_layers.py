@@ -36,6 +36,7 @@ ARPS = {
     "satellite": [0, None, 3, None, 1, 4, None, 2, None, 5, 3, None, 1, None, 4, 2],
     "carrier": [0, None, 1, 2, 3, None, 3, None, 2, None, 2, 1, 3, None, 4, None],
     "reactor": [0, 3, 1, 4, 2, 5, 1, 4, 0, 3, 1, 4, 2, 5, 3, 4],
+    "bird": [5, 3, 1, 4, 2, 0, 3, None, 5, 4, 2, 3, 1, 0, 2, 4],
 }
 
 

@@ -7,7 +7,7 @@ extends RefCounted
 ## 보라 공격의 예고 단계 (kind → phase). 단계가 없는 공격은 아래 _add 에서 따로 센다.
 const PURPLE := {
 	"wall": "wind", "orbit": "wind", "burst": "wind", "eye_beam": "wind",
-	"divide": "warn", "cannon": "aim",
+	"divide": "warn", "cannon": "aim", "bird_cut": "wind",
 }
 
 ## 발사 전까지 이어지는 보스별 차지음 (kind → {단계들, 큐}). 예고가 끊기면 소리도 끊는다.
@@ -41,6 +41,9 @@ static func _add(a, out: Dictionary) -> void:
 			for r in a.ROUNDS:
 				if a.t >= r * a.STEP_T and a.t < r * a.STEP_T + a.WARN:
 					out[[id, r]] = true
+		"bird_chase":                               # 미로의 방마다 광선 하나
+			if a.beam_t >= 0.0 and a.beam_t < a.BEAM_WARN:
+				out[[id, a.beam_i]] = true
 		"squad_veil":
 			_add_veil(a, id, out)
 		"squad_rush":

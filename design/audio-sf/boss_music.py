@@ -1,4 +1,4 @@
-"""전투용 긴장 편곡 6곡. assets/music/tension/ 에 쓴다. (사용: python design/audio-sf/boss_music.py)"""
+"""전투용 긴장 편곡 7곡. assets/music/tension/ 에 쓴다. (사용: python design/audio-sf/boss_music.py)"""
 from math import pi, sqrt
 from pathlib import Path
 import sys
@@ -26,6 +26,8 @@ ARRANGEMENTS = {
                 [0, 3, 7, 8, 10, 13], "march"),
     "reactor": (47, [(59, 66, 72), (59, 65, 71), (58, 65, 70), (57, 63, 69)],
                  [0, 2, 3, 6, 8, 9, 11, 14], "pressure"),
+    "bird": (44, [(56, 63, 69), (56, 63, 71), (54, 61, 67), (55, 62, 68)],
+             [0, 2, 3, 6, 8, 10, 11, 14], "flight"),
 }
 
 

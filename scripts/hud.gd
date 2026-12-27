@@ -102,7 +102,9 @@ func _draw() -> void:
 		draw_polygon(PackedVector2Array([Vector2(0, s.y * 0.45), Vector2(s.x, s.y * 0.45), s, Vector2(0, s.y)]), PackedColorArray([hz, hz, hc, hc]))
 
 	var quiet: bool = banner_title != "" or main.menu.visible      # 결과 띠와 일시정지 화면 옆으로는 HUD 를 내보이지 않는다
-	if not quiet: _draw_status(s)
+	if not quiet:
+		_draw_status(s)
+		_draw_chase_hint(s)
 	if not boss.dead and boss.melee_warning():         # 근접공격 예고: 화면 위 ⚠ (글자 없이 위험구간·표지와 같은 진홍. 화면 밖 공격도 알린다)
 		var mb := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.024)
 		var wc := Vector2(s.x * 0.5, 42.0)
@@ -375,6 +377,12 @@ func _draw_rank(x: float, y: float, rank: String, t: float) -> void:
 	Ui.plate(self, x - 20 - grow, y - 21 - grow, 40 + grow * 2, 42 + grow * 2, false, false, tone[3] if k > 0.8 else tone[2])
 	var n := 4 if k > 0.6 else 3
 	ScoreHud.big(self, rank, x + 1.0 + floorf(Ui.width(rank, true) * n * 0.5), y + (21.0 if n == 4 else 16.0), tone[0], n)
+
+
+## 추격은 조작이 다르다: 처음 들어설 때 잠깐 알려 준다
+func _draw_chase_hint(s: Vector2) -> void:
+	if not main.boss.has_method("chase_hint") or not main.boss.chase_hint(): return
+	_prompt(floorf(s.x / Ui.U * 0.5), floorf(s.y / Ui.U * 0.825), [["bold", Loc.t("마우스")], ["", Loc.t("좌우 이동")], ["bold", Loc.t("좌클릭")], ["", Loc.t("뒤집어 피하기")]])
 
 
 ## 가운데로 모은 조작 한 줄. parts = [["" 글 · "bold" 강조 · "key" 키 그림, 글], …]

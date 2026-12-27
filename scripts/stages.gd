@@ -16,6 +16,8 @@ const LIST := [
 		"coord": "퇴각 항로 5구간 — 정박지", "theme": "orbit"},
 	{"id": "reactor", "name": "반응로", "script": "res://scripts/colossi/reactor.gd", "core": "radiator",
 		"coord": "퇴각 항로 6구간 — 발전 구역"},
+	{"id": "bird", "name": "강철 새", "script": "res://scripts/colossi/bird.gd", "core": "",      # 코어 보상은 아직 정하지 않았다
+		"coord": "퇴각 항로 7구간 — 폭풍권"},
 ]
 
 const MAP_STAGES := 9                # 월드 맵의 스테이지 수 (목적지는 그다음, 10번째)

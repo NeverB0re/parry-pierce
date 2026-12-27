@@ -83,6 +83,7 @@ const SIGN={
  ward:mirror(['........o','.......oe','........o','.....oooo','....osttt','...ostsss','..oossssS','.oeeossss','oeooeeess','.oeooooee','..oeeeooo','...ooeeee','....osooo','.....osSS','......ooo']),
  carrier:mirror(['.......oo','......oaa','.....oabe','.....obbe','..ooooobb','.oaaobobe','oabbbbobe','oabddbobb','oabrrbobe','oabqqbobe','oabddbobb','oabbbbobe','.obbbbobe','..ooooobb','.....obdd','......oyy','.......oo']),
  reactor:mirror(['....ooooo','..ooaaaaa','.oabbbbbb','.oabbbooo','oabbooqqq','oabboqqyy','oabooqyyy','oaborqyww','eeeorqyww','oaborqyww','oabooqyyy','oabboqqyy','oabbooqqq','.oabbbooo','.oabbbbbb','..ooddddd','....ooooo']),
+ bird:mirror(['........o','.......oa','oo.....oa','oaoo...oa','oaaaoo.ob','.obaaaoob','.odbbaabb','..obdbbab','..oddbdbb','...oddooo','....oorqq','.....orqy','....ooorr','...oqoobb','...ooobbb','.....obdb','.....odoo']),
  lock:mirror(['...ooooo','..onnnnn','.onnoooo','.ono....','.ono....','ooooooooo'.slice(0,8),'onnnnnnn','onnnnnoo','onnnnnoo','onnnnnno','onnnnnnn','oooooooo']),
  goal:mirror(['......o','.....oy','.....oy','....ooy','.oooyyy','oyyyyyw','.oooyyy','....ooy','.....oy','.....oy','......o']),
 };

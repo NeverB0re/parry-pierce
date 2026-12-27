@@ -64,6 +64,15 @@ const CHAIN_BONUS := 2           # 연쇄 한 단계당 요격 피해 +2
 const CHAIN_MAX := 3
 const QUICK_TIME := 3.0          # 요격 성공: 이 시간 안의 다음 차지는 절반 시간에 모인다 (동조와 달리 피해 배율 없음)
 const STRIKE_PASS := 0.25         # 적중 직후 이 시간 안에 시작한 일반 돌진은, 방금 맞힌 표적의 원 안쪽에서만 충돌하지 않는다 (적 안에서 빠져나오는 돌진이 멈추지 않게)
+const CHASE_SPEED := 760.0        # 추격 (강철 새): 마우스 쪽으로 좌우로만 움직이는 빠르기
+const CHASE_PULL := 7.0           # 마우스에 가까워지면 부드럽게 멎는다
+const CHASE_RISE := 1300.0        # 달리는 높이로 되돌아가는 빠르기
+const FLIP_SPEED := 940.0         # 플립: 돌진 대신 옆으로 한 바퀴 구른다. 구르는 동안 무적
+const FLIP_TIME := 0.3
+const FLIP_COOLDOWN := 0.5        # 시작부터 잰다
+const FLIP_BUFFER := 0.16
+const CHASE_STUN := 0.3
+const CHASE_INVULN := 1.6
 const DASH_INVULN := 0.16        # 일반 돌진(0.28초)의 무적 구간
 const SMALL_GUARD := 0.25        # 일반 돌진이 끝난 직후 이 시간 동안 잔탄에 맞지 않는다 (옅은 실드)
 const HEAT_RING_HOLD := 1.0      # 다 회복된 뒤 이만큼 보였다가
@@ -144,6 +153,9 @@ var small_guard := 0.0           # 일반 돌진이 끝난 직후: 잔탄만 맞
 var strike_pass_t := 0.0         # 적중 직후 남은 시간: 이때 시작한 일반 돌진은 맞힌 표적의 원 안쪽을 통과한다
 var pass_target := {}            # 방금 맞힌 표적 {kind, idx}
 var dash_age := 0.0
+var flipping := false            # 추격의 플립 중
+var flip_dir := 1.0
+var flip_want := 0.0             # 플립 선입력
 var held := false               # 보스가 붙잡아 두는 중 (흡입 굴착): 요격 돌진만 나간다
 var intercept_lock := false     # 이번 돌진 경로에 요격할 수 있는 공격이 있다: 닿을 때까지 표적(방어막·코어·부위)은 통과한다 (요격 최우선)
 var dash_pass := false           # 지금 돌진이 그 표적의 원 안쪽을 빠져나오는 중 (원을 벗어나면 꺼진다)
@@ -171,6 +183,8 @@ func reset(pos: Vector2, platform := false) -> void:
 	position = pos
 	vel = Vector2.ZERO
 	on_platform = platform
+	flipping = false
+	flip_want = 0.0
 	dash_t = 0.0
 	dash_kind = ""
 	perfect_dash = false
@@ -231,7 +245,7 @@ func is_immune_melee() -> bool:
 
 ## 일반 돌진은 처음 DASH_INVULN 동안만 무적이다 (끝 무렵 탄 속에 들어가 있으면 맞는다 — 탄으로 파고드는 데 위험이 따르게)
 func is_immune() -> bool:
-	return frozen or aim_phase or (dash_t > 0.0 and (dash_kind != "dash" or dash_age < DASH_INVULN)) or shield_t > 0.0 or invuln > 0.0 or launch_t > 0.0
+	return frozen or aim_phase or (dash_t > 0.0 and (dash_kind != "dash" or flipping or dash_age < DASH_INVULN)) or shield_t > 0.0 or invuln > 0.0 or launch_t > 0.0
 
 
 ## 모든 돌진은 표적에 닿으면 타격한다 (일반 돌진도 피해 1)
@@ -275,6 +289,9 @@ func press_dash() -> void:
 	dash_held = true
 	if frozen or aim_phase:
 		return
+	if chasing():
+		flip_want = FLIP_BUFFER
+		return
 	if on_platform and stun <= 0.0:
 		_launch()
 		return
@@ -285,6 +302,41 @@ func press_dash() -> void:
 	charging = true
 	charge_t = 0.0
 	charged_notified = false
+
+
+## 추격 중 (좌우 이동 + 플립만)
+func chasing() -> bool:
+	return boss != null and boss.chase_on()
+
+
+## 추격의 회피: 마우스 쪽으로 구른다. 돌진의 회피 규칙(퍼펙트 회피)을 그대로 쓰고 구르는 내내 무적이다
+func _flip() -> void:
+	var dx: float = main.aim_offset(position).x
+	flip_dir = signf(dx) if absf(dx) > 12.0 else (signf(vel.x) if absf(vel.x) > 1.0 else 1.0)
+	flip_want = 0.0
+	flipping = true
+	dash_kind = "dash"
+	pending_kind = ""
+	dash_pass = false
+	dash_total = FLIP_TIME
+	dash_t = FLIP_TIME
+	dash_cd = FLIP_COOLDOWN
+	evade_window = stats.perfect_evade_window
+	evade_rewarded = false
+	intercept_lock = false
+	dash_age = 0.0
+	bouncing = false
+	vel = Vector2(flip_dir * FLIP_SPEED, 0.0)
+	main.on_dash(position, Vector2(flip_dir, 0.0), "dash")
+
+
+## 추격의 움직임: 중력 없이 달리는 높이를 지키며 마우스를 따라 좌우로만 간다
+func _step_chase(m: Vector2, dt: float) -> void:
+	var want := 0.0
+	if stun <= 0.0 and m.length() > AIM_DEADZONE:
+		want = clampf(m.x * CHASE_PULL, -CHASE_SPEED, CHASE_SPEED)
+	vel.x = lerpf(vel.x, want, 1.0 - exp(-(5.0 if stun > 0.0 else 16.0) * dt))
+	vel.y = lerpf(vel.y, clampf((boss.chase_y() - position.y) * 6.0, -CHASE_RISE, CHASE_RISE), 1.0 - exp(-10.0 * dt))
 
 
 ## 좌클릭 뗌: 다 모았으면 차지 돌진, 아니면 일반 돌진 (모은 시간이 버려지지 않는다)
@@ -458,7 +510,7 @@ func aim_line_reach() -> float:
 
 ## 사거리 무제한 돌진인가 (PERFECT 리버스 드라이브, 완전 동조 차지, 요격 고정된 리버스 드라이브·차지 강습)
 func _unlimited() -> bool:
-	return (dash_kind == "power" and perfect_dash) or (dash_kind == "charge" and sync_charge) or ((dash_kind == "power" or dash_kind == "charge") and intercept_lock)
+	return (dash_kind == "power" and (perfect_dash or chasing())) or (dash_kind == "charge" and sync_charge) or ((dash_kind == "power" or dash_kind == "charge") and intercept_lock)
 
 
 ## 돌진 경로(지금 위치 → 조준 방향 reach)에 요격할 수 있는 공격 판정이 걸려 있는가
@@ -532,7 +584,7 @@ func refresh_evade_invuln() -> void:
 ## 회피 무적 중인가: 일반 돌진의 무적 구간 또는 퍼펙트 회피 무적. 이때 통과한 공격은 그 뒤로 맞지 않는다 (main.gd).
 ## 근접공격은 일반 돌진 무적으로 못 피하므로 퍼펙트 회피 무적만 친다
 func dodge_immune(melee := false) -> bool:
-	var dash_window := dash_t > 0.0 and dash_kind == "dash" and dash_age < DASH_INVULN
+	var dash_window := dash_t > 0.0 and dash_kind == "dash" and (flipping or dash_age < DASH_INVULN)
 	return evade_inv_t > 0.0 or (dash_window and not melee)
 
 
@@ -556,6 +608,13 @@ func on_hurt(push: Vector2) -> void:
 	bouncing = false
 	on_platform = false
 	launch_t = 0.0
+	flipping = false
+	if chasing():                                   # 추격: 짧게 휘청이며 길 안쪽으로 밀리고, 벽을 빠져나올 때까지 무적
+		var back: float = boss.chase_x(position) - position.x
+		vel = Vector2(clampf(back * 5.0, -HURT_PUSH, HURT_PUSH), 0.0)
+		stun = CHASE_STUN
+		invuln = CHASE_INVULN
+		queued_press = false
 
 
 func step(dt: float) -> void:
@@ -611,6 +670,14 @@ func step(dt: float) -> void:
 			if queued_press and dash_held:
 				queued_press = false
 				press_dash()
+	var chase := chasing()
+	if chase:
+		cancel_charge()
+		on_platform = false
+		launch_t = 0.0
+		if flip_want > 0.0 and can_dash():
+			_flip()
+		flip_want = maxf(0.0, flip_want - dt)
 	if pending_kind != "" and can_dash() and not on_platform:
 		if held:
 			pending_kind = ""
@@ -666,6 +733,8 @@ func step(dt: float) -> void:
 				shield_max = grace
 				shield_t = grace
 			_end_dash()
+	elif chase:
+		_step_chase(m, dt)
 	elif launch_t > 0.0:
 		pass                                  # 발사 직후: 중력 없이 곧게 솟는다
 	else:
@@ -704,7 +773,9 @@ func step(dt: float) -> void:
 		return
 
 	# 머리 방향: 평소엔 마우스, 돌진·발사·튕김 중엔 진행 방향, 스턴 중엔 빙글빙글
-	if stun > 0.0:
+	if chase and (dash_t <= 0.0 or flipping):          # 추격: 기수는 늘 위. 옆으로 갈 때만 기운다
+		facing = lerp_angle(facing, -PI * 0.5 + clampf(vel.x / 1500.0, -0.45, 0.45), 1.0 - exp(-ROT_SPEED * dt))
+	elif stun > 0.0:
 		facing += 14.0 * dt
 	else:
 		var tdir := aim
@@ -830,6 +901,7 @@ func _move(dt: float) -> void:
 
 ## 공격 돌진 종료(적중·빗나감 모두). 패리 돌진이 끝나면 슬로우가 풀리고 밀려난 팔이 돌아간다
 func _end_dash() -> void:
+	flipping = false
 	var was_power := dash_kind == "power"
 	var was_perfect := perfect_dash
 	var was_sync := sync_charge
@@ -1120,6 +1192,8 @@ func _thrust() -> Vector2:
 	var retro := 0.0                    # 역추진 강도 0~1: 위를 향해 낙하 속도를 줄이는 중
 	if dash_t > 0.0 or launch_t > 0.0:
 		power = 1.5
+	elif chasing():                       # 추격: 줄곧 전력으로 뿜는다
+		return Vector2(1.25, 0.0)
 	elif on_platform:
 		power = 0.3
 	elif is_hovering_charge():
@@ -1173,6 +1247,16 @@ func _flame_length(power: float) -> float:
 
 ## 기체: 불꽃 → 무적 테두리 → 몸체 → 달아오른 금. 전투 중에는 맨 앞 층이 대신 그린다 (main.gd ship_view)
 func draw_ship(ci: CanvasItem) -> void:
+	if flipping and dash_t > 0.0:                        # 플립: 기체의 세로축으로 한 바퀴 (폭이 접혔다 펴진다)
+		var roll := cos(TAU * (1.0 - dash_t / FLIP_TIME))
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2(signf(roll) * maxf(0.18, absf(roll)), 1.0))
+		_draw_hull(ci)
+		ci.draw_set_transform(Vector2.ZERO)
+		return
+	_draw_hull(ci)
+
+
+func _draw_hull(ci: CanvasItem) -> void:
 	var turn := DotFx.turn(facing + PI * 0.5)
 	if stun <= 0.0 and not frozen and not _attacking():      # 공격 돌진은 꼬리가 불꽃을 대신한다
 		var thrust := _thrust()

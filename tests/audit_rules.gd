@@ -10,7 +10,11 @@ func _process(_d: float) -> bool:
 	if n != 3:
 		return false
 	var DT := 1.0 / 60.0
-	for st in 6:
+	var only := -1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--audit="): only = int(a.trim_prefix("--audit="))
+	for st in main.Stages.LIST.size():
+		if only >= 0 and st != only: continue
 		main.start_stage(st)
 		var b = main.boss
 		main.debug.god = true

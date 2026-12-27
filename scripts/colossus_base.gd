@@ -921,6 +921,30 @@ func wall_y_min() -> float:
 	return -INF
 
 
+## 추격 중인가: 기체는 정해진 높이(chase_y)에서 좌우로만 움직이고 돌진 대신 플립한다 (강철 새)
+func chase_on() -> bool:
+	return false
+
+
+func chase_y() -> float:
+	return -700.0
+
+
+## 추격 중 맞았을 때 밀려날 자리의 x (길의 가운데)
+func chase_x(p: Vector2) -> float:
+	return p.x
+
+
+## 맞아도 실드 셀이 깨지지 않는 공격 (밀려나기만 한다)
+func soft_hit(_hb: Dictionary) -> bool:
+	return false
+
+
+## 이 보스가 원하는 화면 배율 (1 = 평소, 작을수록 멀리)
+func view_zoom() -> float:
+	return 1.0
+
+
 ## 플레이어를 끌거나 밀어내는 빠르기 (초당. 기본 = 없음). 돌진 중에는 듣지 않는다. 마지막 보스의 흡입 굴착·배기
 func player_drag(_p: Vector2) -> Vector2:
 	return Vector2.ZERO

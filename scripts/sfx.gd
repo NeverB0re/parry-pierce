@@ -21,7 +21,7 @@ const UI_CUES := ["ui_move", "ui_ok", "ui_back", "ui_open", "ui_on", "ui_off", "
 const FRONT_CUES := ["parry", "hit_charge", "hit_drive", "hit_perfect", "intercept", "sniper_fire", "danger"]
 const CRITICAL := ["parry", "parry_weight", "perfect", "hit_drive", "hit_perfect", "intercept", "win", "defeat", "jump",
 	"sniper_warn", "sniper_fire", "cannon_fire", "danger", "beam",
-	"satellite_beam", "kraken_beam", "carrier_beam", "reactor_beam"]
+	"satellite_beam", "kraken_beam", "carrier_beam", "reactor_beam", "bird_beam"]
 
 
 func _ready() -> void:
@@ -106,6 +106,7 @@ const TRIM := {
 	"satellite_beam": -4.0, "satellite_ring": -2.5,
 	"carrier_charge": -13.0, "carrier_beam": -5.5, "carrier_swing": -6.0, "carrier_ring": -3.5,
 	"reactor_beam": -5.5, "reactor_swing": -7.0, "reactor_press": -6.0,
+	"bird_beam": -5.5, "bird_press": -6.0,
 }
 const CALL_K := 0.5                  # 부르는 쪽이 더한 강조(+db)는 반만 쓴다 (+6 이 겹쳐 튀지 않게). 일부러 줄인 것(-db)은 그대로
 
