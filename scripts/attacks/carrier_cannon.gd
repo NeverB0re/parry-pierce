@@ -4,8 +4,9 @@ extends "res://scripts/attacks/attack.gd"
 ## boss 에 필요한 것: cannon_world(), aim_cannon(p), cannon_aim, set_cannon_aim(a), set_cannon_glow(v), cannon_kick(), emit
 
 const AIM := 1.8
-const TRACK := 3.0                   # 조준점이 플레이어를 따라가는 빠르기
-const LOCK := 0.5
+const TRACK := 6.5                   # 조준점이 플레이어 예측 위치를 따라가는 빠르기
+const LEAD := 0.28                   # 이동 방향 앞쪽으로 살짝 예측 조준 (단순 활공으로 저절로 빗나가지 않게)
+const LOCK := 0.36
 const FIRE := 0.5
 const FADE := 0.35
 const HALF := 110.0                  # 판정 반폭 (굵다)
@@ -14,6 +15,7 @@ const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
 
 var origin := Vector2.ZERO
 var aim_pt := Vector2.INF
+var prev_ppos := Vector2.INF
 var dir := Vector2.DOWN
 
 
@@ -27,9 +29,12 @@ func step(dt: float, ppos: Vector2) -> void:
 		return
 	match phase:
 		"aim":
+			var pvel := Vector2.ZERO if prev_ppos == Vector2.INF or dt <= 0.0001 else ((ppos - prev_ppos) / dt).limit_length(750.0)
+			prev_ppos = ppos
+			var target := Vector2(clampf(ppos.x + pvel.x * LEAD, -1100.0, 1100.0), clampf(ppos.y + pvel.y * LEAD, -2800.0, -80.0))
 			if aim_pt == Vector2.INF:
-				aim_pt = ppos
-			aim_pt = aim_pt.lerp(ppos, 1.0 - exp(-TRACK * dt))
+				aim_pt = target
+			aim_pt = aim_pt.lerp(target, 1.0 - exp(-TRACK * dt))
 			boss.aim_cannon(aim_pt)                      # 포가에서 겨눈다 (포구에서 재면 가까운 표적에서 각도가 떨린다)
 			origin = boss.cannon_world()
 			dir = Vector2.from_angle(boss.cannon_aim)

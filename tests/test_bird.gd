@@ -31,6 +31,7 @@ func _run() -> void:
 	_mirror()
 	_cross()
 	_aimed()
+	_feathers()
 	_double()
 	_bars()
 	_shoulder_chase()
@@ -154,7 +155,7 @@ func _shoulders() -> void:
 
 ## 달아오른 불빛은 발사 순간까지 이어진다: 쏘기 직전이 가장 밝고, 쏘지 않은 채 꺼지지 않는다
 func _charge() -> void:
-	for k in ["volley", "rotary", "gust", "snipe", "missile", "cross", "cut"]:
+	for k in ["volley", "rotary", "gust", "snipe", "missile", "cross", "cut", "feathers"]:
 		_start()
 		var b = main.boss
 		b.next_t = 999.0
@@ -249,35 +250,119 @@ func _cross_run(y: float, dash: bool) -> int:
 	return 0
 
 
-## 조준 보라 빔: 겨눈 방향이 굳은 뒤에는 따라오지 않아, 비켜서면 맞지 않는다
+## 저격형 보라 조준 광선: 발사 순간까지 계속 추적하므로 단순 이동만으로는 못 피하고, 3박 돌진으로 퍼펙트 회피(완전 동조) + 흡수한다
 func _aimed() -> void:
+	# 1) 돌진 없이 옆으로 계속 이동: 3박에 확정 적중
 	_start()
 	var b = main.boss
 	var p = main.player
 	b.next_t = 999.0
 	b.force_attack("cut", p.position)
 	var a = b.atk
-	var hurt := 0
-	var fired := 0
-	var was := ""
-	for i in 420:
+	var before: int = main.lives
+	for i in 220:
 		b.next_t = 999.0
 		p.vel = Vector2.ZERO
-		if a.phase == "track":
-			p.position = Vector2(300, -700)
-		elif a.phase == "lock":
-			p.position = Vector2(-260, -700)
+		p.position = Vector2(300.0 + sin(i * DT * 2.5) * 260.0, -700.0)
+		_tick()
+		if main.lives < before or b.atk != a:
+			break
+	_check(main.lives < before, "snipe-style purple laser hits a moving ship that does not dash")
+	# 2) 3박에 맞춰 좌클릭 돌진: 피해 없이 퍼펙트 회피(완전 동조 4배) + 광선 흡수
+	_start()
+	b = main.boss
+	p = main.player
+	b.next_t = 999.0
+	b.force_attack("cut", p.position)
+	a = b.atk
+	before = main.lives
+	var fired := 0
+	var absorbed := 0
+	var strong := false
+	var was := ""
+	var dashed_shot := false
+	for i in 360:
+		b.next_t = 999.0
+		if a.phase == "beats" and a.beat_t >= a.FIRE_AT - 0.04 and not dashed_shot:
+			dashed_shot = true
+			main.aim_test = Vector2(300, 0)
+			p.press_dash()
+			p.release_dash()
 		if a.phase == "fire" and was != "fire":
 			fired += 1
-			_check(a.beam_hit(Vector2(300, -700), 10.0) != Vector2.ZERO, "the beam goes where it was aimed")
+		if a.phase == "track":
+			dashed_shot = false
 		was = a.phase
-		p.invuln = 999.0
-		if a.phase == "fire" and a.beam_hit(p.position, 24.0) != Vector2.ZERO:
-			hurt += 1
 		_tick()
+		if a.phase == "fire" and a.dodged and not strong and p.buff_strong:
+			strong = true
+		if a.phase == "fire" and a.dodged and dashed_shot:
+			absorbed += 1
+			dashed_shot = false
 		if b.atk != a:
 			break
-	_check(fired == 3 and hurt == 0, "aimed beam fires three times and misses a ship that moved (%d, %d)" % [fired, hurt])
+	_check(fired == 2 and main.lives == before and strong and absorbed >= 2,
+		"dashing on beat 3 perfect-evades and absorbs all laser shots (fired %d, lives %d/%d, strong %s, absorbed %d)" % [fired, main.lives, before, strong, absorbed])
+
+
+## 보라 깃털 탄막 & 패리 불가 마름모 보라 탄 규칙:
+## 1) 산개 뒤 유도, 2) 패리 불가(피격), 3) 반사/소거 코어 불가, 4) 퍼펙트 회피 시 일반 동조(2배) + 탄 흡수
+func _feathers() -> void:
+	_start()
+	var b = main.boss
+	var p = main.player
+	b.next_t = 999.0
+	b.force_attack("feathers", p.position)
+	var a = b.atk
+	var spawned := 0
+	for i in 240:
+		b.next_t = 999.0
+		p.invuln = 999.0
+		p.vel = Vector2.ZERO
+		p.position = Vector2(0, -600)
+		_tick()
+		for j in b.shots.size():
+			if b.shots.kind[j] == b.Projectiles.Kind.PURPLE:
+				spawned = maxi(spawned, b.shots.size())
+		if b.atk != a and spawned >= 8:
+			break
+	_check(spawned >= 8, "feathers spawns a wave of purple diamond bullets (%d)" % spawned)
+	# 패리 불가 + 반사/소거 불가 검사
+	_start()
+	b = main.boss
+	p = main.player
+	b.next_t = 999.0
+	b.shots.clear()
+	p.position = Vector2(0, -700)
+	p.vel = Vector2.ZERO
+	p.invuln = 0.0
+	b.shots.spawn(p.position + Vector2(8, 0), Vector2(-300, 0), 5.0, 0.0, 0.0, b.Projectiles.Kind.PURPLE)
+	_check(b.shots.reflect_near(p.position, 120.0, b.core.center) == 0, "purple bullet cannot be reflected")
+	_check(b.shots.clear_near(p.position, 120.0) == 0, "purple bullet is not cleared by sync clear_near")
+	var before: int = main.lives
+	main._parry_input(true)
+	_tick()
+	main._parry_input(false)
+	_check(not p.aim_phase and main.lives < before, "parrying a purple bullet fails and hurts the ship (aim %s, lives %d/%d)" % [p.aim_phase, main.lives, before])
+	# 퍼펙트 회피: 일반 동조(2배, 완전 동조 아님) + 해당 보라 탄 흡수 소멸
+	_start()
+	b = main.boss
+	p = main.player
+	b.next_t = 999.0
+	b.shots.clear()
+	p.position = Vector2(0, -700)
+	p.vel = Vector2.ZERO
+	p.invuln = 0.0
+	before = main.lives
+	b.shots.spawn(p.position + Vector2(36, 0), Vector2(-200, 0), 5.0, 0.0, 0.0, b.Projectiles.Kind.PURPLE)
+	main.aim_test = Vector2(300, 0)
+	p.aim = Vector2.RIGHT
+	p.press_dash()
+	p.release_dash()
+	_tick()
+	_tick()
+	_check(main.lives == before and p.buff_t > 0.0 and not p.buff_strong and b.shots.size() == 0,
+		"perfect evading a purple bullet gives normal sync and absorbs it (lives %d/%d, sync %.2f, strong %s, left %d)" % [main.lives, before, p.buff_t, p.buff_strong, b.shots.size()])
 
 
 func _gust() -> void:
@@ -318,7 +403,7 @@ func _double() -> void:
 					var g: Vector2 = a.gap_at(a.rooms[a.beam_i] + a.ROOM_TIME * 0.5)
 					p.position.x = g.x + side * (a.ROOM_HALF + a.FORGIVE)
 					_check_quiet(a.leg == 0 or a.wall_hit(Vector2(g.x, p.position.y), 24.0) == Vector2.ZERO, "the room stays open for both passes")
-				var hit: bool = a.beam_hit(p.position, 20.0) != Vector2.ZERO
+				var hit: bool = a.sweeping() and a.beam_hit(p.position, 20.0) != Vector2.ZERO
 				if hit and not on:
 					hits.append(time)
 					dirs.append(signf(a.beam_to - a.beam_from))

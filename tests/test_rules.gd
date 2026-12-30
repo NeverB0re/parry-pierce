@@ -490,7 +490,7 @@ func _run() -> void:
 	for k in 3:
 		b.emit(b.Ev.REFLECT_HIT, b.part_pos(0), {"hit": rhit, "dmg": b.shots.REFLECT_DMG[b.shots.Kind.SMALL]})
 	main._drain_boss_events()
-	_check("reflected small bullets deal 0.5 each, carried over (hp %d, carry %.1f)" % [b.part_hp[0], main.reflect_carry], b.part_hp[0] == b.PART_HP - 1 and absf(main.reflect_carry - 0.5) < 0.01 and b.shots.REFLECT_DMG == [1.0, 1.0, 0.5, 3.0, 3.0])
+	_check("reflected small bullets deal 0.5 each, carried over (hp %d, carry %.1f)" % [b.part_hp[0], main.reflect_carry], b.part_hp[0] == b.PART_HP - 1 and absf(main.reflect_carry - 0.5) < 0.01 and b.shots.REFLECT_DMG == [1.0, 1.0, 0.5, 3.0, 3.0, 0.0])
 
 	# ── 접촉: 돌진 중이 아니면 표적을 통과한다 (충돌·피해·스턴 없음) ──
 	_air(pp + Vector2(-90, 0))

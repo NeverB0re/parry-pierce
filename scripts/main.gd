@@ -137,9 +137,9 @@ var residue := 0                   # 잔류 에너지: 퍼펙트 패리·보라 
 const RESIDUE_MAX := 5
 var heat := 0                      # 과열 게이지 (잔탄 피격 횟수)
 # 호위기 코어 (모함 보상): 평소에도 곁을 돌며 전투 중 지원 사격. PERFECT 패리 뒤 WINGMAN_TIME 동안 강화 사격(주탄급 피해)
-const WINGMAN_TIME := 4.0
-const WINGMAN_BASE_EVERY := 0.95
-const WINGMAN_BOOST_EVERY := 0.28
+const WINGMAN_TIME := 3.0
+const WINGMAN_BASE_EVERY := 1.15
+const WINGMAN_BOOST_EVERY := 0.48
 const WINGMAN_ENGAGE_TIME := 5.0
 const WINGMAN_ORBIT := 46.0
 const THERMAL_BONUS_DMG := 8         # 축열 코어: 풀피 + 잔류 에너지 만충 시 열파 폭발 추가 피해
@@ -910,6 +910,7 @@ func _check_attacks() -> void:
 	var reach: float = player.parry_reach()
 	for hb in boss.hitboxes(p):
 		var melee: bool = hb.get("melee", false)        # 근접공격 = 회피 불가 (일반 돌진 무적으로 통과 못 함, 퍼펙트 회피도 없음)
+		var unparry: bool = hb.get("unparry", false)    # 보라 탄 = 패리·반사 불가, 돌진 회피만 가능 (퍼펙트 회피 시 일반 동조 + 탄 흡수)
 		if hb["id"] == "press":
 			if _press(hb):
 				return
@@ -917,7 +918,15 @@ func _check_attacks() -> void:
 		var pass_r: float = Player.RADIUS + (player.stats.parry_reach if hb.get("snipe", false) else 0.0)   # 저격탄은 패리 범위에 닿은 순간부터 돌진으로 통과한다 (피격은 그대로 몸)
 		var dodged: bool = boss.hb_dodged(hb)          # 이미 회피 무적으로 통과한 공격: 맞지 않고 회피 보상도 다시 주지 않는다 (패리는 된다)
 		if not dodged and not melee and player.can_evade_reward() and boss.overlaps(hb, p, maxf(graze, pass_r)):
-			player.try_evade_reward()                   # 돌진 직후 공격이 스침 = 퍼펙트 회피
+			player.try_evade_reward(false)              # 돌진 직후 공격이 스침 = 퍼펙트 회피 (보라 탄도 일반 동조 2배)
+			if unparry and hb.has("idx"):               # 보라 탄을 퍼펙트 회피하면 그 탄을 흡수해 지운다
+				boss.mark_hb_dodged(hb)
+				dodged = true
+				var bi: int = int(hb["idx"])
+				if bi < boss.shots.life.size():
+					boss.shots.life[bi] = -1.0
+				fx.ring(hb["pos"], Color(0.72, 0.35, 1.0), 86.0, 0.26, 3.0, true)
+				fx.burst(hb["pos"], 8, Color(0.85, 0.5, 1.0), 380.0, 0.26, 2.5)
 		if not dodged and not melee and player.can_refresh_evade() and boss.overlaps(hb, p, pass_r):
 			player.refresh_evade_invuln()               # 퍼펙트 회피한 돌진 중 다른 탄에 닿을 때마다 추가 무적을 처음 길이로
 		if not dodged and player.dodge_immune(melee) and boss.overlaps(hb, p, pass_r):
@@ -925,7 +934,7 @@ func _check_attacks() -> void:
 			dodged = true
 		if not boss.overlaps(hb, p, reach):
 			continue
-		if player.parry_active:
+		if player.parry_active and not unparry:
 			if hb.get("small", false):              # 잔탄: 패리하면 흡수되어 사라지기만 한다 (조준 없음, 패리 판정은 그대로, 쿨다운은 평소대로 — v0.128)
 				_parried_bullet(hb, false)
 				player.on_absorb()
@@ -957,7 +966,9 @@ func _check_attacks() -> void:
 				_graze(hb)
 				return
 			var cause: String = hb["id"]
-			if cause == "bolt" and hb["lava"]:
+			if cause == "bolt" and unparry:
+				cause = "purple_bolt"
+			elif cause == "bolt" and hb["lava"]:
 				cause = "lava_glob"
 			hurt_player(hb["push"], cause, not boss.soft_hit(hb))
 			boss.on_hit_player(hb)
@@ -1428,7 +1439,7 @@ func _sync_danger_audio() -> void:
 func _sync_charge_audio() -> void:
 	sfx.charge_rate = world_scale()
 	for a in boss.active_attacks():
-		if a.kind == "snipe" and a.beat_t >= 0.0 and not a.fired:
+		if (a.kind == "snipe" and a.beat_t >= 0.0 and not a.fired) or (a.kind == "bird_cut" and a.phase == "beats"):
 			return
 	sfx.stop_cue("sniper_warn")
 

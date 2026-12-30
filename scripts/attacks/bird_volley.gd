@@ -103,6 +103,9 @@ func _fire(g: int, ppos: Vector2) -> void:
 				var d := Vector2(sin(LEAN[(wave / 2) % 2] * arm) * flip, cos(LEAN[(wave / 2) % 2]))
 				for v in RUNG:
 					boss.shots.spawn(o, d * v * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+			if g == 2:
+				var dp := Vector2(sin(0.22) * -flip, cos(0.22))
+				boss.shots.spawn(o, dp * 370.0 * m, 8.0, 0.0, 0.0, Projectiles.Kind.PURPLE)
 			any = true
 		elif g == PETAL_GUN:
 			_petal(o, flip, m)

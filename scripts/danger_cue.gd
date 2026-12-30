@@ -7,7 +7,7 @@ extends RefCounted
 ## 보라 공격의 예고 단계 (kind → phase). 단계가 없는 공격은 아래 _add 에서 따로 센다.
 const PURPLE := {
 	"wall": "wind", "orbit": "wind", "burst": "wind", "eye_beam": "wind",
-	"divide": "warn", "cannon": "aim", "bird_cut": "track", "bird_cross": "wind",
+	"divide": "warn", "cannon": "aim", "bird_cut": "track", "bird_cross": "wind", "bird_feathers": "wind",
 }
 
 ## 발사 전까지 이어지는 보스별 차지음 (kind → {단계들, 큐}). 예고가 끊기면 소리도 끊는다.

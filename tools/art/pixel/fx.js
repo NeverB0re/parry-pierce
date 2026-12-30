@@ -10,6 +10,8 @@ const chk=(x,y)=>(x+y)&1;
 // ---- 탄 ---- pal: 'amber'(적) | 'cyan'(내 것)
 const tone=(p,i)=>R[p][Math.min(i,R[p].length-1)];
 function bolt(cv,L,c,p='amber',ph=0){const O=R.steel[0];paint(cv,L,c,8,(i,j)=>{const d=Math.hypot(i,j);if(d>7.4)return;if(d>6.3)return O;const l=d-(i+j)*-.13;if(d<2.9+ph*.6)return tone(p,6);if(d<4.1+ph*.6)return tone(p,5);return l>6?tone(p,2):l>4.7?tone(p,3):tone(p,4);});}
+// 패리 불가 보라 탄: 어두운 보라 심 + 빛나는 보라 테두리의 마름모 (15×15, 상하좌우 완전 대칭)
+function purple(cv,L,c){paint(cv,L,c,8,(i,j)=>{const a=Math.abs(i),b=Math.abs(j),d=a+b;if(d>7)return;if(d===7)return R.violet[0];if(d===6)return a===6||b===6?R.violet[6]:R.violet[5];if(d===5)return R.violet[4];if(d===4)return R.violet[2];return d<=1?R.violet[0]:R.violet[1];});}
 function small(cv,L,c,p='amber'){const a=p==='amber'?R.blood[5]:R.cyan[3],b=p==='amber'?R.blood[4]:R.cyan[2],w=p==='amber'?R.blood[6]:R.cyan[5],y=p==='amber'?R.blood[5]:R.cyan[4],O=R.steel[0];
  spr(cv,L,c,['....ooo....','....obo....','...ooaoo...','..ooyyyoo..','oooyywyyooo','obaywwwyabo','oooyywyyooo','..ooyyyoo..','...ooaoo...','....obo....','....ooo....'],{o:O,a,b,w,y});}
 // 유도탄: 금탄(bolt)을 키워 뒤로 길게 뺀 물방울 하나. 장식 없이 윤곽만으로 일반 탄과 구별한다. u = 나는 쪽, ph = 꼬리 길이
@@ -135,4 +137,4 @@ function chunk(cv,L,c,r,ang,p,seed){const n=5+(seed&1),v=[...Array(n)].map((_,i)
  paint(cv,L,c,Math.ceil(r*1.2)+1,(i,j)=>{let m=1e9,e=0;for(let s=0;s<n;s++){const a=v[s],b=v[(s+1)%n],x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y),d=(x*(j-a[1])-y*(i-a[0]))/l;if(d<m){m=d;e=(y-x)/l;}}
   if(m<-.35)return;if(m<.65)return R[p][k[0]];const lit=e*-1;return R[p][m<1.65?(lit>.25?k[4]:lit<-.25?k[1]:k[3]):(i+j<0?k[3]:k[2])];});}
 function trail(cv,L,a,b){for(let k=0;k<5;k++){const t=k/5,c=[lerp(b[0],a[0],t),lerp(b[1],a[1],t)],r=5-k;paint(cv,L,c,r,(i,j,x,y)=>{if(Math.hypot(i,j)<r&&(k<2||chk(x,y)))return R.cyan[k<1?4:k<3?3:2];});}}
-module.exports={slam,paint,chunk,HULL_CRACKS,cracked,wingman,bolt,small,homing,shell,shellBig,bomb,ship,flame,retro,boom,shards,ringfx,parry,hit,intercept,twinkle,warn,smoke,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,CMAP,rot};
+module.exports={slam,paint,chunk,HULL_CRACKS,cracked,wingman,bolt,purple,small,homing,shell,shellBig,bomb,ship,flame,retro,boom,shards,ringfx,parry,hit,intercept,twinkle,warn,smoke,sniperLine,reticle,muzzle,wave,slash,trail,SHIP,SMAP,CMAP,rot};

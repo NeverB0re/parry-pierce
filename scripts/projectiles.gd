@@ -5,13 +5,14 @@ extends RefCounted
 ##  - 주탄(BOLT·LAVA): 둥근 금색과 밝은 심. HOMING은 같은 금색의 큰 물방울 모양. 패리하면 리버스 드라이브 (금색 = 보상이 있는 패리)
 ##  - 잔탄(SMALL): 작고 뾰족한 주황빛(붉은 기가 도는 노랑) 별, 번짐 없음, 짧게 깜빡임. 맞으면 아프지만 패리해도 흡수될 뿐 (조준 없음).
 ##    패리할 수 있으니 금색 계열이지만, 붉은 기와 별 모양으로 둥근 금색 주탄과 구별한다
+##  - 보라 탄(PURPLE): 어두운 심과 빛나는 보라 테두리의 마름모. 패리·반사 불가 — 돌진 무적으로 통과하며 퍼펙트 회피 시 일반 동조(2배)를 얻고 탄이 흡수되어 사라진다.
 ## 반사 코어·반격 코어로 되돌린 탄은 플레이어 것(mine)이 되어 청백색으로 바뀌고, 표적에 닿으면 피해를 준다.
 
-enum Kind { BOLT, LAVA, SMALL, HOMING, SHELL }   # 일반 주탄 / 용융물 덩어리(포물선) / 잔탄 / 유도탄(크고 느리게 쫓아옴) / 대구경 포탄(크고 느린 주탄, 규칙은 주탄과 같다)
+enum Kind { BOLT, LAVA, SMALL, HOMING, SHELL, PURPLE }   # 일반 주탄 / 용융물 덩어리(포물선) / 잔탄 / 유도탄(크고 느리게 쫓아옴) / 대구경 포탄 / 보라 패리 불가 탄(마름모)
 const DotFx := preload("res://scripts/dot_fx.gd")
 
 const R := 16.0                       # 주탄 판정 반지름
-const RADII := [16.0, 16.0, 10.0, 24.0, 40.0]  # 종류별 판정 반지름
+const RADII := [16.0, 16.0, 10.0, 24.0, 40.0, 14.0]  # 종류별 판정 반지름
 const GIANT_R := 74.0                  # 거대탄 (강철 새의 마지막 탄: steer 에 GIANT 를 담은 대구경 포탄) 의 판정 반지름
 const GIANT := 1.0
 const WARMUP := 0.3                   # 발사 직후 50% 속도에서 출발해 이 시간 동안 100%까지
@@ -19,6 +20,8 @@ const WARMUP_FLOOR := 0.5
 const HOMING_TIME := 3.6              # 유도탄은 발사 후 이 시간 동안만 방향을 튼다
 const HOMING_TURN := 2.0              # 초당 회전 (라디안)
 const STEER_CONE := 1.75              # steer 를 준 유도탄이 쫓는 앞쪽 범위 (반각, 약 100도)
+const PURPLE_STEER_TIME := 2.4        # 유도 보라 깃털이 산개 뒤 플레이어를 향해 꺾는 시간
+const PURPLE_STEER_CONE := 1.45       # 유도 보라 깃털의 전방 추격 한계각 (지나치면 되돌아오지 않는다)
 const END_BLINK := 0.6                # 적 주탄(잔탄 제외)은 수명이 이만큼 남으면 빠르게 몇 번 점멸한다 (곧 사라진다는 표시)
 const END_BLINK_HZ := 7.0
 const SHELL_HOME := 9.0               # 대구경 포탄: 이 시간 동안 플레이어 쪽으로 천천히 방향을 튼다 (중요한 탄이 엉뚱한 데로 지나가지 않게)
@@ -35,7 +38,7 @@ const SNIPE_WAKE_LENGTH := 148.0
 const SNIPE_DRAW_SCALE := 1.15        # 저격탄 그림과 꼬리 폭만 키운다
 const ORBIT_SPIN := 1.3               # 호위탄이 포탄 둘레를 도는 속도 (rad/s)
 const REFLECT_SPEED := 1500.0         # 반사된 탄 속도
-const REFLECT_DMG := [1.0, 1.0, 0.5, 3.0, 3.0]   # 반사된 탄의 피해: 주탄 1 · 용융물 1 · 잔탄 0.5 · 유도탄 3 · 대구경 3 (main.gd 가 소수점을 모은다)
+const REFLECT_DMG := [1.0, 1.0, 0.5, 3.0, 3.0, 0.0]   # 반사된 탄의 피해: 주탄 1 · 용융물 1 · 잔탄 0.5 · 유도탄 3 · 대구경 3 · 보라 탄 0(반사 불가)
 const KILL_X := 1250.0                # 이 밖으로 나가면 사라진다 (벽 너머 / 용암 / 천장 위)
 const KILL_FLOOR := -6.0
 const KILL_TOP := -3100.0
@@ -143,6 +146,8 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 	var popped := PackedVector2Array()
 	var w := 0
 	for i in pos.size():
+		if life[i] <= 0.0:                    # 이미 퍼펙트 회피로 흡수된 보라 탄: 팝 연출 없이 조용히 지운다
+			continue
 		var v := vel[i]
 		v.y += grav[i] * dt
 		var a := age[i] + dt
@@ -165,10 +170,26 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 				v = v.rotated(clampf(da, -HOMING_TURN * dt, HOMING_TURN * dt))
 			elif absf(da) < STEER_CONE:                   # 앞쪽 목표만 세게 쫓는다 (지나치면 돌아오지 않는다)
 				v = v.rotated(clampf(da, -steer[i] * dt, steer[i] * dt))
+		elif kind[i] == Kind.PURPLE and steer[i] > 0.0 and dodged[i] == 0:
+			var hold := orb[i]
+			var rush := orb_r[i] if orb_r[i] > 0.0 else maxf(v.length(), 540.0)
+			if a < hold:                                  # 산개 구간: 바깥으로 흩어지며 잠시 감속
+				v *= exp(-3.0 * dt)
+			elif a < hold + PURPLE_STEER_TIME:            # 일제 유도 돌진: 초반 0.25초는 방향을 틀고 가속, 이후는 전방 한계각 안에서만 부드럽게 유도
+				var want_p := player - pos[i]
+				var cur_dir := v.normalized() if v.length_squared() > 1.0 else want_p.normalized()
+				var da_p := wrapf(want_p.angle() - cur_dir.angle(), -PI, PI)
+				if a < hold + 0.25:
+					cur_dir = cur_dir.rotated(clampf(da_p, -steer[i] * 2.4 * dt, steer[i] * 2.4 * dt))
+					v = cur_dir * move_toward(v.length(), rush, rush * 3.8 * dt)
+				else:
+					if absf(da_p) < PURPLE_STEER_CONE:
+						cur_dir = cur_dir.rotated(clampf(da_p, -steer[i] * 0.55 * dt, steer[i] * 0.55 * dt))
+					v = cur_dir * move_toward(v.length(), rush, rush * 3.0 * dt)
 		elif kind[i] == Kind.SHELL and mine[i] == 0 and a < SHELL_HOME:
 			var da2 := wrapf((player - pos[i]).angle() - v.angle(), -PI, PI)
 			v = v.rotated(clampf(da2, -SHELL_TURN * dt, SHELL_TURN * dt))
-		var speed_scale := 1.0 if sniping else lerpf(WARMUP_FLOOR, 1.0, minf(1.0, a / WARMUP))
+		var speed_scale := 1.0 if (sniping or (kind[i] == Kind.PURPLE and steer[i] > 0.0)) else lerpf(WARMUP_FLOOR, 1.0, minf(1.0, a / WARMUP))
 		var p := pos[i] + v * speed_scale * dt
 		var lf := life[i] - dt
 		var bounded := mine[i] == 0 and (kind[i] == Kind.SHELL or orb_r[i] > 0.0)   # 주포 탄과 호위탄은 바닥·벽에 닿아도 사라지지 않는다 (수명으로만 사라진다)
@@ -254,7 +275,7 @@ func _follow_groups() -> void:
 ## p 에서 거리 reach 안에 있는 적 탄들의 판정 상자 (탄마다 상자를 만들지 않고 가까운 것만)
 func hitboxes_near(p: Vector2, reach: float, out: Array[Dictionary]) -> void:
 	for i in pos.size():
-		if mine[i] == 1:
+		if mine[i] == 1 or life[i] <= 0.0:
 			continue
 		var r := radius(i)
 		var contact := pos[i]
@@ -262,14 +283,15 @@ func hitboxes_near(p: Vector2, reach: float, out: Array[Dictionary]) -> void:
 			contact = Geometry2D.get_closest_point_to_segment(p, wake[i][0], contact)
 		if contact.distance_squared_to(p) <= (reach + r) * (reach + r):
 			out.append({"id": "bolt", "pos": contact, "r": r, "push": vel[i].normalized(), "idx": i,
-				"lava": kind[i] == Kind.LAVA, "small": kind[i] == Kind.SMALL, "homing": kind[i] == Kind.HOMING, "snipe": grp[i] == SNIPE})
+				"lava": kind[i] == Kind.LAVA, "small": kind[i] == Kind.SMALL, "homing": kind[i] == Kind.HOMING,
+				"snipe": grp[i] == SNIPE, "unparry": kind[i] == Kind.PURPLE})
 
 
-## p 둘레 r 안의 적 탄을 지운다 (동조 코어). 지운 개수
+## p 둘레 r 안의 적 탄을 지운다 (동조 코어). 지운 개수 (주포 탄·보라 탄 제외)
 func clear_near(p: Vector2, r: float) -> int:
 	var n := 0
 	for i in range(pos.size() - 1, -1, -1):
-		if mine[i] == 0 and kind[i] != Kind.SHELL and pos[i].distance_to(p) < r:   # 주포 탄은 받아칠 기회라 남긴다
+		if mine[i] == 0 and kind[i] != Kind.SHELL and kind[i] != Kind.PURPLE and pos[i].distance_to(p) < r:
 			remove(i)
 			n += 1
 	return n
@@ -310,7 +332,7 @@ func reflect_near(p: Vector2, reach: float, target: Vector2, max_count := 999) -
 		if i < 0:
 			break
 		var r := radius(i)
-		if mine[i] != 1 and kind[i] != Kind.LAVA and r != GIANT_R and pos[i].distance_to(p) <= reach + r:
+		if mine[i] != 1 and life[i] > 0.0 and kind[i] != Kind.LAVA and kind[i] != Kind.PURPLE and r != GIANT_R and pos[i].distance_to(p) <= reach + r:
 			reflect_one(i, target)
 			n += 1
 		i -= 1
@@ -372,6 +394,7 @@ func draw_tails(ci: CanvasItem) -> void:
 	var index_at := 0
 	var path := PackedVector2Array()
 	for i in pos.size():
+		if life[i] <= 0.0: continue
 		var k := kind[i]
 		var d := vel[i].normalized()
 		if d == Vector2.ZERO: continue
@@ -379,8 +402,8 @@ func draw_tails(ci: CanvasItem) -> void:
 		if grp[i] == SNIPE: r *= SNIPE_DRAW_SCALE
 		var p0 := pos[i] - d * r * 0.65
 		var half_width := r * (0.25 if k == Kind.SMALL else 0.32)
-		var ramp: Array = DotFx.P.CYAN if mine[i] == 1 else DotFx.P.AMBER
-		var body: Color = ramp[2 if mine[i] == 1 or k != Kind.BOLT else 3]   # 잔탄 꼬리는 주탄보다 어둡게
+		var ramp: Array = DotFx.P.CYAN if mine[i] == 1 else (DotFx.P.VIOLET if k == Kind.PURPLE else DotFx.P.AMBER)
+		var body: Color = ramp[3 if k == Kind.PURPLE else (2 if mine[i] == 1 or k != Kind.BOLT else 3)]   # 잔탄 꼬리는 주탄보다 어둡게
 		if k == Kind.HOMING:
 			path.clear()
 			path.append(pos[i])
@@ -398,7 +421,7 @@ func draw_tails(ci: CanvasItem) -> void:
 				var n := Vector2(-d.y, d.x) * width
 				points.append(p0 + n)
 				points.append(p0 - n)
-				points.append(p0 - d * r * (1.6 if k == Kind.SMALL else 2.7))
+				points.append(p0 - d * r * (1.6 if k == Kind.SMALL else (2.2 if k == Kind.PURPLE else 2.7)))
 				colors.append(tint)
 				colors.append(tint)
 				colors.append(tint)
@@ -437,6 +460,8 @@ func draw_bodies(ci: CanvasItem) -> void:
 	for layer in 2:
 		var looks: Array = [OUTER, CORE][layer]
 		for i in pos.size():
+			if life[i] <= 0.0:
+				continue
 			var k := kind[i]
 			if k != Kind.SMALL and mine[i] == 0 and life[i] < END_BLINK and fmod(life[i] * END_BLINK_HZ, 1.0) < 0.45:
 				continue
@@ -456,8 +481,12 @@ func draw_bodies(ci: CanvasItem) -> void:
 ## 작은 탄은 화면에 수백 발이라 [자리, 크기, 그림] 을 미리 셈해 둔다. 번호 = 종류·주인·저격탄 여부
 static func _looks(core: bool) -> Array:
 	var out := []
-	for id in (Kind.SMALL + 1) * 4:
-		var f := frame(id >> 2, id & 2 != 0, id & 1 != 0, Vector2.RIGHT, 0, core)
+	for id in (Kind.PURPLE + 1) * 4:
+		var k := id >> 2
+		if k == Kind.HOMING or k == Kind.SHELL:
+			out.append([])
+			continue
+		var f := frame(k, id & 2 != 0, id & 1 != 0, Vector2.RIGHT, 0, core)
 		out.append([(Vector2(f[4], f[5]) - Vector2(0.5, 0.5)) * DotFx.U, Vector2(f[2], f[3]) * DotFx.U, Rect2(f[0], f[1], f[2], f[3])])
 	return out
 
@@ -466,8 +495,9 @@ static func _looks(core: bool) -> Array:
 static func frame(k: int, friendly: bool, snipe := false, v := Vector2.RIGHT, tick := 0, core := false) -> Array:
 	if k == Kind.HOMING:
 		return DotFx.Dots.HOMING[1 if friendly else 0][tick % 3][DotFx.turn(v.angle())]
-	var name: String = ["bolt_hot" if snipe else "bolt", "bolt", "small", "", "shell"][k]
-	return DotFx.Dots.ONE[name + ("_mine" if friendly else "") + ("_core" if core else "")]
+	var name: String = ["bolt_hot" if snipe else "bolt", "bolt", "small", "", "shell", "purple"][k]
+	var mine_suf := "_mine" if friendly and k != Kind.PURPLE else ""
+	return DotFx.Dots.ONE[name + mine_suf + ("_core" if core else "")]
 
 
 func draw(ci: CanvasItem) -> void:

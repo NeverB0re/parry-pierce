@@ -10,6 +10,7 @@ const DotArt := preload("res://scripts/dot_art.gd")
 const Snipe := preload("res://scripts/attacks/snipe.gd")
 const Volley := preload("res://scripts/attacks/bird_volley.gd")
 const Cut := preload("res://scripts/attacks/bird_cut.gd")
+const Feathers := preload("res://scripts/attacks/bird_feathers.gd")
 const Gust := preload("res://scripts/attacks/bird_gust.gd")
 const Dive := preload("res://scripts/attacks/bird_dive.gd")
 const Rotary := preload("res://scripts/attacks/bird_rotary.gd")
@@ -600,7 +601,7 @@ func _choose(ppos: Vector2) -> void:
 
 
 func _pick_mid(hot: bool, after_cross: bool) -> String:
-	var pool: Array[String] = []
+	var pool: Array[String] = ["feathers"]
 	if not live_shoulders().is_empty():
 		pool.append_array(["snipe", "missile"])
 	if not after_cross:
@@ -609,7 +610,7 @@ func _pick_mid(hot: bool, after_cross: bool) -> String:
 		pool.append("dive")
 	if pool.size() > 1:
 		pool.erase(last_mid)
-	return pool.pick_random() if not pool.is_empty() else "cut"
+	return pool.pick_random() if not pool.is_empty() else "feathers"
 
 
 func _start_mid(k: String, ppos: Vector2, hot: bool) -> void:
@@ -622,7 +623,9 @@ func _start_mid(k: String, ppos: Vector2, hot: bool) -> void:
 			start_attack(Missile.new(4 if hot else 3))
 		"cut":
 			side_next = 1 - side_next
-			start_attack(Cut.new(side_next, 4 if hot else 3))
+			start_attack(Cut.new(side_next, 3 if hot else 2))
+		"feathers":
+			start_attack(Feathers.new(3 if hot else 2))
 		"cross":
 			start_attack(Cross.new(2 if hot else 1))
 		"dive":
