@@ -30,8 +30,8 @@ const SNIPE_TRACK := 0.34
 const SNIPE_TRACK_NEXT := 0.24
 const SNIPE_BEAT := 0.38
 const SNIPE_FIRE_AT := 2.0 * SNIPE_BEAT
-const SNIPE_GRACE := 0.05
-const SNIPE_FIRE := 0.28
+const SNIPE_GRACE := 0.10
+const SNIPE_FIRE := 0.32
 const SNIPE_HALF := 28.0
 const SNIPE_SALVO_LEN := SNIPE_TRACK + SNIPE_FIRE_AT + SNIPE_FIRE + SNIPE_TRACK_NEXT + SNIPE_FIRE_AT + SNIPE_FIRE
 const RING_FROM := 170.0
@@ -312,13 +312,13 @@ func _step_snipe(dt: float, ppos: Vector2) -> void:
 				snipe_locked = false
 				snipe_phase = "fire"
 				snipe_t = 0.0
-				boss.emit(Ev.BEAM, _muzzle())
 		"fire":
 			snipe_t += dt
 			if not snipe_locked and not snipe_dodged:
 				snipe_th = (ppos - _muzzle()).angle()
 				if snipe_t >= SNIPE_GRACE:
 					snipe_locked = true
+					boss.emit(Ev.BEAM, _muzzle())
 			if snipe_t >= SNIPE_FIRE:
 				snipe_shot += 1
 				if snipe_shot < SNIPE_SHOTS:
@@ -616,8 +616,8 @@ func draw() -> void:
 			"fire":
 				if snipe_t < SNIPE_GRACE:
 					var q := clampf(snipe_t / SNIPE_GRACE, 0.0, 1.0)
-					CombatArt.beam(c, m, e, SNIPE_HALF * 2.0 * lerpf(0.35, 1.0, q))
-					CombatArt.node(c, m, SNIPE_HALF * 1.6)
+					CombatArt.DotFx.line(c, m, e, P.VIOLET[6], 1.0, 1.0, CombatArt.DotFx.U, P.VIOLET[0], 2.0)
+					CombatArt.node(c, m, SNIPE_HALF * lerpf(1.3, 1.8, q))
 					_draw_snipe_lock(c, 1.0, true)
 				else:
 					var fade := 1.0 - smoothstep(0.68, 1.0, (snipe_t - SNIPE_GRACE) / (SNIPE_FIRE - SNIPE_GRACE))

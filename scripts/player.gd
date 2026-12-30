@@ -918,6 +918,7 @@ func _end_dash() -> void:
 	var was_power := dash_kind == "power"
 	var was_perfect := perfect_dash
 	var was_sync := sync_charge
+	var was_buffed_charge := dash_kind == "charge" and buffed
 	sync_charge = false
 	dash_kind = ""
 	perfect_dash = false
@@ -927,8 +928,8 @@ func _end_dash() -> void:
 	intercept_lock = false
 	if was_power:
 		main.on_power_dash_end(was_perfect)
-	if was_sync:
-		main.on_sync_charge_end()
+	if was_sync or was_buffed_charge:
+		main.on_sync_charge_end(was_sync)
 
 
 ## 이번 돌진의 피해량과 버프 소모
@@ -1422,6 +1423,8 @@ func _draw() -> void:
 		_draw_long_tail((2.2 if perfect_dash else 0.9) * (1.3 if power_boost else 1.0), P.CYAN if power_boost else P.AMBER)   # 돌진패리 강화는 청록, 일반 패리 드라이브는 금색
 	elif sync_charge and dash_t > 0.0:
 		_draw_long_tail(2.2, P.CYAN)                   # 완전 동조 차지: 굵은 청록 꼬리
+	elif dash_kind == "charge" and buffed and dash_t > 0.0:
+		_draw_long_tail(1.5, P.CYAN)                   # 일반 동조 차지: 선명한 청록 꼬리
 	elif buffed and buff_strong and fade_ok:
 		_draw_long_tail(1.2, P.CYAN)
 	if buffed and buff_strong and fade_ok:           # 완전 동조: 맥동 고리 + 도는 갈고리 셋 (요격 성공의 주황 갈고리와 같은 모양, 색으로 구분)

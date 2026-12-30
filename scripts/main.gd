@@ -917,16 +917,16 @@ func _check_attacks() -> void:
 			continue
 		var pass_r: float = Player.RADIUS + (player.stats.parry_reach if hb.get("snipe", false) else 0.0)   # 저격탄은 패리 범위에 닿은 순간부터 돌진으로 통과한다 (피격은 그대로 몸)
 		var dodged: bool = boss.hb_dodged(hb)          # 이미 회피 무적으로 통과한 공격: 맞지 않고 회피 보상도 다시 주지 않는다 (패리는 된다)
-		if not dodged and not melee and player.can_evade_reward() and boss.overlaps(hb, p, maxf(graze, pass_r)):
-			player.try_evade_reward(false)              # 돌진 직후 공격이 스침 = 퍼펙트 회피 (보라 탄도 일반 동조 2배)
-			if unparry and hb.has("idx"):               # 보라 탄을 퍼펙트 회피하면 그 탄을 흡수해 지운다
+		if unparry and not dodged and not melee and player.can_evade_reward() and boss.overlaps(hb, p, maxf(graze, pass_r)):
+			player.try_evade_reward(false)              # 퍼펙트 회피 동조는 보라 공격 전용: 보라 탄은 일반 동조(2배) + 해당 탄 흡수 소멸
+			if hb.has("idx"):
 				boss.mark_hb_dodged(hb)
 				dodged = true
 				var bi: int = int(hb["idx"])
 				if bi < boss.shots.life.size():
 					boss.shots.life[bi] = -1.0
-				fx.ring(hb["pos"], Color(0.72, 0.35, 1.0), 86.0, 0.26, 3.0, true)
-				fx.burst(hb["pos"], 8, Color(0.85, 0.5, 1.0), 380.0, 0.26, 2.5)
+				fx.ring(hb["pos"], Color(0.55, 0.18, 0.88), 86.0, 0.26, 3.0, true)
+				fx.burst(hb["pos"], 8, Color(0.75, 0.38, 0.96), 380.0, 0.26, 2.5)
 		if not dodged and not melee and player.can_refresh_evade() and boss.overlaps(hb, p, pass_r):
 			player.refresh_evade_invuln()               # 퍼펙트 회피한 돌진 중 다른 탄에 닿을 때마다 추가 무적을 처음 길이로
 		if not dodged and player.dodge_immune(melee) and boss.overlaps(hb, p, pass_r):
@@ -1623,14 +1623,27 @@ func _drain_boss_events() -> void:
 ## kind: "dash"(일반 돌진, 청백·가볍게) / "charge"(차지 돌진, 주황·묵직하게)
 func on_dash(pos: Vector2, dir: Vector2, kind := "dash") -> void:
 	if kind == "dash": fx.mark("deflect", pos, 64.0, 0.16, Color(0.7, 0.95, 1.0), dir.angle())
-	if kind == "charge" and player.sync_charge:    # 완전 동조 차지: PERFECT 리버스 드라이브와 같은 출발 연출, 청록
+	if kind == "charge" and player.sync_charge:    # 완전 동조 차지(4배): 고속 공명 청록 돌진 출발
 		drive_from = pos
-		sfx.play("dash_big", 4.0, 0.0)
-		sfx.play("sync", -4.0, 0.0)
-		shake = maxf(shake, 16.0)
-		hud.flash(0.14, Color(0.8, 1.0, 1.0))
-		fx.burst(pos, 20, ICE, 1500.0, 0.4, 3.5, 0.0, -dir, 0.4)
-		fx.ring(pos, Color(0.7, 1.0, 0.95), 200.0, 0.35, 7.0)
+		sfx.play("dash_big", 4.0, 0.08)
+		sfx.play("sync", 2.0, 0.0)
+		shake = maxf(shake, 18.0)
+		hud.warp(0.45)
+		hud.flash(0.16, Color(0.72, 1.0, 1.0))
+		fx.mark("deflect", pos, 110.0, 0.22, ICE, dir.angle())
+		fx.burst(pos, 22, ICE, 1750.0, 0.38, 3.5, 0.0, -dir, 0.28)
+		fx.arc(pos, Color(0.72, 1.0, 0.96), 130.0, dir.angle(), 2.1, 0.30, 7.0)
+		return
+	if kind == "charge" and player.buffed:         # 일반 동조 차지(2배): 청록 공명 돌진 출발
+		drive_from = pos
+		sfx.play("dash_big", 2.0, 0.06)
+		sfx.play("sync", -2.0, 0.08)
+		shake = maxf(shake, 12.0)
+		hud.warp(0.24)
+		hud.flash(0.08, Color(0.72, 1.0, 0.96))
+		fx.mark("deflect", pos, 84.0, 0.18, ICE, dir.angle())
+		fx.burst(pos, 15, ICE, 1250.0, 0.32, 3.0, 0.0, -dir, 0.28)
+		fx.arc(pos, ICE, 96.0, dir.angle(), 2.0, 0.25, 5.0)
 		return
 	if kind == "charge":
 		sfx.play("dash_big", 0.0)
@@ -1743,9 +1756,9 @@ func _absorb_beam_fx(at: Vector2) -> void:
 
 
 ## 패리 돌진 종료(적중 또는 빗나감): 패리로 밀려난 팔은 바로 제자리로
-## 완전 동조 차지 종료(적중·빗나감): 출발점부터 청록 잔상 궤적
-func on_sync_charge_end() -> void:
-	fx.streak(drive_from, player.position, Color(0.5, 1.0, 0.9), 0.4)
+## 동조 차지 종료(적중·빗나감): 출발점부터 청록 광선 궤적 (완전 동조는 더 굵고 길게)
+func on_sync_charge_end(strong := true) -> void:
+	fx.streak(drive_from, player.position, Color(0.6, 1.0, 0.95) if strong else ICE, 0.42 if strong else 0.28)
 
 
 func on_power_dash_end(perfect := false) -> void:
@@ -1799,7 +1812,9 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 	var tier := Hit.LIGHT
 	if strong or (kind == "power" and player.perfect_dash):
 		tier = Hit.MAX
-	elif buffed or kind != "dash":
+	elif buffed:
+		tier = Hit.HEAVY
+	elif kind != "dash":
 		tier = Hit.MEDIUM
 	_blow(tier, contact, dir)
 	var act := kind                            # 점수를 받는 행동
@@ -1807,16 +1822,15 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 	elif kind == "power": act = "drive_perfect" if player.perfect_dash else "drive"
 	elif buffed: act = "sync"
 	_combo_up(act)
-	if strong:                                 # 완전 동조(패리 불가 공격을 퍼펙트 회피) 4배 일격: 퍼펙트 패리와 같은 연출, 청록
-		_perfect_impact(contact, dir, true)
-	elif buffed:                               # 퍼펙트 회피 버프가 실린 차지 일격
-		shake = maxf(shake, 20.0)
-		sfx.play("sync", -2.0, 0.0)
-	if not strong and tier != Hit.MAX:          # 가장 센 두 일격은 _perfect_impact 가 그린다
-		if kind == "dash" and not buffed:
+	if strong:                                 # 완전 동조(4배): 패리의 묵직한 폭발과 다른 고속 청록 공명 관통·절단 연출
+		_sync_pierce_impact(contact, dir, true)
+	elif buffed:                               # 일반 동조(2배): 날카로운 청록 관통 충격파 + 화면 왜곡
+		_sync_pierce_impact(contact, dir, false)
+	elif tier != Hit.MAX:                      # 일반 돌진 / 일반 차지 / 일반 드라이브
+		if kind == "dash":
 			_hit_fx(contact, dir, 110.0, 0.0, 7)
 		else:
-			_hit_fx(contact, dir, 240.0 if buffed else 200.0, 240.0 if buffed else 150.0, 12 if buffed else 9, buffed)
+			_hit_fx(contact, dir, 200.0, 150.0, 9, false)
 	if tier == Hit.MAX:                        # 저격을 준비하던 시스템에 PERFECT 드라이브·완전 동조 일격: 저격이 끊긴다
 		var muzzle: Vector2 = boss.jam_snipe(hit)
 		if muzzle != Vector2.INF:
@@ -1857,6 +1871,30 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 		_:                                     # 일반 돌진: 피해가 들어가고 있다는 확실한 피드백 (파열·파편·불꽃·플래시)
 			hud.flash(0.05, Color(0.85, 0.93, 1.0))
 			sfx.play("hit_light", 0.0)
+
+
+## 동조 일격 전용 타격감: 패리(묵직한 폭발)와 다르게 표적을 뚫고 베어 가르는 고속 청록 관통·공명 충격파
+func _sync_pierce_impact(at: Vector2, dir: Vector2, strong: bool) -> void:
+	var d := dir.normalized() if dir.length_squared() > 0.01 else Vector2.UP
+	var back_len := 260.0 if strong else 170.0
+	var thru_len := 380.0 if strong else 230.0
+	fx.streak(at - d * back_len, at + d * thru_len, Color(0.7, 1.0, 0.98) if strong else ICE, 0.42 if strong else 0.28)
+	fx.arc(at, Color(0.75, 1.0, 1.0), 170.0 if strong else 115.0, d.angle(), 2.4 if strong else 2.1, 0.34 if strong else 0.26, 9.0 if strong else 6.0)
+	fx.sprite(at, 4, 340.0 if strong else 240.0, 0.34 if strong else 0.24, false, ICE)
+	fx.burst(at, 20 if strong else 13, ICE, 1850.0 if strong else 1350.0, 0.34, 3.5, 0.0, d, 0.24)
+	fx.burst(at, 10 if strong else 6, Color(0.78, 1.0, 1.0), 1300.0 if strong else 950.0, 0.26, 3.0, 0.0, -d, 0.24)
+	if strong:
+		fx.ring(at, Color(0.65, 1.0, 0.95), 320.0, 0.36, 7.0, true)
+		hud.warp(0.55)
+		hud.flash(0.24, Color(0.75, 1.0, 1.0))
+		sfx.play("sync", 4.0, 0.0)
+		sfx.play("hit_perfect", 5.0, 0.10)
+		sfx.play("dash_big", 2.0, 0.15)
+	else:
+		hud.warp(0.32)
+		hud.flash(0.12, Color(0.72, 1.0, 0.96))
+		sfx.play("sync", 2.0, 0.06)
+		sfx.play("hit_drive", 2.0, 0.12)
 
 
 ## 코어 파괴 = 승리

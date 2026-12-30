@@ -20,9 +20,10 @@ const WARMUP_FLOOR := 0.5
 const HOMING_TIME := 3.6              # 유도탄은 발사 후 이 시간 동안만 방향을 튼다
 const HOMING_TURN := 2.0              # 초당 회전 (라디안)
 const STEER_CONE := 1.75              # steer 를 준 유도탄이 쫓는 앞쪽 범위 (반각, 약 100도)
-const PURPLE_DEFAULT_STEER := 1.6     # 보라 탄은 기본적으로 완만한 유도탄 (선회력을 따로 안 넘겨도 이 값 적용)
-const PURPLE_STEER_TIME := 0.90       # 보라 탄이 플레이어를 향해 부드럽게 꺾는 시간
-const PURPLE_STEER_CONE := 0.60       # 보라 탄의 전방 추격 한계각 (약 34도, 지나치면 그대로 놓치고 직진)
+const PURPLE_DEFAULT_STEER := 1.45    # 보라 탄은 물방울 유도탄처럼 부드럽게 곡선을 그리며 따라온다
+const PURPLE_HOME_TIME := 2.4         # 보라 탄이 플레이어를 향해 부드럽게 꺾는 최대 시간
+const PURPLE_STEER_CONE := 0.85       # 보라 탄의 전방 추격 한계각 (약 48도, 벗어나면 유도 해제 후 직진)
+const PURPLE_RELEASE_DIST := 200.0    # 기체 코앞(200px 이내)에 들어서면 유도를 풀고 직진 (막판 급커브 방지)
 const END_BLINK := 0.6                # 적 주탄(잔탄 제외)은 수명이 이만큼 남으면 빠르게 몇 번 점멸한다 (곧 사라진다는 표시)
 const END_BLINK_HZ := 7.0
 const SHELL_HOME := 9.0               # 대구경 포탄: 이 시간 동안 플레이어 쪽으로 천천히 방향을 튼다 (중요한 탄이 엉뚱한 데로 지나가지 않게)
@@ -176,23 +177,20 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 		elif kind[i] == Kind.PURPLE and steer[i] > 0.0 and dodged[i] == 0:
 			var hold := orb[i]
 			var rush := orb_r[i] if orb_r[i] > 0.0 else v.length()
-			if hold > 0.0 and a < hold:                   # 깃털 산개 구간: 바깥으로 흩어지며 잠시 감속
-				v *= exp(-3.2 * dt)
-			elif a < hold + PURPLE_STEER_TIME:            # 완만한 유도: 깃털은 초반 0.22초 꺾은 뒤, 일반 보라 탄은 곧바로 전방 좁은 범위만 따라가다 지나치면 유도 종료
+			if hold > 0.0 and a < hold:                   # 깃털 산개 구간: 바깥으로 퍼지며 살짝 감속
+				v *= exp(-2.8 * dt)
+			elif a < hold + PURPLE_HOME_TIME:             # 물방울 유도탄과 같은 일정 선회력 추적 (코앞 200px 진입 또는 전방각 이탈 시 직진 전환)
 				var want_p := player - pos[i]
 				var cur_dir := v.normalized() if v.length_squared() > 1.0 else want_p.normalized()
 				var da_p := wrapf(want_p.angle() - cur_dir.angle(), -PI, PI)
-				if hold > 0.0 and a < hold + 0.22:
-					cur_dir = cur_dir.rotated(clampf(da_p, -steer[i] * 1.5 * dt, steer[i] * 1.5 * dt))
-					v = cur_dir * move_toward(v.length(), rush, rush * 3.8 * dt)
-				elif absf(da_p) < PURPLE_STEER_CONE and want_p.length() > 110.0:
-					var rate := steer[i] * (0.45 if hold > 0.0 else 0.55)
-					cur_dir = cur_dir.rotated(clampf(da_p, -rate * dt, rate * dt))
-					v = cur_dir * (move_toward(v.length(), rush, rush * 3.2 * dt) if hold > 0.0 else rush)
+				var far_enough := want_p.length() > PURPLE_RELEASE_DIST
+				if far_enough and (absf(da_p) < PURPLE_STEER_CONE or (hold > 0.0 and a < hold + 0.35)):
+					cur_dir = cur_dir.rotated(clampf(da_p, -steer[i] * dt, steer[i] * dt))
+					v = cur_dir * (move_toward(v.length(), rush, rush * 3.0 * dt) if hold > 0.0 else rush)
 				else:
 					if hold > 0.0:
-						v = cur_dir * move_toward(v.length(), rush, rush * 3.2 * dt)
-					steer[i] = 0.0                        # 플레이어를 지나치거나 벗어나면 그대로 놓치고 직진
+						v = cur_dir * move_toward(v.length(), rush, rush * 3.0 * dt)
+					steer[i] = 0.0                        # 근접하거나 지나치면 그대로 놓치고 직진
 			else:
 				steer[i] = 0.0
 		elif kind[i] == Kind.SHELL and mine[i] == 0 and a < SHELL_HOME:
@@ -412,7 +410,7 @@ func draw_tails(ci: CanvasItem) -> void:
 		var p0 := pos[i] - d * r * 0.65
 		var half_width := r * (0.25 if k == Kind.SMALL else 0.32)
 		var ramp: Array = DotFx.P.CYAN if mine[i] == 1 else (DotFx.P.VIOLET if k == Kind.PURPLE else DotFx.P.AMBER)
-		var body: Color = ramp[3 if k == Kind.PURPLE else (2 if mine[i] == 1 or k != Kind.BOLT else 3)]   # 잔탄 꼬리는 주탄보다 어둡게
+		var body: Color = ramp[2 if k == Kind.PURPLE or mine[i] == 1 or k != Kind.BOLT else 3]   # 보라 탄 꼬리는 검보라(D2), 잔탄 꼬리는 주탄보다 어둡게
 		if k == Kind.HOMING:
 			path.clear()
 			path.append(pos[i])

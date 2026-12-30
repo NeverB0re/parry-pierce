@@ -504,10 +504,17 @@ func _run() -> void:
 	_step(60)
 	_check("no contact with core shell either (lives %d)" % main.lives, main.lives == main.player.stats.shield_cells and p.stun <= 0.0)
 
-	# ── 퍼펙트 회피 ──
+	# ── 퍼펙트 회피 (보라 공격 전용: 보라 탄 = 일반 동조 2배, 금탄·잔탄은 무적 통과만) ──
 	_air(Vector2(-700, -1500))
 	_dash_dir("dash", Vector2.RIGHT)
-	b.shots.spawn(p.position + Vector2(20, 0), Vector2.ZERO, 5.0)
+	b.shots.spawn(p.position + Vector2(20, 0), Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.BOLT)
+	b.shots.spawn(p.position + Vector2(24, 0), Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.SMALL)
+	main.slowmo = 0.0
+	_step(1)
+	_check("gold/small graze does not trigger sync", not p.buffed and main.slowmo <= 0.0)
+	_air(Vector2(-700, -1500))
+	_dash_dir("dash", Vector2.RIGHT)
+	b.shots.spawn(p.position + Vector2(20, 0), Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.PURPLE)
 	_step(1)
 	_check("perfect evade: buff, cd reset to dash end", p.buffed and p.dash_cd <= p.dash_t + 0.001 and main.slowmo > 0.0)
 	_check("buffed charge needs half time", is_equal_approx(p.charge_need(), p.stats.charge_time * 0.5))
@@ -515,7 +522,7 @@ func _run() -> void:
 	_dash_dir("dash", Vector2.RIGHT)
 	_step(int(0.15 / DT))
 	b.shots.clear()
-	b.shots.spawn(p.position, Vector2.ZERO, 5.0)
+	b.shots.spawn(p.position, Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.PURPLE)
 	main.slowmo = 0.0
 	_step(1)
 	_check("late graze: no reward, no slowmo", not p.buffed and main.slowmo <= 0.0)
@@ -671,7 +678,7 @@ func _sync_test() -> void:
 	_air(Vector2(-700, -1500))
 	b.shots.clear()
 	_dash_dir("dash", Vector2.RIGHT)
-	b.shots.spawn(p.position + Vector2(20, 0), Vector2.ZERO, 5.0)
+	b.shots.spawn(p.position + Vector2(20, 0), Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.PURPLE)
 	_step(1)
 	b.shots.clear()
 	_check("sync starts at %.1fs" % p.buff_t, p.buffed and absf(p.buff_t - p.stats.sync_time) < 0.1)
@@ -1602,7 +1609,7 @@ func _v037_test() -> void:
 	p.reset(Vector2(-700, -1500), false)
 	b.shots.clear()
 	_dash_dir("dash", Vector2.RIGHT)
-	b.shots.spawn(p.position + Vector2(20, 0), Vector2.ZERO, 5.0)
+	b.shots.spawn(p.position + Vector2(20, 0), Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.PURPLE)
 	_step(1)
 	_check("perfect evade granted (invuln %.2f)" % p.invuln, p.evade_rewarded and p.invuln > 0.75)
 	_step(8)
@@ -3521,7 +3528,7 @@ func _snipe_beat_test(o, cannon: int) -> void:
 	_check("snipe: far too early or late gets hit (%s, %s)" % [too_early, late], too_early == "hit" and late == "hit")
 	var dodge := _snipe_play(o, cannon, -1.0, beat - 0.02)
 	_check("snipe: only a timed dash gets through, and the passed shot never returns (%s)" % dodge, dodge == "pass")
-	_check("snipe: a dash on the beat is a perfect evade", main.player.evade_rewarded)
+	_check("snipe: gold snipe dash passes cleanly without triggering purple-only sync", not main.player.evade_rewarded)
 	# 1박부터 도착까지는 새 배치탄을 쏘지 않는다
 	var calm_spot := Vector2(0, -900)
 	var quiet = _snipe_start(o, cannon, calm_spot)
@@ -3912,6 +3919,7 @@ func _carrier_test() -> void:
 	_check("carrier: a dash or charge only chips a drone, a reverse drive bites (chip %d, drive %d)" % [chip, hp0 - chip - b.part_hp[1]], chip == b.CHIP and hp0 - chip - b.part_hp[1] == 8)
 	# 앞에 나온 편대는 플레이어가 멀리 옮겨도 따라와 다시 머리 위에 선다. 편대원은 편대장을 번갈아 가릴 뿐 늘 막지는 않는다
 	var pp2 := pp + Vector2(-700, -500)
+	b.view_c = pp2
 	_carrier_quiet(b, 4.0, pp2)
 	var above := 0
 	for i in 3:

@@ -10,10 +10,10 @@ const chk=(x,y)=>(x+y)&1;
 // ---- 탄 ---- pal: 'amber'(적) | 'cyan'(내 것)
 const tone=(p,i)=>R[p][Math.min(i,R[p].length-1)];
 function bolt(cv,L,c,p='amber',ph=0){const O=R.steel[0];paint(cv,L,c,8,(i,j)=>{const d=Math.hypot(i,j);if(d>7.4)return;if(d>6.3)return O;const l=d-(i+j)*-.13;if(d<2.9+ph*.6)return tone(p,6);if(d<4.1+ph*.6)return tone(p,5);return l>6?tone(p,2):l>4.7?tone(p,3):tone(p,4);});}
-// 패리 불가 보라 탄: A1안 길쭉한 다이아몬드(17×23, 비행 방향으로 뾰족한 끝이 향한다) + 타오르는 보라 4단계 + 검은 1px 외곽선
+// 패리 불가 보라 탄: A1안 길쭉한 다이아몬드(17×23, 비행 방향 회전) + D2안 검보라 4단계 + 검은 1px 외곽선
 function purple(cv,L,c,ang=0){const O=R.steel[0],ca=Math.cos(ang),sa=Math.sin(ang);
  const norm=(i,j)=>{const u=Math.abs(i*ca+j*sa)/10.2,v=Math.abs(-i*sa+j*ca)/7.2;return Math.pow(Math.pow(u,1.20)+Math.pow(v,1.20),1/1.20);};
- paint(cv,L,c,13,(i,j)=>{const d=norm(i,j);if(d<=1.0){if(d>0.79)return R.violet[3];if(d>0.60)return R.violet[4];if(d>0.38)return R.violet[5];return R.violet[6];}
+ paint(cv,L,c,13,(i,j)=>{const d=norm(i,j);if(d<=1.0){if(d>0.80)return R.violet[1];if(d>0.54)return R.violet[2];if(d>0.28)return R.violet[3];return R.violet[5];}
   if(norm(i-1,j)<=1.0||norm(i+1,j)<=1.0||norm(i,j-1)<=1.0||norm(i,j+1)<=1.0)return O;});}
 function small(cv,L,c,p='amber'){const a=p==='amber'?R.blood[5]:R.cyan[3],b=p==='amber'?R.blood[4]:R.cyan[2],w=p==='amber'?R.blood[6]:R.cyan[5],y=p==='amber'?R.blood[5]:R.cyan[4],O=R.steel[0];
  spr(cv,L,c,['....ooo....','....obo....','...ooaoo...','..ooyyyoo..','oooyywyyooo','obaywwwyabo','oooyywyyooo','..ooyyyoo..','...ooaoo...','....obo....','....ooo....'],{o:O,a,b,w,y});}

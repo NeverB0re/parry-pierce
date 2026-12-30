@@ -11,8 +11,8 @@ const BEAT := 0.38                   # 박자 간격 (snipe.gd 와 동일). 3박
 const FIRE_AT := 2.0 * BEAT          # 발사 시각 (3박)
 const TICK_FLASH := 0.14             # 1박 점멸
 const FLASH := 0.16                  # 2박 번쩍임
-const GRACE := 0.05                  # 3박 점화 직후 0.05초 유예: 3박 직후 반응한 돌진도 퍼펙트 회피로 인정하고, 비돌진 이동은 확정 적중
-const FIRE := 0.30                   # 광선 지속 (GRACE 포함)
+const GRACE := 0.10                  # 3박 조준경 맞물림 뒤 0.10초 유예 후 실제 발사: 3박에 살짝 늦게 눌러도 완전 동조 + 흡수 (snipe.gd 와 동일 감각)
+const FIRE := 0.34                   # 광선 지속 (GRACE 포함)
 const HALF := 32.0                   # 반폭 (폭 64 <= EVADE_CROSS_MAX 200 → 퍼펙트 회피로 흡수 가능)
 const NODE := Vector2(560, 330)      # 광선이 모이는 점 (몸 기준, 오른쪽 날개)
 const RING_FROM := 170.0             # 보라 락온 조준경 시작·도달 반지름
@@ -72,13 +72,13 @@ func step(_dt: float, ppos: Vector2) -> void:
 				locked = false
 				for g in 7:
 					boss.fired(side * 7 + g, 0.35)
-				boss.emit(Ev.BEAM, node())
 				set_phase("fire")
 		"fire":
-			if not locked and not dodged:    # 판정이 켜지는 첫 틱(t >= GRACE)까지 추적 후 고정: 어느 방향 돌진이든 3박 흡수가 어긋나지 않는다
+			if not locked and not dodged:    # 3박 직후 0.10초 유예 끝에 발사·고정: 3박에 맞추거나 살짝 늦게 눌러도 확정 흡수
 				th = (ppos - node()).angle()
 				if t >= GRACE:
 					locked = true
+					boss.emit(Ev.BEAM, node())
 			if t >= FIRE:
 				boss.cool[side] = 0.7
 				left -= 1
@@ -158,8 +158,8 @@ func draw() -> void:
 		"fire":
 			if t < GRACE:
 				var q := clampf(t / GRACE, 0.0, 1.0)
-				CombatArt.beam(c, n, e, HALF * 2.0 * lerpf(0.35, 1.0, q))
-				CombatArt.node(c, n, HALF * 1.8)
+				DotFx.line(c, n, e, P.VIOLET[6], 1.0, 1.0, DotFx.U, P.VIOLET[0], 2.0)
+				CombatArt.node(c, n, HALF * lerpf(1.4, 2.0, q))
 				_draw_lock(c, 1.0, true)
 			else:
 				var fade := 1.0 - smoothstep(0.68, 1.0, (t - GRACE) / (FIRE - GRACE))

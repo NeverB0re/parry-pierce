@@ -315,7 +315,7 @@ func _aimed() -> void:
 		if p.dash_t <= 0.0:
 			p.vel = Vector2.ZERO
 			p.position = Vector2(0.0, -600.0)
-		if a.phase == "beats" and a.beat_t >= a.FIRE_AT - 0.04 and not dashed_shot:
+		if a.phase == "fire" and a.t >= 0.02 and a.t < a.GRACE and not dashed_shot:
 			dashed_shot = true
 			main.aim_test = Vector2(300, 0)
 			p.aim = Vector2.RIGHT
@@ -478,7 +478,7 @@ func _chase_snipe() -> void:
 			main.aim_test = Vector2(clampf(x - p.position.x, -300, 300), -300)
 			if a.sweeping() and a.snipe_phase != "":
 				overlap = true
-			if do_flip and a.snipe_phase == "beats" and a.snipe_beat >= a.SNIPE_FIRE_AT - 0.04 and flipped_shot != a.snipe_shot and not p.flipping:
+			if do_flip and a.snipe_phase == "fire" and a.snipe_t >= 0.02 and a.snipe_t < a.SNIPE_GRACE and flipped_shot != a.snipe_shot and not p.flipping:
 				flipped_shot = a.snipe_shot
 				main.aim_test = Vector2.ZERO
 				p.press_dash()
@@ -654,7 +654,7 @@ func _pilot(b, p) -> void:
 				p.press_dash()
 				p.release_dash()
 				return
-		if a.phase == "maze" and a.snipe_phase == "beats" and a.snipe_beat >= a.SNIPE_FIRE_AT - 0.04 and not p.flipping:
+		if a.phase == "maze" and a.snipe_phase == "fire" and a.snipe_t >= 0.02 and a.snipe_t < a.SNIPE_GRACE and not p.flipping:
 			main.aim_test = steer
 			p.press_dash()
 			p.release_dash()

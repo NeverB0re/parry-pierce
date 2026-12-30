@@ -8,11 +8,11 @@ const WIND := 0.72                   # 첫 물결 예고 (날개 펼침 + 포구
 const WIND_NEXT := 0.62              # 이어지는 물결 예고
 const REST := 0.42                   # 물결 사이 숨 돌리기
 const AFTER := 0.45                  # 마지막 물결 뒤 마무리
-const FAN_SPEED := 520.0             # 바깥으로 깃털처럼 퍼지는 초기 속도
-const HOLD := 0.42                   # 이 시간 동안 퍼져 머문 뒤 일제히 플레이어 쪽으로 꺾는다
-const RUSH_SPEED := 580.0            # 유도 돌진 속도
-const STEER := 2.0                   # 완만한 유도 선회력 (지나치면 그대로 놓치고 직진)
-const LIFE := 4.5
+const FAN_SPEED := 420.0             # 바깥으로 깃털처럼 퍼지는 초기 속도
+const HOLD := 0.32                   # 짧게 산개한 뒤 물방울 유도탄처럼 부드럽게 꺾어 들어온다
+const RUSH_SPEED := 560.0            # 유도 돌진 속도
+const STEER := 1.65                  # 물방울 유도탄과 비슷한 일정 선회력 (근접·지나침 시 직진)
+const LIFE := 4.8
 const LIFT := Vector2(-0.48, 0.34)   # 치켜듦 → 내리침
 
 var waves := 2
@@ -77,7 +77,7 @@ func _fire() -> void:
 			var c: int = guns[k]
 			var o: Vector2 = boss.cannon_origin(c)
 			var frac := 0.5 if n <= 1 else float(k) / float(n - 1)
-			var a := lerpf(-0.55, 0.92, frac)
+			var a := lerpf(-0.35, 0.75, frac)
 			var dir := Vector2(cos(a) * flip, sin(a))
 			boss.shots.spawn(o, dir * FAN_SPEED, LIFE, 0.0, 0.0, Projectiles.Kind.PURPLE, 0, HOLD, rush, STEER)
 			boss.fired(c, 0.7)
