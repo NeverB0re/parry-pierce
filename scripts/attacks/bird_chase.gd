@@ -17,14 +17,16 @@ const FALL := 640.0
 const HALF_GAP := [0.0, 205.0, 180.0]    # 길의 반폭 (구간 1, 2)
 const FORGIVE := 10.0                    # 보이는 불길의 가장자리에서 이만큼은 봐준다
 const SLOPE := [0.0, 230.0, 320.0]       # 길이 옆으로 흐르는 평균 빠르기
-const LENGTH := [0.0, 12.0, 17.0]        # 미로 길이 (초)
+const LENGTH := [0.0, 10.0, 15.0]        # 미로 길이 (초)
 const ROOMS := [0, 1, 2]                 # 광선 방의 수
 const ROOM_HALF := 560.0
-const ROOM_TIME := 4.4
-const BEAM_WARN := [0.9, 0.55]           # 방마다 두 번 이어 쓴다: 가로지르고, 끝에서 잠깐 멈췄다가 더 빠르게 되돌아온다
-const BEAM_TIME := [1.55, 1.25]
+const ROOM_TIME := 4.0
+const BEAM_WARN := [0.8, 0.5]            # 방마다 두 번 이어 쓴다: 가로지르고, 끝에서 잠깐 멈췄다가 더 빠르게 되돌아온다
+const BEAM_TIME := [1.45, 1.15]
 const BEAM_EDGE := 15.0                  # 방의 벽에서 이만큼 안쪽까지 쓴다 (벽에 붙어서는 피할 수 없다)
 const BEAM_HALF := 24.0
+const BAR_HALF := 18.0                   # 통로를 가로질러 내려오는 보라 파동 반폭 (플립 무적으로 통과)
+const SHOULDER_GAP := [2.35, 1.55]       # 살아남은 어깨 포대 수(1, 2)별 추격 견제 간격
 const GATHER := 1.5
 const SHELL_SPEED := 720.0
 const STAGGER := 2.3
@@ -43,12 +45,15 @@ var clock := 0.0                         # 이번 미로가 시작된 뒤의 시
 var length := 0.0
 var fall := FALL
 var rooms: Array[float] = []             # 방의 줄이 나오기 시작하는 시각
+var bars: Array[Dictionary] = []         # 통로 구간 가로 보라 파동 [{t, dodged, cue}]
 var beam_i := 0
 var leg := 0                             # 이 방에서 몇 번째로 쓰는가 (0 = 가로지르기, 1 = 되돌아오기)
 var beam_t := -1.0                       # 음수 = 광선 없음
 var beam_from := 0.0
 var beam_to := 0.0
 var beam_x := 0.0
+var shoulder_t := 0.0                    # 살아남은 어깨 포대의 추격 견제 타이머
+var shoulder_i := 0
 var from := Vector2.ZERO
 var gone_t := 0.0
 var rail_top := 0.0                      # 불길이 시작되는 높이 (새가 자리를 옮겨도 그대로)
@@ -75,17 +80,35 @@ func _lay_path() -> void:
 	var run: int = boss.run
 	knots.clear()
 	rooms.clear()
+	bars.clear()
 	clock = 0.0
 	beam_i = 0
 	leg = 0
 	beam_t = -1.0
+	shoulder_t = 1.2
+	shoulder_i = 0
 	dodged = false
 	rail_top = fly_y() + SPAWN_Y
 	fall = FALL * boss.bolt_mult()
 	length = LENGTH[run] * (0.75 if again else 1.0)
 	var n: int = 1 if again else ROOMS[run]
-	for i in n:
-		rooms.append(length * (i + 1.0) / (n + 1.0) - ROOM_TIME * 0.5)
+	if n == 2:
+		rooms.append(2.6)
+		rooms.append(8.6)
+	else:
+		for i in n:
+			rooms.append(length * (i + 1.0) / (n + 1.0) - ROOM_TIME * 0.5)
+	# 통로 구간마다 가로 보라 파동 배치 (광선 방과 절대 겹치지 않게 충분한 여백)
+	var segs: Array[Vector2] = []
+	var prev_end := 0.8
+	for r in rooms:
+		if r - 0.5 - prev_end >= 1.2:
+			segs.append(Vector2(prev_end, r - 0.5))
+		prev_end = r + ROOM_TIME + 0.5
+	if length - 0.6 - prev_end >= 1.2:
+		segs.append(Vector2(prev_end, length - 0.6))
+	for seg in segs:
+		bars.append({"t": (seg.x + seg.y) * 0.5, "dodged": false, "cue": false})
 	start_x = clampf(boss.at.x, -300.0, 300.0)
 	var at := 1.0
 	var x := start_x
@@ -215,12 +238,40 @@ func _step_enter() -> void:
 func _step_maze(dt: float, ppos: Vector2) -> void:
 	clock += dt
 	_step_beam(dt, ppos)
+	for b in bars:
+		if not bool(b["cue"]) and clock >= float(b["t"]):
+			b["cue"] = true
+			boss.emit(Ev.BEAM, Vector2(fire_gap(float(b["t"])).x, rail_top))
+	_step_shoulder_chase(dt)
 	var x := beam_x if beam_t >= 0.0 else gap_at(clock).x
 	boss.at.x = lerpf(boss.at.x, x, 1.0 - exp(-(12.0 if sweeping() or leg > 0 else 5.0) * dt))
 	boss.at.y = fly_y() + 14.0 * sin(t * 3.1) * (1.0 if boss.run == 1 else 2.0)
 	if clock >= length + travel() * 0.55 and beam_t < 0.0:
 		from = boss.at
 		set_phase("gather")
+
+
+## 1·2페이즈에서 부수지 않은 어깨 포대가 추격 통로 위로 잔탄을 떨어뜨린다 (부수고 오면 깔끔해진다)
+func _step_shoulder_chase(dt: float) -> void:
+	var guns: Array[int] = boss.live_shoulders()
+	if guns.is_empty() or beam_t >= 0.0 or clock < 0.9 or clock > length - 0.6:
+		return
+	for r in rooms:
+		if clock >= r - 0.35 and clock <= r + ROOM_TIME + 0.35:
+			return
+	shoulder_t -= dt
+	if shoulder_t > 0.0:
+		return
+	shoulder_t = SHOULDER_GAP[mini(guns.size(), 2) - 1]
+	var c: int = guns[shoulder_i % guns.size()]
+	shoulder_i += 1
+	var side := -1.0 if c % 2 == 0 else 1.0
+	var g := gap_at(clock)
+	var o := Vector2(g.x + side * minf(110.0, g.y * 0.5), boss.at.y + 150.0)
+	var spd := fall * 1.15
+	for a in [-0.22, 0.0, 0.22]:
+		boss.shots.spawn(o, Vector2(sin(a), cos(a)) * spd, 5.5, 0.0, 0.0, Projectiles.Kind.SMALL)
+	boss.emit(Ev.BOLT, o)
 
 
 func warning() -> bool:
@@ -268,6 +319,8 @@ func _beam_top() -> Vector2:
 
 
 func _step_gather(dt: float) -> void:
+	if t <= dt:
+		boss.shots.clear_small_near(Vector2(0, boss.chase_y()), 3000.0)
 	clock += dt
 	boss.stall = 1.0
 	var k := smoothstep(0.0, 1.0, minf(1.0, t / (GATHER * 0.7)))
@@ -351,14 +404,56 @@ func assist_targets(_from_p: Vector2, _out: Array[Dictionary]) -> void:
 	pass
 
 
+func _bar_y(b: Dictionary) -> float:
+	return rail_top + (clock - float(b["t"])) * fall
+
+
 func beam_hit(p: Vector2, r: float) -> Vector2:
-	if dodged or not sweeping() or absf(p.x - beam_x) > BEAM_HALF + r or p.y < _beam_top().y:
-		return Vector2.ZERO
-	return Vector2(signf(p.x - beam_x) if p.x != beam_x else 1.0, 0.0)
+	if not dodged and sweeping() and absf(p.x - beam_x) <= BEAM_HALF + r and p.y >= _beam_top().y:
+		return Vector2(signf(p.x - beam_x) if p.x != beam_x else 1.0, 0.0)
+	if walls_on() and not sweeping():
+		for b in bars:
+			if bool(b["dodged"]) or clock < float(b["t"]):
+				continue
+			var by := _bar_y(b)
+			if absf(p.y - by) > BAR_HALF + r:
+				continue
+			var g := fire_gap(float(b["t"]))
+			if absf(p.x - g.x) <= g.y + r:
+				return Vector2.DOWN
+	return Vector2.ZERO
 
 
-func unparry_point(_ppos: Vector2) -> Vector2:
-	return _beam_top() if beam_t >= 0.0 else Vector2.INF
+func mark_dodged(p: Vector2, r: float) -> void:
+	if not dodged and sweeping() and absf(p.x - beam_x) <= BEAM_HALF + r and p.y >= _beam_top().y:
+		dodged = true
+	if walls_on() and not sweeping():
+		for b in bars:
+			if bool(b["dodged"]) or clock < float(b["t"]):
+				continue
+			var by := _bar_y(b)
+			var g := fire_gap(float(b["t"]))
+			if absf(p.y - by) <= BAR_HALF + r and absf(p.x - g.x) <= g.y + r:
+				b["dodged"] = true
+
+
+func unparry_point(ppos: Vector2) -> Vector2:
+	if beam_t >= 0.0:
+		return _beam_top()
+	if walls_on():
+		var best := Vector2.INF
+		var best_d := INF
+		for b in bars:
+			if bool(b["dodged"]) or clock < float(b["t"]):
+				continue
+			var by := _bar_y(b)
+			if by < ppos.y + 80.0 and by > rail_top - 40.0:
+				var d := absf(ppos.y - by)
+				if d < best_d:
+					best_d = d
+					best = Vector2(fire_gap(float(b["t"])).x, by)
+		return best
+	return Vector2.INF
 
 
 ## 불타는 항적: 길 바깥을 메운 불길. 가장자리의 혀는 벽과 함께 흐르고, 속의 불줄기는 훨씬 빠르게 쏟아져 내린다.
@@ -436,6 +531,20 @@ func draw() -> void:
 		else:
 			CombatArt.beam(c, a, b, BEAM_HALF * 2.0)
 			CombatArt.node(c, a, BEAM_HALF * 1.8)
+	if walls_on():
+		var bottom: float = boss.chase_cam_y() + boss.view_h * 0.65
+		for b in bars:
+			if bool(b["dodged"]) or clock < float(b["t"]):
+				continue
+			var by := _bar_y(b)
+			if by < rail_top - 20.0 or by > bottom:
+				continue
+			var g := fire_gap(float(b["t"]))
+			var a := Vector2(g.x - g.y, by)
+			var e := Vector2(g.x + g.y, by)
+			CombatArt.beam(c, a, e, BAR_HALF * 2.0)
+			CombatArt.node(c, a, BAR_HALF * 1.4)
+			CombatArt.node(c, e, BAR_HALF * 1.4)
 	if phase == "gather":
 		var k := clampf(t / GATHER, 0.0, 1.0)
 		for i in 10:                             # 빛이 모여들며 대형탄 크기까지 부푼다

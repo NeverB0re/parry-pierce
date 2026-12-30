@@ -38,6 +38,7 @@ const GUN_N := 7                         # 한 날개의 포구 수
 const SHOULDER := Vector2(64, -92) * D   # 어깨 포대 (발사통 묶음의 한가운데)
 const SHOULDER_R := 100.0
 const SHOULDER_HP := 45
+const SHOULDER_BREAK_DMG := 25           # 어깨 포대 파괴 시 남은 동력셀·가슴 코어에 주는 고정 충격 피해 (마지막 1은 남긴다)
 const FLASH_TIME := 0.13                 # 발사 불꽃이 남는 시간
 const LIGHT := Color("bfefff")           # 새의 빛 (공격 색과 겹치지 않는 청백)
 const CHASE_ZOOM := 0.85
@@ -239,11 +240,19 @@ func live_shoulders() -> Array[int]:
 
 
 func _on_part_broken(i: int) -> void:
-	if i >= 2:                               # 어깨 포대: 이 포대가 맡던 몫만 사라지고 싸움은 이어진다
+	if i >= 2:                               # 어깨 포대: 고정 충격 피해(25) + 이 포대가 맡던 몫이 사라진다
 		shots.clear_near(part_pos(i), 450.0)
 		for k in 4:
 			_spawn_shard(part_pos(i) + Vector2(randf_range(-50, 50), randf_range(-50, 50)), randf_range(14, 26), Vector2((-1.0 if i == 2 else 1.0) * randf_range(60, 460), randf_range(-560, -80)))
 		glow[GUN_N * 2 + i - 2] = 0.0
+		var side := i - 2
+		if phase == 1:
+			var cell := side if part_alive(side) else (1 - side if part_alive(1 - side) else -1)
+			if cell >= 0 and part_hp[cell] > 1:
+				damage_part(cell, mini(SHOULDER_BREAK_DMG, part_hp[cell] - 1))
+		elif run == 0 and not core_sealed() and core.armor_hp > 1:
+			core.damage(mini(SHOULDER_BREAK_DMG, int(core.armor_hp) - 1))
+			chest_hurt = 0.32
 		if shoulder_dead(3 - i) and atk != null and (atk.kind == "snipe" or atk.kind == "bird_missile"):
 			_drop_attack()
 		return

@@ -14,7 +14,7 @@ const TO := -0.42                    # 끝 (안쪽, 수평보다 조금 위)
 const HALF := 26.0
 const NODE := Vector2(560, 330)      # 광선이 모이는 점 (몸 기준)
 const TWIN := 90.0                   # 겹치는 자리: 이만큼 더 가까운 줄기까지 한 번의 회피로 지난다
-const GOLD_AT := [0.16, 0.88]        # 두 어깨·날개 끝이 함께 금색 탄을 쏘는 때 (비율): 교차점이 지나는 동안은 비운다
+const GOLD_AT := [0.85]              # 쓸기 마무리 시점 한 번만 금색 탄 (보라 회피에 집중)
 const GOLD_SPEED := 400.0
 const C_CORE := Color("dba9f6")      # 공용 팔레트 VIOLET[5]
 

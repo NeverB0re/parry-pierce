@@ -9,8 +9,8 @@ const BLOW := 3.0
 const COOL := 0.6
 const FORCE := 260.0                 # 초당 밀리는 거리
 const WEAK := 0.45                   # 셀이 부서진 쪽
-const GOLD_FROM := 0.4
-const GOLD_GAP := 0.72               # 두 어깨가 함께 쏘는 간격
+const GOLD_FROM := 0.45
+const GOLD_GAP := 1.05               # 살아 있는 어깨가 한쪽씩 번갈아 쏘는 간격
 const GOLD_SPEED := 390.0
 const SHED_GAP := 0.34               # 잔탄 줄기 사이
 const SHED_SPEED := 330.0
@@ -49,20 +49,25 @@ func step(dt: float, ppos: Vector2) -> void:
 					for s in 2:
 						if s * 7 + g in boss.live_guns(s):
 							boss.shots.spawn(boss.cannon_origin(s * 7 + g), Vector2((-1.0 if s == 1 else 1.0) * (0.24 + 0.3 * sin(sheds * 0.9)), 1.0) * SHED_SPEED * boss.bolt_mult(), 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+				if sheds % 2 == 0:               # 살아 있는 어깨 포대: 바람을 타는 잔탄 추가 견제 (부수면 사라진다)
+					for c in boss.live_shoulders():
+						var flip := 1.0 if c % 2 == 1 else -1.0
+						var o: Vector2 = boss.cannon_origin(c)
+						for a in [0.35, 0.78]:
+							boss.shots.spawn(o, Vector2(sin(a) * flip, cos(a)) * (SHED_SPEED * 1.05) * boss.bolt_mult(), 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 				sheds += 1
 			var guns: Array[int] = boss.live_shoulders()
 			if guns.is_empty():
 				guns = [5 + 7 * (golds % 2)]             # 어깨가 다 부서졌으면 날개 포구 하나가 대신한다
 			var due := GOLD_FROM + golds * GOLD_GAP
 			if due < BLOW - 0.2:
-				for c in guns:
-					boss.arm(c, due - t)
+				var c: int = guns[golds % guns.size()]
+				boss.arm(c, due - t)
 				if t >= due:
-					for c in guns:
-						var o: Vector2 = boss.cannon_origin(c)
-						boss.shots.spawn(o, (ppos - o).normalized() * GOLD_SPEED * boss.bolt_mult(), 8.0)
-						boss.emit(Ev.BOLT, o)
-						boss.fired(c, 0.6)
+					var o: Vector2 = boss.cannon_origin(c)
+					boss.shots.spawn(o, (ppos - o).normalized() * GOLD_SPEED * boss.bolt_mult(), 8.0)
+					boss.emit(Ev.BOLT, o)
+					boss.fired(c, 0.6)
 					golds += 1
 			if t >= BLOW:
 				set_phase("cool")

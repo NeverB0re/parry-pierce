@@ -70,9 +70,8 @@ const STRIKE_PASS := 0.25         # 적중 직후 이 시간 안에 시작한 �
 const CHASE_SPEED := 760.0        # 추격 (강철 새): 마우스 쪽으로 좌우로만 움직이는 빠르기
 const CHASE_PULL := 7.0           # 마우스에 가까워지면 부드럽게 멎는다
 const CHASE_RISE := 1300.0        # 달리는 높이로 되돌아가는 빠르기
-const FLIP_SPEED := 940.0         # 플립: 돌진 대신 옆으로 한 바퀴 구른다. 구르는 동안 무적
-const FLIP_TIME := 0.3
-const FLIP_COOLDOWN := 0.5        # 시작부터 잰다
+const FLIP_TIME := 0.32              # 플립: 이동은 마우스를 따르며 이 시간 동안 뒤집어 무적
+const FLIP_COOLDOWN := 0.5           # 시작부터 잰다
 const FLIP_BUFFER := 0.16
 const CHASE_STUN := 0.3
 const CHASE_INVULN := 1.6
@@ -319,7 +318,7 @@ func chasing() -> bool:
 	return boss != null and boss.chase_on()
 
 
-## 추격의 회피: 마우스 쪽으로 구른다. 돌진의 회피 규칙(퍼펙트 회피)을 그대로 쓰고 구르는 내내 무적이다
+## 추격의 회피: 이동은 평소대로 마우스를 따르며 제자리에서 한 바퀴 구른다. 돌진의 회피 규칙(퍼펙트 회피)을 그대로 쓰고 구르는 내내 무적이다
 func _flip() -> void:
 	var dx: float = main.aim_offset(position).x
 	flip_dir = signf(dx) if absf(dx) > 12.0 else (signf(vel.x) if absf(vel.x) > 1.0 else 1.0)
@@ -336,7 +335,6 @@ func _flip() -> void:
 	intercept_lock = false
 	dash_age = 0.0
 	bouncing = false
-	vel = Vector2(flip_dir * FLIP_SPEED, 0.0)
 	main.on_dash(position, Vector2(flip_dir, 0.0), "dash")
 
 
@@ -729,13 +727,16 @@ func step(dt: float) -> void:
 		vel.x = move_toward(vel.x, want, 2000.0 * dt)
 	elif dash_t > 0.0:
 		dash_age += dt
+		if flipping:
+			_step_chase(m, dt)
 		if _unlimited():                       # 리버스 드라이브·요격 고정: 닿거나 경기장 끝에 갈 때까지 계속
 			if dash_t < 0.001 or (position.y >= -RADIUS and vel.y > 0.0) or dash_age >= UNLIMITED_MAX_T:   # 벽·천장에 닿으면 _move 가 dash_t 를 거의 0으로
 				dash_t = 0.0
 		else:
 			dash_t -= dt
 		if dash_t <= 0.0:
-			vel = (vel * DASH_KEEP).limit_length(DRIVE_KEEP_MAX)   # 아주 빠른 PERFECT 드라이브가 끝나도 튕겨 날아가지 않게
+			if not flipping:
+				vel = (vel * DASH_KEEP).limit_length(DRIVE_KEEP_MAX)   # 아주 빠른 PERFECT 드라이브가 끝나도 튕겨 날아가지 않게
 			var perfect_end := (dash_kind == "power" and perfect_dash) or (dash_kind == "charge" and sync_charge)   # 완전 동조 차지 = PERFECT 와 같은 착지 무적
 			if dash_kind == "dash" or dash_kind == "charge":   # 일반 돌진·차지 강습: 무적 없이 잔탄만 잠깐 막는다
 				small_guard = SMALL_GUARD

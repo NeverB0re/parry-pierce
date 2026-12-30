@@ -32,6 +32,8 @@ func _run() -> void:
 	_cross()
 	_aimed()
 	_double()
+	_bars()
+	_shoulder_chase()
 	_gust()
 	_alive()
 	_walls()
@@ -115,7 +117,26 @@ func _shoulders() -> void:
 		main.player.invuln = 999.0
 		b.next_t = 999.0
 		_tick()
-	_check(b.phase == 3 and is_equal_approx(b.core.armor_hp, hp) and b.live_shoulders().size() == 1, "breaking a battery later changes nothing else")
+	_check(b.phase == 3 and is_equal_approx(b.core.armor_hp, hp - b.SHOULDER_BREAK_DMG) and b.live_shoulders().size() == 1,
+		"breaking a battery in phase 2 shocks the chest core by %d (%.0f -> %.0f)" % [b.SHOULDER_BREAK_DMG, hp, b.core.armor_hp])
+	# 1페이즈에서 어깨 포대를 부수면 같은 쪽 동력셀에 고정 충격 피해 25 (마지막 1은 남긴다)
+	_start()
+	var b1 = main.boss
+	var c0: int = b1.part_hp[0]
+	b1.damage_part(2, 999)
+	_check(b1.part_hp[0] == c0 - b1.SHOULDER_BREAK_DMG, "breaking left battery shocks left cell (%d -> %d)" % [c0, b1.part_hp[0]])
+	b1.part_hp[1] = 10
+	b1.damage_part(3, 999)
+	_check(b1.part_hp[1] == 1, "battery shock never finishes the last HP of a cell (%d)" % b1.part_hp[1])
+	# 원래 2페이즈 테스트 상태 복원
+	_start()
+	b = main.boss
+	b.damage_part(0, 999)
+	b.damage_part(1, 999)
+	for i in 200:
+		main.player.invuln = 999.0
+		_tick()
+	b.damage_part(2, 999)
 	for k in ["snipe", "missile"]:
 		b.shots.clear()
 		b.force_attack(k, main.player.position)
@@ -313,8 +334,62 @@ func _double() -> void:
 					_check(hits[i] - hits[i - 1] > p.FLIP_COOLDOWN + 0.3, "run %d: time to flip again (%.2f s)" % [run, hits[i] - hits[i - 1]])
 
 
+## 통로 가로 보라 파동: 광선 방과 겹치지 않고, 가만히 있으면 맞으며, 제자리 플립으로 통과·흡수된다
+func _bars() -> void:
+	for do_flip in [false, true]:
+		_to_maze(1, true)
+		var b = main.boss
+		var p = main.player
+		var a = b.atk
+		_check(a.bars.size() >= 2, "run 1 has horizontal purple bars (%d)" % a.bars.size())
+		var first_bar: Dictionary = a.bars[0]
+		var before: int = main.lives
+		var flipped := false
+		var overlap := false
+		for i in 60 * 10:
+			var x: float = a.path_x(p.position)
+			main.aim_test = Vector2(clampf(x - p.position.x, -300, 300), -300)
+			var by: float = a._bar_y(first_bar)
+			if a.sweeping() and absf(by - p.position.y) < 120.0 and not bool(first_bar["dodged"]):
+				overlap = true
+			if do_flip and not flipped and a.clock >= float(first_bar["t"]) and p.position.y - by <= 85.0 and p.position.y - by >= -10.0:
+				flipped = true
+				main.aim_test = Vector2.ZERO          # 마우스를 움직이지 않고 제자리에서 플립
+				p.press_dash()
+				p.release_dash()
+			_tick()
+			if a.clock >= float(first_bar["t"]) and by > p.position.y + 80.0:
+				break
+		if not do_flip:
+			_check(main.lives < before, "horizontal purple bar hurts a ship that does not flip")
+		else:
+			_check(flipped and main.lives == before and not overlap, "in-place flip clears the horizontal bar cleanly (lives %d, overlap %s)" % [main.lives, overlap])
+
+
+## 어깨포 추격전 연동 (B안): 부수지 않고 추격에 들어가면 잔탄 견제가 나오고, 둘 다 부수면 나오지 않는다
+func _shoulder_chase() -> void:
+	_to_maze(1, false)
+	var b = main.boss
+	var p = main.player
+	var saw_live := 0
+	for i in 60 * 4:
+		p.invuln = 999.0
+		_tick()
+		saw_live = maxi(saw_live, b.shots.size())
+	_check(saw_live >= 3, "live shoulder batteries fire small harass shots in chase (%d)" % saw_live)
+	_to_maze(1, true)
+	b = main.boss
+	p = main.player
+	var saw_dead := 0
+	for i in 60 * 4:
+		p.invuln = 999.0
+		_tick()
+		saw_dead = maxi(saw_dead, b.shots.size())
+	_check(saw_dead == 0, "broken shoulder batteries fire no chase shots (%d)" % saw_dead)
+
+
 func _controls() -> void:
-	_to_maze()
+	_to_maze(1, true)
 	var b = main.boss
 	var p = main.player
 	p.invuln = 999.0
@@ -323,12 +398,22 @@ func _controls() -> void:
 		p.invuln = 999.0
 		_tick()
 	_check(p.vel.x > 500.0 and absf(p.vel.y) < 60.0, "mouse moves the ship sideways only (%s)" % p.vel)
+	# 제자리에서 플립: 강제 가로 이동 없이 무적 롤만 실행
+	main.aim_test = Vector2.ZERO
+	for i in 25:
+		p.invuln = 999.0
+		_tick()
+	var x_before: float = p.position.x
 	p.invuln = 0.0
 	p.press_dash()
 	_tick()
-	_check(p.flipping and p.dash_kind == "dash" and p.vel.x > 0.0 and absf(p.vel.y) < 1.0, "dash button flips toward the mouse")
+	_check(p.flipping and p.dash_kind == "dash" and absf(p.vel.x) < 120.0 and absf(p.vel.y) < 5.0, "flip stays under mouse control without forced lunge (%s)" % p.vel)
 	_check(p.is_immune(), "flip is invulnerable")
-	for i in 60:
+	for i in 12:
+		p.invuln = 999.0
+		_tick()
+	_check(absf(p.position.x - x_before) < 40.0, "in-place flip does not slam into a narrow wall (dx %.0f)" % absf(p.position.x - x_before))
+	for i in 50:
 		p.invuln = 999.0
 		_tick()
 	_check(not p.flipping, "flip ends")
@@ -341,11 +426,14 @@ func _controls() -> void:
 	_check(b.run == 1, "still the first run")
 
 
-func _to_maze(run := 1) -> void:
+func _to_maze(run := 1, clear_shoulders := false) -> void:
 	_start()
 	var b = main.boss
 	for i in 2:
 		b.damage_part(i, 999)
+	if clear_shoulders:
+		for i in [2, 3]:
+			b.damage_part(i, 999)
 	b.force_attack("chase", main.player.position)
 	b.run = run
 	for i in 600:
@@ -375,7 +463,7 @@ func _missed() -> void:
 ## 자동 조종으로 두 구간을 달린다: 맞지 않고 끝까지 가고, 금탄을 패리해 드라이브로 등을 친다
 func _ride(n: int) -> void:
 	seed(9001 + n)                          # 실패한 길을 그대로 다시 달릴 수 있게
-	_to_maze()
+	_to_maze(1, true)
 	paths[str(main.boss.atk.knots)] = n
 	hurts = 0
 	var b = main.boss
@@ -428,14 +516,24 @@ func _pilot(b, p) -> void:
 	elif b.atk != null and b.atk.kind == "bird_chase":
 		var a = b.atk
 		var x: float = a.path_x(p.position)
+		var steer := Vector2(clampf(x - p.position.x, -300, 300), -300)
 		if a.phase == "maze" and a.beam_t >= 0.0:
 			var d: float = a.beam_x - p.position.x
 			if a.sweeping() and absf(d) < 110.0 and absf(d) > 0.0 and signf(d) != signf(a.beam_to - a.beam_from) and not p.flipping:
-				to = Vector2(signf(d) * 300.0, -100)
-				main.aim_test = to
+				main.aim_test = steer
 				p.press_dash()
 				p.release_dash()
 				return
+		if a.phase == "maze" and not a.sweeping() and not p.flipping:
+			for bar in a.bars:
+				if bool(bar["dodged"]) or a.clock < float(bar["t"]):
+					continue
+				var dy: float = p.position.y - a._bar_y(bar)
+				if dy <= 85.0 and dy >= -10.0:
+					main.aim_test = steer
+					p.press_dash()
+					p.release_dash()
+					return
 		if a.phase in ["gather", "shell"] and a.clock > a.length + a.travel() + 0.2:
 			x = 0.0
 		to = Vector2(clampf(x - p.position.x, -300, 300), -300)
@@ -474,7 +572,7 @@ func _alive() -> void:
 ## 불타는 항적: 길을 벗어나면 패리 중이어도 실드를 잃고 길 쪽으로 밀린다. 탄이 아니라 지형이다
 func _walls() -> void:
 	for guard in [false, true]:
-		_to_maze()
+		_to_maze(1, true)
 		var b = main.boss
 		var p = main.player
 		for i in 600:

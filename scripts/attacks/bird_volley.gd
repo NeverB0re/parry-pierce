@@ -37,7 +37,7 @@ func _fires(w: int, n: int, g: int) -> bool:
 	var now := _gun(w, n)
 	if w % 2 == 0:
 		return g == now
-	return (g == now and (g % 2 == 0 and g > 0 or g == PETAL_GUN)) or (g == PETAL_GUN and now in [6, 0])
+	return (g == now and (g == 4 or g == PETAL_GUN)) or (g == PETAL_GUN and now in [6, 0])
 
 
 ## 어깨 포대는 날개의 금색 탄 사이 박에 쏜다
@@ -107,7 +107,7 @@ func _fire(g: int, ppos: Vector2) -> void:
 		elif g == PETAL_GUN:
 			_petal(o, flip, m)
 			any = true
-		if g % 2 == 0 and g > 0:
+		if g == 4:
 			_gold(o, ppos, m)
 			any = true
 		if any:
@@ -118,9 +118,13 @@ func _fire(g: int, ppos: Vector2) -> void:
 			if c in boss.live_guns(s):
 				_petal(boss.cannon_origin(c), 1.0 if s == 1 else -1.0, m)
 				boss.fired(c, 0.6)
-	if g in [1, 5]:                          # 어깨 포대: 날개 포구 사이의 박마다 함께 조준
+	if g in [1, 5]:                          # 어깨 포대: 거울 대칭 잔탄 부채 견제 (부수면 사라진다)
 		for c in boss.live_shoulders():
-			_gold(boss.cannon_origin(c), ppos, m)
+			var o: Vector2 = boss.cannon_origin(c)
+			var flip := 1.0 if c % 2 == 1 else -1.0
+			for k in 3:
+				var a := lerpf(0.28, 0.96, k / 2.0)
+				boss.shots.spawn(o, Vector2(sin(a) * flip, cos(a)) * 340.0 * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 			boss.fired(c, 0.5)
 
 
