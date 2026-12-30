@@ -4,24 +4,27 @@ extends RefCounted
 ## 효과 = {수치 이름(player_stats.gd): ["set", 값] 또는 ["mul", 배율]}. 기본 수치에 얻은 순서대로 적용한다.
 
 const CORES := {
-	"counter": {"name": "반격 코어", "from": "observer",
-		"desc": "패리한 탄(잔탄 흡수 포함)이 사라지지 않고 표적으로 되돌아가 피해를 준다",
-		"mods": {"counter": ["set", true]}},
+	"breakthrough": {"name": "돌파 코어", "from": "observer",
+		"desc": "돌진패리에 성공하면 리버스 드라이브 사거리가 무제한이 되고, 막아낸 탄이 표적으로 되돌아간다",
+		"mods": {"breakthrough": ["set", true]}},
 	"reflect": {"name": "반사 코어", "from": "fortress",
-		"desc": "리버스 드라이브로 돌진하는 동안, 몸 둘레의 탄을 표적으로 되돌린다",
+		"desc": "리버스 드라이브로 돌진하는 동안 둘레의 탄을 표적으로 되돌린다. PERFECT 드라이브는 범위와 개수가 늘어난다",
 		"mods": {"reflect": ["set", true]}},
 	"assault": {"name": "강습 코어", "from": "kraken",
-		"desc": "요격을 연달아 성공할수록 요격 피해가 커진다. 맞으면 끊긴다 (기체 둘레의 주황 불씨 = 연쇄 단계)",
+		"desc": "차지 강습과 요격이 적중하면 짧은 충격파가 한 번 더 터진다. 요격을 연달아 성공할수록 피해도 커진다",
 		"mods": {"assault": ["set", true]}},
 	"sync": {"name": "동조 코어", "from": "satellite",
-		"desc": "퍼펙트 회피에 성공하면 기체 둘레의 적 탄이 사라진다",
-		"mods": {"sync_clear": ["set", true]}},
+		"desc": "퍼펙트 회피에 성공하면 기체 둘레의 적 탄이 사라지고, 동조가 더 오래 유지된다",
+		"mods": {"sync_clear": ["set", true], "sync_time": ["set", 6.0]}},
 	"wingman": {"name": "호위기 코어", "from": "carrier",
-		"desc": "PERFECT 패리에 성공하면 몇 초 동안 호위기가 기체 곁을 돌며 가까운 표적에 보조탄을 쏜다",
+		"desc": "호위기가 늘 기체 곁을 돌며 전투 중 표적을 지원 사격한다. PERFECT 패리에 성공하면 잠시 강화 사격을 퍼붓는다",
 		"mods": {"wingman": ["set", true]}},
-	"radiator": {"name": "방열 코어", "from": "reactor",
-		"desc": "잔탄에 긁혀 쌓인 과열이 두 배 빨리 식는다",
-		"mods": {"radiator": ["set", true]}},
+	"thermal": {"name": "축열 코어", "from": "reactor",
+		"desc": "실드가 가득한 상태에서 잔류 에너지가 가득 차면, 다음 차지 강습이나 리버스 드라이브가 열파 폭발을 일으켜 주변 잔탄을 태우고 추가 피해를 준다",
+		"mods": {"thermal": ["set", true]}},
+	"gale": {"name": "질풍 코어", "from": "bird",
+		"desc": "차지 강습이나 리버스 드라이브, 요격이 적중해 튕겨 나올 때 바람 파동으로 주변 잔탄을 밀어낸다. 드라이브·요격 뒤에는 다음 차지가 빠르게 모인다",
+		"mods": {"gale": ["set", true]}},
 }
 
 

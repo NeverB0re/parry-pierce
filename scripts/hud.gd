@@ -245,6 +245,10 @@ func _draw_residue(o: Vector2) -> void:
 		if residue_heal > 0.0:
 			fill = DotFx.P.CYAN[3].lerp(DotFx.P.CYAN[5], residue_heal)
 			lit = DotFx.P.CYAN[5]
+		elif main.thermal_ready():
+			var pulse := fmod(Time.get_ticks_msec() * 0.001, 0.4) < 0.2
+			fill = DotFx.P.BONE[5] if pulse else DotFx.P.CYAN[5]
+			lit = DotFx.P.CYAN[5]
 		elif residue_lost > 0.5 and not on:
 			fill = DotFx.P.EMBER[3]
 		elif on and (main.residue == main.RESIDUE_MAX or (i == main.residue - 1 and residue_pop > 0.0)):

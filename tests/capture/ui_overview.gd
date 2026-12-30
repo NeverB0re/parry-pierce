@@ -122,7 +122,7 @@ func _setup(which: String) -> void:
 	if which=="banner":
 		main.state = main.State.WON
 		main.win_t = 3.0
-		main.hud.banner(Loc.t("코어 에너지 확보"),"win",{"time":72.0,"record":false,"best":72.0,"lives":3,"core":"counter",
+		main.hud.banner(Loc.t("코어 에너지 확보"),"win",{"time":72.0,"record":false,"best":72.0,"lives":3,"core":"breakthrough",
 			"score":68450,"combo":37,"bonus":{"time":31200,"shield":15000,"no_hit":0},"total":114650,"top":114650,"score_record":true,"rank":"S"})
 	main.boss.queue_redraw()
 	main.player.queue_redraw()

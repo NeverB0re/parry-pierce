@@ -136,16 +136,23 @@ var win_t := 0.0                   # 승리 후 흐른 시간 (바로 클릭해 
 var residue := 0                   # 잔류 에너지: 퍼펙트 패리·보라 공격 퍼펙트 회피 연속 성공 수. 다 차면 실드 셀 1개 회복, 맞으면 사라진다
 const RESIDUE_MAX := 5
 var heat := 0                      # 과열 게이지 (잔탄 피격 횟수)
-# 호위기 코어 (모함 보상): PERFECT 패리 뒤 WINGMAN_TIME 동안 호위기가 기체 곁을 돌며 가까운 표적에 보조탄(잔탄급 피해)을 쏜다
+# 호위기 코어 (모함 보상): 평소에도 곁을 돌며 전투 중 지원 사격. PERFECT 패리 뒤 WINGMAN_TIME 동안 강화 사격(주탄급 피해)
 const WINGMAN_TIME := 4.0
-const WINGMAN_EVERY := 0.33
+const WINGMAN_BASE_EVERY := 0.95
+const WINGMAN_BOOST_EVERY := 0.28
+const WINGMAN_ENGAGE_TIME := 5.0
 const WINGMAN_ORBIT := 46.0
+const THERMAL_BONUS_DMG := 8         # 축열 코어: 풀피 + 잔류 에너지 만충 시 열파 폭발 추가 피해
+const THERMAL_CLEAR_R := 220.0       # 축열 코어: 주변 잔탄 소각 반경
+const GALE_PUSH_R := 220.0           # 질풍 코어: 바람 파동 잔탄 밀어내기 반경
 var wingman_t := 0.0
 var wingman_cd := 0.0
 var wingman_a := 0.0
+var wingman_engage_t := 0.0
 var last_strike_t := -99.0         # 마지막으로 적을 때린 시각 (텔레메트리: 때린 직후 피격)
 var reflect_carry := 0.0           # 반사탄의 소수점 피해 (잔탄 0.5) 를 모아 둔다
 var heat_t := 0.0                  # 다음에 한 칸 식을 때까지
+var aftershocks: Array[Dictionary] = []  # 강습 코어: 2단 충격파 예약 목록
 
 
 func _ready() -> void:
@@ -351,7 +358,10 @@ func reset_run() -> void:
 	heat = 0
 	heat_t = 0.0
 	wingman_t = 0.0
+	wingman_cd = 0.0
+	wingman_engage_t = 0.0
 	reflect_carry = 0.0
+	aftershocks.clear()
 	lives = player.stats.shield_cells
 	hitstop = 0.0
 	slowmo = 0.0
@@ -700,6 +710,7 @@ func _physics_body(delta: float) -> void:
 	_sync_charge_audio()
 	player.step(delta)
 	_heat_cool(dt)
+	_step_aftershocks(dt)
 	_wingman(dt)
 	_reflect()
 	if state == State.PLAY:
@@ -916,7 +927,7 @@ func _check_attacks() -> void:
 			continue
 		if player.parry_active:
 			if hb.get("small", false):              # 잔탄: 패리하면 흡수되어 사라지기만 한다 (조준 없음, 패리 판정은 그대로, 쿨다운은 평소대로 — v0.128)
-				_parried_bullet(hb)
+				_parried_bullet(hb, false)
 				player.on_absorb()
 				_absorb_feedback(hb["pos"])
 				return
@@ -932,7 +943,7 @@ func _check_attacks() -> void:
 				return
 			var dp_dir: Vector2 = player.vel.normalized() if player.vel.length() > 10.0 else player.aim
 			player.on_parry_success(perfect, dash_parry)
-			_parried_bullet(hb)
+			_parried_bullet(hb, dash_parry)
 			_parry_feedback(p, perfect, hb)
 			if dash_parry:
 				_dash_parry_feedback(p, dp_dir)
@@ -1020,16 +1031,22 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	if hb.has("part"):                           # 부위에 달린 공격(팔·촉수)이면 그 부위에 피해. 프레스는 끊기만 한다
 		tele.hit("intercept_power" if kind == "power" else "intercept", dmg)
 		boss.damage_part(int(hb["part"]), dmg)
+		if player.stats.assault and not boss.dead and not boss.chase_on():
+			_queue_aftershock({"kind": "part", "idx": int(hb["part"])}, at, dir, 5, player.last_hit_strong, false)
 	elif hb.has("core"):                         # 크라켄 코어 페이즈: 다시 자란 촉수 요격 → 코어에 바로 피해
 		tele.hit("intercept_power" if kind == "power" else "intercept", dmg)
 		if boss.intercept_core(int(hb["tent"]), dmg):
 			_core_destroyed(at)
 			return
+		if player.stats.assault and not boss.dead and not boss.chase_on():
+			_queue_aftershock({"kind": "core", "idx": int(hb["tent"])}, at, dir, 5, player.last_hit_strong, true)
 	else:
 		tele.add("intercept_" + str(hb["id"]))
 	player.on_intercept()                        # 기본 시스템: 차지 쿨다운 초기화 (연속 요격). 강습 코어는 연쇄 단계도 올린다
+	wingman_engage_t = WINGMAN_ENGAGE_TIME
 	if kind == "power":
 		_cure_heat(at)                           # 리버스 드라이브 성공: 긁힘 한 칸 치료
+	_gale_wave(true)
 	_blow(Hit.MAX if player.last_hit_strong else Hit.HEAVY, at, dir)
 	hud.flash(0.22, Color(1.0, 0.95, 0.85))
 	sfx.play("hit_drive", 4.0, 0.03, "intercept")
@@ -1084,9 +1101,9 @@ func _dash_parry_feedback(p: Vector2, dir: Vector2) -> void:
 
 
 ## 잔탄 피격: 실드 셀이 바로 깨지지 않고 과열 게이지가 한 칸 오른다. 제어 불능도, 동조·차지 취소도 없다.
-## 과열 한 칸이 식는 시간 (방열 코어: 절반)
+## 과열 한 칸이 식는 시간
 func _heat_cool_time() -> float:
-	return HEAT_COOL * (0.5 if player.stats.radiator else 1.0)
+	return HEAT_COOL
 
 
 ## 게이지가 가득 차면(HEAT_MAX) 셀 1개가 깨지고 비워진다. HEAT_COOL 초 동안 안 맞으면 한 칸 식는다
@@ -1136,22 +1153,42 @@ func wingman_pos() -> Vector2:
 	return player.position + Vector2.from_angle(wingman_a) * WINGMAN_ORBIT
 
 
-## 호위기: 곁을 돌며 WINGMAN_EVERY 마다 가장 가까운 표적에 보조탄 한 발 (반사 잔탄과 같은 피해 0.5)
+## 호위기: 평소에도 곁을 돌며 전투 참여 중 지원 사격(잔탄 0.5). PERFECT 패리 강화 중에는 빠르게 주탄(1.0)
 func _wingman(dt: float) -> void:
-	if wingman_t <= 0.0:
+	if not player.stats.wingman:
 		return
-	wingman_t -= dt
-	wingman_a += 5.0 * dt
-	if state != State.PLAY or boss.dead:
+	wingman_t = maxf(0.0, wingman_t - dt)
+	wingman_engage_t = maxf(0.0, wingman_engage_t - dt)
+	var boosted := wingman_t > 0.0
+	wingman_a += (7.5 if boosted else 4.2) * dt
+	if state != State.PLAY or player.on_platform or (not boosted and wingman_engage_t <= 0.0) or not boss.wingman_can_fire(wingman_pos()):
 		return
 	wingman_cd -= dt
 	if wingman_cd > 0.0:
 		return
-	wingman_cd = WINGMAN_EVERY
+	wingman_cd = WINGMAN_BOOST_EVERY if boosted else WINGMAN_BASE_EVERY
 	var o := wingman_pos()
-	boss.shots.spawn(o, Vector2.ZERO, 3.0, boss.shots.WARMUP, 0.0, boss.shots.Kind.SMALL)
+	var k: int = boss.shots.Kind.BOLT if boosted else boss.shots.Kind.SMALL
+	boss.shots.spawn(o, Vector2.ZERO, 3.0, boss.shots.WARMUP, 0.0, k)
 	boss.shots.reflect_one(boss.shots.size() - 1, boss.target_pos(o))
-	tele.add("wingman_shot")
+	tele.add("wingman_boost_shot" if boosted else "wingman_shot")
+
+
+## 축열 코어: 실드가 가득이고 잔류 에너지가 다 찼으면 다음 차지·드라이브가 열파 폭발을 일으킨다
+func thermal_ready() -> bool:
+	return player.stats.thermal and residue >= RESIDUE_MAX and lives >= player.stats.shield_cells
+
+
+## 질풍 코어: 주변 자유 잔탄을 밀어낸다. grant_quick 가 true 일 때만 빠른 차지를 부여한다 (무한 차지 연타 방지)
+func _gale_wave(grant_quick: bool) -> void:
+	if not player.stats.gale:
+		return
+	boss.shots.push_small_near(player.position, GALE_PUSH_R)
+	if grant_quick:
+		player.quick_t = maxf(player.quick_t, Player.QUICK_TIME)
+	tele.add("gale_wave")
+	fx.ring(player.position, Color(0.75, 0.96, 1.0), GALE_PUSH_R, 0.28, 5.0)
+	sfx.play("dash", -4.0)
 
 
 func _heat_cool(dt: float) -> void:
@@ -1207,10 +1244,12 @@ func on_hull(at: Vector2, n: Vector2) -> void:
 func _parry_feedback(p: Vector2, perfect: bool, hb: Dictionary) -> void:
 	tele.add("parry_perfect" if perfect else "parry")
 	_combo_up("parry_perfect" if perfect else "parry")
+	wingman_engage_t = WINGMAN_ENGAGE_TIME
 	if perfect:
 		_gain_residue(p)
-	if perfect and player.stats.wingman:         # 호위기 코어: 호위기가 나와 곁을 돈다 (다시 PERFECT 면 시간 갱신)
+	if perfect and player.stats.wingman:         # 호위기 코어: 호위기 강화 사격 (다시 PERFECT 면 시간 갱신)
 		wingman_t = WINGMAN_TIME
+		wingman_cd = 0.0
 	var hp_pos: Vector2 = hb["pos"]
 	var contact := p.lerp(hp_pos, 0.25) if not hb.has("rect") else p
 	fx.mark("parry", contact, 120.0 if perfect else 72.0, 0.18)
@@ -1261,14 +1300,74 @@ func _press(hb: Dictionary) -> bool:
 	return true
 
 
-## 패리한 탄: 보통은 사라진다. 반격 코어가 있으면 사라지지 않고 플레이어 탄이 되어 표적으로 빠르게 되돌아간다
-func _parried_bullet(hb: Dictionary) -> void:
-	if not player.stats.counter or hb["id"] != "bolt" or boss.soft_hit(hb):
+## 패리한 탄: 보통은 사라진다. 돌파 코어는 돌진패리 성공 시 거대탄이 아닌 탄을 표적으로 되돌린다
+func _parried_bullet(hb: Dictionary, dash_parry := false) -> void:
+	if not (dash_parry and player.stats.breakthrough) or hb["id"] != "bolt" or boss.soft_hit(hb) or boss.chase_on():
 		boss.on_parried(hb)
 		return
-	boss.shots.reflect_one(int(hb["idx"]), boss.target_pos(player.position))
+	var idx := int(hb["idx"])
+	if idx < 0 or idx >= boss.shots.size() or boss.shots.radius(idx) == boss.shots.GIANT_R:
+		boss.on_parried(hb)
+		return
+	boss.shots.reflect_one(idx, boss.target_pos(player.position))
 	tele.add("counter")
 	fx.ring(hb["pos"], Color(0.75, 1.0, 1.0), 60.0, 0.15, 3.0)
+
+
+## 강습 코어: 차지 강습·요격 적중 뒤 짧은 2단 충격파 예약 (콤보·히트스톱 없음)
+func _queue_aftershock(hit: Dictionary, pos: Vector2, dir: Vector2, dmg: int, sync: bool, core_intercept := false) -> void:
+	aftershocks.append({
+		"t": 0.18,
+		"hit": hit.duplicate(),
+		"pos": pos,
+		"dir": dir,
+		"dmg": dmg,
+		"sync": sync,
+		"core_intercept": core_intercept,
+	})
+
+
+func _step_aftershocks(dt: float) -> void:
+	if aftershocks.is_empty():
+		return
+	var i := aftershocks.size() - 1
+	while i >= 0:
+		var s: Dictionary = aftershocks[i]
+		s["t"] = float(s["t"]) - dt
+		if float(s["t"]) > 0.0:
+			i -= 1
+			continue
+		aftershocks.remove_at(i)
+		i -= 1
+		if state != State.PLAY or boss.dead or boss.chase_on():
+			continue
+		var hit: Dictionary = s["hit"]
+		var hkind: String = hit.get("kind", "")
+		if hkind == "shield":
+			continue
+		if hkind == "part":
+			var idx := int(hit.get("idx", -1))
+			if idx < 0 or idx >= boss.part_hp.size() or boss.part_hp[idx] <= 0:
+				continue
+		elif hkind == "core" and boss.core_sealed():
+			continue
+		var dmg := int(s["dmg"])
+		var pos: Vector2 = s["pos"]
+		var dir: Vector2 = s["dir"]
+		var col := ICE if bool(s["sync"]) else HOT
+		tele.hit("assault_shock", dmg)
+		shake = maxf(shake, 14.0)
+		sfx.play("hit_charge", 1.0)
+		fx.ring(pos, col, 190.0, 0.28, 7.0)
+		fx.burst(pos, 10, col, 900.0, 0.25, 3.0, 0.0, -dir, 0.6)
+		var killed := false
+		if bool(s["core_intercept"]):
+			killed = boss.intercept_core(int(hit.get("idx", 0)), dmg)
+		else:
+			killed = boss.damage(hit, dmg)
+		if killed:
+			_core_destroyed(pos)
+			return
 
 
 ## 잔탄 흡수: 아주 작은 연출 (탄막 속에서 연달아 일어난다)
@@ -1278,15 +1377,16 @@ func _absorb_feedback(at: Vector2) -> void:
 	fx.burst(at, 4, HOT, 260.0, 0.18, 2.0)
 
 
-## 반사 코어: 리버스 드라이브로 돌진하는 동안만 기체 둘레의 탄을 표적으로 되돌린다
+## 반사 코어: 리버스 드라이브로 돌진하는 동안 둘레의 탄을 표적으로 되돌린다 (일반·PERFECT 범위/개수 차이)
 func _reflect() -> void:
 	if state != State.PLAY or not player.is_reflecting():
 		return
-	var n: int = boss.shots.reflect_near(player.position, Player.REFLECT_RADIUS, boss.target_pos(player.position))
+	var n: int = boss.shots.reflect_near(player.position, player.reflect_radius(), boss.target_pos(player.position), player.reflect_left)
 	if n > 0:
+		player.reflect_left = maxi(0, player.reflect_left - n)
 		tele.add("reflect", n)
 		sfx.play("parry", -6.0, 0.06, "parry_minor")
-		fx.ring(player.position, Color(0.75, 1.0, 1.0), 110.0, 0.2, 4.0)
+		fx.ring(player.position, Color(0.75, 1.0, 1.0), player.reflect_radius() + 15.0, 0.2, 4.0)
 
 
 ## 근접공격(팔·촉수·프레스)을 그냥 패리: 막아 내 튕겨났지만 피해는 주지 못했다 → 글자 없이 "튕겨냄"으로 읽히게.
@@ -1597,6 +1697,7 @@ func _respawn() -> void:
 ## 퍼펙트 회피: 일반은 과하지 않게(짧은 슬로우, 옅은 틴트, 얇은 링 하나).
 ## strong(패리 불가 공격을 피함)은 확실히 더 크게 — 긴 슬로우, 금빛·청록 이중 링, 입자
 func on_perfect_evade(pos: Vector2, strong := false) -> void:
+	wingman_engage_t = WINGMAN_ENGAGE_TIME
 	fx.mark("energy", pos, 68.0 if strong else 40.0, 0.2)
 	tele.add("perfect_evade_strong" if strong else "perfect_evade")
 	_gain("evade_strong" if strong else "evade")
@@ -1671,14 +1772,19 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 		return
 	if boss.blocks_strike(hit, kind, player.perfect_dash, strong):   # 방어막·결계: 튕겨 나온다 (크라켄 = 리버스 드라이브만, 결계 위성 = 완전 동조 차지·PERFECT 드라이브만 뚫는다)
 		tele.add("shield_block")
-		boss.shield_flash = 1.0
-		boss.shield_hit_n = hit["n"]
+		if "shield_flash" in boss:
+			boss.shield_flash = 1.0
+		if "shield_hit_n" in boss:
+			boss.shield_hit_n = hit["n"]
 		_parry_push_feedback(contact, -dir, boss.block_sound())
 		return
 	tele.hit(kind, dmg)
+	wingman_engage_t = WINGMAN_ENGAGE_TIME
 	if buffed:
 		tele.add("sync_strong_hit" if strong else "sync_hit")
 		_cure_heat(contact)                      # 동조 일격도 잔탄 긁힘 한 칸 치료 (리버스 드라이브와 같이)
+		if player.stats.sync_clear and boss.shots.clear_small_near(contact, 180.0) > 0:
+			fx.ring(contact, Color(0.5, 1.0, 0.88), 180.0, 0.28, 4.0)
 	var tier := Hit.LIGHT
 	if strong or (kind == "power" and player.perfect_dash):
 		tier = Hit.MAX
@@ -1705,9 +1811,25 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 		if muzzle != Vector2.INF:
 			tele.add("snipe_jam")
 			fx.mark("smoke", muzzle, 170.0, 0.6)
+	if (kind == "power" or kind == "charge") and hit.get("kind", "") != "shield" and thermal_ready():
+		residue = 0
+		hud.residue_heal = 1.0
+		dmg += THERMAL_BONUS_DMG
+		boss.shots.clear_small_near(contact, THERMAL_CLEAR_R)
+		tele.add("thermal_burst")
+		fx.ring(contact, HOT, THERMAL_CLEAR_R, 0.35, 8.0)
+		fx.burst(contact, 18, HOT, 1200.0, 0.35, 4.0)
+		shake = maxf(shake, 22.0)
+		sfx.play("break", 2.0)
 	if boss.damage(hit, dmg):                  # 동력 코어가 부서짐 = 승리
 		_core_destroyed(contact)
 		return
+	if kind == "power":
+		_gale_wave(true)
+	elif kind == "charge":
+		_gale_wave(false)
+	if kind == "charge" and player.stats.assault and hit.get("kind", "") != "shield" and not boss.dead and not boss.chase_on():
+		_queue_aftershock(hit, contact, dir, 5 if buffed else 3, strong or buffed, false)
 	match kind:
 		"power" when not player.perfect_dash:    # 일반 패리 드라이브: 차지 강습 정도의 작은 타격
 			_cure_heat(contact)

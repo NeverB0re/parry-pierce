@@ -74,7 +74,7 @@ func _build_cores() -> void:
 			focus_core = id
 			cores_view.queue_redraw())
 		cores_view.add_child(tile)
-		Ui.place(tile, CORES_AT.x + (i % 3) * 118, 46 + (i / 3) * 94, 112, 88)
+		Ui.place(tile, CORES_AT.x + (i % 3) * 118, 46 + (i / 3) * 76, 112, 74)
 		core_tiles[id] = tile
 		i += 1
 	cores_back = Ui.DotButton.new()
@@ -82,7 +82,7 @@ func _build_cores() -> void:
 	cores_view.add_child(cores_back)
 
 
-const CORES_AT := Vector2(268, 234)      # 설명 명판의 왼쪽 위 (코어 칸의 왼쪽 끝과 같다)
+const CORES_AT := Vector2(268, 276)      # 설명 명판의 왼쪽 위 (코어 칸의 왼쪽 끝과 같다)
 func _draw_cores(c: Control) -> void:
 	for e in map.dust: Ui.box(c, e[0].x, e[0].y, 1, 1, e[1])
 	Ui.head(c, Loc.t("동력 코어 장착"), 24, 12)
@@ -90,12 +90,12 @@ func _draw_cores(c: Control) -> void:
 	Ui.write(c, "PP-01", 40, 54, P.CYAN[4], true)
 	Ui.write(c, Loc.t("장착 칸 %d / %d") % [profile.equipped.size(), profile.slots()], 240, 54, P.BONE[4], false, 1.0)
 	Ui.key(c, cores_back.position.x / Ui.U + cores_back.need() + 4.0, 327, "Esc")
-	Ui.plate(c, CORES_AT.x, CORES_AT.y, 348, 78, false)
+	Ui.plate(c, CORES_AT.x, CORES_AT.y, 348, 72, false)
 	var info := core_info()
-	var y := CORES_AT.y + 8.0
+	var y := CORES_AT.y + 6.0
 	Ui.write(c, info[0], CORES_AT.x + 14, y, P.AMBER[4] if info[2] else P.IRON[6], true)
 	Ui.write(c, info[3], CORES_AT.x + 334, y, P.IRON[7], false, 1.0)
-	for e in Ui.flow([[info[1], P.BONE[4]]], 320.0): Ui.write(c, e[2], CORES_AT.x + 14 + e[1], y + 18.0 + e[0] * 16.0, e[3])
+	for e in Ui.flow([[info[1], P.BONE[4]]], 320.0): Ui.write(c, e[2], CORES_AT.x + 14 + e[1], y + 18.0 + e[0] * 15.0, e[3])
 
 
 var _last_ui_view := Vector2.ZERO
@@ -550,9 +550,11 @@ class CoreTile extends Ui.DotButton:
 		if on: Ui.plate(self, 0, 0, w, h, false, false, P.CYAN[0], P.CYAN[3], P.CYAN[0])
 		elif owned: Ui.plate(self, 0, 0, w, h, false, false)
 		else: Ui.plate(self, 0, 0, w, h, false, false, P.IRON[1], P.IRON[3])
-		Ui.put(self, "core_" + id + ("" if owned else "_off"), w * 0.5, 35)
+		Ui.put(self, "core_" + id + ("" if owned else "_off"), w * 0.5, 30)
 		var name: String = Loc.t(Upgrades.CORES[id]["name"]) if owned else "???"
-		Ui.write(self, name, w * 0.5 + 1, 68, P.BONE[5] if on else P.BONE[4] if owned else P.IRON[5], on, 0.5, P.STEEL[0] if on else Color.TRANSPARENT)
+		if owned and Ui.width(name, on) > w - 8.0:
+			name = name.trim_suffix(" 코어").trim_suffix(" Core")
+		Ui.write(self, name, w * 0.5 + 1, 58, P.BONE[5] if on else P.BONE[4] if owned else P.IRON[5], on, 0.5, P.STEEL[0] if on else Color.TRANSPARENT)
 		if world.profile.equipped.has(id):
 			var q := Ui.width("E", true) + 9.0
 			Ui.box(self, w - q - 4, 4, q, 16, P.IRON[0])

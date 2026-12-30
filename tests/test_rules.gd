@@ -48,6 +48,7 @@ func _process(_d: float) -> bool:
 	_impact_test()
 	_combo_test()
 	_score_test()
+	_core_rework_test()
 	print("FAILS ", fails)
 	quit(fails)
 	return false
@@ -783,24 +784,24 @@ func _telemetry_test() -> void:
 func _meta_test() -> void:
 	var Up = main.Upgrades
 	var base = main.Player.BASE_STATS
-	var st = Up.build(base, ["counter", "reflect"])
-	_check("all owned cores apply at once (counter %s, reflect %s)" % [st.counter, st.reflect], st.counter and st.reflect)
-	_check("base stats untouched", not base.counter and not base.reflect)
-	_check("no cores = base", not Up.build(base, []).counter)
+	var st = Up.build(base, ["breakthrough", "reflect"])
+	_check("all owned cores apply at once (breakthrough %s, reflect %s)" % [st.breakthrough, st.reflect], st.breakthrough and st.reflect)
+	_check("base stats untouched", not base.breakthrough and not base.reflect)
+	_check("no cores = base", not Up.build(base, []).breakthrough)
 	_check("skill tree is gone", not ("NODES" in Up) and not ("nodes" in main.Profile.new()))
 
 	var pr = main.Profile.new()
 	pr.path = "user://profile_test.cfg"
 	pr.reset()
 	var got: Dictionary = pr.record_clear(0)
-	_check("first clear: gets the core", got["first"] and got["core"] == "counter" and pr.cores.size() == 1 and pr.cores[0] == "counter")
+	_check("first clear: gets the core", got["first"] and got["core"] == "breakthrough" and pr.cores.size() == 1 and pr.cores[0] == "breakthrough")
 	var again: Dictionary = pr.record_clear(0)
 	_check("re-clear gives nothing (no farming)", not again["first"] and again["core"] == "" and pr.cores.size() == 1)
 	var pr2 = main.Profile.new()
 	pr2.path = pr.path
 	pr2.load_from_disk()
 	_check("profile saved and loaded (cores %s, stage %d)" % [pr2.cores, pr2.stage], pr2.cores == pr.cores and pr2.cleared == pr.cleared and pr2.stage == 1)
-	_check("one equip slot; the first core is equipped on pickup (%s)" % [pr.equipped], pr.slots() == 1 and pr.equipped == ["counter"] and pr2.equipped == ["counter"])
+	_check("one equip slot; the first core is equipped on pickup (%s)" % [pr.equipped], pr.slots() == 1 and pr.equipped == ["breakthrough"] and pr2.equipped == ["breakthrough"])
 	pr.record_clear(1)
 	var prb = main.Profile.new()
 	prb.persist = false
@@ -808,11 +809,11 @@ func _meta_test() -> void:
 	var r2: Dictionary = prb.record_clear(0, 120.0)
 	var r3: Dictionary = prb.record_clear(0, 90.0)
 	_check("best clear time only improves (%.1f, no record for stage 2: %.1f)" % [prb.best_time(0), prb.best_time(1)], r1["record"] and not r2["record"] and r3["record"] and absf(prb.best_time(0) - 90.0) < 0.01 and prb.best_time(1) < 0.0)
-	_check("a new core is owned but not equipped while the slot is full (%s / %s)" % [pr.cores, pr.equipped], pr.cores.has("reflect") and pr.equipped == ["counter"])
+	_check("a new core is owned but not equipped while the slot is full (%s / %s)" % [pr.cores, pr.equipped], pr.cores.has("reflect") and pr.equipped == ["breakthrough"])
 	pr.toggle_equip("reflect")
 	_check("equipping another core swaps it in (%s)" % [pr.equipped], pr.equipped == ["reflect"])
 	var eq_st = Up.build(base, pr.equipped)
-	_check("only the equipped core works (counter %s, reflect %s)" % [eq_st.counter, eq_st.reflect], eq_st.reflect and not eq_st.counter)
+	_check("only the equipped core works (breakthrough %s, reflect %s)" % [eq_st.breakthrough, eq_st.reflect], eq_st.reflect and not eq_st.breakthrough)
 	pr.toggle_equip("reflect")
 	pr.save()
 	var pr4 = main.Profile.new()
@@ -820,6 +821,11 @@ func _meta_test() -> void:
 	pr4.load_from_disk()
 	_check("unequipping everything is kept after reload (%s)" % [pr4.equipped], pr.equipped.is_empty() and pr4.equipped.is_empty())
 	_check("cannot equip a core you do not own", not pr.toggle_equip("assault"))
+	# 4스테이지(결계 위성) 클리어 후 2번째 장착 칸 개방
+	pr.record_clear(2)
+	_check("after stage 3 still 1 slot", pr.slots() == 1)
+	pr.record_clear(3)
+	_check("after stage 4 (satellite) 2 equip slots open", pr.slots() == 2)
 	# 구버전 저장: 노드·장착 코어·기동 코어 → 무시하고, 처리한 콜로서스의 코어는 모두 가진다
 	var cf := ConfigFile.new()
 	cf.set_value("run", "stage", 1)
@@ -831,7 +837,7 @@ func _meta_test() -> void:
 	var pr3 = main.Profile.new()
 	pr3.path = pr.path
 	pr3.load_from_disk()
-	_check("old save migrates: dropped cores replaced by the stage's core (cores %s)" % [pr3.cores], pr3.cores.has("counter") and pr3.cores.has("reflect") and pr3.cores.size() == 2)
+	_check("old save migrates: dropped cores replaced by the stage's core (cores %s)" % [pr3.cores], pr3.cores.has("breakthrough") and pr3.cores.has("reflect") and pr3.cores.size() == 2)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(pr.path))
 
 	# 승리 → 월드 맵 → FTL 도약
@@ -842,11 +848,11 @@ func _meta_test() -> void:
 	main.world.profile = mp
 	main.start_stage(0)
 	var p = main.player
-	_check("no core yet", not p.stats.counter)
+	_check("no core yet", not p.stats.breakthrough)
 	_check("before any clear only stage 1 is open", mp.can_play(0) and not mp.can_play(1))
 	main.run_time = 77.0
 	main._core_destroyed(main.boss.core.center)
-	_check("win records clear and core (state %d, cores %s)" % [main.state, mp.cores], main.state == main.State.WON and mp.cleared.has("observer") and mp.cores.has("counter"))
+	_check("win records clear and core (state %d, cores %s)" % [main.state, mp.cores], main.state == main.State.WON and mp.cleared.has("observer") and mp.cores.has("breakthrough"))
 	_check("win records the clear time as the best time (%.2f)" % mp.best_time(0), mp.best_time(0) > 0.0 and absf(mp.best_time(0) - main.run_time) < 0.01)
 	var tx: Dictionary = main._tele_extra()
 	var dl: String = main.tele.deal_line(100, 240, 50.0, 40.0)
@@ -857,11 +863,11 @@ func _meta_test() -> void:
 	# 동력 코어 장착은 따로 화면: 열고, 코어를 눌러 빼고 다시 끼우고, 닫는다
 	main.world.open_cores()
 	var cv_open: bool = main.world.cores_view.visible
-	main.world.core_tiles["counter"].pressed.emit()
+	main.world.core_tiles["breakthrough"].pressed.emit()
 	var off: bool = mp.equipped.is_empty()
-	main.world.core_tiles["counter"].pressed.emit()
+	main.world.core_tiles["breakthrough"].pressed.emit()
 	main.world.close_cores()
-	_check("cores screen opens over the map, a core tile toggles equip (open %s, off %s, now %s)" % [cv_open, off, mp.equipped], cv_open and off and mp.equipped == ["counter"] and not main.world.cores_view.visible and main.world.visible)
+	_check("cores screen opens over the map, a core tile toggles equip (open %s, off %s, now %s)" % [cv_open, off, mp.equipped], cv_open and off and mp.equipped == ["breakthrough"] and not main.world.cores_view.visible and main.world.visible)
 	main.world.jump()
 	_check("FTL starts", main.ftl.is_playing() and not main.world.visible)
 	if OS.has_feature("windows"):
@@ -870,8 +876,8 @@ func _meta_test() -> void:
 		_check("FTL requests the destination script before the flash",
 			load_status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or load_status == ResourceLoader.THREAD_LOAD_LOADED)
 	main.ftl.skip()
-	_check("arrived: next stage with the core on (stage %d, counter %s)" % [main.stage_idx, p.stats.counter],
-		not paused and main.state == main.State.PLAY and main.stage_idx == 1 and p.stats.counter and main.lives == p.stats.shield_cells)
+	_check("arrived: next stage with the core on (stage %d, breakthrough %s)" % [main.stage_idx, p.stats.breakthrough],
+		not paused and main.state == main.State.PLAY and main.stage_idx == 1 and p.stats.breakthrough and main.lives == p.stats.shield_cells)
 
 	# 월드 맵에서 이전 스테이지 다시 고르기
 	main.open_world()
@@ -879,7 +885,7 @@ func _meta_test() -> void:
 	_check("pick a cleared stage again", main.world.select(0) and mp.stage == 0)
 	main.world.jump()
 	main.ftl.skip()
-	_check("replaying stage 1 (stage %d, observer %s)" % [main.stage_idx, main.boss.get_script().resource_path.get_file()], main.stage_idx == 0 and main.boss.get_script().resource_path.ends_with("observer.gd") and p.stats.counter)
+	_check("replaying stage 1 (stage %d, observer %s)" % [main.stage_idx, main.boss.get_script().resource_path.get_file()], main.stage_idx == 0 and main.boss.get_script().resource_path.ends_with("observer.gd") and p.stats.breakthrough)
 	main._core_destroyed(main.boss.core.center)
 	_check("re-clear: nothing new, next is stage 2 again", mp.cores.size() == 1 and mp.stage == 1)
 	main.open_world()
@@ -899,7 +905,7 @@ func _fortress_test() -> void:
 	var K = b.shots.Kind
 	_check("stage 2 is the barrage fortress (%s, parts %d)" % [b.get_script().resource_path.get_file(), b.part_count()], b.get_script().resource_path.ends_with("fortress.gd") and b.part_count() == 5 and b.phase == 1)
 	b.next_t = 99.0
-	p.stats.counter = false                            # 앞선 승리로 얻은 반격 코어가 탄을 되돌리지 않게
+	p.stats.breakthrough = false                       # 앞선 승리로 얻은 돌파 코어가 탄을 되돌리지 않게
 	p.reset(Vector2(-700, -1500), false)
 	p.invuln = 0.0
 	p.parry_press()
@@ -926,8 +932,9 @@ func _fortress_test() -> void:
 	p.reset(Vector2(-300, -1300), false)
 	p.invuln = 99.0
 	p.stats.reflect = true
-	p.dash_kind = "power"                              # 반사는 PERFECT 리버스 드라이브로 돌진하는 동안만
+	p.dash_kind = "power"                              # 반사는 일반·PERFECT 리버스 드라이브 모두 작동
 	p.perfect_dash = true
+	p.reflect_left = p.REFLECT_CAP_PERFECT
 	p.dash_t = 0.3
 	var tgt: Vector2 = b.target_pos(p.position)
 	var ti := -1
@@ -1064,10 +1071,10 @@ func _v034_test() -> void:
 	p.parry_release()
 	_check("empty parry still has its cooldown (cd %.2f)" % p.parry_cd, p.parry_cd > 0.0)
 
-	# 반격 코어: 패리한 탄(잔탄 흡수 포함)은 사라지지 않고 표적으로 빠르게 되돌아간다
+	# 돌파 코어: 돌진패리 성공 시에만 탄이 표적으로 되돌아간다 (제자리 패리는 반격 안 됨)
 	p.reset(Vector2(-300, -1300), false)
 	p.invuln = 99.0
-	p.stats.counter = true
+	p.stats.breakthrough = true
 	var tgt: Vector2 = b.target_pos(p.position)
 	var ti := -1
 	for i in b.part_count():
@@ -1075,24 +1082,28 @@ func _v034_test() -> void:
 			ti = i
 	var hp0: int = b.part_hp[ti]
 	p.parry_press()
-	b.shots.spawn(p.position + Vector2(25, 0), Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.SMALL)
-	b.shots.spawn(p.position + Vector2(-500, 0), Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.SMALL)
-	_step(1)
-	_check("counter core: absorbed small comes back as a player shot (shots %d, mine %d)" % [b.shots.size(), b.shots.mine[0] if b.shots.size() > 0 else -1],
-		b.shots.size() == 2 and b.shots.mine[0] == 1 and b.shots.vel[0].length() > 1000.0 and b.shots.mine[1] == 0)
-	p.parry_release()
-	_step(90)
-	_check("returned shot damages the target (%d -> %d)" % [hp0, b.part_hp[ti]], b.part_hp[ti] == hp0 - 1)
-	b.shots.clear()
-	p.reset(Vector2(-300, -1300), false)
-	p.parry_press()
 	b.shots.spawn(p.position + Vector2(25, 0), Vector2.ZERO, 5.0)
 	_step(1)
-	_check("counter core: parried main bullet also returns (reverse drive still opens)", p.aim_phase and b.shots.size() == 1 and b.shots.mine[0] == 1)
+	_check("breakthrough core: standing parry does not reflect", p.aim_phase and b.shots.is_empty())
 	p.launch_parry_dash()
 	p.parry_release()
-	_step(30)
-	p.stats.counter = false
+	b.shots.clear()
+	p.reset(Vector2(-300, -1300), false)
+	main.hitstop = 0.0
+	p.invuln = 99.0
+	p.dash_parry_t = 0.1
+	p.parry_press()
+	p.parry_t = 0.1                                    # PERFECT 아님 → 일반 돌진패리
+	b.shots.spawn(p.position + Vector2(25, 0), Vector2.ZERO, 5.0)
+	_step(1)
+	_check("breakthrough core: dash-parry returns main bullet and grants unlimited reach without forcing PERFECT",
+		p.aim_phase and not p.aim_perfect and p.aim_boost and p.parry_dash_reach() == p.UNLIMITED_REACH and b.shots.size() == 1 and b.shots.mine[0] == 1)
+	p.launch_parry_dash()
+	p.parry_release()
+	_check("breakthrough core: launched dash-parry drive stays non-perfect and unlimited", not p.perfect_dash and p._unlimited())
+	_step(90)
+	_check("returned shot damages the target (%d -> %d)" % [hp0, b.part_hp[ti]], b.part_hp[ti] == hp0 - 1)
+	p.stats.breakthrough = false
 	b.shots.clear()
 	_check("pulse core is gone", not ("pulse" in p.stats) and not ("pulse_t" in p))
 
@@ -1613,7 +1624,7 @@ func _v037_test() -> void:
 	_check("reflect is off before the dash", not p.is_reflecting())
 	p.aim_perfect = false
 	p.launch_parry_dash()
-	_check("no reflect during a normal parry drive", not p.is_reflecting())
+	_check("normal parry drive also reflects (up to cap)", p.is_reflecting() and p.reflect_left == p.REFLECT_CAP_NORMAL)
 	p.reset(b.part_pos(0) + Vector2(-200, 0), false)
 	p.aim_phase = true
 	p.aim_perfect = true
@@ -1797,6 +1808,7 @@ func _v038_test() -> void:
 
 	# 돌진패리: PERFECT 는 타이밍대로 (돌진해도 늦게 누른 패리는 일반), 대신 드라이브 뒤 돌진·차지 쿨다운이 바로 돌아온다
 	p.reset(Vector2(-700, -1500), false)
+	p.stats.breakthrough = false
 	main.hitstop = 0.0
 	main.slowmo = 0.0
 	b.shots.clear()
@@ -2006,7 +2018,7 @@ func _v044_test() -> void:
 	b.next_t = 99.0
 	p.reset(Vector2(-700, -1500), false)
 	main.hitstop = 0.0
-	p.stats.counter = false
+	p.stats.breakthrough = false
 	main._dash_input(true)
 	_step(int(0.3 / DT))
 	main._parry_input(true)
@@ -4144,22 +4156,24 @@ func _carrier_test() -> void:
 		b.phase == 3 and b.attack_kind() == "open" and b.core.broken and ch.get("kind", "") == "core")
 	_check("carrier: dash and charge bounce off the last core, a reverse drive does not", b.blocks_strike(ch, "dash", false, false) and b.blocks_strike(ch, "charge", false, true) and not b.blocks_strike(ch, "power", false, false))
 	_check("carrier: one reverse drive kills the last core", b.damage(ch, 8))
-	# 호위기 코어: PERFECT 패리 → 몇 초 동안 보조탄
+	# 호위기 코어: 전투 참여 중 상시 지원, PERFECT 패리 → 강화 사격(주탄급)
 	main.start_stage(4)
 	b = main.boss
 	b.next_t = 99.0
+	_carrier_front(b, 0, pp)
 	p = main.player
 	p.reset(pp, false)
 	p.stats.wingman = true
-	main.tele.counts.erase("wingman_shot")
+	main.tele.counts.erase("wingman_boost_shot")
 	main._parry_feedback(pp, true, {"pos": pp})
 	for k in int(1.0 / DT):
 		main.hitstop = 0.0
 		main._physics_process(DT)
-	var shots0: int = main.tele.counts.get("wingman_shot", 0)
-	_check("wingman core: a PERFECT parry sends out a wingman that fires support shots (%.1fs left, %d shots in 1s)" % [main.wingman_t, shots0], main.wingman_t > 2.0 and shots0 >= 2)
+	var shots0: int = main.tele.counts.get("wingman_boost_shot", 0)
+	_check("wingman core: a PERFECT parry empowers the wingman to fire boosted shots (%.1fs left, %d shots in 1s)" % [main.wingman_t, shots0], main.wingman_t > 2.0 and shots0 >= 2)
 	p.stats.wingman = false
 	main.wingman_t = 0.0
+	main.wingman_engage_t = 0.0
 	main.debug.god = false
 	main.start_stage(0)
 
@@ -4945,3 +4959,164 @@ func _test_fortress_door() -> void:
 	var muzzle: Vector2 = b.battery_tip(0)
 	_check("alternating fan fires from the aimed barrel", b.shots.size() > 0 and absf(angle_difference(b.battery_aim[0], PI * 0.25)) < 0.12 and b.shots.pos[0].distance_to(muzzle) < 60.0)
 	b.shots.clear()
+
+
+## 코어 리워크 2.0: 7종 코어 효과와 조합 안전장치 검증
+func _core_rework_test() -> void:
+	var Up = main.Upgrades
+	var base = main.Player.BASE_STATS
+	var p = main.player
+
+	# 1. 스테이지 이름 및 7종 코어 정의
+	_check("stage 6 renamed to Core Driller and bird gives gale core",
+		main.Stages.LIST[5]["name"] == "지핵 굴착기" and main.Stages.LIST[5]["core"] == "thermal" and main.Stages.LIST[6]["core"] == "gale")
+	_check("seven cores defined", Up.CORES.size() == 7)
+
+	# 2. 반사 코어: 일반 드라이브 최대 6발, PERFECT 드라이브 최대 12발
+	main.start_stage(1)
+	var b = main.boss
+	b.next_t = 99.0
+	p.reset(Vector2(-300, -1300), false)
+	p.stats = Up.build(base, ["reflect"])
+	p.aim_phase = true
+	p.aim_perfect = false
+	p.launch_parry_dash()
+	b.shots.clear()
+	for i in 10:
+		b.shots.spawn(p.position + Vector2(10 + i, 0), Vector2.ZERO, 5.0)
+	main._reflect()
+	_check("reflect core: normal drive reflects up to 6 bullets (left %d, mine %d)" % [p.reflect_left, b.shots.mine.count(1)],
+		p.reflect_left == 0 and b.shots.mine.count(1) == 6)
+	p.aim_phase = true
+	p.aim_perfect = true
+	p.launch_parry_dash()
+	b.shots.clear()
+	for i in 15:
+		b.shots.spawn(p.position + Vector2(10 + i, 0), Vector2.ZERO, 5.0)
+	main._reflect()
+	_check("reflect core: PERFECT drive reflects up to 12 bullets (left %d, mine %d)" % [p.reflect_left, b.shots.mine.count(1)],
+		p.reflect_left == 0 and b.shots.mine.count(1) == 12)
+
+	# 3. 강습 코어: 차지 적중 0.18초 뒤 2단 충격파(+3/+5), 콤보 미증가, 닫힌 결계/봉인 코어/죽은 보스 방어
+	main.start_stage(0)
+	b = main.boss
+	b.next_t = 99.0
+	p.reset(Vector2(-300, -1300), false)
+	p.stats = Up.build(base, ["assault"])
+	main.aftershocks.clear()
+	main.combo = 0
+	var hp0: int = b.part_hp[0]
+	main.on_strike({"kind": "part", "idx": 0, "n": Vector2.DOWN}, 3, p.position, Vector2.UP, "charge", false, false)
+	_check("assault core: charge hit queues aftershock", main.aftershocks.size() == 1)
+	var combo_before: int = main.combo
+	main._step_aftershocks(0.2)
+	_check("assault core: aftershock deals +3 without raising combo (hp %d->%d, combo %d->%d)" % [hp0, b.part_hp[0], combo_before, main.combo],
+		b.part_hp[0] == hp0 - 6 and main.combo == combo_before)
+	# 죽은 보스에는 충격파 미발동
+	main.on_strike({"kind": "part", "idx": 0, "n": Vector2.DOWN}, 3, p.position, Vector2.UP, "charge", false, false)
+	b.dead = true
+	var hp_dead: int = b.part_hp[0]
+	main._step_aftershocks(0.2)
+	_check("assault core: aftershock skips dead boss", b.part_hp[0] == hp_dead)
+	# 결계 위성 닫힌 결계에는 충격파 예약 안 됨
+	main.start_stage(3)
+	b = main.boss
+	b.next_t = 99.0
+	p.reset(Vector2(0, -1500), false)
+	p.stats = Up.build(base, ["assault"])
+	main.aftershocks.clear()
+	main.on_strike({"kind": "shield", "n": Vector2.DOWN}, 3, p.position, Vector2.UP, "charge", false, false)
+	_check("assault core: closed barrier does not queue aftershock", main.aftershocks.is_empty())
+
+	# 4. 동조 코어: 지속 6초, 동조 적중 시 잔탄만 소거
+	main.start_stage(1)
+	b = main.boss
+	b.next_t = 99.0
+	p.reset(Vector2(-300, -1300), false)
+	p.stats = Up.build(base, ["sync"])
+	_check("sync core: sync_time extended to 6.0", absf(p.stats.sync_time - 6.0) < 0.01)
+	b.shots.clear()
+	b.shots.spawn(p.position + Vector2(40, 0), Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.SMALL)
+	b.shots.spawn(p.position + Vector2(50, 0), Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.BOLT)
+	main.on_strike({"kind": "part", "idx": 0, "n": Vector2.DOWN}, 6, p.position, Vector2.UP, "charge", true, false)
+	_check("sync core: buffed hit clears nearby small bullets and keeps gold bolts (left %d, kind %d)" % [b.shots.size(), b.shots.kind[0] if b.shots.size() > 0 else -1],
+		b.shots.size() == 1 and b.shots.kind[0] == b.shots.Kind.BOLT)
+
+	# 5. 호위기 코어: 발판 위·비전투·닫힌 결계·추격전 미발사, 전투 참여 중 일반 사격
+	main.start_stage(0)
+	b = main.boss
+	b.next_t = 99.0
+	p.reset(main.SPAWN, true)
+	p.stats = Up.build(base, ["wingman"])
+	main.wingman_t = 0.0
+	main.wingman_engage_t = 5.0
+	main.tele.counts.erase("wingman_shot")
+	main._wingman(1.2)
+	_check("wingman core: does not fire while waiting on platform", main.tele.counts.get("wingman_shot", 0) == 0)
+	p.on_platform = false
+	b.hold_attacks = false
+	main.wingman_engage_t = 0.0
+	main._wingman(1.2)
+	_check("wingman core: does not fire while idle out of combat", main.tele.counts.get("wingman_shot", 0) == 0)
+	main.wingman_engage_t = 5.0
+	main.wingman_cd = 0.0
+	main._wingman(0.05)
+	_check("wingman core: fires support shot during active combat", main.tele.counts.get("wingman_shot", 0) >= 1)
+	main.start_stage(3)
+	b = main.boss
+	b.hold_attacks = false
+	_check("wingman core: blocked by closed satellite barrier", not b.wingman_can_fire(Vector2(0, -1500)))
+	main.start_stage(6)
+	b = main.boss
+	b.hold_attacks = false
+	b.run = 1
+	_check("wingman core: does not fire during bird chase", not b.wingman_can_fire(Vector2(0, -1000)))
+
+	# 6. 축열 코어: 풀피 + 잔류 에너지 만충 → 추가 피해 +8 + 잔탄 소각 + 방전 / 닫힌 결계 미소모
+	main.start_stage(0)
+	b = main.boss
+	b.next_t = 99.0
+	p.reset(Vector2(-300, -1300), false)
+	p.stats = Up.build(base, ["thermal"])
+	main.lives = p.stats.shield_cells
+	main.residue = main.RESIDUE_MAX
+	_check("thermal core: ready at full shields and max residue", main.thermal_ready())
+	b.shots.clear()
+	b.shots.spawn(p.position + Vector2(40, 0), Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.SMALL)
+	b.shots.spawn(p.position + Vector2(50, 0), Vector2.ZERO, 5.0, 0.0, 0.0, b.shots.Kind.BOLT)
+	var thp0: int = b.part_hp[0]
+	main.on_strike({"kind": "part", "idx": 0, "n": Vector2.DOWN}, 3, p.position, Vector2.UP, "charge", false, false)
+	_check("thermal core: adds +8 dmg, clears smalls (keeps bolt), consumes residue (hp %d->%d, res %d, shots %d)" % [thp0, b.part_hp[0], main.residue, b.shots.size()],
+		b.part_hp[0] == thp0 - 11 and main.residue == 0 and b.shots.size() == 1 and b.shots.kind[0] == b.shots.Kind.BOLT)
+	main.start_stage(3)
+	b = main.boss
+	b.next_t = 99.0
+	p.reset(Vector2(0, -1500), false)
+	p.stats = Up.build(base, ["thermal"])
+	main.lives = p.stats.shield_cells
+	main.residue = main.RESIDUE_MAX
+	main.on_strike({"kind": "shield", "n": Vector2.DOWN}, 8, p.position, Vector2.UP, "power", false, false)
+	_check("thermal core: closed barrier does not waste residue", main.residue == main.RESIDUE_MAX)
+
+	# 7. 질풍 코어: 드라이브 적중 시 잔탄 밀어내고 quick_t 부여, 일반 차지 적중 시 밀어내기만
+	main.start_stage(0)
+	b = main.boss
+	b.next_t = 99.0
+	p.reset(Vector2(-300, -1300), false)
+	p.stats = Up.build(base, ["gale"])
+	p.quick_t = 0.0
+	b.shots.clear()
+	b.shots.spawn(p.position + Vector2(40, 0), Vector2(-100, 0), 5.0, 0.0, 0.0, b.shots.Kind.SMALL)
+	b.shots.spawn(p.position + Vector2(50, 0), Vector2(-100, 0), 5.0, 0.0, 0.0, b.shots.Kind.BOLT)
+	main.on_strike({"kind": "part", "idx": 0, "n": Vector2.DOWN}, 3, p.position, Vector2.UP, "charge", false, false)
+	_check("gale core: charge pushes free small bullet away, keeps bolt, no quick charge (vx %.0f, qt %.2f)" % [b.shots.vel[0].x, p.quick_t],
+		b.shots.vel[0].x > 0.0 and b.shots.vel[1].x < 0.0 and p.quick_t == 0.0)
+	main.on_strike({"kind": "part", "idx": 0, "n": Vector2.DOWN}, 8, p.position, Vector2.UP, "power", false, false)
+	_check("gale core: reverse drive hit grants quick charge", p.quick_t > 0.0)
+	# 저격탄(SNIPE)은 밀어내지 않는다
+	b.shots.clear()
+	b.shots.spawn(p.position + Vector2(40, 0), Vector2(-100, 0), 5.0, 0.0, 0.0, b.shots.Kind.SMALL, b.shots.SNIPE)
+	b.shots.push_small_near(p.position, 220.0)
+	_check("gale core: snipe shot is untouched by wind push", b.shots.vel[0].x < 0.0)
+
+	main.start_stage(0)

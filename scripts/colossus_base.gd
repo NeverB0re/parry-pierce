@@ -881,6 +881,17 @@ func takes_reflect(hit: Dictionary) -> bool:
 	return not (hit.get("kind", "") == "core" and core != null and core.broken)
 
 
+## 호위기 코어가 지금 표적을 쏠 수 있는가 (발판 대기·추격·닫힌 방어막·봉인 코어 제외)
+func wingman_can_fire(from: Vector2) -> bool:
+	if dead or hold_attacks or chase_on():
+		return false
+	var target := target_pos(from)
+	var probe := strike_hit(target, 24.0)
+	if probe.is_empty() or probe.get("kind", "") == "shield" or reflect_blocked(probe) or not takes_reflect(probe):
+		return false
+	return true
+
+
 ## 리버스 드라이브가 지나간 길의 지형 탄을 지우는가 (새 탄막 구조의 보스, RULES 7장. 기본 = 아니다)
 func drive_clears_terrain() -> bool:
 	return false

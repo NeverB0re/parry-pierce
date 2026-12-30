@@ -4,7 +4,7 @@ const X=require('./pix.js'),{R}=X,I=R.iron,S=R.steel,B=R.bone,D=R.blood,A=R.ambe
 const add=(k,q)=>{R[k]=q.map(c=>{X.PAL.push(c);X.RGB.push([1,3,5].map(i=>parseInt(c.substr(i,2),16)));return X.PAL.length-1;});R[k].forEach((c,i)=>X.DARK[c]=R[k][Math.max(0,i-1)]);};
 if(!R.jade){add('jade',['#04190f','#0a3d25','#12693d','#23a75d','#6fe39a','#d9ffe3']);add('azure',['#070f2e','#112458','#1d4193','#3672d6','#7db4ff','#e0efff']);}
 // 코어 id → 보석 색 (어두운 → 밝은)
-const GEM={counter:[D[0],D[1],D[2],D[3],D[4],D[6]],reflect:[A[0],A[1],A[2],D[5],D[6],D[7]],assault:R.jade,sync:R.azure,wingman:[A[0],Z[1],A[3],A[4],A[5],A[6]],radiator:R.cyan};
+const GEM={breakthrough:[D[0],D[1],D[2],D[3],D[4],D[6]],reflect:[A[0],A[1],A[2],D[5],D[6],D[7]],assault:R.jade,sync:R.azure,wingman:[A[0],Z[1],A[3],A[4],A[5],A[6]],thermal:[E[0],E[2],E[4],E[5],D[6],D[7]],gale:R.cyan};
 const OFF=[I[0],I[1],I[1],I[2],I[3],I[4]];
 // ---- 깎은 면: 가운데 팔각 면 → 별 면 16 → 허리 면 16 ----
 const RG=16.4,ring=(r,n,o)=>Array.from({length:n},(_,k)=>{const a=TAU*(k+o)/n,z=Math.sqrt(Math.max(0,1-r*r));return [r*Math.sin(a),-r*Math.cos(a),z];});

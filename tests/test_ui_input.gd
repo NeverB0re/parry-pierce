@@ -85,9 +85,9 @@ func _process(_dt: float) -> bool:
 			_click_at(main.world.blueprint.get_global_transform()*main.world.blueprint.slot_pos(0))
 		68:
 			check(not main.profile.equipped.has("reflect"),"blueprint socket click removes equipped core")
-			_click(main.world.core_tiles["radiator"])
+			_click(main.world.core_tiles["thermal"])
 		72:
-			check(not main.profile.equipped.has("radiator"),"locked core cannot be equipped")
+			check(not main.profile.equipped.has("thermal"),"locked core cannot be equipped")
 			_click(main.world.cores_back)
 		76:
 			check(not main.world.cores_view.visible,"equipment Back returns to route map")

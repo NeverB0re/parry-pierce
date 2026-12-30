@@ -17,7 +17,7 @@ var equipped: Array[String] = []     # 장착한 코어 (작동하는 것은 이
 var open_all := false                # 숨은 개발자 명령: 모든 스테이지를 고를 수 있다
 var best := {}                       # 콜로서스 id → 최단 클리어 시간(초)
 var top := {}                        # 콜로서스 id → 최고 점수
-const SLOT_BONUS_AFTER := 4          # 이 번호의 스테이지(5스테이지)를 깨면 장착 칸이 하나 늘어난다
+const SLOT_BONUS_AFTER := 3          # 이 번호의 스테이지(4스테이지 결계 위성)를 깨면 장착 칸이 하나 늘어난다
 
 
 func load_from_disk() -> void:
@@ -99,7 +99,7 @@ func record_clear(stage_idx: int, time := -1.0, score := -1) -> Dictionary:
 	return got
 
 
-## 장착 칸 수: 1개, 5스테이지를 깨면 2개
+## 장착 칸 수: 1개, 4스테이지를 깨면 2개
 func slots() -> int:
 	var n := 1
 	var k := SLOT_BONUS_AFTER                    # (상수 그대로 쓰면 아직 스테이지가 그만큼 없을 때 파싱 오류)

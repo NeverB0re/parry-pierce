@@ -275,15 +275,45 @@ func clear_near(p: Vector2, r: float) -> int:
 	return n
 
 
-## 반사: p 에서 reach 안의 적 탄을 플레이어 것으로 바꿔 target 쪽으로 되돌린다. 바꾼 개수
-func reflect_near(p: Vector2, reach: float, target: Vector2) -> int:
+## p 둘레 r 안의 잔탄(SMALL)만 지운다 (동조·축열 코어: 패리할 금탄은 남긴다)
+func clear_small_near(p: Vector2, r: float) -> int:
+	var n := 0
+	for i in range(pos.size() - 1, -1, -1):
+		if mine[i] == 0 and kind[i] == Kind.SMALL and pos[i].distance_to(p) < r:
+			remove(i)
+			n += 1
+	return n
+
+
+## p 둘레 r 안의 자유 잔탄(SMALL, 묶음·저격 제외)을 바깥으로 밀어낸다 (질풍 코어)
+func push_small_near(p: Vector2, r: float, speed := 680.0) -> int:
 	var n := 0
 	for i in pos.size():
-		if mine[i] == 1 or kind[i] == Kind.LAVA:
+		if mine[i] != 0 or kind[i] != Kind.SMALL or (grp[i] != 0 and grp[i] != STRAY):
 			continue
-		if pos[i].distance_to(p) <= reach + radius(i):
+		var diff := pos[i] - p
+		if diff.length() > r:
+			continue
+		var d := diff.normalized() if diff.length() >= 1.0 else Vector2.UP
+		vel[i] = d * maxf(vel[i].length(), speed)
+		pos[i] += d * 18.0
+		n += 1
+	return n
+
+
+## 반사: p 에서 reach 안의 적 탄을 플레이어 것으로 바꿔 target 쪽으로 되돌린다. 바꾼 개수 (거대탄 제외, 최대 max_count 발)
+func reflect_near(p: Vector2, reach: float, target: Vector2, max_count := 999) -> int:
+	var n := 0
+	var i := pos.size() - 1
+	while i >= 0 and n < max_count:
+		i = mini(i, pos.size() - 1)
+		if i < 0:
+			break
+		var r := radius(i)
+		if mine[i] != 1 and kind[i] != Kind.LAVA and r != GIANT_R and pos[i].distance_to(p) <= reach + r:
 			reflect_one(i, target)
 			n += 1
+		i -= 1
 	return n
 
 

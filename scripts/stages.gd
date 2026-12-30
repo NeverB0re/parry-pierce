@@ -4,7 +4,7 @@ extends RefCounted
 ## 월드 맵에는 MAP_STAGES 개의 은하(스테이지)와 마지막 목적지가 그려진다. LIST 에 없는 은하는 아직 만들지 않은 스테이지(회색).
 
 const LIST := [
-	{"id": "observer", "name": "관측자", "script": "res://scripts/colossi/observer.gd", "core": "counter",
+	{"id": "observer", "name": "관측자", "script": "res://scripts/colossi/observer.gd", "core": "breakthrough",
 		"coord": "퇴각 항로 1구간"},
 	{"id": "fortress", "name": "탄막 요새", "script": "res://scripts/colossi/fortress.gd", "core": "reflect",
 		"coord": "퇴각 항로 2구간"},
@@ -14,9 +14,9 @@ const LIST := [
 		"coord": "퇴각 항로 4구간 — 궤도", "theme": "orbit"},
 	{"id": "carrier", "name": "모함", "script": "res://scripts/colossi/carrier.gd", "core": "wingman",
 		"coord": "퇴각 항로 5구간 — 정박지", "theme": "orbit"},
-	{"id": "reactor", "name": "반응로", "script": "res://scripts/colossi/reactor.gd", "core": "radiator",
+	{"id": "reactor", "name": "지핵 굴착기", "script": "res://scripts/colossi/reactor.gd", "core": "thermal",
 		"coord": "퇴각 항로 6구간 — 발전 구역"},
-	{"id": "bird", "name": "강철 새", "script": "res://scripts/colossi/bird.gd", "core": "",      # 코어 보상은 아직 정하지 않았다
+	{"id": "bird", "name": "강철 새", "script": "res://scripts/colossi/bird.gd", "core": "gale",
 		"coord": "퇴각 항로 7구간 — 폭풍권"},
 ]
 

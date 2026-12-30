@@ -43,7 +43,10 @@ const PARRY_DASH_TIME := 0.22
 const NORMAL_DRIVE_TIME := 0.32  # 일반 패리 드라이브 사거리 ≈ 1250px. PERFECT 패리만 사거리 무제한
 const UNLIMITED_REACH := 3200.0  # 리버스 드라이브·요격: 사거리 무제한 (표적·벽·천장·바닥에 닿을 때까지). 조준선·어시스트는 이 거리까지 본다
 const UNLIMITED_MAX_T := 1.2     # 그래도 이 시간이 지나면 끝난다 (안전장치)
-const REFLECT_RADIUS := 95.0     # 반사 범위 (기체보다 넓게). PERFECT 리버스 드라이브 중에만
+const REFLECT_RADIUS_NORMAL := 70.0   # 반사 코어 반경: 일반 리버스 드라이브
+const REFLECT_RADIUS_PERFECT := 105.0 # 반사 코어 반경: PERFECT 리버스 드라이브
+const REFLECT_CAP_NORMAL := 6         # 반사 코어 최대 반사 수: 일반 리버스 드라이브
+const REFLECT_CAP_PERFECT := 12       # 반사 코어 최대 반사 수: PERFECT 리버스 드라이브
 const POWER_RADIUS := 8.0        # 패리 돌진은 타격 범위도 넓다
 # 직격 후: v0.6 방식 — 위로 솟구치고, 들어온 반대쪽으로 약간 밀리며, 마우스 좌우로 조종한다
 const BOUNCE_STEER := 750.0      # 튕길 때 마우스 좌우 방향으로 더하는 가로 속도 (좌우 조종)
@@ -102,6 +105,7 @@ var dash_t := 0.0
 var dash_kind := ""              # "dash" | "charge" | "power"
 var dash_total := 0.28
 var perfect_dash := false        # PERFECT 패리 돌진
+var reflect_left := 0            # 이번 리버스 드라이브에서 남은 반사 코어 횟수
 var sync_charge := false         # 완전 동조(4배) 차지 강습: PERFECT 드라이브처럼 빠르다
 var evade_window := 0.0          # 퍼펙트 회피 판정이 남은 시간
 var evade_inv_t := 0.0           # 퍼펙트 회피로 얻은 무적이 남은 시간 (회피 무적 판단용)
@@ -188,6 +192,7 @@ func reset(pos: Vector2, platform := false) -> void:
 	dash_t = 0.0
 	dash_kind = ""
 	perfect_dash = false
+	reflect_left = 0
 	sync_charge = false
 	charging = false
 	charge_t = 0.0
@@ -254,9 +259,14 @@ func is_attacking() -> bool:
 
 
 ## 반사 코어가 지금 탄을 되돌리는 중인가
-## 반사 코어: PERFECT 리버스 드라이브 중에만 둘레 탄을 되돌린다 (일반 패리 드라이브는 반사 없음)
+## 반사 코어: 리버스 드라이브 돌진 중 둘레 탄을 되돌린다 (일반·PERFECT 모두, 최대 개수 제한)
 func is_reflecting() -> bool:
-	return stats.reflect and dash_kind == "power" and perfect_dash and dash_t > 0.0
+	return stats.reflect and dash_kind == "power" and dash_t > 0.0 and reflect_left > 0
+
+
+## 현재 리버스 드라이브의 반사 반경 (PERFECT 가 더 넓다)
+func reflect_radius() -> float:
+	return REFLECT_RADIUS_PERFECT if perfect_dash else REFLECT_RADIUS_NORMAL
 
 
 ## 카메라용: 차지가 절반 넘게 모였을 때부터 0 → 1 (짧게 누르는 연속 돌진에는 카메라가 움직이지 않게)
@@ -492,9 +502,9 @@ func on_parry_push(away: Vector2) -> void:
 	parry_flash = 0.6
 
 
-## 지금 조준 중인 리버스 드라이브의 사거리 (PERFECT = 무제한: 조준선 길이, 일반 = 짧다)
+## 지금 조준 중인 리버스 드라이브의 사거리 (PERFECT 또는 돌파 코어 돌진패리 = 무제한)
 func parry_dash_reach() -> float:
-	return UNLIMITED_REACH if aim_perfect else PARRY_DASH_SPEED * NORMAL_DRIVE_TIME
+	return UNLIMITED_REACH if (aim_perfect or (aim_boost and stats.breakthrough)) else PARRY_DASH_SPEED * NORMAL_DRIVE_TIME
 
 
 ## 차지 강습 사거리 (완전 동조면 무제한: 조준선 길이)
@@ -508,9 +518,9 @@ func aim_line_reach() -> float:
 	return UNLIMITED_REACH if reach < UNLIMITED_REACH and _intercept_on_path(UNLIMITED_REACH) else reach
 
 
-## 사거리 무제한 돌진인가 (PERFECT 리버스 드라이브, 완전 동조 차지, 요격 고정된 리버스 드라이브·차지 강습)
+## 사거리 무제한 돌진인가 (PERFECT 리버스 드라이브, 돌파 코어 돌진패리, 완전 동조 차지, 요격 고정된 리버스 드라이브·차지 강습)
 func _unlimited() -> bool:
-	return (dash_kind == "power" and (perfect_dash or chasing())) or (dash_kind == "charge" and sync_charge) or ((dash_kind == "power" or dash_kind == "charge") and intercept_lock)
+	return (dash_kind == "power" and (perfect_dash or (power_boost and stats.breakthrough) or chasing())) or (dash_kind == "charge" and sync_charge) or ((dash_kind == "power" or dash_kind == "charge") and intercept_lock)
 
 
 ## 돌진 경로(지금 위치 → 조준 방향 reach)에 요격할 수 있는 공격 판정이 걸려 있는가
@@ -534,6 +544,7 @@ func launch_parry_dash() -> void:
 	aim_phase = false
 	dash_kind = "power"
 	perfect_dash = aim_perfect
+	reflect_left = REFLECT_CAP_PERFECT if aim_perfect else REFLECT_CAP_NORMAL
 	power_boost = aim_boost
 	aim_boost = false
 	dash_total = PARRY_DASH_TIME if aim_perfect else NORMAL_DRIVE_TIME
@@ -604,6 +615,7 @@ func on_hurt(push: Vector2) -> void:
 	dash_t = 0.0
 	dash_kind = ""
 	perfect_dash = false
+	reflect_left = 0
 	parry_active = false
 	bouncing = false
 	on_platform = false
@@ -908,6 +920,7 @@ func _end_dash() -> void:
 	sync_charge = false
 	dash_kind = ""
 	perfect_dash = false
+	reflect_left = 0
 	power_boost = false
 	dash_pass = false
 	intercept_lock = false
@@ -1376,8 +1389,12 @@ func _immune_left() -> float:
 func _draw() -> void:
 	var now := Time.get_ticks_msec()
 	var c := Vector2.ZERO                             # 기체 둘레 고리의 가운데 (제 도트 판의 격자가 기체에 맞춰져 있다)
-	if main != null and main.wingman_t > 0.0 and (main.wingman_t > 1.0 or int(main.wingman_t * 10.0) % 2 == 0):   # 호위기: 종료 직전 점멸, 궤도·사격은 기존 그대로
-		DotFx.put(self, DotFx.seq("wingman", fmod(now * 0.005, 1.0)), main.wingman_pos() - position)
+	if stats.wingman and main != null:                                                                                 # 호위기 코어: 평소에도 곁을 돌고, 강화 중 청록 링 + 종료 직전 점멸
+		var wp: Vector2 = main.wingman_pos() - position
+		var boosted: bool = main.wingman_t > 0.0
+		if boosted and (main.wingman_t > 1.0 or int(main.wingman_t * 10.0) % 2 == 0):
+			DotFx.arc(self, wp, 18.0, P.CYAN[4], 2.0)
+		DotFx.put(self, DotFx.seq("wingman", fmod(now * (0.01 if boosted else 0.005), 1.0)), wp)
 	_jitter = Vector2.ZERO
 	if is_hovering_charge():           # 차지 중엔 몸이 떨린다 (완료되면 더)
 		var amp := 0.8 if is_charged() else 0.6 + 1.6 * clampf(charge_t / charge_need(), 0.0, 1.0)
@@ -1484,7 +1501,7 @@ func _draw() -> void:
 
 	# 반사 코어: 리버스 드라이브 중 반사 범위
 	if is_reflecting():
-		DotFx.dashes(self, c, REFLECT_RADIUS, P.CYAN[3], 12, 0.7, now * 0.004, 2.0)
+		DotFx.dashes(self, c, reflect_radius(), P.CYAN[3], 12, 0.7, now * 0.004, 2.0)
 
 	# 패리 자세
 	if parry_active:

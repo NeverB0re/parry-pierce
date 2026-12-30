@@ -39,8 +39,9 @@ extends Resource
 @export var glide_fall := 140.0             ## 마우스를 위로: 활공 중 낙하 속도 상한
 
 @export_group("코어 아이템")
-@export var counter := false                ## 반격 코어: 패리한 탄(잔탄 흡수 포함)이 사라지지 않고 표적으로 빠르게 되돌아간다
-@export var reflect := false                ## 반사 코어: 리버스 드라이브로 돌진하는 동안만 닿은 탄을 표적으로 되돌린다
-@export var assault := false                ## 강습 코어: 연쇄 요격 — 4초 안에 요격을 이어 갈 때마다 요격 피해 +2 (최대 +6), 맞으면 끊김 (요격 성공 시 차지 쿨다운 초기화는 기본 시스템)
-@export var radiator := false              ## 방열 코어: 잔탄 긁힘 과열이 두 배 빨리 식는다
-@export var wingman := false               ## 호위기 코어: PERFECT 패리 성공 시 몇 초 동안 호위기가 곁을 돌며 가까운 표적에 보조탄을 쏜다
+@export var breakthrough := false           ## 돌파 코어: 돌진패리 성공 시 리버스 드라이브 사거리 무제한 + 막아낸 탄이 표적으로 되돌아간다
+@export var reflect := false                ## 반사 코어: 리버스 드라이브로 돌진하는 동안 둘레의 탄을 표적으로 되돌린다 (PERFECT 범위·개수 증가)
+@export var assault := false                ## 강습 코어: 차지 강습·요격 적중 시 짧은 충격파 추가 + 연쇄 요격 보너스
+@export var thermal := false                ## 축열 코어: 실드가 가득할 때 잔류 에너지가 가득 차면 다음 차지·드라이브가 열파 폭발을 일으킨다
+@export var wingman := false                ## 호위기 코어: 전투 중 호위기가 늘 곁을 돌며 지원 사격, PERFECT 패리 시 강화 사격
+@export var gale := false                   ## 질풍 코어: 차지·드라이브·요격 적중 시 바람 파동으로 주변 잔탄을 밀어내고, 드라이브·요격 뒤 빠른 차지
