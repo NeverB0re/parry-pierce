@@ -20,8 +20,9 @@ const WARMUP_FLOOR := 0.5
 const HOMING_TIME := 3.6              # 유도탄은 발사 후 이 시간 동안만 방향을 튼다
 const HOMING_TURN := 2.0              # 초당 회전 (라디안)
 const STEER_CONE := 1.75              # steer 를 준 유도탄이 쫓는 앞쪽 범위 (반각, 약 100도)
-const PURPLE_STEER_TIME := 0.90       # 유도 보라 깃털이 산개 뒤 플레이어를 향해 부드럽게 꺾는 시간
-const PURPLE_STEER_CONE := 0.60       # 유도 보라 깃털의 전방 추격 한계각 (약 34도, 지나치면 그대로 놓치고 직진)
+const PURPLE_DEFAULT_STEER := 1.6     # 보라 탄은 기본적으로 완만한 유도탄 (선회력을 따로 안 넘겨도 이 값 적용)
+const PURPLE_STEER_TIME := 0.90       # 보라 탄이 플레이어를 향해 부드럽게 꺾는 시간
+const PURPLE_STEER_CONE := 0.60       # 보라 탄의 전방 추격 한계각 (약 34도, 지나치면 그대로 놓치고 직진)
 const END_BLINK := 0.6                # 적 주탄(잔탄 제외)은 수명이 이만큼 남으면 빠르게 몇 번 점멸한다 (곧 사라진다는 표시)
 const END_BLINK_HZ := 7.0
 const SHELL_HOME := 9.0               # 대구경 포탄: 이 시간 동안 플레이어 쪽으로 천천히 방향을 튼다 (중요한 탄이 엉뚱한 데로 지나가지 않게)
@@ -90,6 +91,8 @@ func clear() -> void:
 
 
 func spawn(p: Vector2, v: Vector2, lf: float, a := 0.0, g := 0.0, k := Kind.BOLT, group := 0, orbit_a := 0.0, orbit_r := 0.0, turn := 0.0) -> void:
+	if k == Kind.PURPLE and turn == 0.0:    # 보라 탄은 기본적으로 완만한 유도탄
+		turn = PURPLE_DEFAULT_STEER
 	pos.append(p)
 	vel.append(v)
 	life.append(lf)
@@ -99,7 +102,7 @@ func spawn(p: Vector2, v: Vector2, lf: float, a := 0.0, g := 0.0, k := Kind.BOLT
 	mine.append(0)
 	dodged.append(0)
 	grp.append(group)
-	orb.append(orbit_a)                     # 저격탄(SNIPE)은 패리 범위에 닿을 나이를 담는다
+	orb.append(orbit_a)                     # 저격탄(SNIPE)은 패리 범위에 닿을 나이를, 보라 깃털은 산개 대기 시간을 담는다
 	orb_r.append(orbit_r)
 	steer.append(turn)
 	wake.append(PackedVector2Array([p]) if k == Kind.HOMING else PackedVector2Array())
@@ -172,28 +175,30 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 				v = v.rotated(clampf(da, -steer[i] * dt, steer[i] * dt))
 		elif kind[i] == Kind.PURPLE and steer[i] > 0.0 and dodged[i] == 0:
 			var hold := orb[i]
-			var rush := orb_r[i] if orb_r[i] > 0.0 else maxf(v.length(), 540.0)
-			if a < hold:                                  # 산개 구간: 바깥으로 흩어지며 잠시 감속
+			var rush := orb_r[i] if orb_r[i] > 0.0 else v.length()
+			if hold > 0.0 and a < hold:                   # 깃털 산개 구간: 바깥으로 흩어지며 잠시 감속
 				v *= exp(-3.2 * dt)
-			elif a < hold + PURPLE_STEER_TIME:            # 완만한 유도: 초반 0.22초 동안 방향을 틀고 가속, 이후는 앞쪽 좁은 범위만 따라가다 지나치면 유도 종료
+			elif a < hold + PURPLE_STEER_TIME:            # 완만한 유도: 깃털은 초반 0.22초 꺾은 뒤, 일반 보라 탄은 곧바로 전방 좁은 범위만 따라가다 지나치면 유도 종료
 				var want_p := player - pos[i]
 				var cur_dir := v.normalized() if v.length_squared() > 1.0 else want_p.normalized()
 				var da_p := wrapf(want_p.angle() - cur_dir.angle(), -PI, PI)
-				if a < hold + 0.22:
+				if hold > 0.0 and a < hold + 0.22:
 					cur_dir = cur_dir.rotated(clampf(da_p, -steer[i] * 1.5 * dt, steer[i] * 1.5 * dt))
 					v = cur_dir * move_toward(v.length(), rush, rush * 3.8 * dt)
 				elif absf(da_p) < PURPLE_STEER_CONE and want_p.length() > 110.0:
-					cur_dir = cur_dir.rotated(clampf(da_p, -steer[i] * 0.45 * dt, steer[i] * 0.45 * dt))
-					v = cur_dir * move_toward(v.length(), rush, rush * 3.2 * dt)
+					var rate := steer[i] * (0.45 if hold > 0.0 else 0.55)
+					cur_dir = cur_dir.rotated(clampf(da_p, -rate * dt, rate * dt))
+					v = cur_dir * (move_toward(v.length(), rush, rush * 3.2 * dt) if hold > 0.0 else rush)
 				else:
-					v = cur_dir * move_toward(v.length(), rush, rush * 3.2 * dt)
+					if hold > 0.0:
+						v = cur_dir * move_toward(v.length(), rush, rush * 3.2 * dt)
 					steer[i] = 0.0                        # 플레이어를 지나치거나 벗어나면 그대로 놓치고 직진
 			else:
 				steer[i] = 0.0
 		elif kind[i] == Kind.SHELL and mine[i] == 0 and a < SHELL_HOME:
 			var da2 := wrapf((player - pos[i]).angle() - v.angle(), -PI, PI)
 			v = v.rotated(clampf(da2, -SHELL_TURN * dt, SHELL_TURN * dt))
-		var speed_scale := 1.0 if (sniping or (kind[i] == Kind.PURPLE and steer[i] > 0.0)) else lerpf(WARMUP_FLOOR, 1.0, minf(1.0, a / WARMUP))
+		var speed_scale := 1.0 if (sniping or (kind[i] == Kind.PURPLE and orb[i] > 0.0)) else lerpf(WARMUP_FLOOR, 1.0, minf(1.0, a / WARMUP))
 		var p := pos[i] + v * speed_scale * dt
 		var lf := life[i] - dt
 		var bounded := mine[i] == 0 and (kind[i] == Kind.SHELL or orb_r[i] > 0.0)   # 주포 탄과 호위탄은 바닥·벽에 닿아도 사라지지 않는다 (수명으로만 사라진다)
@@ -469,7 +474,7 @@ func draw_bodies(ci: CanvasItem) -> void:
 			var k := kind[i]
 			if k != Kind.SMALL and mine[i] == 0 and life[i] < END_BLINK and fmod(life[i] * END_BLINK_HZ, 1.0) < 0.45:
 				continue
-			if k == Kind.HOMING or k == Kind.SHELL:
+			if k == Kind.HOMING or k == Kind.SHELL or k == Kind.PURPLE:
 				if layer == 0: large.append(i)
 				continue
 			var look: Array = looks[k * 4 + mine[i] * 2 + int(grp[i] == SNIPE)]
@@ -485,12 +490,8 @@ func draw_bodies(ci: CanvasItem) -> void:
 ## 작은 탄은 화면에 수백 발이라 [자리, 크기, 그림] 을 미리 셈해 둔다. 번호 = 종류·주인·저격탄 여부
 static func _looks(core: bool) -> Array:
 	var out := []
-	for id in (Kind.PURPLE + 1) * 4:
-		var k := id >> 2
-		if k == Kind.HOMING or k == Kind.SHELL:
-			out.append([])
-			continue
-		var f := frame(k, id & 2 != 0, id & 1 != 0, Vector2.RIGHT, 0, core)
+	for id in (Kind.SMALL + 1) * 4:
+		var f := frame(id >> 2, id & 2 != 0, id & 1 != 0, Vector2.RIGHT, 0, core)
 		out.append([(Vector2(f[4], f[5]) - Vector2(0.5, 0.5)) * DotFx.U, Vector2(f[2], f[3]) * DotFx.U, Rect2(f[0], f[1], f[2], f[3])])
 	return out
 
@@ -499,9 +500,10 @@ static func _looks(core: bool) -> Array:
 static func frame(k: int, friendly: bool, snipe := false, v := Vector2.RIGHT, tick := 0, core := false) -> Array:
 	if k == Kind.HOMING:
 		return DotFx.Dots.HOMING[1 if friendly else 0][tick % 3][DotFx.turn(v.angle())]
-	var name: String = ["bolt_hot" if snipe else "bolt", "bolt", "small", "", "shell", "purple"][k]
-	var mine_suf := "_mine" if friendly and k != Kind.PURPLE else ""
-	return DotFx.Dots.ONE[name + mine_suf + ("_core" if core else "")]
+	if k == Kind.PURPLE:
+		return DotFx.Dots.PURPLE[DotFx.turn(v.angle())]
+	var name: String = ["bolt_hot" if snipe else "bolt", "bolt", "small", "", "shell"][k]
+	return DotFx.Dots.ONE[name + ("_mine" if friendly else "") + ("_core" if core else "")]
 
 
 func draw(ci: CanvasItem) -> void:

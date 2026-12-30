@@ -27,6 +27,7 @@ var track := TRACK
 var th := 0.0
 var beat_t := -1.0                   # 1박부터 흐른 실제 월드 시간
 var warned := false
+var locked := false
 var ship := Vector2.ZERO             # 보라 조준경을 그릴 기체 위치
 
 
@@ -68,13 +69,16 @@ func step(_dt: float, ppos: Vector2) -> void:
 				boss.emit(Ev.SNIPER_WARN, node(), {"beat": 2})
 			if beat_t >= FIRE_AT:
 				dodged = false
+				locked = false
 				for g in 7:
 					boss.fired(side * 7 + g, 0.35)
 				boss.emit(Ev.BEAM, node())
 				set_phase("fire")
 		"fire":
-			if t < GRACE and not dodged:     # 점화 직후 0.05초 동안 최종 추적: 3박 전후 돌진은 확실히 흡수하고, 단순 이동은 못 피한다
+			if not locked and not dodged:    # 판정이 켜지는 첫 틱(t >= GRACE)까지 추적 후 고정: 어느 방향 돌진이든 3박 흡수가 어긋나지 않는다
 				th = (ppos - node()).angle()
+				if t >= GRACE:
+					locked = true
 			if t >= FIRE:
 				boss.cool[side] = 0.7
 				left -= 1
@@ -86,6 +90,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 					track = TRACK_NEXT
 					beat_t = -1.0
 					warned = false
+					locked = false
 					dodged = false
 					set_phase("track")
 

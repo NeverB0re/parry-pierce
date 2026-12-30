@@ -21,12 +21,12 @@ const CRACK=[0,1].map(s=>each(N,k=>{const A=turnRows(F.SHIP,F.CMAP,k),B=turnRows
 const FLAME_LEN=[4,6,9,13,17,22],FLAME=FLAME_LEN.map(n=>turn(a=>make(L=>F.flame(cv,L,C,a,n,'cyan')))),RETRO=[24,31].map(n=>turn(a=>make(L=>F.retro(cv,L,C,a,n))));
 // ---- 탄 ----
 const HOMING=['enemy','mine'].map(p=>each(3,f=>turn(a=>make(L=>F.homing(cv,L,C,a,p,f)))));
+const PURPLE=turn(a=>make(L=>F.purple(cv,L,C,a)));   // 패리 불가 길쭉한 다이아몬드 보라 탄 (비행 방향 회전)
 const ONE={};const one=(n,f)=>ONE[n]=make(f);
 // 외곽선을 뺀 속만 한 장 더 (탄이 겹칠 때 속을 덧그린다)
 const core=L=>{const M=L.slice(),rim=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(L[y*W+x]&&!(at(L,x-1,y)&&at(L,x+1,y)&&at(L,x,y-1)&&at(L,x,y+1)))rim.push(y*W+x);const ink=L[rim[0]];for(const k of rim)if(L[k]===ink)M[k]=0;return M;};
 const both=(n,f)=>{one(n,f);ONE[n+'_core']=make(L=>{f(L);L.set(core(L));});};
 for(const [s,p] of [['','amber'],['_mine','cyan']]){both('bolt'+s,L=>F.bolt(cv,L,C,p));both('bolt_hot'+s,L=>F.bolt(cv,L,C,p,1));both('small'+s,L=>F.small(cv,L,C,p));one('shell'+s,L=>F.shell(cv,L,C,p));}
-both('purple',L=>F.purple(cv,L,C));   // 패리 불가 마름모 보라 탄 (어두운 심 + 빛나는 보라 테두리)
 one('bomb',L=>F.bomb(cv,L,C));   // 모함 함포의 폭발탄 (피하는 포탄)
 one('warning',L=>F.warn(cv,L,C));one('warning_violet',L=>F.warn(cv,L,C,'violet'));
 // ---- 차례대로 바뀌는 효과 ----
@@ -63,6 +63,7 @@ const FLAME_LEN := [${FLAME_LEN}]          # 불꽃 길이 단계 (도트)
 const FLAME := ${rec(FLAME)}
 const RETRO := ${rec(RETRO)}   # 역추진 불꽃 (짧음·긺이 번갈아 떨린다)
 const HOMING := ${rec(HOMING)}
+const PURPLE := ${rec(PURPLE)}
 const ONE := ${tab(ONE)}
 const SEQ := ${tab(SEQ)}
 const BOOM := [${BOOM}]              # 폭발 크기 단계 (도트)
@@ -76,4 +77,4 @@ for(let b=0;b<64;b++)for(let g=0;g<64;g++)for(let r=0;r<64;r++){const q=lab([r*4
 for(const k of Object.keys(R))for(const c of R[k])put(...X.RGB[c].map(v=>v>>2),c);   // 팔레트 색 자신은 그대로
 X.png(ROOT+'/art/pixel/palette.png',512,512,lut);
 console.log('그림',sprites.length,'그림판',AW+'x'+AH);
-module.exports={SHIP,EDGE,CRACK,FLAME,HOMING,ONE,SEQ};
+module.exports={SHIP,EDGE,CRACK,FLAME,HOMING,PURPLE,ONE,SEQ};

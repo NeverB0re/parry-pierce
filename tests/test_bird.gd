@@ -26,6 +26,7 @@ func _run() -> void:
 	await process_frame
 	seed(20261227)
 	_phases()
+	_phase_split()
 	_shoulders()
 	_charge()
 	_mirror()
@@ -33,7 +34,7 @@ func _run() -> void:
 	_aimed()
 	_feathers()
 	_double()
-	_bars()
+	_chase_snipe()
 	_shoulder_chase()
 	_gust()
 	_alive()
@@ -87,6 +88,34 @@ func _phases() -> void:
 		_tick()
 	_check(b.back_view and b.atk.phase == "maze", "chase reaches the maze (%s)" % b.atk.phase)
 	_check(absf(main.player.position.y - b.chase_y()) < 20.0, "ship runs on the rail (%.0f)" % main.player.position.y)
+
+
+## 페이즈별 패턴 분배: 1P 전반(보라 깃털·보라 저격 없음) → 1P 후반(보라 깃털 해금) → 2P 진입기(연속 급강하 확정) → 2P 본편(보라 저격 해금 + 고난도 순환)
+func _phase_split() -> void:
+	_start()
+	var b = main.boss
+	var p1_early: Array[String] = []
+	for i in 4:
+		b.p1_step = i
+		p1_early.append(b._next_pattern(false))
+	_check(not p1_early.has("feathers") and not p1_early.has("cut"), "phase 1 early has no feathers or purple snipe (%s)" % str(p1_early))
+	b.damage_part(0, 999)
+	var p1_late: Array[String] = []
+	for i in 4:
+		b.p1_step = i
+		p1_late.append(b._next_pattern(false))
+	_check(p1_late.has("feathers") and not p1_late.has("cut"), "phase 1 late unlocks feathers but holds purple snipe (%s)" % str(p1_late))
+	# 2페이즈 진입기 = 연속 급강하 확정, 이후 본편 2번째에 저격형 보라 광선 확정 등장
+	b.phase = 3
+	b.p2_opened = false
+	_check(b._next_pattern(true) == "dives", "phase 2 opener is always intercept dive")
+	b.p2_opened = true
+	var p2_cycle: Array[String] = []
+	for i in 6:
+		b.p2_step = i
+		p2_cycle.append(b._next_pattern(true))
+	_check(p2_cycle[1] == "cut" and p2_cycle.has("feathers") and not p2_cycle.has("volley") and not p2_cycle.has("gust"),
+		"phase 2 guarantees purple snipe and focuses on high-tier patterns (%s)" % str(p2_cycle))
 
 
 ## 어깨 포대: 노릴 수 있지만 꼭 부술 필요는 없다. 부서진 쪽에서는 저격도 미사일도 나오지 않는다
@@ -283,9 +312,13 @@ func _aimed() -> void:
 	var dashed_shot := false
 	for i in 360:
 		b.next_t = 999.0
+		if p.dash_t <= 0.0:
+			p.vel = Vector2.ZERO
+			p.position = Vector2(0.0, -600.0)
 		if a.phase == "beats" and a.beat_t >= a.FIRE_AT - 0.04 and not dashed_shot:
 			dashed_shot = true
 			main.aim_test = Vector2(300, 0)
+			p.aim = Vector2.RIGHT
 			p.press_dash()
 			p.release_dash()
 		if a.phase == "fire" and was != "fire":
@@ -363,9 +396,12 @@ func _feathers() -> void:
 	_tick()
 	_check(main.lives == before and p.buff_t > 0.0 and not p.buff_strong and b.shots.size() == 0,
 		"perfect evading a purple bullet gives normal sync and absorbs it (lives %d/%d, sync %.2f, strong %s, left %d)" % [main.lives, before, p.buff_t, p.buff_strong, b.shots.size()])
-	# 유도 해제 검사: 지나친 보라 깃털은 선회(steer)를 멈추고 그대로 직진한다
+	# 유도 해제 검사: 지나친 보라 깃털은 선회(steer)를 멈추고 그대로 직진한다. 기본 보라 탄도 자동으로 유도력을 가진다
 	b.shots.clear()
 	p.position = Vector2(0, -700)
+	b.shots.spawn(Vector2(0, -900), Vector2(0, 400), 4.0, 0.0, 0.0, b.Projectiles.Kind.PURPLE)
+	_check(b.shots.steer[0] > 0.0, "purple bullets are homing by default (steer %.2f)" % b.shots.steer[0])
+	b.shots.clear()
 	b.shots.spawn(Vector2(0, -640), Vector2(0, 500), 4.0, 0.7, 0.0, b.Projectiles.Kind.PURPLE, 0, 0.42, 580.0, 2.0)
 	b.shots.step(DT, p.position, b.core.center)
 	_check(b.shots.size() == 1 and b.shots.steer[0] == 0.0, "a purple feather that passed the ship drops homing and flies straight")
@@ -425,36 +461,39 @@ func _double() -> void:
 					_check(hits[i] - hits[i - 1] > p.FLIP_COOLDOWN + 0.3, "run %d: time to flip again (%.2f s)" % [run, hits[i] - hits[i - 1]])
 
 
-## 통로 가로 보라 파동: 광선 방과 겹치지 않고, 가만히 있으면 맞으며, 제자리 플립으로 통과·흡수된다
-func _bars() -> void:
+## 추격 통로 2연발 저격 보라 광선: 세로 광선 방과 겹치지 않고, 플립 없이 피할 수 없으며, 3박 제자리 플립으로 2발 모두 통과·흡수한다
+func _chase_snipe() -> void:
 	for do_flip in [false, true]:
 		_to_maze(1, true)
 		var b = main.boss
 		var p = main.player
 		var a = b.atk
-		_check(a.bars.size() >= 2, "run 1 has horizontal purple bars (%d)" % a.bars.size())
-		var first_bar: Dictionary = a.bars[0]
+		_check(a.snipes.size() >= 1, "run 1 schedules a corridor purple snipe salvo (%d)" % a.snipes.size())
 		var before: int = main.lives
-		var flipped := false
+		var absorbed := 0
 		var overlap := false
+		var flipped_shot := -1
 		for i in 60 * 10:
 			var x: float = a.path_x(p.position)
 			main.aim_test = Vector2(clampf(x - p.position.x, -300, 300), -300)
-			var by: float = a._bar_y(first_bar)
-			if a.sweeping() and absf(by - p.position.y) < 120.0 and not bool(first_bar["dodged"]):
+			if a.sweeping() and a.snipe_phase != "":
 				overlap = true
-			if do_flip and not flipped and a.clock >= float(first_bar["t"]) and p.position.y - by <= 85.0 and p.position.y - by >= -10.0:
-				flipped = true
-				main.aim_test = Vector2.ZERO          # 마우스를 움직이지 않고 제자리에서 플립
+			if do_flip and a.snipe_phase == "beats" and a.snipe_beat >= a.SNIPE_FIRE_AT - 0.04 and flipped_shot != a.snipe_shot and not p.flipping:
+				flipped_shot = a.snipe_shot
+				main.aim_test = Vector2.ZERO
 				p.press_dash()
 				p.release_dash()
 			_tick()
-			if a.clock >= float(first_bar["t"]) and by > p.position.y + 80.0:
+			if a.snipe_phase == "fire" and a.snipe_dodged and flipped_shot == a.snipe_shot:
+				absorbed += 1
+				flipped_shot = -2
+			if a.snipe_i >= 1:
 				break
 		if not do_flip:
-			_check(main.lives < before, "horizontal purple bar hurts a ship that does not flip")
+			_check(main.lives < before, "corridor snipe laser hurts a ship that does not flip")
 		else:
-			_check(flipped and main.lives == before and not overlap, "in-place flip clears the horizontal bar cleanly (lives %d, overlap %s)" % [main.lives, overlap])
+			_check(main.lives == before and absorbed == a.SNIPE_SHOTS and not overlap,
+				"in-place flip clears both chase snipe shots cleanly (lives %d, absorbed %d/%d, overlap %s)" % [main.lives, absorbed, a.SNIPE_SHOTS, overlap])
 
 
 ## 어깨포 추격전 연동 (B안): 부수지 않고 추격에 들어가면 잔탄 견제가 나오고, 둘 다 부수면 나오지 않는다
@@ -615,16 +654,11 @@ func _pilot(b, p) -> void:
 				p.press_dash()
 				p.release_dash()
 				return
-		if a.phase == "maze" and not a.sweeping() and not p.flipping:
-			for bar in a.bars:
-				if bool(bar["dodged"]) or a.clock < float(bar["t"]):
-					continue
-				var dy: float = p.position.y - a._bar_y(bar)
-				if dy <= 85.0 and dy >= -10.0:
-					main.aim_test = steer
-					p.press_dash()
-					p.release_dash()
-					return
+		if a.phase == "maze" and a.snipe_phase == "beats" and a.snipe_beat >= a.SNIPE_FIRE_AT - 0.04 and not p.flipping:
+			main.aim_test = steer
+			p.press_dash()
+			p.release_dash()
+			return
 		if a.phase in ["gather", "shell"] and a.clock > a.length + a.travel() + 0.2:
 			x = 0.0
 		to = Vector2(clampf(x - p.position.x, -300, 300), -300)

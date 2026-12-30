@@ -17,7 +17,7 @@ const FALL := 640.0
 const HALF_GAP := [0.0, 205.0, 180.0]    # 길의 반폭 (구간 1, 2)
 const FORGIVE := 10.0                    # 보이는 불길의 가장자리에서 이만큼은 봐준다
 const SLOPE := [0.0, 230.0, 320.0]       # 길이 옆으로 흐르는 평균 빠르기
-const LENGTH := [0.0, 10.0, 15.0]        # 미로 길이 (초)
+const LENGTH := [0.0, 11.0, 17.0]        # 미로 길이 (초)
 const ROOMS := [0, 1, 2]                 # 광선 방의 수
 const ROOM_HALF := 560.0
 const ROOM_TIME := 4.0
@@ -25,7 +25,21 @@ const BEAM_WARN := [0.8, 0.5]            # 방마다 두 번 이어 쓴다: 가�
 const BEAM_TIME := [1.45, 1.15]
 const BEAM_EDGE := 15.0                  # 방의 벽에서 이만큼 안쪽까지 쓴다 (벽에 붙어서는 피할 수 없다)
 const BEAM_HALF := 24.0
-const BAR_HALF := 18.0                   # 통로를 가로질러 내려오는 보라 파동 반폭 (플립 무적으로 통과)
+const SNIPE_SHOTS := 2                   # 통로 구간 저격 보라 광선 연발 수 (제자리 플립으로 회피·흡수)
+const SNIPE_TRACK := 0.34
+const SNIPE_TRACK_NEXT := 0.24
+const SNIPE_BEAT := 0.38
+const SNIPE_FIRE_AT := 2.0 * SNIPE_BEAT
+const SNIPE_GRACE := 0.05
+const SNIPE_FIRE := 0.28
+const SNIPE_HALF := 28.0
+const SNIPE_SALVO_LEN := SNIPE_TRACK + SNIPE_FIRE_AT + SNIPE_FIRE + SNIPE_TRACK_NEXT + SNIPE_FIRE_AT + SNIPE_FIRE
+const RING_FROM := 170.0
+const RING_TO := 38.0
+const LOCK_SPIN := PI * 1.5
+const ARC_HALF := 0.54
+const TICK_FLASH := 0.14
+const FLASH := 0.16
 const SHOULDER_GAP := [2.35, 1.55]       # 살아남은 어깨 포대 수(1, 2)별 추격 견제 간격
 const GATHER := 1.5
 const SHELL_SPEED := 720.0
@@ -45,7 +59,17 @@ var clock := 0.0                         # 이번 미로가 시작된 뒤의 시
 var length := 0.0
 var fall := FALL
 var rooms: Array[float] = []             # 방의 줄이 나오기 시작하는 시각
-var bars: Array[Dictionary] = []         # 통로 구간 가로 보라 파동 [{t, dodged, cue}]
+var snipes: Array[float] = []            # 통로 구간 2연발 저격 보라 광선 시작 시각 (clock 기준)
+var snipe_i := 0
+var snipe_shot := 0
+var snipe_phase := ""                    # "" | "track" | "beats" | "fire"
+var snipe_t := 0.0
+var snipe_beat := -1.0
+var snipe_warned := false
+var snipe_locked := false
+var snipe_dodged := false
+var snipe_th := PI * 0.5
+var snipe_ship := Vector2.ZERO
 var beam_i := 0
 var leg := 0                             # 이 방에서 몇 번째로 쓰는가 (0 = 가로지르기, 1 = 되돌아오기)
 var beam_t := -1.0                       # 음수 = 광선 없음
@@ -80,7 +104,14 @@ func _lay_path() -> void:
 	var run: int = boss.run
 	knots.clear()
 	rooms.clear()
-	bars.clear()
+	snipes.clear()
+	snipe_i = 0
+	snipe_shot = 0
+	snipe_phase = ""
+	snipe_t = 0.0
+	snipe_beat = -1.0
+	snipe_warned = false
+	snipe_dodged = false
 	clock = 0.0
 	beam_i = 0
 	leg = 0
@@ -93,22 +124,20 @@ func _lay_path() -> void:
 	length = LENGTH[run] * (0.75 if again else 1.0)
 	var n: int = 1 if again else ROOMS[run]
 	if n == 2:
-		rooms.append(2.6)
-		rooms.append(8.6)
+		rooms.append(4.0)
+		rooms.append(11.6)
 	else:
 		for i in n:
-			rooms.append(length * (i + 1.0) / (n + 1.0) - ROOM_TIME * 0.5)
-	# 통로 구간마다 가로 보라 파동 배치 (광선 방과 절대 겹치지 않게 충분한 여백)
-	var segs: Array[Vector2] = []
-	var prev_end := 0.8
+			rooms.append(4.2 if not again else length * 0.42)
+	# 통로 구간에 2연발 저격 보라 광선 배치 (세로 광선 방과 절대 겹치지 않게 travel 기준으로 계산)
+	var tr := travel()
+	var room_span: float = BEAM_WARN[0] + BEAM_TIME[0] + BEAM_WARN[1] + BEAM_TIME[1]
+	var prev_end := 1.0
 	for r in rooms:
-		if r - 0.5 - prev_end >= 1.2:
-			segs.append(Vector2(prev_end, r - 0.5))
-		prev_end = r + ROOM_TIME + 0.5
-	if length - 0.6 - prev_end >= 1.2:
-		segs.append(Vector2(prev_end, length - 0.6))
-	for seg in segs:
-		bars.append({"t": (seg.x + seg.y) * 0.5, "dodged": false, "cue": false})
+		var r_start: float = r + tr - BEAM_WARN[0] * 0.6
+		if r_start - 0.45 - prev_end >= SNIPE_SALVO_LEN:
+			snipes.append(maxf(prev_end, r_start - 0.45 - SNIPE_SALVO_LEN))
+		prev_end = r_start + room_span + 0.45
 	start_x = clampf(boss.at.x, -300.0, 300.0)
 	var at := 1.0
 	var x := start_x
@@ -238,23 +267,75 @@ func _step_enter() -> void:
 func _step_maze(dt: float, ppos: Vector2) -> void:
 	clock += dt
 	_step_beam(dt, ppos)
-	for b in bars:
-		if not bool(b["cue"]) and clock >= float(b["t"]):
-			b["cue"] = true
-			boss.emit(Ev.BEAM, Vector2(fire_gap(float(b["t"])).x, rail_top))
+	_step_snipe(dt, ppos)
 	_step_shoulder_chase(dt)
 	var x := beam_x if beam_t >= 0.0 else gap_at(clock).x
 	boss.at.x = lerpf(boss.at.x, x, 1.0 - exp(-(12.0 if sweeping() or leg > 0 else 5.0) * dt))
 	boss.at.y = fly_y() + 14.0 * sin(t * 3.1) * (1.0 if boss.run == 1 else 2.0)
-	if clock >= length + travel() * 0.55 and beam_t < 0.0:
+	if clock >= length + travel() * 0.55 and beam_t < 0.0 and snipe_phase == "":
 		from = boss.at
 		set_phase("gather")
+
+
+## 통로 구간 2연발 저격 보라 광선: bird_cut 과 같은 3박자 리듬으로 추적, 3박에 제자리 플립으로 통과·흡수한다
+func _step_snipe(dt: float, ppos: Vector2) -> void:
+	snipe_ship = ppos
+	if snipe_phase == "":
+		if snipe_i < snipes.size() and clock >= snipes[snipe_i] and beam_t < 0.0:
+			snipe_shot = 0
+			snipe_phase = "track"
+			snipe_t = 0.0
+			snipe_beat = -1.0
+			snipe_warned = false
+			snipe_dodged = false
+			snipe_th = (ppos - _muzzle()).angle()
+		return
+	match snipe_phase:
+		"track":
+			snipe_t += dt
+			snipe_th = (ppos - _muzzle()).angle()
+			var need := SNIPE_TRACK if snipe_shot == 0 else SNIPE_TRACK_NEXT
+			if snipe_t >= need:
+				snipe_phase = "beats"
+				snipe_t = 0.0
+				snipe_beat = 0.0
+				snipe_warned = false
+				boss.emit(Ev.SNIPER_WARN, _muzzle())
+		"beats":
+			snipe_beat += boss.frame_dt
+			snipe_th = (ppos - _muzzle()).angle()
+			if not snipe_warned and snipe_beat >= SNIPE_BEAT:
+				snipe_warned = true
+				boss.emit(Ev.SNIPER_WARN, _muzzle(), {"beat": 2})
+			if snipe_beat >= SNIPE_FIRE_AT:
+				snipe_dodged = false
+				snipe_locked = false
+				snipe_phase = "fire"
+				snipe_t = 0.0
+				boss.emit(Ev.BEAM, _muzzle())
+		"fire":
+			snipe_t += dt
+			if not snipe_locked and not snipe_dodged:
+				snipe_th = (ppos - _muzzle()).angle()
+				if snipe_t >= SNIPE_GRACE:
+					snipe_locked = true
+			if snipe_t >= SNIPE_FIRE:
+				snipe_shot += 1
+				if snipe_shot < SNIPE_SHOTS:
+					snipe_phase = "track"
+					snipe_t = 0.0
+					snipe_beat = -1.0
+					snipe_warned = false
+					snipe_dodged = false
+				else:
+					snipe_phase = ""
+					snipe_i += 1
 
 
 ## 1·2페이즈에서 부수지 않은 어깨 포대가 추격 통로 위로 잔탄을 떨어뜨린다 (부수고 오면 깔끔해진다)
 func _step_shoulder_chase(dt: float) -> void:
 	var guns: Array[int] = boss.live_shoulders()
-	if guns.is_empty() or beam_t >= 0.0 or clock < 0.9 or clock > length - 0.6:
+	if guns.is_empty() or beam_t >= 0.0 or snipe_phase != "" or clock < 0.9 or clock > length - 0.6:
 		return
 	for r in rooms:
 		if clock >= r - 0.35 and clock <= r + ROOM_TIME + 0.35:
@@ -404,55 +485,36 @@ func assist_targets(_from_p: Vector2, _out: Array[Dictionary]) -> void:
 	pass
 
 
-func _bar_y(b: Dictionary) -> float:
-	return rail_top + (clock - float(b["t"])) * fall
+func _snipe_end(a: float) -> Vector2:
+	return _muzzle() + Vector2.from_angle(a) * 2600.0
 
 
 func beam_hit(p: Vector2, r: float) -> Vector2:
 	if not dodged and sweeping() and absf(p.x - beam_x) <= BEAM_HALF + r and p.y >= _beam_top().y:
 		return Vector2(signf(p.x - beam_x) if p.x != beam_x else 1.0, 0.0)
-	if walls_on() and not sweeping():
-		for b in bars:
-			if bool(b["dodged"]) or clock < float(b["t"]):
-				continue
-			var by := _bar_y(b)
-			if absf(p.y - by) > BAR_HALF + r:
-				continue
-			var g := fire_gap(float(b["t"]))
-			if absf(p.x - g.x) <= g.y + r:
-				return Vector2.DOWN
+	if snipe_phase == "fire" and snipe_t >= SNIPE_GRACE and not snipe_dodged:
+		var dir := Vector2.from_angle(snipe_th)
+		var rel := p - _muzzle()
+		if rel.dot(dir) >= -SNIPE_HALF and absf(rel.cross(dir)) <= SNIPE_HALF + r:
+			return dir.orthogonal() * (1.0 if dir.orthogonal().dot(rel) >= 0.0 else -1.0)
 	return Vector2.ZERO
 
 
 func mark_dodged(p: Vector2, r: float) -> void:
 	if not dodged and sweeping() and absf(p.x - beam_x) <= BEAM_HALF + r and p.y >= _beam_top().y:
 		dodged = true
-	if walls_on() and not sweeping():
-		for b in bars:
-			if bool(b["dodged"]) or clock < float(b["t"]):
-				continue
-			var by := _bar_y(b)
-			var g := fire_gap(float(b["t"]))
-			if absf(p.y - by) <= BAR_HALF + r and absf(p.x - g.x) <= g.y + r:
-				b["dodged"] = true
+	if snipe_phase == "fire" and snipe_t >= SNIPE_GRACE and not snipe_dodged:
+		var dir := Vector2.from_angle(snipe_th)
+		var rel := p - _muzzle()
+		if rel.dot(dir) >= -SNIPE_HALF and absf(rel.cross(dir)) <= SNIPE_HALF + r:
+			snipe_dodged = true
 
 
-func unparry_point(ppos: Vector2) -> Vector2:
+func unparry_point(_ppos: Vector2) -> Vector2:
 	if beam_t >= 0.0:
 		return _beam_top()
-	if walls_on():
-		var best := Vector2.INF
-		var best_d := INF
-		for b in bars:
-			if bool(b["dodged"]) or clock < float(b["t"]):
-				continue
-			var by := _bar_y(b)
-			if by < ppos.y + 80.0 and by > rail_top - 40.0:
-				var d := absf(ppos.y - by)
-				if d < best_d:
-					best_d = d
-					best = Vector2(fire_gap(float(b["t"])).x, by)
-		return best
+	if snipe_phase != "" and not snipe_dodged:
+		return _muzzle()
 	return Vector2.INF
 
 
@@ -531,20 +593,36 @@ func draw() -> void:
 		else:
 			CombatArt.beam(c, a, b, BEAM_HALF * 2.0)
 			CombatArt.node(c, a, BEAM_HALF * 1.8)
-	if walls_on():
-		var bottom: float = boss.chase_cam_y() + boss.view_h * 0.65
-		for b in bars:
-			if bool(b["dodged"]) or clock < float(b["t"]):
-				continue
-			var by := _bar_y(b)
-			if by < rail_top - 20.0 or by > bottom:
-				continue
-			var g := fire_gap(float(b["t"]))
-			var a := Vector2(g.x - g.y, by)
-			var e := Vector2(g.x + g.y, by)
-			CombatArt.beam(c, a, e, BAR_HALF * 2.0)
-			CombatArt.node(c, a, BAR_HALF * 1.4)
-			CombatArt.node(c, e, BAR_HALF * 1.4)
+	if snipe_phase != "" and not snipe_dodged:
+		var m := _muzzle()
+		var e := _snipe_end(snipe_th)
+		var P := CombatArt.P
+		match snipe_phase:
+			"track":
+				var need := SNIPE_TRACK if snipe_shot == 0 else SNIPE_TRACK_NEXT
+				var k := clampf(snipe_t / need, 0.0, 1.0)
+				CombatArt.DotFx.line(c, m, e, Color(C_CORE, 0.35 + 0.35 * k), 1.0, 0.0)
+				CombatArt.node(c, m, SNIPE_HALF * (0.4 + 0.6 * k))
+			"beats":
+				var w1 := sin(PI * clampf(snipe_beat / TICK_FLASH, 0.0, 1.0))
+				var w2 := sin(PI * clampf((snipe_beat - SNIPE_BEAT) / FLASH, 0.0, 1.0)) if snipe_beat >= SNIPE_BEAT else 0.0
+				var hot := maxf(w1 * w1 * 0.7, w2 * w2)
+				var thick := roundf(2.0 * hot)
+				CombatArt.DotFx.line(c, m, e, P.VIOLET[5 if hot > 0.2 else 4], 1.0, 1.0, CombatArt.DotFx.U, P.VIOLET[0], thick)
+				if thick > 0.0:
+					CombatArt.DotFx.line(c, m, e, P.VIOLET[6], 1.0, 0.0, CombatArt.DotFx.U, P.VIOLET[0], thick - 1.0)
+				CombatArt.node(c, m, SNIPE_HALF * (1.0 + 0.6 * clampf(snipe_beat / SNIPE_FIRE_AT, 0.0, 1.0) + 0.4 * hot))
+				_draw_snipe_lock(c, clampf(snipe_beat / SNIPE_FIRE_AT, 0.0, 1.0), hot > 0.35)
+			"fire":
+				if snipe_t < SNIPE_GRACE:
+					var q := clampf(snipe_t / SNIPE_GRACE, 0.0, 1.0)
+					CombatArt.beam(c, m, e, SNIPE_HALF * 2.0 * lerpf(0.35, 1.0, q))
+					CombatArt.node(c, m, SNIPE_HALF * 1.6)
+					_draw_snipe_lock(c, 1.0, true)
+				else:
+					var fade := 1.0 - smoothstep(0.68, 1.0, (snipe_t - SNIPE_GRACE) / (SNIPE_FIRE - SNIPE_GRACE))
+					CombatArt.beam(c, m, e, SNIPE_HALF * 2.0 * maxf(fade, 0.25))
+					CombatArt.node(c, m, SNIPE_HALF * 1.6 * maxf(fade, 0.4))
 	if phase == "gather":
 		var k := clampf(t / GATHER, 0.0, 1.0)
 		for i in 10:                             # 빛이 모여들며 대형탄 크기까지 부푼다
@@ -557,3 +635,24 @@ func draw() -> void:
 			var rr := roundi(size * (1.0 - i * 0.27)) + int(boss.t * 20.0) % 2
 			CombatArt.DotFx.disc(c, _muzzle(), maxi(rr, 1), CombatArt.P.AMBER[2 + i * 2])
 		CombatArt.muzzle_warn(c, _muzzle(), k, t)
+
+
+func _draw_snipe_lock(canvas: CanvasItem, k: float, lit: bool) -> void:
+	var u := CombatArt.DotFx.U
+	var P := CombatArt.P
+	var at := CombatArt.DotFx.snap(snipe_ship - boss.position)
+	var r := roundf(lerpf(RING_FROM, RING_TO, k) / u) * u
+	var spin := LOCK_SPIN * pow(1.0 - k, 2.0)
+	var tick := maxf(3.0, roundf(RING_TO / u * 0.2)) * u
+	CombatArt.DotFx.arc(canvas, at, RING_TO, P.VIOLET[2], 1.0, 0.0, TAU, 0.0, u)
+	var press := k >= 1.0
+	var ring: Color = P.CYAN[4] if press else P.VIOLET[5 if lit else 4]
+	var notch: Color = P.CYAN[5] if press else P.VIOLET[6 if lit else 5]
+	for i in 4:
+		var turn := spin + i * PI * 0.5
+		var mid := turn + PI * 0.25
+		CombatArt.DotFx.arc(canvas, at, r, ring, 3.0 if lit or press else 2.0, mid - ARC_HALF, mid + ARC_HALF, 1.0, u, P.VIOLET[0])
+		var dir := Vector2.from_angle(roundf(turn / (PI * 0.25)) * PI * 0.25).round()
+		var mark := at + (Vector2.from_angle(turn) * r / u).round() * u
+		var long := roundf(tick / dir.length() / u) * u
+		CombatArt.DotFx.line(canvas, mark + dir * long, mark - dir * roundf(long / u * 0.7) * u, notch, 1.0, 1.0, u, P.VIOLET[0])

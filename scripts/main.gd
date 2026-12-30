@@ -1439,7 +1439,7 @@ func _sync_danger_audio() -> void:
 func _sync_charge_audio() -> void:
 	sfx.charge_rate = world_scale()
 	for a in boss.active_attacks():
-		if (a.kind == "snipe" and a.beat_t >= 0.0 and not a.fired) or (a.kind == "bird_cut" and a.phase == "beats"):
+		if (a.kind == "snipe" and a.beat_t >= 0.0 and not a.fired) or (a.kind == "bird_cut" and a.phase == "beats") or (a.kind == "bird_chase" and a.snipe_phase == "beats"):
 			return
 	sfx.stop_cue("sniper_warn")
 

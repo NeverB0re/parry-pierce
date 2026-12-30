@@ -41,9 +41,11 @@ static func _add(a, out: Dictionary) -> void:
 			for r in a.ROUNDS:
 				if a.t >= r * a.STEP_T and a.t < r * a.STEP_T + a.WARN:
 					out[[id, r]] = true
-		"bird_chase":                               # 미로의 방마다 광선이 두 번 지난다
+		"bird_chase":                               # 미로의 방마다 광선이 두 번 지나고, 통로 구간에는 2연발 저격 보라 광선이 온다
 			if a.warning():
 				out[[id, a.beam_i * 2 + a.leg]] = true
+			if a.snipe_phase == "track":
+				out[[id, 100 + a.snipe_i * 4 + a.snipe_shot]] = true
 		"squad_veil":
 			_add_veil(a, id, out)
 		"squad_rush":

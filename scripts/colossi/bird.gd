@@ -70,6 +70,10 @@ var chest := 0.0                         # 가슴이 열린 정도
 var chest_hurt := 0.0                    # 맞을 때마다 닫히려 든다
 var wind := Vector2.ZERO                 # 기체를 미는 바람 (초당)
 var beat := 0                            # 리듬에서 지금 몇째 박
+var p1_step := 0                         # 1페이즈 확정 순환 인덱스
+var p2_step := 0                         # 2페이즈 확정 순환 인덱스
+var p2_opened := false                   # 2페이즈 진입기(연속 급강하) 발동 여부
+var shoulder_alt := 0                    # 어깨 포대 교대 (저격 ↔ 미사일)
 var last_mid := ""
 var mid_next := ""
 var clear_t := 0.0
@@ -129,6 +133,10 @@ func reset() -> void:
 	chest_hurt = 0.0
 	wind = Vector2.ZERO
 	beat = 0
+	p1_step = 0
+	p2_step = 0
+	p2_opened = false
+	shoulder_alt = 0
 	last_mid = ""
 	mid_next = ""
 	clear_t = 0.0
@@ -567,50 +575,88 @@ func _step_effects(dt: float) -> void:
 		stall = 1.0
 
 
-## 리듬은 정해져 있고 사이 박의 내용만 뽑는다.
-## 1페이즈: 대칭 포격 → 사이 → 교차 광선 → 사이 → 돌풍 / 2페이즈: 쌍둥이 나선 → 사이 → 교차 광선(왕복) → 사이 → 연속 급강하
-## 사이 = 저격·다연장 미사일(어깨 포대가 남아 있을 때만)·조준 광선·급강하. 교차 광선 바로 뒤에는 조준 광선이 오지 않는다
+## 페이즈별 확정 순환:
+## - 1페이즈 전반 (셀 2개 생존): 깃 포격(보라 탄 혼합) → 어깨(저격↔미사일, 어깨 없으면 급강하) → 교차 광선(1회) → 돌풍
+## - 1페이즈 후반 (셀 1개 파괴): 깃 포격 → 보라 깃털(2파, 해금) → 어깨(저격↔미사일, 어깨 없으면 급강하) → 돌풍↔교차 광선
+## - 2페이즈 진입기 (가슴 코어 개방 직후 첫 수): 연속 급강하(요격) 확정 1회
+## - 2페이즈 본편 (가슴 코어): 쌍둥이 나선 → 저격형 보라 광선(3발, 해금) → 어깨(3연발 저격↔미사일, 어깨 없으면 나선) → 보라 깃털(3파) → 연속 급강하(3회) → 교차 광선(왕복)
 func _choose(ppos: Vector2) -> void:
 	if phase == 2 or run > 0:
 		next_t = 0.2
 		return
 	var hot := phase == 3
-	var b := beat % 5
-	if b in [1, 3] and mid_next == "":
-		mid_next = _pick_mid(hot, b == 3)
-	if (mid_next == "dive" or b == 4 and hot) and clear_t < CLEAR_WAIT and not shots_clear(ppos):   # 급강하는 앞 탄막이 지나간 뒤에
+	if mid_next == "":
+		mid_next = _next_pattern(hot)
+	if mid_next in ["dive", "dives"] and clear_t < CLEAR_WAIT and not shots_clear(ppos):   # 급강하는 앞 탄막이 지나간 뒤에
 		clear_t += 0.1
 		next_t = 0.1
 		return
 	clear_t = 0.0
 	_move_perch(ppos)
-	match b:
-		0:
-			start_attack(Rotary.new() if hot else Volley.new())
-		2:
-			start_attack(Cross.new(2 if hot else 1))
-		4:
-			start_attack(Dive.new(3) if hot else Gust.new())
-		_:
-			last_mid = mid_next
-			mid_next = ""
-			if last_mid in ["snipe", "missile"] and live_shoulders().is_empty() or last_mid == "dive" and hot:
-				last_mid = _pick_mid(hot, b == 3)      # 기다리는 사이에 어깨가 부서졌거나 페이즈가 넘어갔다
-			_start_mid(last_mid, ppos, hot)
+	var pick := mid_next
+	mid_next = ""
+	if pick in ["snipe", "missile"] and live_shoulders().is_empty():
+		pick = "rotary" if hot else "dive"     # 기다리는 사이에 어깨 포대가 부서졌다
+	if hot and not p2_opened:
+		p2_opened = true
+		p2_step = 0
+		pick = "dives"
+	else:
+		if hot:
+			p2_step += 1
+		else:
+			p1_step += 1
+		if pick in ["snipe", "missile"]:
+			shoulder_alt += 1
+	last_mid = pick
+	_start_pattern(pick, ppos, hot)
 	beat += 1
 
 
-func _pick_mid(hot: bool, after_cross: bool) -> String:
-	var pool: Array[String] = ["feathers"]
-	if not live_shoulders().is_empty():
-		pool.append_array(["snipe", "missile"])
-	if not after_cross:
-		pool.append("cut")
-	if not hot:
-		pool.append("dive")
-	if pool.size() > 1:
-		pool.erase(last_mid)
-	return pool.pick_random() if not pool.is_empty() else "feathers"
+func _next_pattern(hot: bool) -> String:
+	if hot:
+		if not p2_opened:
+			return "dives"
+		match p2_step % 6:
+			0: return "rotary"
+			1: return "cut"
+			2: return _shoulder_pick() if not live_shoulders().is_empty() else "rotary"
+			3: return "feathers"
+			4: return "dives"
+			_: return "cross"
+	var damaged := cell_dead(0) or cell_dead(1)
+	if not damaged:
+		match p1_step % 4:
+			0: return "volley"
+			1: return _shoulder_pick() if not live_shoulders().is_empty() else "dive"
+			2: return "cross"
+			_: return "gust"
+	match p1_step % 4:
+		0: return "volley"
+		1: return "feathers"
+		2: return _shoulder_pick() if not live_shoulders().is_empty() else "dive"
+		_: return "gust" if (p1_step / 4) % 2 == 0 else "cross"
+
+
+func _shoulder_pick() -> String:
+	return "snipe" if shoulder_alt % 2 == 0 else "missile"
+
+
+## 테스트 호환용: 현재 페이즈에서 어깨 포대가 없을 때 저격·미사일을 고르지 않음을 확인한다
+func _pick_mid(hot: bool, _after_cross: bool) -> String:
+	var k := _next_pattern(hot)
+	if k in ["snipe", "missile"] and live_shoulders().is_empty():
+		return "rotary" if hot else "dive"
+	return k
+
+
+func _start_pattern(k: String, ppos: Vector2, hot: bool) -> void:
+	match k:
+		"volley": start_attack(Volley.new())
+		"gust": start_attack(Gust.new())
+		"rotary": start_attack(Rotary.new())
+		"dives": start_attack(Dive.new(3))
+		_: _start_mid(k, ppos, hot)
 
 
 func _start_mid(k: String, ppos: Vector2, hot: bool) -> void:
