@@ -363,6 +363,12 @@ func _feathers() -> void:
 	_tick()
 	_check(main.lives == before and p.buff_t > 0.0 and not p.buff_strong and b.shots.size() == 0,
 		"perfect evading a purple bullet gives normal sync and absorbs it (lives %d/%d, sync %.2f, strong %s, left %d)" % [main.lives, before, p.buff_t, p.buff_strong, b.shots.size()])
+	# 유도 해제 검사: 지나친 보라 깃털은 선회(steer)를 멈추고 그대로 직진한다
+	b.shots.clear()
+	p.position = Vector2(0, -700)
+	b.shots.spawn(Vector2(0, -640), Vector2(0, 500), 4.0, 0.7, 0.0, b.Projectiles.Kind.PURPLE, 0, 0.42, 580.0, 2.0)
+	b.shots.step(DT, p.position, b.core.center)
+	_check(b.shots.size() == 1 and b.shots.steer[0] == 0.0, "a purple feather that passed the ship drops homing and flies straight")
 
 
 func _gust() -> void:

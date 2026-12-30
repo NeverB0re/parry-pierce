@@ -12,7 +12,7 @@ enum Kind { BOLT, LAVA, SMALL, HOMING, SHELL, PURPLE }   # 일반 주탄 / 용�
 const DotFx := preload("res://scripts/dot_fx.gd")
 
 const R := 16.0                       # 주탄 판정 반지름
-const RADII := [16.0, 16.0, 10.0, 24.0, 40.0, 14.0]  # 종류별 판정 반지름
+const RADII := [16.0, 16.0, 10.0, 24.0, 40.0, 16.0]  # 종류별 판정 반지름
 const GIANT_R := 74.0                  # 거대탄 (강철 새의 마지막 탄: steer 에 GIANT 를 담은 대구경 포탄) 의 판정 반지름
 const GIANT := 1.0
 const WARMUP := 0.3                   # 발사 직후 50% 속도에서 출발해 이 시간 동안 100%까지
@@ -20,8 +20,8 @@ const WARMUP_FLOOR := 0.5
 const HOMING_TIME := 3.6              # 유도탄은 발사 후 이 시간 동안만 방향을 튼다
 const HOMING_TURN := 2.0              # 초당 회전 (라디안)
 const STEER_CONE := 1.75              # steer 를 준 유도탄이 쫓는 앞쪽 범위 (반각, 약 100도)
-const PURPLE_STEER_TIME := 2.4        # 유도 보라 깃털이 산개 뒤 플레이어를 향해 꺾는 시간
-const PURPLE_STEER_CONE := 1.45       # 유도 보라 깃털의 전방 추격 한계각 (지나치면 되돌아오지 않는다)
+const PURPLE_STEER_TIME := 0.90       # 유도 보라 깃털이 산개 뒤 플레이어를 향해 부드럽게 꺾는 시간
+const PURPLE_STEER_CONE := 0.60       # 유도 보라 깃털의 전방 추격 한계각 (약 34도, 지나치면 그대로 놓치고 직진)
 const END_BLINK := 0.6                # 적 주탄(잔탄 제외)은 수명이 이만큼 남으면 빠르게 몇 번 점멸한다 (곧 사라진다는 표시)
 const END_BLINK_HZ := 7.0
 const SHELL_HOME := 9.0               # 대구경 포탄: 이 시간 동안 플레이어 쪽으로 천천히 방향을 튼다 (중요한 탄이 엉뚱한 데로 지나가지 않게)
@@ -174,18 +174,22 @@ func step(dt: float, player: Vector2, boss_target: Vector2) -> PackedVector2Arra
 			var hold := orb[i]
 			var rush := orb_r[i] if orb_r[i] > 0.0 else maxf(v.length(), 540.0)
 			if a < hold:                                  # 산개 구간: 바깥으로 흩어지며 잠시 감속
-				v *= exp(-3.0 * dt)
-			elif a < hold + PURPLE_STEER_TIME:            # 일제 유도 돌진: 초반 0.25초는 방향을 틀고 가속, 이후는 전방 한계각 안에서만 부드럽게 유도
+				v *= exp(-3.2 * dt)
+			elif a < hold + PURPLE_STEER_TIME:            # 완만한 유도: 초반 0.22초 동안 방향을 틀고 가속, 이후는 앞쪽 좁은 범위만 따라가다 지나치면 유도 종료
 				var want_p := player - pos[i]
 				var cur_dir := v.normalized() if v.length_squared() > 1.0 else want_p.normalized()
 				var da_p := wrapf(want_p.angle() - cur_dir.angle(), -PI, PI)
-				if a < hold + 0.25:
-					cur_dir = cur_dir.rotated(clampf(da_p, -steer[i] * 2.4 * dt, steer[i] * 2.4 * dt))
+				if a < hold + 0.22:
+					cur_dir = cur_dir.rotated(clampf(da_p, -steer[i] * 1.5 * dt, steer[i] * 1.5 * dt))
 					v = cur_dir * move_toward(v.length(), rush, rush * 3.8 * dt)
+				elif absf(da_p) < PURPLE_STEER_CONE and want_p.length() > 110.0:
+					cur_dir = cur_dir.rotated(clampf(da_p, -steer[i] * 0.45 * dt, steer[i] * 0.45 * dt))
+					v = cur_dir * move_toward(v.length(), rush, rush * 3.2 * dt)
 				else:
-					if absf(da_p) < PURPLE_STEER_CONE:
-						cur_dir = cur_dir.rotated(clampf(da_p, -steer[i] * 0.55 * dt, steer[i] * 0.55 * dt))
-					v = cur_dir * move_toward(v.length(), rush, rush * 3.0 * dt)
+					v = cur_dir * move_toward(v.length(), rush, rush * 3.2 * dt)
+					steer[i] = 0.0                        # 플레이어를 지나치거나 벗어나면 그대로 놓치고 직진
+			else:
+				steer[i] = 0.0
 		elif kind[i] == Kind.SHELL and mine[i] == 0 and a < SHELL_HOME:
 			var da2 := wrapf((player - pos[i]).angle() - v.angle(), -PI, PI)
 			v = v.rotated(clampf(da2, -SHELL_TURN * dt, SHELL_TURN * dt))

@@ -9,10 +9,10 @@ const WIND_NEXT := 0.62              # 이어지는 물결 예고
 const REST := 0.42                   # 물결 사이 숨 돌리기
 const AFTER := 0.45                  # 마지막 물결 뒤 마무리
 const FAN_SPEED := 520.0             # 바깥으로 깃털처럼 퍼지는 초기 속도
-const HOLD := 0.48                   # 이 시간 동안 퍼져 머문 뒤 일제히 플레이어 쪽으로 꺾는다
-const RUSH_SPEED := 620.0            # 유도 돌진 속도
-const STEER := 3.2                   # 유도 선회력 (지나치면 되돌아오지 않음)
-const LIFE := 6.5
+const HOLD := 0.42                   # 이 시간 동안 퍼져 머문 뒤 일제히 플레이어 쪽으로 꺾는다
+const RUSH_SPEED := 580.0            # 유도 돌진 속도
+const STEER := 2.0                   # 완만한 유도 선회력 (지나치면 그대로 놓치고 직진)
+const LIFE := 4.5
 const LIFT := Vector2(-0.48, 0.34)   # 치켜듦 → 내리침
 
 var waves := 2
