@@ -44,7 +44,7 @@ func _pages() -> Dictionary:
 		"dodge": {
 			"title": Loc.t("회피"),
 			"lines": [
-				Loc.t("%s(짧게)으로 돌진합니다. 돌진 직후 짧은 무적으로 탄을 통과합니다.") % dash,
+				Loc.t("마우스 방향으로 이동하며(위쪽으로 활공), %s(짧게)으로 돌진합니다. 돌진 직후 짧은 무적으로 탄을 통과합니다.") % dash,
 				Loc.t("돌진으로 표적에 부딪히면 피해를 주고 튕겨 오릅니다."),
 			],
 		},
@@ -172,6 +172,13 @@ func _save_seen() -> void:
 	for id in ORDER:
 		cf.set_value("seen", id, bool(seen.get(id, false)))
 	cf.save(SAVE_PATH)
+
+
+## 처음부터 시작(진행 초기화) 시 본 튜토리얼 기록도 함께 초기화해 첫 보스 안내가 다시 뜨게 한다
+func reset_seen() -> void:
+	seen.clear()
+	queue.clear()
+	_save_seen()
 
 
 # ── 표시 ───────────────────────────────────────────────

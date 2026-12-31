@@ -155,6 +155,7 @@ const EN := {
 	"돌진패리에 성공하면 리버스 드라이브 사거리가 무제한이 되고, 막아낸 탄이 표적으로 되돌아간다": "A Dash-Parry grants unlimited Reverse Drive range and sends the parried shot back.",
 	"리버스 드라이브로 돌진하는 동안 둘레의 탄을 표적으로 되돌린다. PERFECT 드라이브는 범위와 개수가 늘어난다": "Reverse Drive sends nearby bullets back. PERFECT Drive widens range and limit.",
 	"차지 강습과 요격이 적중하면 짧은 충격파가 한 번 더 터진다. 요격을 연달아 성공할수록 피해도 커진다": "Charge Strikes and intercepts trigger a follow-up shockwave. Chained intercepts deal more.",
+	"마우스 방향으로 이동하며(위쪽으로 활공), %s(짧게)으로 돌진합니다. 돌진 직후 짧은 무적으로 탄을 통과합니다.": "Move toward the mouse (aim up to glide) and tap %s to dash. Brief invulnerability at the start lets you pass through bullets.",
 	"%s(짧게)으로 돌진합니다. 돌진 직후 짧은 무적으로 탄을 통과합니다.": "Tap %s to dash. Brief invulnerability at the start lets you pass through bullets.",
 	"돌진으로 표적에 부딪히면 피해를 주고 튕겨 오릅니다.": "Dash into a target to damage it and bounce off.",
 	"저격은 조준경이 같은 간격으로 두 번 번쩍입니다. 세 번째 박자, 발사음이 '빵!' 하고 울릴 때 우클릭을 꾹 누르면 막습니다.": "The sniper's reticle flashes twice at an even pace. On the third beat, the moment you hear the shot, hold right-click to parry.",

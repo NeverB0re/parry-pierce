@@ -68,6 +68,7 @@ const PLACEMENT_MAX := 8
 const PLACEMENT_VOLLEY := 4
 const PLACEMENT_STEER := 0.48
 const WAKE_DMG := 12                 # 심장에 이만큼 쌓이면 깨어난다 (v0.95: 20 → 12, 차지 강습 네 번쯤)
+const WAKE_DMG_RETRY := 3            # 리트라이·재전투 시: 두세 대(일반 돌진 3회 또는 차지 강습 1회)만 맞으면 바로 깨어난다
 const WAKE_FALLBACK := 40.0          # 아무것도 안 해도 이만큼 지나면 깨어난다 (막힘 방지)
 const WAKE_TIME := 1.4               # 깨어나는 연출 (눈·헤일로가 켜지고 대검이 떠오른다)
 
@@ -104,6 +105,7 @@ var bag: Array[String] = []          # 이번 바퀴에 남은 패턴
 var placement_t := 0.7
 var placement_homing := false
 var awake := false
+var fast_wake := false               # 리트라이·재도전 시 true → WAKE_DMG_RETRY 만 깎여도 즉시 기상
 var wake_k := 0.0                    # 깨어난 정도 (그림: 눈·헤일로 밝기, 대검 높이)
 var sleep_t := 0.0
 var intro: Array[String] = []
@@ -289,7 +291,8 @@ func _step_phase(dt: float) -> void:
 		cannon_glow[i] = move_toward(cannon_glow[i], 0.0, dt * 2.0)
 	if not awake:                                        # 잠들어 있다: 심장에 피해가 쌓이면(또는 오래 지나면) 깨어난다
 		sleep_t += dt
-		if ARMOR_HP - core.armor_hp >= WAKE_DMG or sleep_t >= WAKE_FALLBACK:
+		var need := WAKE_DMG_RETRY if fast_wake else WAKE_DMG
+		if ARMOR_HP - core.armor_hp >= need or sleep_t >= WAKE_FALLBACK:
 			wake()
 	wake_k = move_toward(wake_k, 1.0 if awake else 0.0, dt / WAKE_TIME)
 	if not _sword_busy():                                # 쉬는 대검: 제자리에서 천천히 오르내린다 (잠든 동안은 낮게 가라앉아 있다)

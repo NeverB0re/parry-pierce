@@ -95,6 +95,7 @@ var tut_grace_len := 1.0
 var pending_grace := 0.0             # 지금 띄운 장을 닫았을 때 줄 유예
 var last_phys_ms := 0                # 마지막 물리 프레임 시각 (멈췄다 돌아왔는지 알아낸다)
 var tut_live := {}                   # 이번 판에 띄운 장면 튜토리얼
+var observer_woken := false          # 1스테이지 관측자를 한 번 이상 깨웠으면 리트라이 시 두세 대만에 기상
 var shake := 0.0                     # 흔들림 세기: 실시간으로 줄고, 화면은 세기의 제곱만큼 흔들린다 (작은 일은 잔잔하게)
 var shake_t := 0.0
 # 타격감 (docs/RULES.md): 멈춤 · 화면 밀림 · 흔들림 · 확대 · 느린 동작 · 보스 반동 · 파편 [개수, 큰 조각 크기 단계]
@@ -351,6 +352,8 @@ func reset_run() -> void:
 	danger_keys = {}
 	charge_cue = []
 	boss.reset()
+	if stage_idx == 0:
+		boss.fast_wake = observer_woken or profile.is_cleared(0)
 	fx.clear()
 	state = State.PLAY
 	run_time = 0.0
@@ -461,6 +464,9 @@ func _on_title_start() -> void:
 	get_tree().paused = false
 	profile.reset()
 	profile.save()
+	tutorial.reset_seen()
+	tut_live.clear()
+	observer_woken = false
 	_on_jump()
 
 
@@ -508,6 +514,8 @@ func _observer_tutor(delta: float) -> void:
 		tut_grace = maxf(0.0, tut_grace - delta)
 		tut_scale = lerpf(1.0, TUT_SLOW, tut_grace / tut_grace_len)
 	if state == State.PLAY and not boss.dead and not player.aim_phase:
+		var any_snipe = boss.atk if boss.attack_kind() == "snipe" else null
+		_tut_moment("parry", any_snipe != null and not any_snipe.fired and any_snipe.beat_t >= 0.0, TUT_GRACE)   # 금탄 3박자 저격 1박 시작 시 패리 튜토리얼
 		_tut_moment("purple_bolt", _purple_bolt_out(), TUT_GRACE)          # 보라 유도탄 최초 등장 시 (2스테이지 2P 등)
 		_tut_moment("purple_snipe", _purple_snipe_warn(), TUT_GRACE)       # 3박자 저격 보라 광선 최초 등장 시 (3스테이지 2P 등)
 	if stage_idx == 1 and state == State.PLAY and not boss.dead and not player.aim_phase:   # 탄막 요새: 주포 탄이 나오면 돌진패리
@@ -518,10 +526,11 @@ func _observer_tutor(delta: float) -> void:
 		return
 	if stage_idx != 0 or state != State.PLAY or boss.dead or not boss.awake or player.aim_phase:
 		return
+	observer_woken = true
 	var sniper = boss.atk if boss.attack_kind() == "snipe" else null
-	var snipe_warning: bool = sniper != null and sniper.prefire_warning()
+	var snipe_warning: bool = sniper != null and not sniper.fired and sniper.beat_t >= 0.0
 	var no_sniper: bool = boss.parts_left() == 0 and _bolt_coming(400.0)
-	_tut_moment("parry", snipe_warning or no_sniper, RESUME_GRACE)
+	_tut_moment("parry", snipe_warning or no_sniper, TUT_GRACE)
 	var ring_seen := false
 	for a in boss.active_attacks():
 		if a.kind == "rings":

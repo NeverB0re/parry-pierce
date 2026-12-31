@@ -2894,6 +2894,8 @@ func _zone_test() -> void:
 	_check("kraken: floor sweep is likely when low, rare when high (%.2f vs %.2f)" % [k._zone_w("sweep", Vector2(0, -300)), k._zone_w("sweep", Vector2(0, -2300))],
 		k._zone_w("sweep", Vector2(0, -300)) > 1.0 and k._zone_w("sweep", Vector2(0, -2300)) < 0.1)
 	_check("kraken: siphon barrages are rare when the player is above the body", k._zone_w("ink", Vector2(0, -2400)) < 0.3 and k._zone_w("ink", Vector2(0, -600)) >= 1.0)
+	main.observer_woken = false
+	main.profile.reset()
 	main.start_stage(0)
 	var o = main.boss
 	var pp: Vector2 = o.SHOULDERS[1] + Vector2(300, 500)
@@ -3046,6 +3048,8 @@ func _snipe_jam_test() -> void:
 				b.next_t = 99.0
 				_check("snipe jam, stage %d: no shot follows (%s)" % [stage + 1, c[0]], _snipe_contact(b, spot) == -1)
 	# 이미 쏜 탄은 끊기지 않는다
+	main.observer_woken = false
+	main.profile.reset()
 	main.start_stage(0)
 	var o = main.boss
 	var late = _snipe_start(o, 0, spot)
@@ -5309,5 +5313,25 @@ func _midboss_purple_test() -> void:
 	_check("web demo caps playable stages at 2 and flags demo_end on stage 2 clear",
 		main.Stages.playable_count() == 2 and pr.can_play(0) and pr.can_play(1) and not pr.can_play(2) and demo_got.get("demo_end", false) and pr.stage == 1)
 	main.Stages.force_web_demo = false
+
+	# 7. 관측자 리트라이 빠른 기상(WAKE_DMG_RETRY = 3) + 새 게임 시 튜토리얼 초기화 검증
+	main.observer_woken = false
+	main.profile.reset()
+	main.start_stage(0)
+	b = main.boss
+	_check("observer first try uses full WAKE_DMG (fast_wake false)", not b.fast_wake)
+	b.damage_core(b.WAKE_DMG_RETRY)
+	b.step(DT, Vector2(0, -1400))
+	_check("observer stays asleep at 3 dmg on first try", not b.awake)
+	main.observer_woken = true
+	main.reset_run()
+	_check("observer retry enables fast_wake", b.fast_wake)
+	b.damage_core(b.WAKE_DMG_RETRY)
+	b.step(DT, Vector2(0, -1400))
+	_check("observer wakes in 2-3 hits on retry (fast_wake)", b.awake)
+	main.observer_woken = false
+	main.tutorial.seen["parry"] = true
+	main.tutorial.reset_seen()
+	_check("tutorial.reset_seen clears seen state for New Game", main.tutorial.seen.is_empty())
 
 	main.start_stage(0)
