@@ -57,7 +57,7 @@ func _setup(ppos: Vector2) -> void:
 	if mode == "lance":
 		var l: int = boss.leader_of(squad)
 		if boss.part_alive(l):
-			for k in (3 if boss.squad_solo(squad) else 2):
+			for k in 2:                                       # 2막 결승·편대장 단독: 깔끔한 2회 왕복 관통 (타 편대장 시그니처와 대칭)
 				runs.append({"i": l, "phase": "wait", "t": 0.0, "half": LANCE_HALF, "stand": LANCE_STAND, "reach": LANCE_REACH, "pierce": not runs.is_empty()})
 	elif mode == "line":
 		var alive: Array = boss.squad_alive(squad).duplicate()

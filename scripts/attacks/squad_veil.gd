@@ -165,7 +165,9 @@ func _cross(dt: float, ppos: Vector2) -> void:
 	if lances.is_empty():
 		var order: Array = boss.squad_alive(squad).duplicate()
 		var slots: Dictionary = boss.fan_slots(order, ppos)
-		order.reverse()
+		order.reverse()                                       # 편대원 → 편대장 순서, 최대 2발로 타 편대 시그니처와 균형
+		if order.size() > 2:
+			order = [order[0], order[-1]]
 		for i in order:
 			lances.append({"i": i, "slot": slots[i], "phase": "wait", "t": 0.0, "beat_t": -1.0, "warned": false, "locked": false, "th": 0.0, "dodged": false})
 		if lances.is_empty():
@@ -297,8 +299,8 @@ func _pulse(ppos: Vector2) -> void:
 	var l: int = boss.leader_of(squad)
 	var solo: bool = boss.squad_solo(squad)
 	if pulse_at == Vector2.INF and solo:
-		pulse_max = 3
-		pulse_gap = PULSE_GAP * 0.8
+		pulse_max = 2                                         # 2막 결승도 깔끔한 2링으로 통일 (혼자 과도하게 길어지지 않게)
+		pulse_gap = PULSE_GAP * 0.9
 	if boss.part_alive(l):
 		if pulse_n < pulse_max:
 			if pulse_at == Vector2.INF:
@@ -313,8 +315,8 @@ func _pulse(ppos: Vector2) -> void:
 				pulses.append({"o": pulse_at, "t0": t, "dodged": false})
 				pulse_n += 1
 				boss.emit(Ev.RING, pulse_at)
-				# 2막 결승·편대장 단독: 고리 파동과 함께 양옆으로 보라 유도탄 2발 연동
-				if solo:
+				# 2막 결승·편대장 단독: 첫 링에만 양옆 보라 유도탄 2발 연동 (과밀 방지)
+				if solo and pulse_n == 1:
 					var base_a := (ppos - pulse_at).angle()
 					var spd: float = SWARM_SPEED * boss.bolt_mult()
 					for s: float in [-1.0, 1.0]:

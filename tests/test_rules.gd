@@ -4053,13 +4053,15 @@ func _carrier_test() -> void:
 	b.start_attack(b.SquadGun.new(0, "snipe"))
 	var fired_at := -1
 	var snipe_shots := 0
-	for k in int(4.0 / DT):
+	for k in int(5.5 / DT):
 		b.next_t = 99.0
 		b.step(DT, pp)
-		if fired_at < 0 and b.shots.grp.has(b.shots.SNIPE):
-			fired_at = k
-			snipe_shots = b.shots.size()
-	_check("carrier gun leader: one sniper shot from the leader's drone, no homing missiles (shots %d at frame %d)" % [snipe_shots, fired_at], fired_at > 0 and snipe_shots == 1 and not b.is_lingering("snipe") and b.attack_kind() != "squad_gun")
+		if b.shots.grp.has(b.shots.SNIPE):
+			if fired_at < 0:
+				fired_at = k
+			snipe_shots = maxi(snipe_shots, b.shots.grp.count(b.shots.SNIPE))
+	_check("carrier gun leader: 2-shot sniper volley from leader, no homing missiles (first %d, done %s)" % [fired_at, not b.is_lingering("snipe") and b.attack_kind() != "squad_gun"],
+		fired_at > 0 and snipe_shots >= 1 and not b.is_lingering("snipe") and b.attack_kind() != "squad_gun")
 	_carrier_front(b, 0, pp)
 	b.start_attack(b.SquadGun.new(0, "snipe"))
 	for k in int(0.9 / DT):

@@ -87,7 +87,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 						boss.finish_attack()
 				"snipe":
 					if shot == null:
-						shot = Snipe.new(ids[0])
+						shot = Snipe.new(ids[0], 2)                   # 편대장 시그니처: 2연발 금탄 저격 (1막·2막 공통)
 						boss.start_side(shot)
 						shot.start(ppos)
 					elif not boss.lingering.has(shot):                # 저격이 끝났다 (패리 범위에 닿은 뒤)
