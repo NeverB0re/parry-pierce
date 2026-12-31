@@ -3838,7 +3838,7 @@ func _satellite_test() -> void:
 ## 모함 도우미: 처음부터 다시 시작해 편대 s 를 앞에 세운다 (공격은 멈춘 채)
 func _carrier_front(b, s: int, pp: Vector2) -> void:
 	b.reset()
-	b.view_c = pp
+	b.view_c = pp + Vector2(0, -250)
 	b.hold_attacks = false
 	_carrier_quiet(b, 0.3, pp)
 	b.set_front(s)

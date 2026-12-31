@@ -40,10 +40,10 @@ const PER := 3                               # 편대당 기체 수 (0번 = 편�
 const SQUAD_KIND := ["gun", "rush", "veil"]
 const SQUAD_MODES := {"gun": ["fan", "stream", "snipe"], "rush": ["line", "chain", "lance"], "veil": ["net", "cross", "swarm", "pulse"]}   # 마지막 = 편대장 패턴
 const SQUAD_COL := [Color(1.0, 0.8, 0.35), Color(1.0, 0.24, 0.18), Color(0.85, 0.3, 0.75)]   # 금 / 진홍 / 보라 (색 규칙)
-const LEADER_HP := 95                        # 편대장 (1막). v0.247: 편대 패턴을 충분히 맛보도록 상향 (70→95)
-const WING_HP := 50                          # 편대원 하나 (35→50)
-const FINAL_FLED := 56                       # 결승: 달아났던 편대장 (42→56)
-const FINAL_HURT := 38                       # 결승: 모함에 처박혔던 편대장 (28→38)
+const LEADER_HP := 80                        # 편대장 (1막). v0.248: 기존(70) 대비 패리 1회분(+10)만 살짝 상향
+const WING_HP := 40                          # 편대원 하나 (35→40)
+const FINAL_FLED := 48                       # 결승: 달아났던 편대장 (42→48)
+const FINAL_HURT := 32                       # 결승: 모함에 처박혔던 편대장 (28→32)
 const ARMOR_HP := SQUADS * (LEADER_HP + (PER - 1) * WING_HP + FINAL_FLED)   # 1막 + 결승 체력 합 (게이지·플레이 기록용)
 const CHIP := 1                              # 약한 일격(돌진·차지)은 이만큼만
 const WING_R := 50.0                         # 판정 반지름
@@ -142,7 +142,7 @@ const POST_FLY := 6.0                        # 〃 로 나는 빠르기
 const POST_FASTER := 1.3                     # 〃 가 멀수록 탄을 빠르게 (거리 1000 부터, 이 배까지)
 const POST_REST := 0.35                      # 쏘고 나서 잠깐 머문다
 const RUSH_CLEAR := 450.0                    # 돌격은 플레이어 둘레 이만큼에 남은 탄이 없을 때만 시작
-const RUSH_WAIT := 1.2                       # 돌격이 탄이 비키길 기다리는 최대 시간 (v0.247: 2.0 → 1.2)
+const RUSH_WAIT := 1.4                       # 돌격이 탄이 비키길 기다리는 최대 시간 (초과 시 주포 연사 대신 돌격 강행)
 const COVER_SPEED := 215.0                   # 지원 잔탄(주황)은 느리게
 const COVER_SPREAD := 0.34                   # 〃 세 발 사이 각도 (몸이 넉넉히 지나간다)
 
@@ -1195,7 +1195,7 @@ func _harass(dt: float) -> void:
 	harass_post = _pick_post() if act == 1 else Vector2.ZERO
 
 
-## 돌격 편대가 모함 차례 동안 멍하니 떠 있지 않고 가벼운 견제 잔탄을 쏜다 (STRAY 라 돌진 대기 조건을 막지 않는다)
+## 돌격 편대가 모함 차례 동안 멍하니 떠 있지 않고 가벼운 견제 사격을 한다 (가운데 1발은 패리 연료 금탄, 양옆은 잔탄. STRAY 라 돌진을 막지 않는다)
 func _rush_poke(dt: float) -> void:
 	if act != 1 or _front_kind() != "rush" or enter_t < ENTER_TIME or attack_kind() == "squad_rush" or melee_warning():
 		rush_poke_t = minf(rush_poke_t, 0.9)
@@ -1203,7 +1203,7 @@ func _rush_poke(dt: float) -> void:
 	rush_poke_t -= dt
 	if rush_poke_t > 0.0:
 		return
-	rush_poke_t = 1.55
+	rush_poke_t = 1.45
 	var alive := squad_alive(front)
 	if alive.is_empty():
 		return
@@ -1212,10 +1212,11 @@ func _rush_poke(dt: float) -> void:
 	var d := (look_at - o).normalized()
 	if d.length() < 0.1:
 		return
-	var spd := 250.0 * bolt_mult()
+	var spd := 275.0 * bolt_mult()
 	for k: int in [-1, 0, 1]:
-		var e := d.rotated(k * 0.20)
-		shots.spawn(o + e * 45.0, e * spd, 3.6, 0.0, 0.0, Projectiles.Kind.SMALL, Projectiles.STRAY)
+		var e := d.rotated(k * 0.22)
+		var kind_s := Projectiles.Kind.BOLT if k == 0 else Projectiles.Kind.SMALL
+		shots.spawn(o + e * 45.0, e * (spd if k == 0 else spd * 0.9), 4.2, 0.0, 0.0, kind_s, Projectiles.STRAY)
 	kick_drone(shooter)
 	emit(Ev.BOLT, o)
 
@@ -1256,14 +1257,11 @@ func _choose(ppos: Vector2) -> void:
 		next_t = 0.15
 		return
 	if k == "rush" and not _rush_clear(ppos):    # 터진 포탄의 탄막이 비켜난 뒤에만 들이받는다 (탄막 + 근접 겹침 금지)
-		next_t = 0.1
 		rush_wait += 0.1
-		if rush_wait >= RUSH_WAIT:               # 오래 안 비키면 주포가 그 틈을 메우고, 돌격은 그다음에
-			rush_wait = 0.0
-			_use_ship("cannon")
-			pick_note = "ship"
-			start_attack(_ship_attack("cannon"))
-		return
+		if rush_wait < RUSH_WAIT:
+			next_t = 0.1
+			return
+		# 오래 안 비켜도 주포를 연사해 돌격을 밀어내지 않고 바로 돌격 차례를 진행한다
 	rush_wait = 0.0
 	squad_turn = false
 	last_mode[front] = mode
