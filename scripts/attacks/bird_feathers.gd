@@ -9,9 +9,9 @@ const WIND_NEXT := 0.62              # 이어지는 물결 예고
 const REST := 0.42                   # 물결 사이 숨 돌리기
 const AFTER := 0.45                  # 마지막 물결 뒤 마무리
 const FAN_SPEED := 420.0             # 바깥으로 깃털처럼 퍼지는 초기 속도
-const HOLD := 0.32                   # 짧게 산개한 뒤 물방울 유도탄처럼 부드럽게 꺾어 들어온다
-const RUSH_SPEED := 560.0            # 유도 돌진 속도
-const STEER := 1.65                  # 물방울 유도탄과 비슷한 일정 선회력 (근접·지나침 시 직진)
+const HOLD := 0.30                   # 짧게 산개한 뒤 물방울 유도탄처럼 부드럽게 꺾어 들어온다
+const RUSH_SPEED := 520.0            # 유도 돌진 속도
+const STEER := 1.90                  # 물방울 유도탄(2.0)에 가까운 일정 선회력 (지나치면 직진)
 const LIFE := 4.8
 const LIFT := Vector2(-0.48, 0.34)   # 치켜듦 → 내리침
 

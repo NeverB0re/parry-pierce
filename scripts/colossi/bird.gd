@@ -762,9 +762,9 @@ func _draw() -> void:
 				sky.draw_ship_trail(self, seen_p, k)
 	if not back_view and seen_v.length() > 1100.0:     # 빠르게 가를 때의 잔상
 		for i in range(2, 0, -1):
-			draw_set_transform(((at - seen_v * 0.02 * i) / D).round() * D)
+			draw_set_transform(at - seen_v * 0.02 * i)
 			_draw_ghost(Color(0.45, 0.8, 0.95, 0.3 / i))
-	draw_set_transform((at / D).round() * D)
+	draw_set_transform(at)                           # 부위끼리는 도트 격자를 지키고, 몸 전체 이동만 매끄럽게 (27fps 끊김 방지)
 	if back_view:
 		_draw_back()
 	else:

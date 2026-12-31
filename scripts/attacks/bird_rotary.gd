@@ -66,7 +66,7 @@ func _fire(ppos: Vector2) -> void:
 			for v in [1.0, 0.8]:
 				boss.shots.spawn(o, Vector2(cos(a) * flip, sin(a)) * SMALL_SPEED * v * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 		if shot % GOLD_EVERY == 4:
-			boss.shots.spawn(o, (ppos - o).normalized() * 390.0 * m, 8.0, 0.0, 0.0, Projectiles.Kind.PURPLE)
+			boss.shots.spawn(o, (ppos - o).normalized() * 340.0 * m, 8.0, 0.0, 0.0, Projectiles.Kind.PURPLE)
 		boss.fired(s * 7 + CENTER, 0.3)
 		if shot % GOLD_EVERY == GOLD_EVERY - 1:
 			var c := s * 7 + _gold_gun(shot)

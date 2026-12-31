@@ -396,13 +396,16 @@ func _feathers() -> void:
 	_tick()
 	_check(main.lives == before and p.buff_t > 0.0 and not p.buff_strong and b.shots.size() == 0,
 		"perfect evading a purple bullet gives normal sync and absorbs it (lives %d/%d, sync %.2f, strong %s, left %d)" % [main.lives, before, p.buff_t, p.buff_strong, b.shots.size()])
-	# 유도 해제 검사: 지나친 보라 깃털은 선회(steer)를 멈추고 그대로 직진한다. 기본 보라 탄도 자동으로 유도력을 가진다
+	# 유도 검사: 비껴 쏜 기본 보라 탄도 첫 프레임에 유도가 꺼지지 않고 꺾어 들어오며, 지나친 보라 탄은 유도를 풀고 직진한다
+	b.shots.clear()
+	p.position = Vector2(360, -700)
+	b.shots.spawn(Vector2(0, -1000), Vector2(0, 330), 4.0, 0.0, 0.0, b.Projectiles.Kind.PURPLE)
+	_check(b.shots.steer[0] > 0.0, "purple bullets are homing by default (steer %.2f)" % b.shots.steer[0])
+	b.shots.step(DT, p.position, b.core.center)
+	_check(b.shots.steer[0] > 0.0 and b.shots.vel[0].x > 0.0, "off-angle basic purple bullet bends toward the ship instead of dropping homing")
 	b.shots.clear()
 	p.position = Vector2(0, -700)
-	b.shots.spawn(Vector2(0, -900), Vector2(0, 400), 4.0, 0.0, 0.0, b.Projectiles.Kind.PURPLE)
-	_check(b.shots.steer[0] > 0.0, "purple bullets are homing by default (steer %.2f)" % b.shots.steer[0])
-	b.shots.clear()
-	b.shots.spawn(Vector2(0, -640), Vector2(0, 500), 4.0, 0.7, 0.0, b.Projectiles.Kind.PURPLE, 0, 0.42, 580.0, 2.0)
+	b.shots.spawn(Vector2(0, -640), Vector2(0, 500), 4.0, 0.95, 0.0, b.Projectiles.Kind.PURPLE, 0, 0.30, 520.0, 1.9)
 	b.shots.step(DT, p.position, b.core.center)
 	_check(b.shots.size() == 1 and b.shots.steer[0] == 0.0, "a purple feather that passed the ship drops homing and flies straight")
 
