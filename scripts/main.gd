@@ -84,6 +84,7 @@ var stage_idx := 0                    # 지금 싸우는 스테이지 (Stages.LI
 
 var state := State.PLAY
 var hitstop := 0.0
+var pending_release := {}            # 히트스톱 해제 순간 한꺼번에 터뜨릴 해방 타격 {tier, at, dir, sync}
 var zoom_punch := 0.0                # PERFECT 리버스 드라이브 적중: 화면이 살짝 줌인했다 돌아온다
 var drive_from := Vector2.ZERO      # PERFECT 리버스 드라이브 출발점 (잔상 궤적)
 const CHARGED_SLOW := 0.12        # 차지 완료 순간 짧은 슬로우
@@ -99,10 +100,10 @@ var shake_t := 0.0
 # 타격감 (docs/RULES.md): 멈춤 · 화면 밀림 · 흔들림 · 확대 · 느린 동작 · 보스 반동 · 파편 [개수, 큰 조각 크기 단계]
 enum Hit {LIGHT, MEDIUM, HEAVY, MAX}
 const IMPACT := [
-	{"stop": 0.05, "kick": 10.0, "shake": 7.0, "zoom": 0.0, "slow": 0.0, "knock": 8.0, "debris": [4, 1]},
-	{"stop": 0.08, "kick": 26.0, "shake": 14.0, "zoom": 0.0, "slow": 0.0, "knock": 22.0, "debris": [8, 1]},
-	{"stop": 0.12, "kick": 44.0, "shake": 22.0, "zoom": 0.6, "slow": 0.0, "knock": 36.0, "debris": [13, 2]},
-	{"stop": 0.15, "kick": 64.0, "shake": 28.0, "zoom": 1.0, "slow": 0.2, "knock": 56.0, "debris": [20, 2]},
+	{"stop": 0.05, "kick": 8.0, "shake": 5.0, "zoom": 0.0, "slow": 0.0, "knock": 8.0, "debris": [4, 1]},
+	{"stop": 0.08, "kick": 24.0, "shake": 13.0, "zoom": 0.0, "slow": 0.0, "knock": 22.0, "debris": [8, 1]},
+	{"stop": 0.12, "kick": 44.0, "shake": 21.0, "zoom": 0.65, "slow": 0.0, "knock": 48.0, "debris": [14, 2]},
+	{"stop": 0.15, "kick": 76.0, "shake": 31.0, "zoom": 1.25, "slow": 0.2, "knock": 92.0, "debris": [26, 2]},
 ]
 # 타격 효과의 색: 탄 색(금·주황·보라)은 쓰지 않는다. 동조가 실린 일격만 청록 (docs/RULES.md)
 const HOT := Pal.BONE[5]
@@ -364,6 +365,7 @@ func reset_run() -> void:
 	aftershocks.clear()
 	lives = player.stats.shield_cells
 	hitstop = 0.0
+	pending_release.clear()
 	slowmo = 0.0
 	shake = 0.0
 	zoom_punch = 0.0
@@ -662,7 +664,10 @@ func _physics_body(delta: float) -> void:
 	if hitstop > 0.0:
 		hitstop -= delta
 		sfx.charge_rate = 0.0
+		boss.step_hitstop(delta)          # 히트스톱 압축 구간: 보스가 제자리에서 팽팽히 떨며 번쩍인다
 		fx.step(delta)                    # 기체·보스·탄만 멈춘다: 불꽃과 파편은 계속 터져 나간다
+		if hitstop <= 0.0:
+			_flush_release()              # 해방 프레임: 대반동·카메라 킥·파편 폭사·절단선/강철 굉음 일제 개방
 		return
 	if player.aim_phase:
 		player.aim_left -= delta          # 방향 지정 시간은 실시간
@@ -882,12 +887,62 @@ func _impact(tier: int, dir: Vector2) -> void:
 	_kick(dir, m["kick"])
 
 
-## 보스를 때렸다: 타격감 + 보스가 맞은 쪽으로 밀리고, 맞은 자리에서 충격 반대쪽으로 껍질 조각이 튄다
-func _blow(tier: int, at: Vector2, dir: Vector2) -> void:
-	_impact(tier, dir)
+## 보스를 때렸다: 타격감 + 보스 비주얼 리액션 + 껍질 조각.
+## HEAVY·MAX 는 1단계(접촉 박힘·압축 진동·고대비 점멸) → 히트스톱 해제 2단계(대반동·카메라 킥·파편 폭사·강철 굉음/청록 절단)로 터진다.
+func _blow(tier: int, at: Vector2, dir: Vector2, sync := false) -> void:
 	var m: Dictionary = IMPACT[tier]
-	boss.knock(dir, m["knock"])
+	if tier >= Hit.HEAVY:
+		hud.boss_bar_impact(1.15 if tier == Hit.MAX else 0.72, sync)
+		hitstop = maxf(hitstop, float(m["stop"]))
+		slowmo = maxf(slowmo, float(m["slow"]))
+		zoom_punch = maxf(zoom_punch, 0.75 if tier == Hit.MAX else 0.4)
+		shake = maxf(shake, float(m["shake"]) * 0.5)
+		_kick(dir, float(m["kick"]) * 0.62)
+		fx.debris(at, -dir, maxi(4, int(m["debris"][0]) / 3), 1)
+		var knock_amt: float = float(m["knock"]) * (0.72 if sync else 1.0)
+		boss.on_hit_react(dir, tier, sync, true, knock_amt)
+		if pending_release.is_empty() or tier >= int(pending_release.get("tier", -1)):
+			pending_release = {"tier": tier, "at": at, "dir": dir, "sync": sync}
+		return
+	_impact(tier, dir)
+	boss.on_hit_react(dir, tier, sync, false, float(m["knock"]))
 	fx.debris(at, -dir, m["debris"][0], m["debris"][1])
+
+
+## 히트스톱이 풀리는 바로 그 프레임에 눌려 있던 타격 에너지를 해방한다
+func _flush_release() -> void:
+	boss.release_hitstop()
+	if pending_release.is_empty():
+		return
+	var r := pending_release
+	pending_release = {}
+	var tier: int = int(r["tier"])
+	var at: Vector2 = r["at"]
+	var dir: Vector2 = r["dir"]
+	var sync: bool = bool(r["sync"])
+	var d := dir.normalized() if dir.length_squared() > 0.01 else Vector2.UP
+	var m: Dictionary = IMPACT[tier]
+	shake = maxf(shake, float(m["shake"]))
+	zoom_punch = maxf(zoom_punch, float(m["zoom"]))
+	slowmo = maxf(slowmo, float(m["slow"]))
+	_kick(d, float(m["kick"]))
+	fx.debris(at, -d, int(m["debris"][0]) - maxi(4, int(m["debris"][0]) / 3), m["debris"][1])
+	if sync:
+		var strong := tier >= Hit.MAX
+		var cut_back := 340.0 if strong else 210.0
+		var cut_thru := 460.0 if strong else 280.0
+		fx.streak(at - d * cut_back, at + d * cut_thru, Color(0.75, 1.0, 1.0) if strong else ICE, 0.44 if strong else 0.30)
+		fx.arc(at, Color(0.8, 1.0, 1.0), 220.0 if strong else 145.0, d.angle(), 2.6 if strong else 2.2, 0.36 if strong else 0.26, 10.0 if strong else 7.0)
+		fx.burst(at, 22 if strong else 12, Color(0.75, 1.0, 1.0), 2100.0 if strong else 1450.0, 0.36, 3.5, 0.0, d, 0.22)
+		fx.burst(at, 12 if strong else 6, ICE, 1500.0 if strong else 1000.0, 0.28, 3.0, 0.0, -d, 0.3)
+		if strong:
+			sfx.play_cue("sync_cleave")
+		else:
+			sfx._play("sync_cleave", -5.0, 1.08)
+	elif tier >= Hit.MAX:
+		fx.ring(at, HOT, 400.0, 0.42, 10.0)
+		fx.burst(at, 26, HOT, 1950.0, 0.40, 4.5, 450.0, -d, 0.75)
+		sfx.play_cue("boss_crush")
 
 
 func _check_attacks() -> void:
@@ -1058,7 +1113,7 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	if kind == "power":
 		_cure_heat(at)                           # 리버스 드라이브 성공: 긁힘 한 칸 치료
 	_gale_wave(true)
-	_blow(Hit.MAX if player.last_hit_strong else Hit.HEAVY, at, dir)
+	_blow(Hit.MAX if player.last_hit_strong else Hit.HEAVY, at, dir, player.last_hit_strong)
 	hud.flash(0.22, Color(1.0, 0.95, 0.85))
 	sfx.play("hit_drive", 4.0, 0.03, "intercept")
 	sfx.play("hit_charge", -8.0)
@@ -1816,7 +1871,7 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 		tier = Hit.HEAVY
 	elif kind != "dash":
 		tier = Hit.MEDIUM
-	_blow(tier, contact, dir)
+	_blow(tier, contact, dir, strong or buffed)
 	var act := kind                            # 점수를 받는 행동
 	if strong: act = "sync_full"
 	elif kind == "power": act = "drive_perfect" if player.perfect_dash else "drive"
@@ -1899,6 +1954,7 @@ func _sync_pierce_impact(at: Vector2, dir: Vector2, strong: bool) -> void:
 
 ## 코어 파괴 = 승리
 func _core_destroyed(pos: Vector2) -> void:
+	pending_release.clear()
 	fx.sprite(pos, 1, 580.0, 0.65)
 	fx.mark("smoke", pos, 260.0, 0.8)
 	tele.mark("core", run_time)

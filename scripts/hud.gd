@@ -87,6 +87,10 @@ func step(dt: float) -> void:
 	queue_redraw()
 
 
+func boss_bar_impact(strength: float, sync := false) -> void:
+	boss_bar.impact(strength, sync)
+
+
 
 
 func _draw() -> void:

@@ -64,8 +64,23 @@ var flinch_on_hit := true            # false 면 피해로는 움찔하지 않�
 
 # 반동: 맞은 쪽으로 몸이 밀렸다 돌아오고 잠깐 밝아진다. 그림만 움직인다 (판정·탄·발사 위치는 상수 좌표라 그대로)
 const RECOIL_BACK := 11.0            # 돌아오는 빠르기 (클수록 빨리)
-const DOT := 1.0 / 0.27              # 도트 한 칸: 밀린 거리를 여기에 맞춰 도트가 어긋나지 않게 한다
+const RECOIL_HEAVY_BACK := 7.2       # 큰 일격(MAX)의 대반동은 육중하게 버티다 돌아온다
+const DOT := 1.0 / 0.27              # 도트 한 칸
 var recoil := Vector2.ZERO
+
+# 비주얼 피격 리액션 (판정·패턴과 완전히 분리: flinch_on_hit = false 보스도 묵직하게 반응한다)
+var react_flash := 0.0               # 0..1 국소 고대비 피격 점멸
+var react_tint := Color(1.0, 0.96, 0.9)
+var react_jolt := 0.0                # 해방 뒤 잔여 몸체 떨림 (0..1)
+var react_jolt_t := 0.0
+var react_dir := Vector2.UP
+var react_sync := false              # true = 동조 절단(좌우 고주파 경련), false = 패리 분쇄(충격 방향 대반동)
+var react_tilt := 0.0                # 시각적 몸체 젖힘 (라디안)
+var react_tilt_v := 0.0
+var react_vibe := 0.0                # 히트스톱 압축 구간 고주파 진동 진폭(px)
+var react_vibe_t := 0.0
+var react_knock := Vector2.ZERO      # 히트스톱 해제 순간 터질 대반동
+var react_tilt_kick := 0.0
 
 var ink: CanvasItem = self           # 공격 예고·탄을 그릴 판. 전투에서는 main 이 도트 판을 넣어 준다 (시험에서는 보스 몸 위)
 
@@ -98,7 +113,20 @@ func reset() -> void:
 	flinch_t = 0.0
 	flinch_cd = 0.0
 	recoil = Vector2.ZERO
+	react_flash = 0.0
+	react_tint = Color(1.0, 0.96, 0.9)
+	react_jolt = 0.0
+	react_jolt_t = 0.0
+	react_dir = Vector2.UP
+	react_sync = false
+	react_tilt = 0.0
+	react_tilt_v = 0.0
+	react_vibe = 0.0
+	react_vibe_t = 0.0
+	react_knock = Vector2.ZERO
+	react_tilt_kick = 0.0
 	position = Vector2.ZERO
+	rotation = 0.0
 	self_modulate = Color.WHITE
 	part_hp.clear()
 	part_flash.clear()
@@ -341,7 +369,20 @@ func step(dt: float, ppos: Vector2) -> void:
 	for i in part_flash.size():
 		part_flash[i] = maxf(0.0, part_flash[i] - dt * 4.0)
 	_step_effects(dt)
-	recoil *= exp(-RECOIL_BACK * dt)
+	react_flash = move_toward(react_flash, 0.0, dt * 5.2)
+	if react_jolt > 0.0:
+		react_jolt = move_toward(react_jolt, 0.0, dt * 2.8)
+		react_jolt_t += dt
+	else:
+		react_jolt_t = 0.0
+	if absf(react_tilt) > 0.0004 or absf(react_tilt_v) > 0.001:
+		react_tilt_v += (-140.0 * react_tilt - 14.0 * react_tilt_v) * dt
+		react_tilt += react_tilt_v * dt
+		if absf(react_tilt) < 0.0004 and absf(react_tilt_v) < 0.004:
+			react_tilt = 0.0
+			react_tilt_v = 0.0
+	var back_rate := lerpf(RECOIL_BACK, RECOIL_HEAVY_BACK, clampf(recoil.length() / 90.0, 0.0, 1.0))
+	recoil *= exp(-back_rate * dt)
 	if recoil.length() < DOT * 0.5:
 		recoil = Vector2.ZERO
 	_apply_recoil()
@@ -390,6 +431,61 @@ func knock(dir: Vector2, amount: float) -> void:
 	_apply_recoil()
 
 
+## 타격 비주얼 리액션 진입. deferred = true 면 히트스톱 동안 제자리 압축 떨림·점멸을 유지하다 release_hitstop 에서 해방한다
+func on_hit_react(dir: Vector2, tier: int, sync: bool, deferred: bool, knock_amount: float) -> void:
+	var d := dir.normalized() if dir.length_squared() > 0.01 else Vector2.UP
+	react_dir = d
+	react_sync = sync
+	react_tint = Color(0.55, 1.0, 1.0) if sync else Color(1.0, 0.95, 0.85)
+	var fl: float = [0.22, 0.45, 0.82, 1.0][clampi(tier, 0, 3)]
+	var jl: float = [0.10, 0.24, 0.65, 1.0][clampi(tier, 0, 3)]
+	react_flash = maxf(react_flash, fl)
+	react_jolt = maxf(react_jolt, jl)
+	react_jolt_t = 0.0
+	var tilt_sign := signf(d.x) if absf(d.x) > 0.18 else (1.0 if int(t * 60.0) % 2 == 0 else -1.0)
+	var tilt_mag: float = float([0.0, 0.10, 0.24, 0.36][clampi(tier, 0, 3)]) * tilt_sign
+	if deferred:
+		react_vibe = maxf(react_vibe, 13.0 if tier >= 3 else 7.5)
+		react_vibe_t = 0.0
+		knock(d, knock_amount * 0.34)
+		if knock_amount > react_knock.length():
+			react_knock = d * knock_amount
+		react_tilt_kick = tilt_mag
+	else:
+		react_tilt_v += tilt_mag
+		knock(d, knock_amount)
+	_apply_recoil()
+	queue_redraw()
+
+
+## 히트스톱 압축 구간: 보스 본체가 제자리에서 팽팽히 진동하며 고대비 점멸을 유지한다
+func step_hitstop(delta: float) -> void:
+	if react_vibe <= 0.0 and react_flash <= 0.0:
+		return
+	react_vibe_t += delta
+	react_flash = maxf(0.72 if react_vibe >= 10.0 else 0.5, react_flash - delta * 1.4)
+	_apply_recoil()
+	queue_redraw()
+
+
+## 히트스톱 해제 순간: 눌려 있던 대반동·몸체 젖힘이 한꺼번에 터져 나간다
+func release_hitstop() -> void:
+	react_vibe = 0.0
+	if react_knock != Vector2.ZERO:
+		knock(react_knock, react_knock.length())
+		react_knock = Vector2.ZERO
+	if absf(react_tilt_kick) > 0.0:
+		react_tilt_v += react_tilt_kick
+		react_tilt_kick = 0.0
+	_apply_recoil()
+	queue_redraw()
+
+
+## 바닥에 선 거대 보스만 피격 시 밑동 기준으로 살짝 젖혀진다 (관측자·요새·크라켄이 1.0 반환)
+func _hit_tilt_gain() -> float:
+	return 0.0
+
+
 ## 대기 중 몸 전체의 느린 흔들림. 부위의 느린 움직임은 도트 한 칸씩 넘어가 초당 몇 번만 바뀌므로 끊겨 보인다.
 ## 부위끼리는 칸을 맞춘 채 몸의 자리만 매끄럽게 옮기면 매 프레임 바뀐다 (tests/measure/boss_motion.gd 로 잰다)
 func sway() -> Vector2:
@@ -402,8 +498,25 @@ func sink(depth: float, speed: float) -> Vector2:
 
 
 func _apply_recoil() -> void:
-	position = recoil + (Vector2.ZERO if dead else sway())
-	self_modulate = Color.WHITE * (1.0 + recoil.length() / 90.0)
+	var vibe := Vector2.ZERO
+	if react_vibe > 0.0:
+		var side := react_dir.orthogonal()
+		if react_sync:
+			vibe = side * sin(react_vibe_t * 175.0) * react_vibe
+		else:
+			vibe = react_dir * (sin(react_vibe_t * 160.0) * 0.65 + 0.35) * react_vibe + side * cos(react_vibe_t * 131.0) * react_vibe * 0.55
+	var jolt_off := Vector2.ZERO
+	if react_jolt > 0.0 and react_vibe <= 0.0:
+		var jk := react_jolt * react_jolt
+		if react_sync:
+			jolt_off = react_dir.orthogonal() * sin(react_jolt_t * 118.0) * 18.0 * jk
+		else:
+			jolt_off = Vector2(sin(react_jolt_t * 83.0), cos(react_jolt_t * 67.0)) * 14.0 * jk
+	position = recoil + (Vector2.ZERO if dead else sway()) + vibe + jolt_off
+	rotation = clampf(react_tilt * _hit_tilt_gain(), -0.042, 0.042)
+	var boost := recoil.length() / 95.0 + react_flash * 1.45
+	var tint := Color.WHITE.lerp(react_tint, clampf(react_flash, 0.0, 1.0))
+	self_modulate = Color(tint.r * (1.0 + boost), tint.g * (1.0 + boost), tint.b * (1.0 + boost), 1.0)
 
 
 ## 움찔: 몸이 떨리고 패턴이 잠깐 느려진다 (FLINCH_CD 안에는 다시 안 함, force = 쿨다운 무시)

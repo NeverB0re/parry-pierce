@@ -775,6 +775,10 @@ func sway() -> Vector2:
 	return Vector2(9.0 * sin(t * 0.8), 14.0 * sin(t * 1.65))
 
 
+func _hit_tilt_gain() -> float:
+	return 1.0
+
+
 ## 쓰던 발사점이 그대로면 그 번호, 못 쓰게 됐으면 이어받을 번호 (snipe.gd)
 func sniper_muzzle(id: int) -> int:
 	return id if emitter_pos(id) != Vector2.INF else sniper_muzzles()[0]

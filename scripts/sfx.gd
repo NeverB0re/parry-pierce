@@ -18,8 +18,8 @@ const MIN_INTERVAL_MS := {"bolt": 80, "hit_light": 40, "gate_block": 120, "dange
 
 const BACKGROUND := ["bolt", "land", "graze", "dash", "hit_light", "parry_minor"]
 const UI_CUES := ["ui_move", "ui_ok", "ui_back", "ui_open", "ui_on", "ui_off", "ui_deny"]   # 메뉴 소리: 메뉴가 전투를 가려도 끊지 않는다
-const FRONT_CUES := ["parry", "hit_charge", "hit_drive", "hit_perfect", "intercept", "sniper_fire", "danger"]
-const CRITICAL := ["parry", "parry_weight", "perfect", "hit_drive", "hit_perfect", "intercept", "win", "defeat", "jump",
+const FRONT_CUES := ["parry", "hit_charge", "hit_drive", "hit_perfect", "boss_crush", "sync_cleave", "intercept", "sniper_fire", "danger"]
+const CRITICAL := ["parry", "parry_weight", "perfect", "hit_drive", "hit_perfect", "boss_crush", "sync_cleave", "intercept", "win", "defeat", "jump",
 	"sniper_warn", "sniper_fire", "cannon_fire", "danger", "beam",
 	"satellite_beam", "kraken_beam", "carrier_beam", "reactor_beam", "bird_beam"]
 
@@ -46,6 +46,8 @@ func _ready() -> void:
 	streams["hit_charge"] = _chip_hit(0.24, 218.0, 1120.0, 19.0, 0.58)
 	streams["hit_drive"] = _chip_hit(0.31, 185.0, 1568.0, 13.0, 0.64)
 	streams["hit_perfect"] = _chip_hit(0.45, 150.0, 2093.0, 8.5, 0.74)
+	streams["boss_crush"] = _boss_crush()
+	streams["sync_cleave"] = _sync_cleave()
 	streams["intercept"] = _chip_hit(0.31, 252.0, 1760.0, 12.0, 0.60)
 	streams["deflect"] = _chip_hit(0.13, 270.0, 455.0, 33.0, 0.34)
 	streams["gate_block"] = _gate_block()
@@ -94,6 +96,7 @@ const TRIM := {
 	"beam": -4.0, "bolt": -13.0, "break": -6.5, "charged": -6.0, "crack": -6.5,
 	"dash": -10.0, "dash_big": -7.0, "deflect": -7.0, "graze": -12.0, "heal": -10.0,
 	"hit_charge": -3.0, "hit_drive": -2.0, "hit_light": -5.0, "hit_perfect": -4.5,
+	"boss_crush": -3.0, "sync_cleave": -3.5,
 	"hurt": -5.0, "land": -11.0, "open": -5.0, "parry": -1.0, "parry_weight": -6.5, "parry_minor": -2.0, "perfect": -8.0,
 	"stomp": -8.5, "sync": -7.0, "win": -5.5, "intercept": -3.0,
 	"sniper_warn": -1.5, "sniper_fire": 0.0, "cannon_fire": -5.5, "carrier_fire": -7.0,
@@ -309,6 +312,27 @@ func _pew() -> AudioStreamWAV:
 		var thump := 0.38 * sin(TAU * 150.0 * t) * exp(-t * 30.0)
 		var snap := 0.34 * _chip_noise(t) * exp(-t * 220.0)
 		return tanh(tone + thump + snap))
+
+
+## 거대 강철 보스 피격 굉음 (퍼펙트 드라이브 해방): 초저음 펀치 + 우그러지며 울리는 묵직한 강철 공명
+func _boss_crush() -> AudioStreamWAV:
+	return _build(0.56, func(t: float) -> float:
+		var sub_p := TAU * (42.0 * t + 68.0 / 16.0 * (1.0 - exp(-16.0 * t)))
+		var sub := (1.15 * sin(sub_p) + 0.42 * sin(sub_p * 2.0)) * exp(-t * 6.2)
+		var groan_p := TAU * (118.0 * t - 26.0 * t * t)
+		var groan := (0.48 * _pulse(groan_p) + 0.36 * sin(groan_p * 1.47) + 0.24 * sin(groan_p * 2.31)) * exp(-t * 5.2)
+		var crunch := (0.62 * _chip_noise(t) + 0.32 * sin(TAU * 540.0 * t)) * exp(-t * 22.0)
+		return tanh(sub + groan + crunch) * minf(1.0, (0.56 - t) * 28.0))
+
+
+## 완전 동조 관통·절단 공명음 (동조 일격 해방): 날카로운 고전압 청록 절단 스윕 + 맑은 공명 배음
+func _sync_cleave() -> AudioStreamWAV:
+	return _build(0.48, func(t: float) -> float:
+		var slash_p := TAU * (420.0 * t + 2150.0 / 26.0 * (1.0 - exp(-26.0 * t)))
+		var slash := 0.92 * _pulse(slash_p) * exp(-t * 14.0)
+		var ring := (0.42 * sin(TAU * 1760.0 * t) + 0.34 * sin(TAU * 2637.0 * t) + 0.22 * sin(TAU * 3520.0 * t)) * exp(-t * 7.5)
+		var snap := (0.65 * sin(TAU * (85.0 * t + 95.0 / 38.0 * (1.0 - exp(-38.0 * t)))) + 0.42 * _chip_noise(t)) * exp(-t * 26.0)
+		return tanh(slash + ring + snap) * minf(1.0, (0.48 - t) * 32.0))
 
 
 func _build(dur: float, gen: Callable) -> AudioStreamWAV:

@@ -62,6 +62,10 @@ var lean := 0.0                          # 몸의 기울기 (라디안, 양수 =
 var tilt_i := 2                          # 그 기울기의 그림 번호
 var jolt := 0.0                          # 쏠 때마다 몸이 밀려 오르는 정도
 var look := 0.0                          # 고개가 향한 쪽 -1~1
+var hit_roll := 0.0                      # 피격 시 날개·몸체 비주얼 젖힘 (라디안, 판정 무관)
+var hit_roll_v := 0.0
+var hit_roll_pending := 0.0
+var hit_head_snap := Vector2.ZERO        # 피격 시 고개가 젖혀지는 오프셋 (도트 단위)
 var sky := ChaseSky.new()
 var glow: Array[float] = []              # 포구 14 + 어깨 2 의 달아오름
 var flash: Array[float] = []             # 방금 쏜 포구의 불꽃 1 → 0
@@ -146,6 +150,10 @@ func reset() -> void:
 	back_view = false
 	bank = 0.0
 	stall = 0.0
+	hit_roll = 0.0
+	hit_roll_v = 0.0
+	hit_roll_pending = 0.0
+	hit_head_snap = Vector2.ZERO
 	core_assist_r = 180.0
 	next_t = 1.6
 	_place_core()
@@ -567,6 +575,13 @@ func _step_effects(dt: float) -> void:
 	if chest_hurt > 0.0:
 		open = minf(open, 0.45)
 	chest = move_toward(chest, open, dt * (5.0 if chest_hurt > 0.0 else 1.6))
+	if absf(hit_roll) > 0.0005 or absf(hit_roll_v) > 0.001:
+		hit_roll_v += (-150.0 * hit_roll - 14.0 * hit_roll_v) * dt
+		hit_roll += hit_roll_v * dt
+		if absf(hit_roll) < 0.0005 and absf(hit_roll_v) < 0.005:
+			hit_roll = 0.0
+			hit_roll_v = 0.0
+	hit_head_snap = hit_head_snap.lerp(Vector2.ZERO, 1.0 - exp(-9.5 * dt))
 	if chase_k > 0.0:
 		sky.step(dt, chase_k, at.x, seen_p.x)
 	if dead and back_view:                   # 꿰뚫린 뒤: 기울며 떨어진다
@@ -764,7 +779,7 @@ func _draw() -> void:
 		for i in range(2, 0, -1):
 			draw_set_transform(at - seen_v * 0.02 * i)
 			_draw_ghost(Color(0.45, 0.8, 0.95, 0.3 / i))
-	draw_set_transform(at)                           # 부위끼리는 도트 격자를 지키고, 몸 전체 이동만 매끄럽게 (27fps 끊김 방지)
+	draw_set_transform(at, clampf(hit_roll, -0.09, 0.09))   # 부위끼리는 도트 격자를 지키고, 몸 전체 이동·피격 젖힘만 매끄럽게
 	if back_view:
 		_draw_back()
 	else:
@@ -855,7 +870,29 @@ func _draw_head() -> void:
 	var i := clampi(tilt_i - int(roundf(look * 1.4)), 0, Dots.TILT.size() - 1)
 	var at_neck := turn(HEAD) - HEAD.rotated(Dots.TILT[i])
 	var nod := clampf((seen_p.y - at.y) / 1400.0, 0.0, 1.0) * 2.0 + jolt * 0.1
-	_put("head", i, (at_neck + Vector2(look * 3.0, nod)).round())
+	_put("head", i, (at_neck + Vector2(look * 3.0, nod) + hit_head_snap).round())
+
+
+func on_hit_react(dir: Vector2, tier: int, sync: bool, deferred: bool, knock_amount: float) -> void:
+	super(dir, tier, sync, deferred, knock_amount)
+	var d := dir.normalized() if dir.length_squared() > 0.01 else Vector2.UP
+	var s := signf(d.x) if absf(d.x) > 0.18 else (1.0 if int(t * 60.0) % 2 == 0 else -1.0)
+	var roll_kick: float = float([0.0, 0.25, 0.65, 1.05][clampi(tier, 0, 3)]) * s
+	var snap_mag: float = [0.0, 1.2, 2.8, 4.5][clampi(tier, 0, 3)]
+	if deferred:
+		hit_roll_pending = roll_kick
+		hit_head_snap = d * snap_mag * 0.45
+	else:
+		hit_roll_v += roll_kick
+		hit_head_snap = d * snap_mag
+
+
+func release_hitstop() -> void:
+	if absf(hit_roll_pending) > 0.0:
+		hit_roll_v += hit_roll_pending
+		hit_head_snap = react_dir * 4.5
+		hit_roll_pending = 0.0
+	super()
 
 
 ## 달아오르는 포신: 띠를 따라 빛이 차오른다 (식는 중에는 붉게 남는다)

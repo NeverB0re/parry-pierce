@@ -1501,6 +1501,12 @@ func _on_hull(q: Vector2) -> Vector2:
 
 
 ## 강철 고래 모함: 선체 + 꼬리 불꽃 + 터진 격납고 + 주포 + 순찰 편대. 마지막 편대가 부서지면 금이 번지고 가운데가 갈라진다
+func on_hit_react(dir: Vector2, tier: int, sync: bool, deferred: bool, knock_amount: float) -> void:
+	super(dir, tier, sync, deferred, knock_amount)
+	if tier >= 2:
+		hull_shake = maxf(hull_shake, 1.0 if tier >= 3 else 0.72)
+
+
 func _draw_ship() -> void:
 	_ship_o = _ship_origin() + Vector2(sin(t * 47.0), cos(t * 39.0)) * 3.0 * hull_shake * hull_shake * D
 	_make_bands()
