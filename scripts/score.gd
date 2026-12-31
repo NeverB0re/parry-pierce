@@ -28,7 +28,7 @@ const RANK_S_BASE := 120000
 # 3대 지표 기준: 보스별 S 목표 시간(초) · 초당 기교 점수 기준
 const PAR_TIME := {
 	"observer": 75.0, "fortress": 85.0, "kraken": 105.0,
-	"satellite": 115.0, "carrier": 120.0, "reactor": 105.0, "bird": 110.0,
+	"satellite": 115.0, "carrier": 120.0, "reactor": 115.0, "bird": 110.0,
 }
 const PAR_TIME_BASE := 105.0
 const STYLE_S := 700.0                                 # 초당 전투 점수 (입문 관측자는 0.8배)

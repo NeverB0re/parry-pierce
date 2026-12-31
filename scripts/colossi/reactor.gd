@@ -22,6 +22,8 @@ const Rows := preload("res://scripts/attacks/reactor_rows.gd")
 const Divide := preload("res://scripts/attacks/reactor_divide.gd")
 const Bore := preload("res://scripts/attacks/reactor_bore.gd")
 const Geyser := preload("res://scripts/attacks/reactor_geyser.gd")
+const PurpleSnipe := preload("res://scripts/attacks/purple_snipe.gd")
+const PurpleVolley := preload("res://scripts/attacks/purple_volley.gd")
 
 # ── 구조 (칸 = 도트, 몸 기준) ────────────────────
 const D := DotArt.D
@@ -32,7 +34,7 @@ const RAD_X := [-204.0, 128.0, -128.0, 204.0]    # 방열판 가운데 (짝수 =
 const RAD_Y := -79.0
 const RAD_HP := 95
 const RAD_R := 142.0                         # 그림(반폭 133)보다 조금 너그럽게
-const ARMOR_HP := 90                         # 멎은 드릴의 껍질. 다 깨지면 드러난 노심은 한 방
+const ARMOR_HP := 140                        # 멎은 드릴의 껍질 (v0.251: 90 → 140, 발악 페이즈 체감 확보). 다 깨지면 드러난 노심은 한 방
 const CORE_R := 104.0                        # 노심 반지름 (그림 27칸)
 const ORB := Vector2(0.0, 62.0)
 const GUN := Vector2(166.0, -25.0)           # 주탄 포구의 축
@@ -100,6 +102,10 @@ var aim: Array[float] = [PI * 0.5, PI * 0.5]
 var hole_t: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var divide_cd := 0.0
 var bore_cd := 0.0
+var eruption_cd := 0.0                       # 1P 후반 보라 분출 쿨다운
+var fury_debut := false                      # 발악(3P) 진입 첫 공격: 2연발 3박자 저격 보라 광선 확정
+var fury_purple_bag: Array[String] = []      # 발악 보라 셔플 백 (저격 보라 광선 · 강화 보라 분출 · 양분 광선)
+var last_was_purple := false                 # 보라 패턴 2연속 방지
 var script_i := 0                            # 소개 순서
 var last_pick := ""
 
@@ -138,6 +144,10 @@ func reset() -> void:
 	stab_t = -1.0
 	divide_cd = 0.0
 	bore_cd = 0.0
+	eruption_cd = 0.0
+	fury_debut = false
+	fury_purple_bag.clear()
+	last_was_purple = false
 	script_i = 0
 	last_pick = ""
 	port_use = [0.0, 0.0]
@@ -405,6 +415,7 @@ func _step_effects(dt: float) -> void:
 	_step_view(dt)
 	divide_cd = maxf(0.0, divide_cd - dt)
 	bore_cd = maxf(0.0, bore_cd - dt)
+	eruption_cd = maxf(0.0, eruption_cd - dt)
 	var want_open: bool = core.broken or (phase == 1 and atk != null and atk.kind == "divide" and atk.phase != "fade")
 	var was := open
 	open = move_toward(open, 1.0 if want_open else 0.0, dt / (OPEN_CORE if core.broken else 1.0))
@@ -639,7 +650,12 @@ func _choose(ppos: Vector2) -> void:
 	var fury := phase == 3
 	attack_gap = FURY_GAP if fury else GAP
 	var k := ""
-	if phase == 1 and script_i < INTRO.size():
+	if fury and not fury_debut and not core.broken:      # 발악 진입 첫 패턴: 드릴 끝 2연발 3박자 저격 보라 광선 확정
+		fury_debut = true
+		fury_purple_bag = ["divide", "purple_eruption"]
+		fury_purple_bag.shuffle()
+		k = "purple_snipe"
+	elif phase == 1 and script_i < INTRO.size():
 		k = INTRO[script_i]
 		if k == "bore" and body_y >= BORE_LOW:   # 이미 너무 내려왔다: 기다리지 않고 다음 소개로
 			script_i += 1
@@ -651,18 +667,26 @@ func _choose(ppos: Vector2) -> void:
 		script_i += 1
 	else:
 		var hurt: Dictionary = {"hurt": 0.6}
-		k = pick_move({
+		var moves := {
 			"rows": {"ok": _can("rows", ppos), "w": 3.0, "zone": {"corner": 0.7}, "sit": {"crowd": 0.5, "hurt": 1.2, "camp": 1.5}},
 			"fan": {"ok": _can("fan", ppos), "w": 3.0, "zone": {"far": 1.2}, "sit": {"crowd": 0.6, "sync": 1.4, "dry": 1.6}},
 			"snipe": {"ok": _can("snipe", ppos), "w": 2.4, "sit": {"dry": 1.6, "camp": 1.4, "hurt": 0.6}},
 			"bore": {"ok": _can("bore", ppos), "w": 5.0, "zone": {"near": 1.2, "corner": 0.8}, "sit": hurt},
-			"divide": {"ok": _can("divide", ppos), "w": 5.0, "sit": hurt},
 			"lava": {"ok": _can("lava", ppos), "w": 3.0, "zone": {"corner": 0.7}, "sit": {"crowd": 0.5, "camp": 1.5}},
-		}, ppos, last_pick)
+		}
+		if fury:
+			moves["fury_purple"] = {"ok": _can("fury_purple", ppos), "w": 4.4, "sit": hurt}
+		else:
+			moves["divide"] = {"ok": _can("divide", ppos), "w": 5.0, "sit": hurt}
+			moves["purple_eruption"] = {"ok": _can("purple_eruption", ppos), "w": 2.8, "sit": hurt}
+		k = pick_move(moves, ppos, last_pick)
 		if k == "":
 			next_t = 0.2
 			return
+		if k == "fury_purple":
+			k = _draw_fury_purple(ppos)
 	last_pick = k
+	last_was_purple = k == "divide" or k == "purple_snipe" or k == "purple_eruption"
 	match k:
 		"rows":                                      # 보조탄은 자리를 내준 채 돌고, 그 사이 조준하는 공격이 겹친다
 			start_side(Rows.new(10 if fury else 7))
@@ -687,6 +711,50 @@ func _choose(ppos: Vector2) -> void:
 		"divide":
 			start_attack(Divide.new())
 			divide_cd = DIVIDE_CD.x if phase == 1 else DIVIDE_CD.y
+		"purple_snipe":                              # 발악 시그니처: 드릴 끝 2연발 3박자 저격 보라 광선
+			start_attack(PurpleSnipe.new(_snipe_origin, 2, _snipe_glow))
+		"purple_eruption":                           # 1P 후반·발악: 천장 포구 + 용암 교차 보라 유도탄 산개 (2파)
+			var spd := 365.0 if fury else 335.0
+			start_attack(PurpleVolley.new(_eruption_origins.bind(fury), 2, spd, 1, 0.45, false, _eruption_glow))
+			eruption_cd = 7.0 if fury else 10.0
+
+
+func _draw_fury_purple(ppos: Vector2) -> String:
+	if fury_purple_bag.is_empty():
+		fury_purple_bag = ["purple_snipe", "purple_eruption", "divide"]
+		fury_purple_bag.shuffle()
+	for i in range(fury_purple_bag.size() - 1, -1, -1):
+		var cand: String = fury_purple_bag[i]
+		if cand != "divide" or _can("divide", ppos):
+			fury_purple_bag.remove_at(i)
+			return cand
+	return "purple_snipe"
+
+
+func _snipe_origin(_idx: int) -> Vector2:
+	return Vector2(0.0, drill_tip()) if not core.broken else core_at()
+
+
+func _snipe_glow(_idx: int, v: float) -> void:
+	set_glow(PORT_L, v * 0.65)
+	set_glow(PORT_R, v * 0.65)
+
+
+func _eruption_origins(w: int, _ppos: Vector2, fury: bool) -> Array[Vector2]:
+	var out: Array[Vector2] = [cannon_origin(PORT_L), cannon_origin(PORT_R)]
+	if fury:
+		var sx := 560.0 if w % 2 == 0 else 280.0
+		out.append(Vector2(-sx, -24.0))
+		out.append(Vector2(sx, -24.0))
+	else:
+		var sx := -420.0 if w % 2 == 0 else 420.0
+		out.append(Vector2(sx, -24.0))
+	return out
+
+
+func _eruption_glow(v: float) -> void:
+	set_glow(PORT_L, v)
+	set_glow(PORT_R, v)
 
 
 func _can(k: String, ppos: Vector2) -> bool:
@@ -702,7 +770,11 @@ func _can(k: String, ppos: Vector2) -> bool:
 		"bore":                                      # 드릴 아래에 붙잡아 둘 자리가 있을 때만 (날아다니는 탄은 빨아들여 없앤다)
 			return phase == 1 and bore_cd <= 0.0 and jam_t <= 0.0 and body_y < BORE_LOW
 		"divide":
-			return divide_cd <= 0.0 and lingering.is_empty() and (jam_t <= 0.0 or phase == 3) and not core.broken and absf(ppos.x) > 260.0
+			return not last_was_purple and divide_cd <= 0.0 and lingering.is_empty() and (jam_t <= 0.0 or phase == 3) and not core.broken and absf(ppos.x) > 260.0
+		"purple_eruption":
+			return not last_was_purple and phase == 1 and parts_left() <= 2 and eruption_cd <= 0.0 and not core.broken
+		"fury_purple":
+			return not last_was_purple and phase == 3 and not core.broken and lingering.is_empty()
 	return true
 
 

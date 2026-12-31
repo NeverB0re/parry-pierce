@@ -4725,14 +4725,14 @@ func _reactor_fury_test(b, far: Vector2) -> void:
 	var most := 0
 	b.next_t = 0.0
 	seed(7)
-	for k in int(40.0 / DT):
+	for k in int(55.0 / DT):
 		b.step(DT, far)
 		for a in b.active_attacks():
 			kinds[a.kind] = true
 		most = maxi(most, b.active_attacks().size())
 	_check("the ceiling never comes down again (%.0f)" % (b.body_y - y0), absf(b.body_y - y0) < 1.0 and y0 <= b.REST + 1.0)
-	_check("the last stand uses rows, fans, snipes, lava and the beam: %s" % [kinds.keys()],
-		kinds.has("rows") and kinds.has("fan") and kinds.has("snipe") and kinds.has("geyser") and kinds.has("divide") and not kinds.has("bore"))
+	_check("the last stand uses rows, fans, snipes, lava, divide, purple_snipe and purple_volley: %s" % [kinds.keys()],
+		kinds.has("rows") and kinds.has("fan") and kinds.has("snipe") and kinds.has("geyser") and kinds.has("divide") and kinds.has("purple_snipe") and kinds.has("purple_volley") and not kinds.has("bore"))
 	# 양분 광선은 드릴 끝에서 나온다: 그동안에도 드릴 옆을 칠 수 있다
 	b.lingering.clear()
 	b.start_attack(b.Divide.new())
@@ -5228,5 +5228,33 @@ func _midboss_purple_test() -> void:
 		b.step(DT, Vector2(0, -900))
 	_check("satellite purple_orbit spawns 5+ radial purple bullets (%d)" % b.shots.kind.count(b.shots.Kind.PURPLE),
 		b.shots.kind.count(b.shots.Kind.PURPLE) >= 5)
+
+	# 4. 스테이지 6 지핵 굴착기: 발악 코어 체력 140 + 1P 후반 보라 분출 해금 + 발악 2연발 저격 보라 광선 보장
+	main.start_stage(5)
+	b = main.boss
+	_check("reactor fury armor raised to 140 (%d)" % b.ARMOR_HP, b.ARMOR_HP == 140)
+	b.script_i = b.INTRO.size()
+	_check("reactor purple_eruption locked while 3+ radiators live", not b._can("purple_eruption", Vector2(400, -900)))
+	b.damage_part(0, 999)
+	b.damage_part(1, 999)
+	_check("reactor purple_eruption unlocks at <= 2 radiators", b._can("purple_eruption", Vector2(400, -900)))
+	b.shots.clear()
+	b.start_attack(b.PurpleVolley.new(b._eruption_origins.bind(false), 2, 335.0, 1, 0.45))
+	for _k in int(1.0 / DT):
+		b.step(DT, Vector2(400, -900))
+	_check("reactor 1P purple_eruption spawns ceiling+lava purple bullets (%d)" % b.shots.kind.count(b.shots.Kind.PURPLE),
+		b.shots.kind.count(b.shots.Kind.PURPLE) >= 3)
+	b.damage_part(2, 999)
+	b.damage_part(3, 999)
+	for _k in int(3.0 / DT):
+		b.step(DT, Vector2(400, -900))
+	b.atk = null
+	b.lingering.clear()
+	b.push_left = 0.0
+	b.fury_debut = false
+	b.next_t = 0.01
+	b.step(0.02, Vector2(400, -900))
+	_check("reactor fury debuts 2-shot purple_snipe (kind %s, shots %d)" % [b.atk.kind if b.atk != null else "none", b.atk.shots_total if b.atk != null and b.atk.kind == "purple_snipe" else 0],
+		b.atk != null and b.atk.kind == "purple_snipe" and b.atk.shots_total == 2 and b.last_was_purple)
 
 	main.start_stage(0)
