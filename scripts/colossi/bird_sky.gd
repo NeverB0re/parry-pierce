@@ -47,7 +47,8 @@ static func _snap(v: float) -> float:
 
 
 static func _bar(c: CanvasItem, x: float, y: float, w: float, h: float, col: Color) -> void:
-	c.draw_rect(Rect2(_snap(x - w * 0.5), _snap(y), maxf(D, _snap(w)), maxf(D, _snap(h))), col)
+	var ww := maxf(D, _snap(w))
+	c.draw_rect(Rect2(x - ww * 0.5, y, ww, maxf(D, h)), col)
 
 
 func draw(c: CanvasItem, k: float, top: float, h: float) -> void:

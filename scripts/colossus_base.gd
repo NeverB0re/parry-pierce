@@ -402,7 +402,7 @@ func sink(depth: float, speed: float) -> Vector2:
 
 
 func _apply_recoil() -> void:
-	position = (recoil / DOT).round() * DOT + (Vector2.ZERO if dead else sway())
+	position = recoil + (Vector2.ZERO if dead else sway())
 	self_modulate = Color.WHITE * (1.0 + recoil.length() / 90.0)
 
 

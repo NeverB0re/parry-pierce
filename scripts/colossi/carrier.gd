@@ -1502,7 +1502,7 @@ func _on_hull(q: Vector2) -> Vector2:
 
 ## 강철 고래 모함: 선체 + 꼬리 불꽃 + 터진 격납고 + 주포 + 순찰 편대. 마지막 편대가 부서지면 금이 번지고 가운데가 갈라진다
 func _draw_ship() -> void:
-	_ship_o = _ship_origin() + (Vector2(sin(t * 47.0), cos(t * 39.0)) * 3.0 * hull_shake * hull_shake).round() * D
+	_ship_o = _ship_origin() + Vector2(sin(t * 47.0), cos(t * 39.0)) * 3.0 * hull_shake * hull_shake * D
 	_make_bands()
 	var open := _split_open()
 	_draw_traffic(0)
@@ -1673,8 +1673,8 @@ func _draw_drone(p: Vector2, i: int, scale_k: float, tint: Color, spin: float, t
 			for k in [15, 10, 5]:
 				if k < tr.size():
 					_put(Dots.SEQ["smoke"][[2, 1, 0][k / 5 - 1] if k < 15 else 0], tr[k] + Vector2(0, -k * 1.6 * D).round(), tint)
-		p -= (Vector2.from_angle(a) * 5.0 * dkick[i] * z).round() * D     # 쏜 반동
-		p += (Vector2(sin(t * 97.0), cos(t * 83.0)) * 2.0 * fl).round() * D   # 맞은 떨림
+		p -= Vector2.from_angle(a) * 5.0 * dkick[i] * z * D     # 쏜 반동
+		p += Vector2(sin(t * 97.0), cos(t * 83.0)) * 2.0 * fl * D   # 맞은 떨림
 		_draw_jets(p, i, d, a, z, tint)
 	if target:
 		var rc := rim_color(i)

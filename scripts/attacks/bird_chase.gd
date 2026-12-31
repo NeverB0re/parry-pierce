@@ -534,7 +534,7 @@ func draw_fire(c: CanvasItem) -> void:
 	var flick := int(boss.t * 14.0)
 	while q <= last:
 		var row := q * h / fall
-		var y: float = roundf((rail_top + (clock - row) * fall) / d) * d
+		var y: float = rail_top + (clock - row) * fall
 		var g := fire_gap(row)
 		gaps.append(g)
 		for s in [-1.0, 1.0]:
@@ -573,7 +573,7 @@ func _flow(c: CanvasItem, d: float, f: Array, gaps: PackedVector2Array, first: i
 			if absf(x - gaps[n].x) < gaps[n].y + w * 0.5 + f[4] * d:
 				continue
 			var ww := maxf(d, roundf(w / d * (0.4 + 0.12 * j)) * d)
-			c.draw_rect(Rect2(x - roundf(ww / d * 0.5) * d, roundf(a / d) * d, ww, len / 6.0 + d), f[5])
+			c.draw_rect(Rect2(x - roundf(ww / d * 0.5) * d, a, ww, len / 6.0 + d), f[5])
 
 
 func draw() -> void:
