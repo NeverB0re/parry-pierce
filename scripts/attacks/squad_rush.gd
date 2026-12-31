@@ -1,51 +1,48 @@
 extends "res://scripts/attacks/attack.gd"
-## 돌격 편대 (모함, 진홍 = 근접): 몸통째 들이받는다. 일반 돌진으로는 못 피한다 — 멈춰 겨눈 순간(warn)이나 들이받는 중에 차지 강습으로 요격하면
-## 그 드론에 피해 + 튕겨 나간다 (나머지는 계속).
-## 모드 — 편대 패턴 둘 + 편대장 패턴 하나
-##   line  : 셋이 나란히 한 줄로 늘어서서 플레이어를 겨누고, 다 함께 돌진한다 (줄 끝 밖으로 빠지거나 하나를 요격해 틈을 연다)
-##   chain : 셋이 차례로 연달아 돌진한다 (앞 기체가 들이받기 시작하면 다음 기체가 겨눈다. 예고는 겨누는 기체만, 기다리는 기체는 순번만)
-##   lance : 편대장이 굵은 몸통으로 관통 돌격 — 플레이어를 꿰뚫고 반대편 끝까지 달려간 뒤, 곧바로 그 자리에서 몸을 돌려 되돌아 꿰뚫는다 (첫 돌격을 쳐내면 두 번째는 끊긴다)
-## 자리를 잡는 동안(aim, 빠른 준비 동작)은 플레이어를 따라가고, 경고 대신 기체로 진홍 불티가 모이며 엔진이 달아오른다 (곧 돌진한다는 신호. 요격은 아직 안 된다).
-## 멈춘 뒤(warn) 경고가 뜨고, 그때부터 들이받는 동안까지 요격된다 (v0.124 근접 규칙). 기체는 제자리에 선 채 기수만 플레이어가 갈 곳으로 돌리다가,
-## 돌진 LOCK 초 전에 줄이 굳는다 (빗금이 점멸하기 시작한다). 그 뒤에는 플레이어가 움직여도 줄이 바뀌지 않는다 (v0.230: 날아가기만 해도 빗나가던 것을 고쳤다)
-## boss 에 필요한 것: squad_alive(s), squad_center(s), leader_of(s), want_drone, hold_drone, drone_pos, aim_drone, drone_face, seg_closest, emit, upper_dir(v), fan_slots, fan_dir, in_arena(p)
+## 돌격 편대 (모함, 진홍 = 근접): 몸통째 들이받는다. 일반 돌진으로는 못 피한다 — 멈춰 겨눈 순간(warn)이나 들이받는 중에 차지 강습으로 요격한다.
+## 모드 — 1막은 두 가지 시그니처에 집중, lance 는 2막 결승(및 편대장 단독) 전용 (v0.246)
+##   line  : 한 방향에서 셋이 나란히 일렬로 늘어서서 동시에 돌진. 굵은 한 줄 통합 예고 + 대장기 자동 요격 조준.
+##           대장기를 요격하면 편대 전체가 함께 튕겨 나가며 편대원 2기에도 소량 충격 피해.
+##   chain : 세 방향(120° 포위)으로 둘러싼 뒤 1 → 2 → 3 순차 돌진 (연속 요격).
+##   lance : 편대장이 굵은 몸통으로 왕복 관통 돌격 (2막 결승·편대장 단독 전용).
 
 const MeleeWarn := preload("res://scripts/melee_warn.gd")
 const R := CombatArt.P.BLOOD
-const AIM := 0.45                    # 겨누며 자리 잡기(준비 동작)는 빠르게, 경고 없음 (v0.124)
-const WARN := 0.8                    # 멈춘 뒤 경고를 충분히 (요격 대비)
-const AIM_FIRST := 0.6               # 첫 돌진(과 나란히 돌진)도 준비 동작은 빠르게
-const WARN_FIRST := 1.0              # 첫 돌진은 멈춘 뒤 경고를 더 길게: 보고 준비할 시간
+const AIM := 0.45                    # 겨누며 자리 잡기(준비 동작)는 빠르게, 경고 없음
+const WARN := 1.15                   # 멈춘 뒤 경고 (+0.35초 연장: 대응 여유 확보)
+const AIM_FIRST := 0.6               # 첫 돌진(과 일렬 돌진) 준비 동작
+const WARN_FIRST := 1.35             # 첫 돌진 경고 (+0.35초 연장)
 const STRIKE := 0.3
 const RECOVER := 0.3
 const STAND := 660.0                 # 겨누는 자리 = 플레이어에서 이만큼
-const REACH := 1100.0                # 들이받는 거리 (플레이어를 지나 반대쪽까지)
-const LINE_GAP := 190.0              # 나란히 설 때 간격
+const REACH := 1100.0                # 들이받는 거리
+const LINE_GAP := 165.0              # 일렬 동시 돌격 시 기체 간격 (굵은 한 줄로 뭉쳐 보인다)
 const HALF := 46.0                   # 몸통 판정 반폭
 const LANCE_STAND := 820.0
 const LANCE_REACH := 1500.0
 const LANCE_HALF := 80.0             # 편대장 몸통 판정 (굵다)
 const AIM_BACK := 0.25               # lance: 되돌아 꿰뚫기 전 겨누기와 멈춤
-const WARN_BACK := 0.6
-const READY_WAIT := 0.8              # chain: 뒤 기체가 멈춰 서서(경고를 띄우고) 기다리는 시간
-const FAN := 34.0                    # chain: 기체끼리 플레이어 둘레로 이만큼(도) 벌려 선다
+const WARN_BACK := 0.85              # lance 되돌아 꿰뚫기 경고 연장
+const READY_WAIT := 1.05             # chain: 뒤 기체가 멈춰 서서(경고를 띄우고) 기다리는 시간
+const SURROUND_STAND := 700.0        # chain: 3방향 포위 거리
 const PAST := 580.0                  # 플레이어를 지나 이만큼 더 달린다
 const PAST_PIERCE := 900.0
-const LOCK := 0.35                   # 돌진 이만큼 전에 줄이 굳는다 (chain 의 뒤 기체는 앞 기체가 달려드는 순간)
+const LOCK := 0.35                   # 돌진 이만큼 전에 줄이 굳는다
 const HIT_AT := 0.2                  # 돌진을 시작해 플레이어에 닿기까지
 const LEAD_MAX := 420.0              # 앞질러 겨누는 거리의 상한
-const LEAD_SPEED := 900.0            # 플레이어 속도를 이보다 빠르게 보지 않는다 (돌진 한 번에 줄이 튀지 않게)
-const LEAD_Y := 0.6                  # 위아래는 덜 앞질러 본다 (분사로 튀어 올랐다 떨어지는 움직임에 속지 않게)
+const LEAD_SPEED := 900.0            # 플레이어 속도를 이보다 빠르게 보지 않는다
+const LEAD_Y := 0.6                  # 위아래는 덜 앞질러 본다
 const TURN := 7.0                    # 겨눈 곳이 플레이어를 따라가는 빠르기
 const SLIP := 0.18                   # 멈춰 서며 미끄러지는 시간
-const KNOCK := 320.0
-const KNOCK_TIME := 0.4
+const KNOCK := 340.0
+const KNOCK_TIME := 0.42
 
 var squad := 0
 var mode := "chain"
-var runs: Array = []                 # 돌진 하나 = {i, phase, t, half, stand, reach, from, to, prev, slot, at(겨눈 곳), slip, locked}
-var _last := Vector2.INF             # 지난 프레임 플레이어 자리
-var _vel := Vector2.ZERO             # 플레이어 속도 (고르게 편 값)
+var runs: Array = []                 # 돌진 하나 = {i, phase, t, half, stand, reach, from, to, prev, slot, at, slip, locked}
+var _last := Vector2.INF
+var _vel := Vector2.ZERO
+var _surround_base := -PI * 0.5      # 3방향 포위 기준 각도
 
 
 func _init(s: int, m := "chain") -> void:
@@ -58,18 +55,32 @@ func _setup(ppos: Vector2) -> void:
 	if mode == "lance":
 		var l: int = boss.leader_of(squad)
 		if boss.part_alive(l):
-			for k in (3 if boss.squad_solo(squad) else 2):          # 혼자 남으면 한 번 더 되돌아 꿰뚫는다
+			for k in (3 if boss.squad_solo(squad) else 2):
 				runs.append({"i": l, "phase": "wait", "t": 0.0, "half": LANCE_HALF, "stand": LANCE_STAND, "reach": LANCE_REACH, "pierce": not runs.is_empty()})
+	elif mode == "line":
+		var alive: Array = boss.squad_alive(squad).duplicate()
+		var lead: int = boss.leader_of(squad)
+		var wings: Array = alive.filter(func(i): return i != lead)
+		# 편대장은 한가운데(slot=0), 편대원 둘은 양옆(slot=-1, +1)에 나란히 정렬
+		if alive.has(lead):
+			runs.append({"i": lead, "phase": "aim", "t": 0.0, "half": HALF + 6.0, "stand": STAND, "reach": REACH, "slot": 0.0})
+		for idx in wings.size():
+			var sl := -1.0 if idx == 0 else 1.0
+			if not alive.has(lead) and wings.size() == 1:
+				sl = 0.0
+			elif not alive.has(lead):
+				sl = -0.5 if idx == 0 else 0.5
+			runs.append({"i": wings[idx], "phase": "aim", "t": 0.0, "half": HALF, "stand": STAND, "reach": REACH, "slot": sl})
 	else:
+		# 3방향(120°) 포위 순차 돌격: 편대원 1 → 편대원 2 → 편대장 순서
 		var order: Array = boss.squad_alive(squad).duplicate()
-		var slots: Dictionary = boss.fan_slots(order, ppos)
-		order.reverse()                                   # 편대원 먼저, 편대장 마지막
-		for i in order:
-			runs.append({"i": i, "phase": "wait", "t": 0.0, "half": HALF, "stand": STAND, "reach": REACH, "slot": slots[i]})
-	if mode == "line" or mode == "chain":              # 셋이 한꺼번에 겨누기 시작한다 (chain 은 뒤 기체가 먼저 겨누기를 마치고 멈춰 차례를 기다린다)
-		for r in runs:
-			r["phase"] = "aim"
-	elif not runs.is_empty():
+		order.reverse()
+		var base_dir: Vector2 = boss.squad_center(squad) - ppos
+		_surround_base = base_dir.angle() if base_dir.length() > 10.0 else -PI * 0.5
+		for idx in order.size():
+			var ang := _surround_base + idx * TAU / maxf(1.0, float(order.size()))
+			runs.append({"i": order[idx], "phase": "aim", "t": 0.0, "half": HALF, "stand": SURROUND_STAND, "reach": REACH, "slot": float(idx), "angle": ang})
+	if mode == "lance" and not runs.is_empty():
 		runs[0]["phase"] = "aim"
 
 
@@ -92,7 +103,7 @@ func step(dt: float, ppos: Vector2) -> void:
 		live += 1
 		r["t"] = float(r["t"]) + dt
 		_run(r, k, ppos, dt)
-	if mode == "lance":                                  # 같은 기체라 앞 돌격이 끝난 뒤 다시 겨눈다
+	if mode == "lance":
 		for k in range(1, runs.size()):
 			if runs[k]["phase"] == "wait" and runs[k - 1]["phase"] == "done":
 				_go(runs[k], "aim")
@@ -105,12 +116,11 @@ func _go(r: Dictionary, ph: String) -> void:
 	r["t"] = 0.0
 
 
-## 돌진 하나 진행
 func _run(r: Dictionary, k: int, ppos: Vector2, dt: float) -> void:
 	var i: int = r["i"]
 	var tt: float = r["t"]
 	match r["phase"]:
-		"wait":                                          # 차례를 기다리며 플레이어 둘레에서 노려본다 (lance 의 두 번째는 같은 기체라 그대로 둔다)
+		"wait":
 			if mode == "lance":
 				return
 			var a: float = (boss.drone_pos(i) - ppos).angle()
@@ -134,10 +144,10 @@ func _run(r: Dictionary, k: int, ppos: Vector2, dt: float) -> void:
 			else:
 				r["locked"] = true
 			boss.aim_drone(i, (Vector2(r["to"]) - Vector2(r["from"])).angle())
-			var go: bool = _prev_done(k) if mode == "chain" and k > 0 else tt >= _warn_time(k)   # chain 뒤 기체: 멈춰 겨눈 채로 앞 기체의 돌진이 끝나길 기다린다
+			var go: bool = _prev_done(k) if mode == "chain" and k > 0 else tt >= _warn_time(k)
 			if go:
 				r["prev"] = r["from"]
-				dodged = false                             # 기체마다 새 공격
+				dodged = false
 				_go(r, "strike")
 				boss.emit(Ev.SWING, r["from"])
 		"strike":
@@ -158,51 +168,51 @@ func _run(r: Dictionary, k: int, ppos: Vector2, dt: float) -> void:
 
 
 func _aim_time(k: int) -> float:
-	if mode == "lance" and k > 0:                        # 되돌아 꿰뚫기: 짧게 겨눈다
+	if mode == "lance" and k > 0:
 		return AIM_BACK
-	if mode == "chain" and k > 0:                        # 앞 기체가 들이받기를 마칠 때(첫 돌진 시작 + k×STRIKE)보다 READY_WAIT 앞서 겨누기를 마치고 멈춰 기다린다 (첫 기체만 예고가 길다)
+	if mode == "chain" and k > 0:
 		return AIM_FIRST + WARN_FIRST + k * STRIKE - READY_WAIT
 	return AIM_FIRST if k == 0 or mode == "line" else AIM
 
 
-## 멈춤(warn) 길이 (chain 의 뒤 기체는 시간 대신 앞 기체를 기다린다: _prev_done)
 func _warn_time(k: int) -> float:
 	if mode == "lance" and k > 0:
 		return WARN_BACK
 	return WARN_FIRST if k == 0 or mode == "line" else WARN
 
 
-## chain: 앞 기체의 돌진이 끝났는가 (요격으로 튕겨 나갔다면 잠깐 뒤)
 func _prev_done(k: int) -> bool:
 	var pr: Dictionary = runs[k - 1]
 	var ph: String = pr["phase"]
 	return ph == "recover" or ph == "done" or (ph == "knocked" and float(pr["t"]) >= 0.3)
 
 
-## 겨누는 동안 설 곳: 처음에 한 번 잡고 그 자리를 지킨다 (chain 은 플레이어가 크게 벗어나면 다시 잡는다). line 은 셋이 같은 쪽에서 나란히, chain 은 플레이어 둘레로 벌려 선다
 func _place(r: Dictionary, ppos: Vector2) -> void:
 	var i: int = r["i"]
-	if r.get("pierce", false):                           # 되돌아 꿰뚫기: 선 자리에서 그대로 몸을 돌린다
+	if r.get("pierce", false):
 		r["from"] = boss.drone_pos(i)
 	elif mode == "chain":
-		r["from"] = boss.stand_drone(i, ppos + boss.fan_dir(squad, r["slot"], FAN, ppos) * float(r["stand"]), ppos, r["stand"])
+		# 3방향 포위: 120° 간격으로 플레이어를 둘러싸되, 하단 체력바·용암 바로 위까지만 내려오게 보정
+		var d := Vector2.from_angle(float(r.get("angle", -PI * 0.5)))
+		if d.y > 0.52:
+			d = Vector2(d.x, 0.52).normalized()
+		var goal: Vector2 = boss.in_arena(ppos + d * float(r["stand"]), 80.0)
+		r["from"] = boss.stand_drone(i, goal, ppos, float(r["stand"]))
 	elif not r.has("from"):
 		var stand: float = r["stand"]
 		if mode == "line":
 			var side: Vector2 = boss.fan_dir(squad, 0.0, 0.0, ppos)
-			r["from"] = boss.in_arena(ppos + side * stand, LINE_GAP) - side.orthogonal() * float(r["slot"]) * LINE_GAP   # 대형째 경기장 안으로 (끝에서 뭉개지지 않게)
+			r["from"] = boss.in_arena(ppos + side * stand, LINE_GAP) - side.orthogonal() * float(r["slot"]) * LINE_GAP
 		else:
 			r["from"] = boss.in_arena(ppos + boss.upper_dir(boss.drone_pos(i) - ppos) * stand)
 	boss.want_drone(i, r["from"])
 
 
-## 닿을 때 플레이어가 있을 곳까지 앞질러 겨누는 만큼 (tt = 멈춘 지 얼마나)
 func _lead(k: int, tt: float) -> Vector2:
 	var left := LOCK if mode == "chain" and k > 0 else maxf(LOCK, _warn_time(k) - tt)
 	return (_vel * Vector2(1.0, LEAD_Y) * (minf(left, LOCK + 0.1) + HIT_AT + 1.0 / TURN)).limit_length(LEAD_MAX)
 
 
-## 줄이 굳었는가
 func _locked(r: Dictionary, k: int) -> bool:
 	if mode == "chain" and k > 0:
 		var ph: String = runs[k - 1]["phase"]
@@ -210,7 +220,6 @@ func _locked(r: Dictionary, k: int) -> bool:
 	return float(r["t"]) >= _warn_time(k) - LOCK
 
 
-## 선 자리에서 겨눈 곳(at)을 지나는 돌진 줄. line 은 가운데 줄이 플레이어를 지나고 나머지는 나란하다
 func _turn(r: Dictionary, _k: int) -> void:
 	var from: Vector2 = r["from"]
 	var o := from
@@ -225,10 +234,9 @@ func _turn(r: Dictionary, _k: int) -> void:
 	var v := Vector2(r["at"]) - o
 	var d := v.normalized() if v.length() > 1.0 else Vector2.DOWN
 	r["full"] = maxf(float(r["reach"]), v.length() + (PAST_PIERCE if r.get("pierce", false) else PAST))
-	r["to"] = from + d * minf(float(r["full"]), boss.arena_ray(from, d))      # 벽에 닿으면 거기서 멈춘다
+	r["to"] = from + d * minf(float(r["full"]), boss.arena_ray(from, d))
 
 
-## 자리 잡는 동안 엔진이 달아오른 정도 (0~1)
 func _wind(r: Dictionary, k: int) -> float:
 	return clampf(float(r["t"]) / maxf(0.1, _aim_time(k)), 0.0, 1.0)
 
@@ -247,13 +255,43 @@ func hitboxes(ppos: Vector2, out: Array[Dictionary]) -> void:
 			continue
 		var hb := _box(r, ppos)
 		var nrm := (Vector2(r["to"]) - Vector2(r["from"])).normalized().orthogonal()
-		hb["push"] = nrm if nrm.dot(ppos - Vector2(r["from"])) >= 0.0 else -nrm   # 줄 바깥으로 밀려난다
+		hb["push"] = nrm if nrm.dot(ppos - Vector2(r["from"])) >= 0.0 else -nrm
 		hb["melee"] = true
 		out.append(hb)
 
 
-## 요격: 겨누고 멈춘(warn)·들이받는 기체 중 플레이어에 가장 가까운 것
+func _line_leader_run() -> Dictionary:
+	var lead: int = boss.leader_of(squad)
+	for r in runs:
+		if int(r["i"]) == lead and _can_clash(r):
+			return r
+	return {}
+
+
+## 요격: 일렬 동시 돌격(line) 중 대장기가 살아 있으면 어떤 기체에 닿아도 대장기로 자동 집중 + 편대원 충격파 동반
 func clash_box(ppos: Vector2) -> Dictionary:
+	if mode == "line":
+		var lr := _line_leader_run()
+		if not lr.is_empty():
+			var segs: Array = []
+			var splash: Array[int] = []
+			var best_q: Vector2 = boss.drone_pos(int(lr["i"]))
+			var best_d := best_q.distance_to(ppos)
+			for r in runs:
+				if not _can_clash(r):
+					continue
+				var b := _box(r, ppos)
+				segs.append_array(b["segs"])
+				var d: float = Vector2(b["pos"]).distance_to(ppos)
+				if d < best_d:
+					best_d = d
+					best_q = b["pos"]
+				if int(r["i"]) != int(lr["i"]):
+					splash.append(int(r["i"]))
+			var hb := {"id": "rush", "segs": segs, "pos": best_q, "src": self, "drone": int(lr["i"]), "run": lr, "part": int(lr["i"])}
+			if not splash.is_empty():
+				hb["splash_parts"] = splash
+			return hb
 	var best := {}
 	var bd := INF
 	for r in runs:
@@ -265,33 +303,51 @@ func clash_box(ppos: Vector2) -> Dictionary:
 			bd = d
 			best = hb
 	if not best.is_empty():
-		best["part"] = best["drone"]                     # 요격 = 그 드론에 피해 (main._clash 가 damage_part)
+		best["part"] = best["drone"]
 	return best
 
 
-## 요격: 경고가 뜬 뒤(멈춤 warn)부터 들이받는 동안(strike)까지 그 기체를 쳐낼 수 있다 — 모든 근접공격 공통 규칙 (docs/RULES.md 3.3)
 func _can_clash(r: Dictionary) -> bool:
 	return r["phase"] == "warn" or r["phase"] == "strike"
 
 
+## 일렬 동시 돌격(line)에서는 대장기 한 곳만 요격 자동 조준으로 내어 주어 혼란을 없앤다
 func assist_targets(_from: Vector2, out: Array[Dictionary]) -> void:
+	if mode == "line":
+		var lr := _line_leader_run()
+		if not lr.is_empty():
+			out.append({"pos": boss.drone_pos(int(lr["i"])), "r": 76.0, "intercept": true})
+			return
 	for r in runs:
 		if _can_clash(r):
-			out.append({"pos": boss.drone_pos(int(r["i"])), "r": 56.0, "intercept": true})
+			out.append({"pos": boss.drone_pos(int(r["i"])), "r": 58.0, "intercept": true})
 
 
-## 요격당함: 그 기체만 부딪힌 방향으로 튕겨 나간다 (나머지는 계속)
+## 요격당함:
+## - line: 대장기 요격 시 편대 전체가 함께 튕겨 나가며 돌격이 중단된다 (편대원은 양옆 대각선으로 분산)
+## - lance: 첫 돌격을 쳐내면 다음 왕복 돌격은 끊긴다
+## - chain: 요격된 기체만 튕겨 나가고 다음 순번 기체는 이어서 돌진
 func on_parried(hb: Dictionary) -> void:
 	var r: Dictionary = hb.get("run", {})
 	if r.is_empty() or not _can_clash(r):
 		return
-	if mode == "lance":                                  # 편대장 한 기체의 두 번 돌격: 첫 돌격을 쳐내면 다음 돌격은 끊긴다
+	var d: Vector2 = hb.get("dir", Vector2.UP)
+	d = d.normalized() if d.length() > 0.1 else Vector2.UP
+	if mode == "line":
+		for o in runs:
+			if not _can_clash(o):
+				continue
+			o["knock_from"] = boss.drone_pos(int(o["i"]))
+			var sl := float(o.get("slot", 0.0))
+			o["knock_dir"] = d.rotated(sl * 0.55)
+			_go(o, "knocked")
+		return
+	if mode == "lance":
 		for o in runs:
 			if not is_same(o, r) and (o["phase"] == "wait" or o["phase"] == "aim" or o["phase"] == "warn"):
 				o["phase"] = "done"
 	r["knock_from"] = boss.drone_pos(int(r["i"]))
-	var d: Vector2 = hb.get("dir", Vector2.UP)
-	r["knock_dir"] = d.normalized() if d.length() > 0.1 else Vector2.UP
+	r["knock_dir"] = d
 	_go(r, "knocked")
 
 
@@ -302,9 +358,46 @@ func melee_warning() -> bool:
 	return false
 
 
-## 예고: 자리 잡는 기체(aim)는 진홍 불티가 모이며 엔진이 달아오르고, 멈춘(warn) 기체는 돌진 줄(빗금)이 뜬다. 줄이 굳으면 점멸한다. chain 은 순번 표지
+## 예고:
+## - line: 3줄 개별 예고 대신 편대 전체 폭을 감싸는 '굵은 한 줄 통합 예고 구역' + 대장기 머리 위 단일 표지
+## - chain: 3방향 포위 순차 돌격, 각 기체 위에 1/2/3 순번 표지
 func draw() -> void:
 	var c: CanvasItem = boss.ink
+	if mode == "line":
+		var warned: Array = []
+		var locked_any := false
+		for k in runs.size():
+			var r: Dictionary = runs[k]
+			if r["phase"] == "aim":
+				_draw_wind(c, r, _wind(r, k))
+			elif r["phase"] == "warn" and r.has("to"):
+				warned.append(r)
+				locked_any = locked_any or bool(r.get("locked", false))
+				_draw_wind(c, r, 1.0)
+		if not warned.is_empty():
+			var c_from := Vector2.ZERO
+			var c_to := Vector2.ZERO
+			for r in warned:
+				c_from += Vector2(r["from"])
+				c_to += Vector2(r["to"])
+			c_from /= warned.size()
+			c_to /= warned.size()
+			var dir := (c_to - c_from).normalized()
+			if dir.length() < 0.1:
+				dir = Vector2.DOWN
+			var side := dir.orthogonal()
+			var lo := -HALF
+			var hi := HALF
+			for r in warned:
+				var off := (Vector2(r["from"]) - c_from).dot(side)
+				var hw := float(r["half"])
+				lo = minf(lo, off - hw)
+				hi = maxf(hi, off + hw)
+			MeleeWarn.zone(c, PackedVector2Array([c_from + side * hi, c_to + side * hi, c_to + side * lo, c_from + side * lo]), 2 if locked_any else 1, boss.t)
+			var lr := _line_leader_run()
+			var tag_i: int = int(lr["i"]) if not lr.is_empty() else int(warned[0]["i"])
+			MeleeWarn.tag(c, boss.drone_pos(tag_i) + Vector2(0, -100), 2, boss.t, -1)
+		return
 	for k in runs.size():
 		var r: Dictionary = runs[k]
 		if r["phase"] == "aim":
@@ -320,7 +413,6 @@ func draw() -> void:
 		MeleeWarn.tag(c, boss.drone_pos(int(r["i"])) + Vector2(0, -90), 2, boss.t, k if mode == "chain" else -1)
 
 
-## 돌진 준비: 불티가 기체 둘레에서 엔진으로 빨려들고, 뒤로 뿜는 불꽃이 점점 길고 굵어진다 (둥근 빛은 탄으로 보이므로 쓰지 않는다)
 func _draw_wind(c: CanvasItem, r: Dictionary, w: float) -> void:
 	var i: int = r["i"]
 	var big := 1.5 if boss.is_leader(i) else 1.0

@@ -38,7 +38,7 @@ const D := Dot.D                             # 도트 한 칸 (월드)
 const SQUADS := 3
 const PER := 3                               # 편대당 기체 수 (0번 = 편대장)
 const SQUAD_KIND := ["gun", "rush", "veil"]
-const SQUAD_MODES := {"gun": ["fan", "stream", "snipe"], "rush": ["line", "chain", "lance"], "veil": ["net", "cross", "pulse"]}   # 마지막 = 편대장 패턴
+const SQUAD_MODES := {"gun": ["fan", "stream", "snipe"], "rush": ["line", "chain", "lance"], "veil": ["net", "cross", "swarm", "pulse"]}   # 마지막 = 편대장 패턴
 const SQUAD_COL := [Color(1.0, 0.8, 0.35), Color(1.0, 0.24, 0.18), Color(0.85, 0.3, 0.75)]   # 금 / 진홍 / 보라 (색 규칙)
 const LEADER_HP := 70                        # 편대장 (1막). 편대원 둘을 다 잡는 것과 같은 양이라 어느 길이든 걸리는 시간이 비슷하다
 const WING_HP := 35                          # 편대원 하나
@@ -195,6 +195,7 @@ var dtrail: Array[PackedVector2Array] = []   # 지나온 길 (분사 자취)
 var active := -1                             # 지금 차례인 편대 (-1 = 모함 차례·쉬는 중)
 var last_mode: Array[String] = ["", "", ""]
 var lead_skip: Array[int] = [0, 0, 0]        # 편대장 패턴을 건너뛴 차례 수
+var veil_debut := 0                          # 결계 편대 초반 2수: 저격 보라 광선(cross)과 보라탄 산개(swarm)를 먼저 한 번씩 보장
 var squad_turn := true                       # 다음이 편대 차례인가 (모함 차례와 번갈아)
 var last_ship := ""
 var ship_want := ""                          # 다음 모함 패턴
@@ -286,6 +287,7 @@ func reset() -> void:
 	active = -1
 	last_mode = ["", "", ""]
 	lead_skip = [0, 0, 0]
+	veil_debut = 0
 	squad_turn = true
 	last_ship = ""
 	ship_want = ""
@@ -325,6 +327,11 @@ func leader_of(s: int) -> int:
 
 func _hangar_pos(i: int) -> Vector2:
 	return ship_to_world(HANGARS[squad_of(i)]) + Vector2((i % PER - 1) * 50.0, 0)
+
+
+## 편대 교대 연출 중에는 콤보 타이머를 잠시 멈춰 불합리한 콤보 끊김을 막는다
+func combo_paused() -> bool:
+	return act == 1 and (front < 0 or enter_t < ENTER_TIME)
 
 
 ## 앞에 나온 편대와 결승의 편대장만 노려지고 맞는다 (격납고 안·뒤에서 지원 중·나오는 중·튕겨 나가는 중에는 아니다)
@@ -1232,7 +1239,8 @@ func _choose(ppos: Vector2) -> void:
 	rush_wait = 0.0
 	squad_turn = false
 	last_mode[front] = mode
-	lead_skip[front] = 0 if mode == SQUAD_MODES[k][2] else lead_skip[front] + 1
+	var lead_mode: String = SQUAD_MODES[k][-1]
+	lead_skip[front] = 0 if mode == lead_mode else lead_skip[front] + 1
 	pick_note = "squad"
 	_start_squad(front, mode)
 	if mode == "snipe":
@@ -1283,7 +1291,7 @@ func _choose_final() -> void:
 			return
 		final_next = (s + 1) % SQUADS
 		pick_note = "final"
-		_start_squad(s, SQUAD_MODES[k][2])
+		_start_squad(s, SQUAD_MODES[k][-1])
 		return
 
 
@@ -1331,20 +1339,24 @@ func _fits_lingering(squad_kind: String) -> bool:
 	return true
 
 
-## 편대 s 가 지금 쓸 수 있는 패턴: 편대 패턴 둘은 편대원이 남아 있을 때만 (그물은 두 기 이상), 편대장 패턴은 편대장이 살아 있을 때만.
-## 편대장 혼자면 편대장 패턴만 — 대신 강화된다 (결승. 공격 모듈이 squad_solo 로 안다)
+## 편대 s 가 지금 쓸 수 있는 패턴:
+## - 돌격 편대(rush): 1막 편대원 생존 시 일렬 동시(line)와 3방향 포위 순차(chain) 2종에 집중. lance 는 2막 결승·편대장 단독 전용.
+## - 탄막·결계 편대: 편대원이 있으면 편대 패턴들 + 편대장 패턴(마지막 요소). 편대장 혼자면 편대장 패턴만.
 func squad_modes(s: int) -> Array:
-	var all: Array = SQUAD_MODES[SQUAD_KIND[s]]
+	var kind_s: String = SQUAD_KIND[s]
+	var all: Array = SQUAD_MODES[kind_s]
 	var n := squad_alive(s).size()
 	var lead := part_alive(leader_of(s))
 	var out := []
 	if n - (1 if lead else 0) > 0:
-		for m in all.slice(0, 2):
+		for m in all.slice(0, all.size() - 1):
 			if m == "net" and n < 2:                 # 그물은 두 기 이상이 줄을 이어야 한다
 				continue
 			out.append(m)
+		if kind_s == "rush" and act == 1:            # 1막 돌격 편대는 line / chain 두 가지에만 집중
+			return out
 	if lead:
-		out.append(all[2])
+		out.append(all[-1])
 	return out
 
 
@@ -1356,7 +1368,12 @@ func squad_solo(s: int) -> bool:
 ## 편대 s 의 패턴: 직전 패턴은 피하고, 편대장 패턴이 LEAD_DUE 차례 안 나왔으면 편대장 패턴
 func _pick_mode(s: int) -> String:
 	var modes := squad_modes(s)
-	var lead: String = SQUAD_MODES[SQUAD_KIND[s]][2]
+	if SQUAD_KIND[s] == "veil" and act == 1 and veil_debut < 2:
+		var want_m := "cross" if veil_debut == 0 else "swarm"
+		if modes.has(want_m):
+			veil_debut += 1
+			return want_m
+	var lead: String = SQUAD_MODES[SQUAD_KIND[s]][-1]
 	if lead_skip[s] >= LEAD_DUE and modes.has(lead):
 		return lead
 	if modes.size() > 1 and not lingering.is_empty():       # 저격은 도는 모함 패턴이 없을 때만 (다른 모드가 있으면 그쪽으로)

@@ -486,6 +486,11 @@ func _hit_tilt_gain() -> float:
 	return 0.0
 
 
+## 연출·교대 등 공격할 대상이 없는 구간에는 콤보 타이머를 일시 정지한다 (모함 편대 교대 등)
+func combo_paused() -> bool:
+	return false
+
+
 ## 대기 중 몸 전체의 느린 흔들림. 부위의 느린 움직임은 도트 한 칸씩 넘어가 초당 몇 번만 바뀌므로 끊겨 보인다.
 ## 부위끼리는 칸을 맞춘 채 몸의 자리만 매끄럽게 옮기면 매 프레임 바뀐다 (tests/measure/boss_motion.gd 로 잰다)
 func sway() -> Vector2:

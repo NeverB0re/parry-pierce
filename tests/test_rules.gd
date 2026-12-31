@@ -3832,6 +3832,7 @@ func _satellite_test() -> void:
 ## 모함 도우미: 처음부터 다시 시작해 편대 s 를 앞에 세운다 (공격은 멈춘 채)
 func _carrier_front(b, s: int, pp: Vector2) -> void:
 	b.reset()
+	b.view_c = pp
 	b.hold_attacks = false
 	_carrier_quiet(b, 0.3, pp)
 	b.set_front(s)
@@ -4084,7 +4085,7 @@ func _carrier_test() -> void:
 	for k in int(2.6 / DT):
 		b.step(DT, pp + Vector2(sin(k * 0.05) * 400.0, 0))      # 플레이어가 움직여도
 	_check("carrier veil leader: both ring pulses come from the same spot (%d pulses)" % pv.pulses.size(), pv.pulses.size() == 2 and Vector2(pv.pulses[0]["o"]).distance_to(pv.pulses[1]["o"]) < 1.0)
-	# 돌격 편대: 나란히 돌진 — 멈춰 겨눈 기체를 요격하면 그 기체만 피해 + 튕겨 나가고 나머지는 계속
+	# 돌격 편대: 일렬 동시 돌격(v0.246) — 대장기 자동 조준, 대장기 요격 시 편대 전체가 함께 튕겨 나가고 편대원 2기에도 소량 충격 피해
 	_carrier_front(b, 1, pp)
 	var rs = b.SquadRush.new(1, "line")
 	b.start_attack(rs)
@@ -4096,15 +4097,50 @@ func _carrier_test() -> void:
 		if rs.runs.size() == 3 and rs.runs[0]["phase"] == "warn":
 			warn_seen = b.melee_warning()
 			break
+	var line_targets: Array[Dictionary] = []
+	rs.assist_targets(pp, line_targets)
 	var hb: Dictionary = b.clash_box(pp)
 	var first: int = int(hb.get("part", -1))
+	var lead_id: int = b.leader_of(1)
 	var hp1: int = b.part_hp[first] if first >= 0 else 0
+	var wing_hp_before: int = b.part_hp[lead_id + 1]
 	main._clash(hb, pp)
-	var others := 0
+	var knocked_all := 0
 	for r in rs.runs:
-		others += 1 if r["phase"] == "warn" else 0
-	_check("carrier rush line: three abreast lock on together; intercepting one knocks only that drone (drone %d hp %d -> %d, still locked %d)" % [first, hp1, b.part_hp[first] if first >= 0 else -1, others],
-		warn_seen and first >= 0 and b.part_hp[first] < hp1 and others == 2)
+		knocked_all += 1 if r["phase"] == "knocked" else 0
+	_check("carrier rush line: auto-aims leader; intercepting breaks whole formation and splashes wings (lead %d/%d hp %d->%d, wing %d->%d, knocked %d)" % [first, lead_id, hp1, b.part_hp[first] if first >= 0 else -1, wing_hp_before, b.part_hp[lead_id + 1], knocked_all],
+		warn_seen and first == lead_id and line_targets.size() == 1 and b.part_hp[first] < hp1 and b.part_hp[lead_id + 1] < wing_hp_before and knocked_all == 3)
+	# 결계 편대 v0.246: cross(3박자 저격 보라 광선) & swarm(보라 유도탄 산개) & 편대 교대 중 콤보 정지
+	_carrier_front(b, 2, pp)
+	var vc = b.SquadVeil.new(2, "cross")
+	b.start_attack(vc)
+	var saw_beats := false
+	var saw_beam := false
+	for k in int(3.0 / DT):
+		b.step(DT, pp)
+		if not vc.lances.is_empty() and vc.lances[0]["phase"] == "beats":
+			saw_beats = true
+		if vc.beam_hit(pp, 12.0) != Vector2.ZERO:
+			saw_beam = true
+			break
+	_check("carrier veil cross: 3-beat purple snipe laser locks and fires through player (beats %s, beam %s)" % [saw_beats, saw_beam], saw_beats and saw_beam)
+	_carrier_front(b, 2, pp)
+	var vs = b.SquadVeil.new(2, "swarm")
+	b.start_attack(vs)
+	var purples := 0
+	for k in int(2.5 / DT):
+		b.step(DT, pp)
+		for idx in b.shots.size():
+			if b.shots.kind[idx] == b.shots.Kind.PURPLE:
+				purples += 1
+		if purples > 0:
+			break
+	_check("carrier veil swarm: fires homing purple bullets (%d)" % purples, purples >= 4)
+	b.enter_t = 0.0
+	main.combo = 5
+	main.combo_t = 2.0
+	main._step_combo(0.5)
+	_check("carrier combo pause: combo timer freezes during squad transition (%.2f)" % main.combo_t, b.combo_paused() and is_equal_approx(main.combo_t, 2.0))
 	_carrier_front(b, 1, pp)
 	var rc = b.SquadRush.new(1, "chain")
 	b.start_attack(rc)
@@ -4346,7 +4382,7 @@ func _carrier_combo_test() -> void:
 					var s: int = b.atk.squad
 					var n: int = b.squad_alive(s).size()
 					var lead: bool = b.part_alive(b.leader_of(s))
-					if not b.squad_modes(s).has(m) or (m == "net" and n < 2) or not lead or (n == 1 and m != b.SQUAD_MODES[b.SQUAD_KIND[s]][2]):
+					if not b.squad_modes(s).has(m) or (m == "net" and n < 2) or not lead or (n == 1 and m != b.SQUAD_MODES[b.SQUAD_KIND[s]][-1]):
 						bad = "mode %s with %d alive (leader %s)" % [m, n, lead]
 			prev = b.atk
 		_check("carrier combo [%s]: keeps attacking with variety (%s, longest quiet %.1fs) %s" % [name, ",".join(seen.keys()), max_gap, bad],
@@ -4399,7 +4435,7 @@ func _carrier_combo_test() -> void:
 		if r["phase"] == "knocked":
 			knocked += 1
 	_check("carrier rush: no warning or intercept while aiming; once stopped and warned it can be intercepted (%s, clash %s, knocked %d)" % [aim_ok, not hbx.is_empty(), knocked],
-		aim_ok and not hbx.is_empty() and knocked == 1)
+		aim_ok and not hbx.is_empty() and knocked == 3)
 	# 출격 전(발판 위)에는 격납고의 드론을 노리거나 칠 수 없다
 	b.reset()
 	b.hold_attacks = true

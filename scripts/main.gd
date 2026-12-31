@@ -766,7 +766,7 @@ func _combo_break(why: String) -> void:
 
 ## 남은 시간은 조준 중이거나 보스를 칠 수 없는 연출 중에는 흐르지 않는다 (히트스톱·일시정지 중에는 불리지 않는다)
 func _step_combo(dt: float) -> void:
-	if combo == 0 or player.aim_phase or player.frozen or boss.core_sealed():
+	if combo == 0 or player.aim_phase or player.frozen or boss.core_sealed() or boss.combo_paused():
 		return
 	combo_t -= dt
 	if combo_t <= 0.0:
@@ -1097,6 +1097,12 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	if hb.has("part"):                           # 부위에 달린 공격(팔·촉수)이면 그 부위에 피해. 프레스는 끊기만 한다
 		tele.hit("intercept_power" if kind == "power" else "intercept", dmg)
 		boss.damage_part(int(hb["part"]), dmg)
+		if hb.has("splash_parts"):               # 모함 일렬 돌격 대장기 요격: 편대원들에게 소량 충격 피해
+			var sp_dmg := maxi(2, int(round(dmg * 0.4)))
+			for sp in hb["splash_parts"]:
+				if boss.part_alive(int(sp)):
+					boss.damage_part(int(sp), sp_dmg)
+					fx.burst(boss.part_pos(int(sp)), 10, HOT, 1100.0, 0.28, 3.5)
 		if player.stats.assault and not boss.dead and not boss.chase_on():
 			_queue_aftershock({"kind": "part", "idx": int(hb["part"])}, at, dir, 5, player.last_hit_strong, false)
 	elif hb.has("core"):                         # 크라켄 코어 페이즈: 다시 자란 촉수 요격 → 코어에 바로 피해
