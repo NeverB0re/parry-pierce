@@ -57,7 +57,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 			if t >= track:
 				beat_t = 0.0
 				warned = false
-				boss.emit(Ev.SNIPER_WARN, node())
+				boss.emit(Ev.SNIPER_WARN, node(), {"purple": true})
 				set_phase("beats")
 		"beats":                             # 세 박자 카운트다운: 3박 발사 순간까지 계속 플레이어를 추적한다
 			boss.settle()
@@ -66,7 +66,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 			_charge(maxf(0.0, FIRE_AT - beat_t), span)
 			if not warned and beat_t >= BEAT:
 				warned = true
-				boss.emit(Ev.SNIPER_WARN, node(), {"beat": 2})
+				boss.emit(Ev.SNIPER_WARN, node(), {"beat": 2, "purple": true})
 			if beat_t >= FIRE_AT:
 				dodged = false
 				locked = false

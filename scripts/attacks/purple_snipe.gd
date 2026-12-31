@@ -67,7 +67,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 			if t >= track:
 				beat_t = 0.0
 				warned = false
-				boss.emit(Ev.SNIPER_WARN, o)
+				boss.emit(Ev.SNIPER_WARN, o, {"purple": true})
 				set_phase("beats")
 		"beats":
 			beat_t += boss.frame_dt
@@ -76,7 +76,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 				glow_fn.call(shot_idx, clampf((track + beat_t) / span, 0.0, 1.0))
 			if not warned and beat_t >= BEAT:
 				warned = true
-				boss.emit(Ev.SNIPER_WARN, o, {"beat": 2})
+				boss.emit(Ev.SNIPER_WARN, o, {"beat": 2, "purple": true})
 			if beat_t >= FIRE_AT:
 				dodged = false
 				locked = false

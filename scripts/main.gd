@@ -116,6 +116,7 @@ const COMBO_TIME := 5.0               # 이 시간(월드 시간) 동안 성공�
 var combo := 0
 var combo_t := 0.0
 var combo_best := 0
+var hits_taken := 0                   # 이번 판 실제 실드 피격 횟수 (무피격·생존 등급 산정용)
 var score := 0                        # 전투 점수 (score.gd). 처리하면 보너스를 더해 score_total 이 된다
 var score_total := 0
 var guard_n := 0                      # 공격을 맞히지 않고 이어서 받은 방어 점수의 횟수
@@ -373,6 +374,7 @@ func reset_run() -> void:
 	kick_v = Vector2.ZERO
 	combo = 0
 	combo_best = 0
+	hits_taken = 0
 	score = 0
 	score_total = 0
 	guard_n = 0
@@ -1153,6 +1155,7 @@ func hurt_player(push: Vector2, cause := "attack", damage := true) -> void:
 	fx.burst(p, 14, Color(0.9, 0.15, 0.15), 500.0)
 	sfx.play("hurt")
 	if damage:
+		hits_taken += 1
 		lives -= 1
 		heat = 0                                   # 셀이 다른 이유로 깨지면 쌓인 과열은 다음 셀로 넘어가지 않는다
 		if lives <= 0:
@@ -1496,13 +1499,20 @@ func _sync_danger_audio() -> void:
 
 
 ## 차지음을 화면의 박자에 맞춘다: 월드가 느려지면 같이 늘어지고,
-## 발사 전 박자에 든 저격이 없으면 끊는다 (발사 전에 취소됐거나 이미 쐈음)
+## 발사 전 박자에 든 저격(금탄 / 보라 광선)이 없으면 해당 차지음을 끊는다
 func _sync_charge_audio() -> void:
 	sfx.charge_rate = world_scale()
+	var gold_on := false
+	var purple_on := false
 	for a in boss.active_attacks():
-		if (a.kind == "snipe" and a.beat_t >= 0.0 and not a.fired) or (a.kind == "bird_cut" and a.phase == "beats") or (a.kind == "bird_chase" and a.snipe_phase == "beats"):
-			return
-	sfx.stop_cue("sniper_warn")
+		if a.kind == "snipe" and a.beat_t >= 0.0 and not a.fired:
+			gold_on = true
+		elif (a.kind == "purple_snipe" and a.phase == "beats") or (a.kind == "bird_cut" and a.phase == "beats") or (a.kind == "bird_chase" and a.snipe_phase == "beats") or (a.kind == "squad_veil" and a.in_beats()):
+			purple_on = true
+	if not gold_on:
+		sfx.stop_cue("sniper_warn")
+	if not purple_on:
+		sfx.stop_cue("purple_snipe_warn")
 
 
 ## 같은 사건도 보스마다 다른 소리 (sfx_boss.gd). 전용 소리가 없으면 공통 소리
@@ -1551,8 +1561,8 @@ func _drain_boss_events() -> void:
 				var shot_sound: String = ev.get("sound", "sniper_fire" if ev.get("sniper", false) else "bolt")
 				sfx.play("bolt", -4.0 if shot_sound == "bolt" else 0.0, 0.06, shot_sound)
 			Ev.SNIPER_WARN:
-				if int(ev.get("beat", 1)) == 1:      # 차지음은 1박에 한 번: 발사까지 이어진다 (2박은 화면 점멸만)
-					sfx.play_cue("sniper_warn")
+				if int(ev.get("beat", 1)) == 1:      # 차지음은 1박에 한 번: 발사까지 이어진다 (보라 저격 광선은 전용 차지음)
+					sfx.play_cue("purple_snipe_warn" if ev.get("purple", false) else "sniper_warn")
 			Ev.SUCTION:                          # 흡입이 시작된다: 화면이 떨리고 고리가 한 점으로 오그라든다
 				shake = maxf(shake, 14.0)
 				sfx.play("open", 3.0, 0.0)
@@ -1785,7 +1795,7 @@ func on_perfect_evade(pos: Vector2, strong := false) -> void:
 	wingman_engage_t = WINGMAN_ENGAGE_TIME
 	fx.mark("energy", pos, 68.0 if strong else 40.0, 0.2)
 	tele.add("perfect_evade_strong" if strong else "perfect_evade")
-	_gain("evade_strong" if strong else "evade")
+	_combo_up("evade_strong" if strong else "evade")
 	if strong:
 		_gain_residue(pos)
 	if player.stats.sync_clear:                  # 동조 코어: 기체 둘레의 적 탄이 사라진다
@@ -1964,7 +1974,9 @@ func _core_destroyed(pos: Vector2) -> void:
 	fx.sprite(pos, 1, 580.0, 0.65)
 	fx.mark("smoke", pos, 260.0, 0.8)
 	tele.mark("core", run_time)
-	var extra := Score.bonus(run_time, lives, player.stats.shield_cells)
+	var stage_id: String = Stages.LIST[stage_idx]["id"]
+	var extra := Score.bonus(run_time, lives, player.stats.shield_cells, hits_taken)
+	var eval := Score.evaluate(stage_id, score, run_time, lives, player.stats.shield_cells, hits_taken)
 	score_total = score + extra["time"] + extra["shield"] + extra["no_hit"]
 	tele.finish("win", run_time, lives, _tele_extra())
 	state = State.WON
@@ -1984,7 +1996,7 @@ func _core_destroyed(pos: Vector2) -> void:
 	var got: Dictionary = profile.record_clear(stage_idx, run_time, score_total)
 	var record: bool = got["record"] and not got["first"]
 	hud.banner(Loc.t("코어 에너지 확보"), "win", {"time": run_time, "record": record, "best": before if record else profile.best_time(stage_idx), "lives": lives, "core": got["core"],
-		"score": score, "combo": combo_best, "bonus": extra, "total": score_total, "top": top, "score_record": got["score_record"], "rank": Score.rank(Stages.LIST[stage_idx]["id"], score_total)})
+		"score": score, "combo": combo_best, "bonus": extra, "total": score_total, "top": top, "score_record": got["score_record"], "rank": eval["rank"], "grades": eval})
 
 func _die() -> void:
 	tele.finish("dead", run_time, lives, _tele_extra())

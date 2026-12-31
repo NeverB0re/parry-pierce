@@ -36,6 +36,8 @@ const TURN := 7.0                    # 겨눈 곳이 플레이어를 따라가�
 const SLIP := 0.18                   # 멈춰 서며 미끄러지는 시간
 const KNOCK := 340.0
 const KNOCK_TIME := 0.42
+const SKIRMISH_SPEED := 245.0        # 돌격 준비(aim) 중 요격기가 쏘는 견제 잔탄 빠르기 (STRAY 로 판정돼 돌진 대기를 막지 않음)
+const SKIRMISH_SPREAD := 0.24
 
 var squad := 0
 var mode := "chain"
@@ -129,6 +131,7 @@ func _run(r: Dictionary, k: int, ppos: Vector2, dt: float) -> void:
 		"aim":
 			_place(r, ppos)
 			boss.aim_drone(i, (ppos - boss.drone_pos(i)).angle())
+			_try_skirmish(r, k, ppos)
 			if tt >= _aim_time(k):
 				r["slip"] = boss.drone_pos(i) - Vector2(r["from"])
 				r["at"] = ppos + _lead(k, 0.0)
@@ -185,6 +188,30 @@ func _prev_done(k: int) -> bool:
 	var pr: Dictionary = runs[k - 1]
 	var ph: String = pr["phase"]
 	return ph == "recover" or ph == "done" or (ph == "knocked" and float(pr["t"]) >= 0.3)
+
+
+## 돌격 전 자리 잡는(aim) 동안 요격기가 멍하니 떠 있지 않고 가벼운 견제 잔탄을 쏜다 (warn 진입 전에 끊어 요격 공정성 유지)
+func _try_skirmish(r: Dictionary, k: int, ppos: Vector2) -> void:
+	if r.get("skirmished", false):
+		return
+	var i: int = r["i"]
+	var aim_len := _aim_time(k)
+	var tt: float = r["t"]
+	if mode == "line":
+		if boss.is_leader(i) or tt < 0.22:
+			return
+	elif mode == "chain":
+		if k == 0 or aim_len < 0.9 or tt < 0.45 or aim_len - tt < 0.55:
+			return
+	else:
+		return
+	r["skirmished"] = true
+	var o: Vector2 = boss.drone_pos(i)
+	var base_a := (ppos - o).angle()
+	var spd: float = SKIRMISH_SPEED * boss.bolt_mult()
+	for s: float in [-1.0, 1.0]:
+		boss.shots.spawn(o, Vector2.from_angle(base_a + s * SKIRMISH_SPREAD) * spd, 3.2, 0.0, 0.0, boss.shots.Kind.SMALL, boss.shots.STRAY)
+	boss.emit(Ev.BOLT, o)
 
 
 func _place(r: Dictionary, ppos: Vector2) -> void:

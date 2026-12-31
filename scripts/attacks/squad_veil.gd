@@ -222,7 +222,7 @@ func _cross(dt: float, ppos: Vector2) -> void:
 				cur["t"] = 0.0
 				cur["beat_t"] = 0.0
 				cur["warned"] = false
-				boss.emit(Ev.SNIPER_WARN, from)
+				boss.emit(Ev.SNIPER_WARN, from, {"purple": true})
 		"beats":
 			cur["beat_t"] = float(cur["beat_t"]) + boss.frame_dt
 			var bt: float = cur["beat_t"]
@@ -232,7 +232,7 @@ func _cross(dt: float, ppos: Vector2) -> void:
 				boss.set_drone_glow(ci, clampf((track_len + bt) / (track_len + PurpleSnipe.FIRE_AT), 0.0, 1.0))
 			if not cur["warned"] and bt >= PurpleSnipe.BEAT:
 				cur["warned"] = true
-				boss.emit(Ev.SNIPER_WARN, from, {"beat": 2})
+				boss.emit(Ev.SNIPER_WARN, from, {"beat": 2, "purple": true})
 			if bt >= PurpleSnipe.FIRE_AT:
 				cur["phase"] = "fire"
 				cur["t"] = 0.0
@@ -368,6 +368,10 @@ func _hit_at(p: Vector2, r: float) -> Dictionary:
 func beam_hit(p: Vector2, r: float) -> Vector2:
 	var h := _hit_at(p, r)
 	return Vector2.ZERO if h.is_empty() else h["push"]
+
+
+func in_beats() -> bool:
+	return mode == "cross" and lance_idx < lances.size() and lances[lance_idx]["phase"] == "beats"
 
 
 func mark_dodged(p: Vector2, r: float) -> void:

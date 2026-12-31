@@ -186,7 +186,7 @@ func _score_test() -> void:
 	now = main.score
 	var held: int = main.combo
 	main.on_perfect_evade(p.position, true)
-	_check("a strong evade pays 400 at x3 and leaves the combo alone", main.score - now == 1200 and main.combo == held)
+	_check("a strong evade pays 400 at x3 and raises the combo (%d, combo %d->%d)" % [main.score - now, held, main.combo], main.score - now == 1200 and main.combo == held + 1)
 	now = main.score
 	main.hurt_player(Vector2.UP)
 	_check("getting hit keeps the score and drops the multiplier", main.score == now and Score.mult(main.combo) == 1)
@@ -195,6 +195,11 @@ func _score_test() -> void:
 	var full: Dictionary = Score.bonus(200.0, 3, 3)
 	_check("clear bonus: time, shields, no damage (%s / %s)" % [e, full], e == {"time": 24000, "shield": 10000, "no_hit": 0} and full == {"time": 0, "shield": 15000, "no_hit": 20000})
 	_check("rank by stage", Score.rank("observer", 110000) == "S" and Score.rank("fortress", 110000) == "B" and Score.rank("kraken", 105000) == "A" and Score.rank("kraken", 1000) == "C")
+	var ev_clean: Dictionary = Score.evaluate("fortress", 45000, 95.0, 3, 3, 0)
+	var ev_fast1: Dictionary = Score.evaluate("bird", 82000, 80.0, 2, 3, 1)
+	var ev_slow: Dictionary = Score.evaluate("kraken", 18000, 190.0, 1, 3, 2)
+	_check("3-axis evaluate: clean no-hit S, fast stylish 1-hit S, slow sloppy C (%s / %s / %s)" % [ev_clean, ev_fast1, ev_slow],
+		ev_clean["rank"] == "S" and ev_clean["survival"] == "S" and ev_fast1["rank"] == "S" and ev_fast1["speed"] == "S" and ev_fast1["style"] == "S" and ev_slow["rank"] == "C")
 	_check("thousands separators", Score.comma(0) == "0" and Score.comma(950) == "950" and Score.comma(1234567) == "1,234,567")
 	main.reset_run()
 	_check("a new run clears the score", main.score == 0 and main.guard_n == 0 and main.hud.points.feed.is_empty() and main.hud.points.shown == 0.0)
@@ -216,6 +221,7 @@ func _score_test() -> void:
 	_check("the score line is drawn under the bullets and warnings", shots_view.size() == 1 and main.score_line.get_index() < shots_view[0].get_index() and main.score_line.get_index() < main.boss_front.get_parent().get_index() and main.score_line.z_index == 0)
 	var keep: Dictionary = main.profile.top.duplicate()
 	main.profile.top.clear()
+	main.hits_taken = 0
 	main.run_time = 100.0
 	main.score = 5000
 	main._core_destroyed(at)

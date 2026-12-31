@@ -300,13 +300,13 @@ func _step_snipe(dt: float, ppos: Vector2) -> void:
 				snipe_t = 0.0
 				snipe_beat = 0.0
 				snipe_warned = false
-				boss.emit(Ev.SNIPER_WARN, _muzzle())
+				boss.emit(Ev.SNIPER_WARN, _muzzle(), {"purple": true})
 		"beats":
 			snipe_beat += boss.frame_dt
 			snipe_th = (ppos - _muzzle()).angle()
 			if not snipe_warned and snipe_beat >= SNIPE_BEAT:
 				snipe_warned = true
-				boss.emit(Ev.SNIPER_WARN, _muzzle(), {"beat": 2})
+				boss.emit(Ev.SNIPER_WARN, _muzzle(), {"beat": 2, "purple": true})
 			if snipe_beat >= SNIPE_FIRE_AT:
 				snipe_dodged = false
 				snipe_locked = false

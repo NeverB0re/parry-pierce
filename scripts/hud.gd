@@ -346,14 +346,22 @@ func _draw_result(cx: float, y: float) -> void:
 		elif not first: Ui.write(self, Loc.t("최고 점수 %s") % Score.comma(result["top"]), x - roundf(wide * 0.5), y + 29, P.IRON[7], false, 0.5)
 	var core: String = result["core"]
 	var extra: Dictionary = result["bonus"]
+	var grades: Dictionary = result.get("grades", {})
 	var safe: bool = extra["no_hit"] > 0
 	var names := ["전투 점수", "새 최단 기록" if result["record"] else "시간", "무피격" if safe else "남은 실드", "얻은 코어" if core != "" else "이전 기록" if result["record"] else "최단 기록"]
+	var grade_keys := ["style", "speed", "survival"]
 	var top := y + 52.0
 	for i in 4:
 		var mid := cx + (i - 1.5) * 150.0
 		Ui.plate(self, mid - 71, top, 142, 66, false, false)
 		if i == 3 and core != "": continue
 		Ui.write(self, Loc.t(names[i]), mid, top + 6, P.AMBER[4] if (i == 1 and result["record"]) or (i == 2 and safe) else P.IRON[7], false, 0.5)
+		if i < 3 and grades.has(grade_keys[i]):
+			var g: String = grades[grade_keys[i]]
+			var gt: Array = RANK_TONE[g]
+			Ui.box(self, mid + 46, top + 4, 18, 16, gt[2])
+			Ui.box(self, mid + 46, top + 4, 18, 1, gt[3])
+			Ui.write(self, g, mid + 55, top + 5, gt[0], true, 0.5, P.IRON[0])
 	var at := cx - 225.0
 	Ui.write(self, Score.comma(result["score"]), at, top + 26, P.BONE[5], true, 0.5)
 	Ui.write(self, Loc.t("최대 콤보 %d") % result["combo"], at, top + 46, P.CYAN[4], false, 0.5)

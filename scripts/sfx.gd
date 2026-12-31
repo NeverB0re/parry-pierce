@@ -5,7 +5,7 @@ extends Node
 const RATE := 22050
 const Snipe := preload("res://scripts/attacks/snipe.gd")
 const BossVoices := preload("res://scripts/sfx_boss.gd")
-const HELD_CUES := ["sniper_warn", "fortress_charge", "carrier_charge"]   # 화면의 박자와 맞물리는 긴 소리: 일시정지·슬로우를 같이 따른다
+const HELD_CUES := ["sniper_warn", "purple_snipe_warn", "fortress_charge", "carrier_charge"]   # 화면의 박자와 맞물리는 긴 소리: 일시정지·슬로우를 같이 따른다
 
 var streams := {}
 var charge_rate := 1.0      # 긴 소리(HELD_CUES)의 재생 속도 = 월드 시간 배율. 0 = 멈춤 (main이 정한다)
@@ -20,7 +20,7 @@ const BACKGROUND := ["bolt", "land", "graze", "dash", "hit_light", "parry_minor"
 const UI_CUES := ["ui_move", "ui_ok", "ui_back", "ui_open", "ui_on", "ui_off", "ui_deny"]   # 메뉴 소리: 메뉴가 전투를 가려도 끊지 않는다
 const FRONT_CUES := ["parry", "hit_charge", "hit_drive", "hit_perfect", "boss_crush", "sync_cleave", "intercept", "sniper_fire", "danger"]
 const CRITICAL := ["parry", "parry_weight", "perfect", "hit_drive", "hit_perfect", "boss_crush", "sync_cleave", "intercept", "win", "defeat", "jump",
-	"sniper_warn", "sniper_fire", "cannon_fire", "danger", "beam",
+	"sniper_warn", "purple_snipe_warn", "sniper_fire", "cannon_fire", "danger", "beam",
 	"satellite_beam", "kraken_beam", "carrier_beam", "reactor_beam", "bird_beam"]
 
 
@@ -69,6 +69,7 @@ func _ready() -> void:
 	streams["drive_launch"] = _chip_sweep(0.22, 160.0, 1490.0, 0.23)
 	streams["jump"] = _chip_sweep(1.45, 54.0, 850.0, 0.26)
 	streams["sniper_warn"] = _charge_up(Snipe.FIRE_AT)   # 1박부터 발사까지 차오른다
+	streams["purple_snipe_warn"] = _purple_charge_up(Snipe.FIRE_AT)   # 보라 레이저 저격 전용 3박자 차지음
 	streams["danger"] = _alarm()
 
 	# 메뉴는 전투보다 작고 짧은 순음. 확인은 올라가고 취소는 내려간다.
@@ -99,7 +100,7 @@ const TRIM := {
 	"boss_crush": -3.0, "sync_cleave": -3.5,
 	"hurt": -5.0, "land": -11.0, "open": -5.0, "parry": -1.0, "parry_weight": -6.5, "parry_minor": -2.0, "perfect": -8.0,
 	"stomp": -8.5, "sync": -7.0, "win": -5.5, "intercept": -3.0,
-	"sniper_warn": -1.5, "sniper_fire": 0.0, "cannon_fire": -5.5, "carrier_fire": -7.0,
+	"sniper_warn": -1.5, "purple_snipe_warn": -1.5, "sniper_fire": 0.0, "cannon_fire": -5.5, "carrier_fire": -7.0,
 	"danger": -6.0, "gate_block": -5.0, "drive_launch": -5.0, "jump": -4.0, "defeat": -5.0,
 	"ui_move": -20.0, "ui_ok": -14.0, "ui_back": -14.0, "ui_open": -14.0, "ui_on": -13.0, "ui_off": -14.0, "ui_deny": -12.0,
 	"mult_2": -12.0, "mult_3": -11.0, "mult_4": -10.0, "mult_5": -9.0,
@@ -201,7 +202,7 @@ func _process(_delta: float) -> void:
 			if charge_rate > 0.0:
 				p.pitch_scale = charge_rate
 			p.stream_paused = hold
-			if name == "sniper_warn" and p.playing and not hold:      # 차지음이 나는 동안 음악이 자리를 비켜 준다
+			if (name == "sniper_warn" or name == "purple_snipe_warn") and p.playing and not hold:      # 차지음이 나는 동안 음악이 자리를 비켜 준다
 				music_duck_until_ms = Time.get_ticks_msec() + 85
 
 
@@ -290,6 +291,20 @@ func _charge_up(duration: float) -> AudioStreamWAV:
 		var wobble := 0.74 + 0.26 * sin(TAU * (9.0 * t + 8.5 * t * t / duration))
 		var gate := minf(1.0, t * 40.0) * minf(1.0, (duration - t) * 80.0) * lerpf(0.34, 1.0, x)
 		return 0.62 * gate * wobble * (_pulse(phase) + 0.36 * sin(phase * 0.5)))
+
+
+## 보라 레이저 저격 전용 3박자 차지음: 주탄 저격과 같은 0.76초 상승 박자지만, 더 높고 날 선 보라빛 위상/불협 배음과 1·2박 맥동으로 즉시 구별된다
+func _purple_charge_up(duration: float) -> AudioStreamWAV:
+	return _build(duration, func(t: float) -> float:
+		var x := t / duration
+		var phase := TAU * (230.0 * t + 1250.0 * t * t * t / (3.0 * duration * duration))
+		var sh := sin(phase * 1.414) * 0.42 + sin(phase * 2.01) * 0.24
+		var b1 := exp(-t * 24.0) * 0.45
+		var b2 := (exp(-maxf(0.0, t - duration * 0.5) * 22.0) * 0.55) if t >= duration * 0.5 else 0.0
+		var beat_accent := 1.0 + b1 + b2
+		var wobble := 0.78 + 0.22 * sin(TAU * (13.0 * t + 11.0 * t * t / duration))
+		var gate := minf(1.0, t * 65.0) * minf(1.0, (duration - t) * 80.0) * lerpf(0.36, 1.0, x)
+		return tanh(0.58 * gate * wobble * beat_accent * (_pulse(phase) + sh)))
 
 
 ## "삐빅!": 같은 높이의 짧은 음 둘. 살짝 어긋난 두 음이 맞부딪혀 거칠다.
