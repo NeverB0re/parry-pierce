@@ -9,7 +9,7 @@ const P := preload("res://scripts/dot_palette.gd")
 const PLATE := Rect2(36, 8, 568, 344)        # 판 (도트, 640×360 화면)
 const ROW := 16                              # 글 한 줄 높이 (도트)
 
-const ORDER := ["dodge", "charge", "parry", "unparry", "intercept", "barrage", "dashparry", "tentacle"]   # 처음 보여 주는 순서 (조작법 목록도 이 순서): ① 도착 시 돌진·차지, 관측자의 저격·동심원·대검에서 패리·패리 불가·요격 ② 도착 시 잔탄, 주포 탄에서 돌진패리 ③ 첫 연속 내려치기에서 연속 요격 (결계 위성은 스스로 알아낸다)
+const ORDER := ["dodge", "charge", "parry", "unparry", "intercept", "barrage", "dashparry", "purple_bolt", "tentacle", "purple_snipe"]   # 처음 보여 주는 순서: ① 돌진·차지·패리·패리 불가·요격 ② 잔탄·돌진패리·보라 유도탄 ③ 연속 요격·보라 저격 광선
 const SAVE_PATH := "user://tutorial.cfg"
 
 var enabled := true                  # false: 자동 팝업·저장 없음 (테스트·헤드리스)
@@ -97,6 +97,20 @@ func _pages() -> Dictionary:
 				Loc.t("돌진을 시작한 직후 스치듯 피하면 완전 동조 — 다음 차지 강습이 매우 강해집니다."),
 			],
 		},
+		"purple_bolt": {
+			"title": Loc.t("보라 유도탄"),
+			"lines": [
+				Loc.t("보라 유도탄은 패리할 수 없으며, 기체를 향해 휘어져 날아옵니다."),
+				Loc.t("돌진 초반의 무적으로 스치듯 피하면 동조 — 탄을 흡수하고 다음 차지 강습이 강해집니다."),
+			],
+		},
+		"purple_snipe": {
+			"title": Loc.t("보라 저격 광선"),
+			"lines": [
+				Loc.t("보라 저격 광선은 발사 직전까지 조준이 따라옵니다. 단순 이동으로는 피할 수 없습니다."),
+				Loc.t("조준경이 두 번 번쩍인 뒤 세 번째 박자에 맞춰 돌진하면 퍼펙트 회피 — 광선을 흡수하고 완전 동조를 얻습니다."),
+			],
+		},
 	}
 
 
@@ -107,11 +121,11 @@ const C_RED: Color = P.BLOOD[4]
 const C_ORANGE: Color = P.BLOOD[5]
 const C_BLUE: Color = P.CYAN[3]
 const TERMS := {
-	"ko": [["금색 탄", C_GOLD], ["주탄", C_GOLD], ["유도탄", C_GOLD], ["보라색 공격", C_PURPLE], ["근접공격", C_RED], ["근접 공격", C_RED],
-		["잔탄", C_ORANGE], ["무적", C_BLUE], ["완전 동조", C_BLUE], ["쿨다운이 초기화", C_BLUE], ["바로 다시 모여", C_BLUE], ["한 칸 내려갑니다", C_BLUE]],
-	"en": [["gold bullets", C_GOLD], ["Gold bullets", C_GOLD], ["main shot", C_GOLD], ["homing missiles", C_GOLD], ["Purple attacks", C_PURPLE],
+	"ko": [["금색 탄", C_GOLD], ["주탄", C_GOLD], ["유도탄", C_GOLD], ["보라 유도탄", C_PURPLE], ["보라 저격 광선", C_PURPLE], ["보라색 공격", C_PURPLE], ["근접공격", C_RED], ["근접 공격", C_RED],
+		["잔탄", C_ORANGE], ["무적", C_BLUE], ["완전 동조", C_BLUE], ["퍼펙트 회피", C_BLUE], ["동조", C_BLUE], ["탄을 흡수하고", C_BLUE], ["광선을 흡수하고", C_BLUE], ["쿨다운이 초기화", C_BLUE], ["바로 다시 모여", C_BLUE], ["한 칸 내려갑니다", C_BLUE]],
+	"en": [["gold bullets", C_GOLD], ["Gold bullets", C_GOLD], ["main shot", C_GOLD], ["homing missiles", C_GOLD], ["Purple homing bullets", C_PURPLE], ["purple snipe beam", C_PURPLE], ["Purple attacks", C_PURPLE],
 		["melee attack", C_RED], ["Melee attack", C_RED], ["melee blows", C_RED], ["melee", C_RED], ["small bullets", C_ORANGE], ["small bullet", C_ORANGE],
-		["Small bullet", C_ORANGE], ["invincible", C_BLUE], ["Full Sync", C_BLUE], ["hits harder", C_BLUE], ["refills your charge", C_BLUE], ["removes one heat", C_BLUE]],
+		["Small bullet", C_ORANGE], ["invincible", C_BLUE], ["Full Sync", C_BLUE], ["Perfect Evade", C_BLUE], ["Sync", C_BLUE], ["hits harder", C_BLUE], ["refills your charge", C_BLUE], ["removes one heat", C_BLUE]],
 }
 
 

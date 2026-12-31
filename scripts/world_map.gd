@@ -27,6 +27,7 @@ var cores_back: Ui.DotButton
 var blueprint: BlueprintView
 var core_tiles := {}                 # 코어 id → CoreTile
 var focus_core := ""                 # 고른 코어 (설명을 보여 준다)
+var demo_notice := false             # 웹 데모에서 3~7스테이지를 눌렀을 때 안내 표시
 
 
 func _ready() -> void:
@@ -112,6 +113,7 @@ func _process(_dt: float) -> void:
 func open() -> void:
 	visible = true
 	cores_view.visible = false
+	demo_notice = false
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	map.ship_at = float(profile.stage)
@@ -175,8 +177,12 @@ func equip(id: String) -> bool:
 ## 월드 맵에서 스테이지를 고른다 (고를 수 없는 곳이면 false)
 func select(i: int) -> bool:
 	if not profile.select_stage(i):
+		if Stages.is_web_demo() and i >= Stages.playable_count() and i < Stages.LIST.size():
+			demo_notice = true
+			panel.queue_redraw()
 		ui_cue.emit("ui_deny")
 		return false
+	demo_notice = false
 	ui_cue.emit("ui_move")
 	refresh()
 	jump_button.grab_focus()             # 고르고 바로 Enter 로 떠날 수 있게
@@ -251,6 +257,9 @@ func _draw_panel(c: Control) -> void:
 	Ui.put(c, "plaque_" + sign_of(i), 50, 309)
 	Ui.write(c, Loc.t("도약지 %d") % (i + 1), 88, 282, P.CYAN[4], true)
 	Ui.head(c, Loc.t(Stages.LIST[i]["name"]), 86, 300)
+	if demo_notice:
+		Ui.write(c, Loc.t("웹 데모: 1~2스테이지 (전체 7보스는 Windows판)"), 89, 328, P.AMBER[4], true)
+		return
 	Ui.write(c, Loc.t("최단 %s") % fmt_time(best) if best > 0.0 else Loc.t("최단 기록 없음"), 89, 328, P.IRON[7])
 	var top: int = profile.best_score(i)
 	if top < 0: return
@@ -375,6 +384,8 @@ class MapView extends Control:
 				if k % 8 < 5: Ui.box(self, routes[i][k].x, routes[i][k].y, 1, 1, col)
 		Ui.head(self, Loc.t("항로도"), 22, 16)
 		Ui.write(self, Loc.t("퇴각 항로"), 30.0 + Ui.head_width(Loc.t("항로도")), 28, P.IRON[7])
+		if Stages.is_web_demo():
+			Ui.write(self, Loc.t("웹 데모 (1~2스테이지 · 전체 7보스는 Windows판)"), 618, 24, P.AMBER[4], true, 1.0)
 		for i in Stages.MAP_STAGES: _node(i, pr)
 		var goal: Vector2 = NODES[-1]            # 목적지: 아직 닿을 수 없다
 		Ui.put(self, "medal_goal_0", goal.x, goal.y)
@@ -384,9 +395,10 @@ class MapView extends Control:
 	func _node(i: int, pr) -> void:
 		var at: Vector2 = NODES[i]
 		var cleared: bool = pr.is_cleared(i)
-		if i >= Stages.LIST.size() or not (cleared or pr.can_play(i)):
+		if i >= Stages.playable_count() or not (cleared or pr.can_play(i)):
 			Ui.put(self, "medal_lock_0", at.x, at.y)
-			_label(str(i + 1), at + Vector2(1, 21), P.STEEL[5], false)
+			var web_lock := Stages.is_web_demo() and i >= Stages.playable_count() and i < Stages.LIST.size()
+			_label("WIN" if web_lock else str(i + 1), at + Vector2(1, 21), P.AMBER[5] if web_lock else P.STEEL[5], web_lock)
 			return
 		var on: bool = i == pr.stage
 		Ui.put(self, "medal_%s_%d" % [world.sign_of(i), 2 if on else 1 if cleared else 3], at.x, at.y)

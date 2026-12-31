@@ -1,8 +1,8 @@
-## 조작법 목록 (메인 화면과 ESC 메뉴가 함께 쓴다): 배우는 동작 여덟 가지를 그림 칸으로 보여 주고, 고르면 그 연습 장면을 다시 튼다.
+## 조작법 목록 (메인 화면과 ESC 메뉴가 함께 쓴다): 배우는 동작 열 가지를 그림 칸으로 보여 주고, 고르면 그 연습 장면을 다시 튼다.
 const Loc := preload("res://scripts/loc.gd")
 const Ui := preload("res://scripts/pixel_ui.gd")
 const P := preload("res://scripts/dot_palette.gd")
-const AT := Rect2(105, 86, 430, 204)          # 기준 화면(640×360)에서의 판
+const AT := Rect2(105, 70, 430, 236)          # 기준 화면(640×360)에서의 판 (5줄 10칸)
 
 
 ## stage = 640×360 칸 기준 화면. 첫 칸에 초점을 준다
@@ -22,7 +22,7 @@ static func build(stage: Control, tutorial, back: Callable) -> void:
 	var out := Ui.DotButton.new(Loc.t("뒤로"))
 	out.pressed.connect(back)
 	plate.add_child(out)
-	Ui.place(out, floorf((AT.size.x - out.need()) * 0.5), 178, out.need(), 23)
+	Ui.place(out, floorf((AT.size.x - out.need()) * 0.5), 210, out.need(), 23)
 	for i in 2:                               # 아래 줄에서 내려가면 [뒤로]
 		cells[-2 + i].focus_neighbor_bottom = cells[-2 + i].get_path_to(out)
 	out.focus_neighbor_top = out.get_path_to(cells[-2])

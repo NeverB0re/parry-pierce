@@ -14,7 +14,9 @@ const ICON={
  intercept(T,x,y){cut(T,x+38,y+12,11);ship(T,x+14,y+12,E);const cx=x+27,cy=y+12;for(let k=1;k<=5;k++){for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]])px(T,cx+u*k,cy+v*k,k<3?C[5]:C[4]);if(k<3)for(const [u,v] of [[1,1],[-1,1],[1,-1],[-1,-1]])px(T,cx+u*k,cy+v*k,C[3]);}px(T,cx,cy,C[5]);},
  barrage(T,x,y){for(const [i,j] of [[10,7],[22,12],[34,7],[10,17],[34,17]])lay(T,L=>F.small(cv,L,[x+i,y+j]));},
  dashparry(T,x,y){lay(T,L=>F.bolt(cv,L,[x+35,y+12],'amber'));ghost(T,x+8,y+12,E,C[1]);ship(T,x+17,y+12,E);for(let j=-9;j<=9;j++){const e=Math.round(Math.sqrt(144-j*j))-12;px(T,x+29+e,y+12+j,C[5]);px(T,x+28+e,y+12+j,C[3]);}},
- tentacle(T,x,y){for(let k=0;k<3;k++)cut(T,x+13+k*13,y+12,10);}
+ purple_bolt(T,x,y){const V=R.violet;ghost(T,x+10,y+15,E,C[0]);ship(T,x+24,y+13,E);for(const [bx,by] of [[34,7],[36,16]]){for(let j=-4;j<=4;j++)for(let i=-3;i<=3;i++){const d=Math.abs(i)/3+Math.abs(j)/4;if(d>1.08)continue;px(T,x+bx+i,y+by+j,d>0.82?R.steel[0]:d>0.55?V[2]:d>0.28?V[5]:V[6]);}}for(let k=0;k<6;k++)px(T,x+28+k,y+8+Math.round(k*0.6),V[4]);},
+ tentacle(T,x,y){for(let k=0;k<3;k++)cut(T,x+13+k*13,y+12,10);},
+ purple_snipe(T,x,y){const V=R.violet;for(let i=2;i<42;i++){px(T,x+i,y+12,V[6]);px(T,x+i,y+11,V[4]);px(T,x+i,y+13,V[4]);px(T,x+i,y+10,V[2]);px(T,x+i,y+14,V[2]);}for(const [dx,dy] of [[-5,-5],[5,-5],[-5,5],[5,5]]){px(T,x+28+dx,y+12+dy,C[4]);px(T,x+28+dx-Math.sign(dx),y+12+dy,C[4]);px(T,x+28+dx,y+12+dy-Math.sign(dy),C[4]);}ghost(T,x+14,y+18,0,C[1]);ship(T,x+28,y+10,0);}
 };
 const inP=(P,x,y)=>{let c=0;for(let i=0,j=P.length-1;i<P.length;j=i++){const [a,b]=P[i],[d,e]=P[j];if((b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a)c^=1;}return c;};
 // 청사진: 기체 도트의 비율을 따라 새로 그린 도면 (오른쪽 절반만 그리고 뒤집는다)

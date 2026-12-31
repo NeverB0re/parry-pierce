@@ -12,14 +12,16 @@ var ppos := Vector2.ZERO             # 플레이어를 고정할 자리
 var warn_seen := -1
 # [파일 이름, 장면, 찍을 프레임, 플레이어 자리, 카메라 위치, 줌]
 var plan := [
-	["01_title", "title", 30, Vector2.ZERO, Vector2.ZERO, 1.0],
-	["02_observer_greatsword", "obs_sword", 130, Vector2(380, -1450), Vector2(0, -1800), 0.29],
-	["03_observer_shield_rings", "obs_rings", 100, Vector2(380, -1300), Vector2(0, -1800), 0.29],
-	["04_fortress_heavy_shell", "fort_gun", 150, Vector2(320, -1250), Vector2(0, -2000), 0.31],
-	["05_kraken_ink_barrage", "kraken_ink", 80, Vector2(250, -1200), Vector2(0, -1650), 0.3],
-	["06_satellite_barrier_open", "sat_open", 90, Vector2(300, -1100), Vector2(0, -1500), 0.42],
-	["07_route_map", "map", 40, Vector2.ZERO, Vector2.ZERO, 1.0],
-	["08_power_cores", "cores", 40, Vector2.ZERO, Vector2.ZERO, 1.0],
+	["01_title", "title", 35, Vector2.ZERO, Vector2.ZERO, 1.0],
+	["02_observer_greatsword", "obs_sword", 130, Vector2(380, -1450), Vector2(0, -1780), 0.45],
+	["03_fortress_heavy_shell", "fort_gun", 150, Vector2(320, -1250), Vector2(0, -1950), 0.44],
+	["04_kraken_purple_snipe", "kraken_snipe", 62, Vector2(260, -1100), Vector2(0, -1620), 0.44],
+	["05_satellite_barrier_open", "sat_open", 85, Vector2(300, -1100), Vector2(0, -1550), 0.46],
+	["06_carrier_squadrons", "carrier", 150, Vector2(0, -1000), Vector2(0, -1450), 0.45],
+	["07_reactor_core_driller", "reactor", 110, Vector2(420, -900), Vector2(0, -1250), 0.45],
+	["08_steel_bird", "bird", 95, Vector2(280, -680), Vector2(0, -1120), 0.46],
+	["09_route_map", "map", 40, Vector2.ZERO, Vector2.ZERO, 1.0],
+	["10_power_cores", "cores", 40, Vector2.ZERO, Vector2.ZERO, 1.0],
 ]
 
 
@@ -43,41 +45,61 @@ func _setup(scene: String, pl: Array) -> void:
 			main.start_stage(0)
 			main.title.open()
 			return
-		"obs_sword", "obs_rings":
+		"obs_sword":
 			main.start_stage(0)
 			var b = main.boss
 			b.awake = true                             # 깨어난 모습 (깨어나는 연출 없이)
 			b.wake_k = 1.0
 			b.next_t = 999.0
-			if scene == "obs_sword":
-				var sw = b.Greatsword.new()
-				b.start_attack(sw)
-				sw.aim_at(ppos)
-			else:
-				b.start_attack(b.Rings.new(b.shield_center()))
+			var sw = b.Greatsword.new()
+			b.start_attack(sw)
+			sw.aim_at(ppos)
 		"fort_gun":
 			main.start_stage(1)
 			var b = main.boss
 			b.next_t = 999.0
 			b._pick("big_gun", b.BigGun.new())
-		"kraken_ink":
+		"kraken_snipe":
 			main.start_stage(2)
 			var b = main.boss
+			b.hold_attacks = false
+			b.phase = 3
 			b.next_t = 999.0
 			var none: Array[int] = []
-			b._start("ink", none, ppos, false)
+			b._start("purple_snipe", none, ppos, true)
 		"sat_open":
 			main.start_stage(3)
 			var b = main.boss
 			b.next_t = 999.0
 			b._open()
+		"carrier":
+			main.start_stage(4)
+			var b = main.boss
+			b.hold_attacks = false
+			b.deployed = true
+			b.door_t = 9.0
+			b.enter_t = 9.0
+			b.set_front(0)
+		"reactor":
+			main.start_stage(5)
+			var b = main.boss
+			b.hold_attacks = false
+			b.body_y = -1550.0
+			b.view_b = -1550.0
+			b.next_t = 999.0
+			b.start_attack(b.Divide.new())
+		"bird":
+			main.start_stage(6)
+			var b = main.boss
+			b.hold_attacks = false
+			b.next_t = 999.0
+			b.force_attack("feathers", ppos)
 		"map", "cores":
 			var pr = main.profile
 			pr.reset()
-			pr.record_clear(0, 72.4)
-			pr.record_clear(1, 65.9)
-			pr.record_clear(2, 68.1)
-			pr.select_stage(3)
+			for st_i in main.Stages.LIST.size():
+				pr.record_clear(st_i, 64.0 + st_i * 7.5, 130000 + st_i * 4000)
+			pr.select_stage(6)
 			main.open_world()
 			if scene == "cores":
 				main.world.open_cores()

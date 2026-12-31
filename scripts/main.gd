@@ -507,6 +507,9 @@ func _observer_tutor(delta: float) -> void:
 	if tut_grace > 0.0:
 		tut_grace = maxf(0.0, tut_grace - delta)
 		tut_scale = lerpf(1.0, TUT_SLOW, tut_grace / tut_grace_len)
+	if state == State.PLAY and not boss.dead and not player.aim_phase:
+		_tut_moment("purple_bolt", _purple_bolt_out(), TUT_GRACE)          # 보라 유도탄 최초 등장 시 (2스테이지 2P 등)
+		_tut_moment("purple_snipe", _purple_snipe_warn(), TUT_GRACE)       # 3박자 저격 보라 광선 최초 등장 시 (3스테이지 2P 등)
 	if stage_idx == 1 and state == State.PLAY and not boss.dead and not player.aim_phase:   # 탄막 요새: 주포 탄이 나오면 돌진패리
 		_tut_moment("dashparry", _shell_out(), TUT_GRACE)
 		return
@@ -546,6 +549,27 @@ func _shell_out() -> bool:
 	for i in sh.size():
 		if sh.mine[i] == 0 and sh.kind[i] == sh.Kind.SHELL and _ring_on_screen(sh.pos[i], 0.0):
 			return true
+	return false
+
+
+## 보라 유도탄이 화면 안에 처음 나타났는가
+func _purple_bolt_out() -> bool:
+	var sh = boss.shots
+	for i in sh.size():
+		if sh.mine[i] == 0 and sh.kind[i] == sh.Kind.PURPLE and _ring_on_screen(sh.pos[i], 0.0):
+			return true
+	return false
+
+
+## 3박자 저격 보라 광선이 락온 박자(1박~)를 시작했는가
+func _purple_snipe_warn() -> bool:
+	for a in boss.active_attacks():
+		if (a.kind == "purple_snipe" or a.kind == "bird_cut") and a.phase == "beats":
+			return true
+		if a.kind == "squad_veil" and a.mode == "cross":
+			for l in a.lances:
+				if l["phase"] == "lock":
+					return true
 	return false
 
 
@@ -1996,7 +2020,7 @@ func _core_destroyed(pos: Vector2) -> void:
 	var got: Dictionary = profile.record_clear(stage_idx, run_time, score_total)
 	var record: bool = got["record"] and not got["first"]
 	hud.banner(Loc.t("코어 에너지 확보"), "win", {"time": run_time, "record": record, "best": before if record else profile.best_time(stage_idx), "lives": lives, "core": got["core"],
-		"score": score, "combo": combo_best, "bonus": extra, "total": score_total, "top": top, "score_record": got["score_record"], "rank": eval["rank"], "grades": eval})
+		"score": score, "combo": combo_best, "bonus": extra, "total": score_total, "top": top, "score_record": got["score_record"], "rank": eval["rank"], "grades": eval, "demo_end": got.get("demo_end", false)})
 
 func _die() -> void:
 	tele.finish("dead", run_time, lives, _tele_extra())

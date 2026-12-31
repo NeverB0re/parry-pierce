@@ -26,7 +26,7 @@ func load_from_disk() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(path) != OK:
 		return
-	stage = clampi(int(cf.get_value("run", "stage", 0)), 0, Stages.LIST.size() - 1)
+	stage = clampi(int(cf.get_value("run", "stage", 0)), 0, Stages.playable_count() - 1)
 	cleared.assign(cf.get_value("run", "cleared", []))
 	open_all = bool(cf.get_value("run", "open_all", false))
 	best = cf.get_value("run", "best", {})
@@ -78,7 +78,8 @@ func reset() -> void:
 func record_clear(stage_idx: int, time := -1.0, score := -1) -> Dictionary:
 	var st: Dictionary = Stages.LIST[stage_idx]
 	var id: String = st["id"]
-	var got := {"first": false, "core": "", "record": false, "score_record": false}
+	var got := {"first": false, "core": "", "record": false, "score_record": false,
+		"demo_end": Stages.is_web_demo() and stage_idx >= Stages.playable_count() - 1}
 	if time > 0.0 and (not best.has(id) or time < float(best[id])):
 		best[id] = time
 		got["record"] = true
@@ -94,7 +95,7 @@ func record_clear(stage_idx: int, time := -1.0, score := -1) -> Dictionary:
 			got["core"] = core
 			if equipped.size() < slots():          # 빈 칸이 있으면 바로 장착
 				equipped.append(core)
-	stage = mini(stage_idx + 1, Stages.LIST.size() - 1)
+	stage = mini(stage_idx + 1, Stages.playable_count() - 1)
 	save()
 	return got
 
@@ -122,9 +123,9 @@ func toggle_equip(id: String) -> bool:
 	return true
 
 
-## 고를 수 있는 스테이지인가: 만들어진 스테이지이고, 첫 스테이지이거나 바로 앞 스테이지를 깼다 (깬 스테이지는 다시 고를 수 있다)
+## 고를 수 있는 스테이지인가: 현재 빌드에서 열린 스테이지이고, 첫 스테이지이거나 바로 앞 스테이지를 깼다 (깬 스테이지는 다시 고를 수 있다)
 func can_play(i: int) -> bool:
-	if i < 0 or i >= Stages.LIST.size():
+	if i < 0 or i >= Stages.playable_count():
 		return false
 	return i == 0 or open_all or cleared.has(Stages.LIST[i - 1]["id"])
 

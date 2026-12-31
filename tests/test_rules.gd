@@ -5281,4 +5281,33 @@ func _midboss_purple_test() -> void:
 	_check("bird 2P separates cut and snipe and alternates purple (%s)" % str(seq),
 		seq == ["rotary", "cut", "dives", "feathers", "snipe", "cross"])
 
+	# 6. 보라 유도탄·보라 저격 광선 튜토리얼 + 웹 2스테이지 데모 모드 검증
+	var ui_dots := load("res://scripts/ui_dots.gd")
+	_check("tutorials include purple_bolt and purple_snipe with help icons",
+		main.tutorial.ORDER.has("purple_bolt") and main.tutorial.ORDER.has("purple_snipe")
+		and ui_dots.ONE.has("help_purple_bolt") and ui_dots.ONE.has("help_purple_snipe"))
+	main.start_stage(1)
+	b = main.boss
+	b.shots.clear()
+	_check("purple_bolt trigger false before spawn", not main._purple_bolt_out())
+	b.shots.spawn(main.cam.position, Vector2.DOWN * 200.0, 5.0, 0.0, 0.0, b.shots.Kind.PURPLE)
+	_check("purple_bolt trigger true when enemy purple bullet is on screen", main._purple_bolt_out())
+	main.start_stage(2)
+	b = main.boss
+	b.atk = null
+	_check("purple_snipe trigger false before beats", not main._purple_snipe_warn())
+	var ps = b.PurpleSnipe.new(func(_i: int) -> Vector2: return b.CORE_POS, 1)
+	ps.phase = "beats"
+	b.start_attack(ps)
+	_check("purple_snipe trigger true during lock-on beats", main._purple_snipe_warn())
+	# 웹 데모 2스테이지 제한 검증
+	main.Stages.force_web_demo = true
+	var pr = load("res://scripts/profile.gd").new()
+	pr.persist = false
+	pr.record_clear(0, 60.0, 50000)
+	var demo_got: Dictionary = pr.record_clear(1, 70.0, 60000)
+	_check("web demo caps playable stages at 2 and flags demo_end on stage 2 clear",
+		main.Stages.playable_count() == 2 and pr.can_play(0) and pr.can_play(1) and not pr.can_play(2) and demo_got.get("demo_end", false) and pr.stage == 1)
+	main.Stages.force_web_demo = false
+
 	main.start_stage(0)

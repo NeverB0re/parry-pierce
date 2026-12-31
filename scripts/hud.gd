@@ -305,8 +305,9 @@ func _draw_banner(s: Vector2) -> void:
 	var w := ceilf(s.x / Ui.U)
 	var cx := floorf(w * 0.5)
 	var win := banner_kind == "win"
-	var h := 190.0 if win else 72.0
-	var y := floorf(s.y / Ui.U * 0.5) - (99.0 if win else 36.0)
+	var has_note: bool = win and (bool(result.get("demo_end", false)) or main.stage_idx == main.Stages.LIST.size() - 1)
+	var h := (206.0 if has_note else 190.0) if win else 72.0
+	var y := floorf(s.y / Ui.U * 0.5) - ((107.0 if has_note else 99.0) if win else 36.0)
 	draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.5))
 	Ui.box(self, 0, y - 3, w, h + 6, P.IRON[0])
 	Ui.box(self, 0, y - 2, w, 1, P.BONE[4])
@@ -323,7 +324,11 @@ func _draw_banner(s: Vector2) -> void:
 		_prompt(cx, y + 48, [["", Loc.t("잠시 후 재시작")], ["key", "R"], ["", Loc.t("바로")]])
 		return
 	if not result.is_empty(): _draw_result(cx, y + 44)
-	_prompt(cx, y + 171, [["bold", Loc.t("클릭")], ["", Loc.t("항로도로")], ["key", "R"], ["", Loc.t("다시")]])
+	if result.get("demo_end", false):
+		Ui.write(self, Loc.t("웹 데모 클리어! 전체 7보스와 쾌적한 60fps는 Windows판에서 즐겨보세요."), cx, y + 167, P.AMBER[4], true, 0.5)
+	elif main.stage_idx == main.Stages.LIST.size() - 1:
+		Ui.write(self, Loc.t("현재 구현된 7종 콜로서스를 모두 격파했습니다!"), cx, y + 167, P.CYAN[4], true, 0.5)
+	_prompt(cx, y + (186 if has_note else 171), [["bold", Loc.t("클릭")], ["", Loc.t("항로도로")], ["key", "R"], ["", Loc.t("다시")]])
 
 
 const COUNT_T := 1.2                   # 승리 뒤 총점이 다 굴러 오르고 등급이 찍히는 때 (초)

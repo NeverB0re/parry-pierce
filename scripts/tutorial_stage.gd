@@ -48,7 +48,9 @@ func _draw() -> void:
 		"intercept": note = _intercept(fmod(t, 4.4))
 		"barrage": note = _barrage()
 		"dashparry": note = _dashparry()
+		"purple_bolt": note = _purple_bolt()
 		"tentacle": note = _tentacle()
+		"purple_snipe": note = _purple_snipe()
 	draw_set_transform(Vector2.ZERO)
 	_lava(w, h)
 	Ui.box(self, 0, 0, w, BAR, P.IRON[1])
@@ -729,3 +731,99 @@ func _barrage() -> String:
 		_impact(tgt - to * 30.0, _smooth(0.9, 1.45, u), 1)
 		_txt(Loc.t("과열 -1"), pos + Vector2(-40, 74), P.CYAN[4], true)
 	return Loc.t("③ 리버스 드라이브·동조 드라이브로 적을 맞히면 과열이 한 칸 빠진다")
+
+
+## 보라 유도탄: 비스듬히 발사된 보라 마름모 탄이 기체로 휘어든다 → 돌진 초반 무적으로 스쳐 흡수 + 동조(2배)
+func _purple_bolt() -> String:
+	var tt := fmod(t, 6.2)
+	var gem := Vector2(80, 115)
+	var ship := Vector2(540, 165)
+	var fire_at := 0.7
+	var meet := 2.35
+	var dash := meet - 0.14
+	var absorbed := tt >= meet
+	_gem(gem, tt < fire_at + 0.2 and (tt > 0.45 or int(t * 8.0) % 2 == 0))
+	if tt < fire_at:
+		var k := tt / fire_at
+		DotFx.arc(self, _g(gem), lerpf(64.0, 22.0, k), P.VIOLET[5 if k > 0.6 else 4], 1.0, 0.0, TAU, 0.0, D)
+	elif not absorbed:
+		var u := clampf((tt - fire_at) / (meet - fire_at), 0.0, 1.0)
+		var ctrl := Vector2(310, 42)
+		var bp := gem.lerp(ctrl, u).lerp(ctrl.lerp(ship - Vector2(30, 0), u), u)
+		var bv := ((ctrl - gem) * (1.0 - u) + (ship - Vector2(30, 0) - ctrl) * u).normalized()
+		_tail(bp, bv, 34.0, 10.0, P.VIOLET)
+		DotFx.put(self, DotFx.Dots.PURPLE[DotFx.turn(bv.angle() + PI * 0.5)], _g(bp), Color.WHITE, D)
+	else:
+		var ak := _smooth(meet, meet + 0.45, tt)
+		if ak < 1.0:
+			_ring(ship - Vector2(30, 0), lerpf(16.0, 52.0, ak), P.CYAN[4], 2.0)
+			_spark(ship - Vector2(30, 0), ak)
+	var pos := ship - Vector2(110.0 * _smooth(dash, dash + 0.28, tt), 0.0)
+	if tt >= dash and tt < dash + 0.28:
+		_ghosts(pos, PI)
+		_immune_ship(pos, PI)
+	else:
+		if tt < dash: _flame(pos, PI, 2)
+		if absorbed and tt < 5.7: _tail(pos + Vector2(24, 0), Vector2.LEFT, 58.0, 14.0, P.CYAN)
+		_ship(pos, PI)
+	if tt >= dash - 0.65 and tt < dash + 0.16:
+		_hint(ship, Loc.t("돌진!"), true, false, tt >= dash)
+	if absorbed and tt < 5.7:
+		_txt(Loc.t("동조!"), pos + Vector2(0, -58.0 - 6.0 * _smooth(meet, meet + 0.3, tt)), P.CYAN[4], true)
+		_txt(Loc.t("탄 흡수 · 다음 차지 강화"), pos + Vector2(140, 58), P.BONE[4], false, -1.0)
+	return Loc.t("보라 유도탄 = 패리 불가 → 돌진으로 스쳐 흡수")
+
+
+## 3박자 저격 보라 광선: 발사 직전까지 추적 → 1박·2박 번쩍 → 3박에 돌진으로 퍼펙트 회피 (완전 동조 + 광선 흡수)
+func _purple_snipe() -> String:
+	var tt := fmod(t, 6.4)
+	var gem := Vector2(70, 145)
+	var sp := Vector2(540, 165)
+	var first_at := 0.7
+	var flash_at := first_at + Snipe.BEAT
+	var fire_at := first_at + 2.0 * Snipe.BEAT
+	var dash := fire_at - 0.06
+	var hit_at := fire_at + 0.08
+	var evaded := tt >= hit_at
+	var flashing := tt >= flash_at and tt < flash_at + Snipe.FLASH
+	var pos := sp - Vector2(0.0, 96.0 * _smooth(dash, dash + 0.28, tt))
+	if tt < dash:
+		pos.y = sp.y + 18.0 * sin(tt * 2.2)             # 살짝 움직여도 조준이 계속 따라온다
+	_gem(gem, tt >= first_at and tt < hit_at + 0.25)
+	var aim_to := pos if tt < fire_at else Vector2(sp.x, sp.y + 18.0 * sin(dash * 2.2))
+	var dir := gem.direction_to(aim_to)
+	var end := gem + dir * 760.0
+	if tt < hit_at:
+		var hot := Snipe.warning_pulse((tt - first_at) / Snipe.TICK_FLASH) * 0.7 if tt >= first_at else 0.0
+		if flashing: hot = maxf(hot, Snipe.warning_pulse((tt - flash_at) / Snipe.FLASH))
+		var press := tt >= fire_at
+		DotFx.line(self, _g(gem), _g(end), P.VIOLET[6 if press else (5 if hot > 0.2 else 4)], 2.0 if press or hot > 0.2 else 1.0, 0.0, D)
+		_glow(gem, 4.0 + 4.0 * maxf(hot, 1.0 if press else 0.0), P.VIOLET)
+	elif tt < hit_at + 0.35:
+		var ak := (tt - hit_at) / 0.35
+		_ring(aim_to, lerpf(18.0, 60.0, ak), P.CYAN[4], 2.0)
+		_spark(aim_to, ak)
+	if tt >= first_at and not evaded:
+		var k := clampf((tt - first_at) / (fire_at - first_at), 0.0, 1.0)
+		var r := lerpf(72.0, 34.0, k)
+		var spin := Snipe.LOCK_SPIN * pow(1.0 - k, 2.0)
+		var col: Color = P.CYAN[4] if k >= 1.0 else P.VIOLET[5 if flashing else 4]
+		for i in 4:
+			var a := spin + i * PI * 0.5 + PI * 0.25
+			DotFx.arc(self, _g(pos), r, col, 2.0 if flashing or k >= 1.0 else 1.0, a - 0.5, a + 0.5, 0.0, D)
+	if tt < hit_at + 0.45:
+		for i in 3:
+			_mark(sp + Vector2((i - 1) * 26.0, -92.0), tt >= [first_at, flash_at, fire_at][i], P.CYAN[4] if i == 2 else P.VIOLET[5], P.CYAN[2] if i == 2 else P.VIOLET[3])
+	if tt >= dash and tt < dash + 0.28:
+		_ghosts(pos, -PI * 0.5)
+		_immune_ship(pos, -PI * 0.5)
+	else:
+		if tt < dash: _flame(pos, -PI * 0.5, 2)
+		if evaded and tt < 5.9: _tail(pos + Vector2(0, 26), Vector2.UP, 74.0, 18.0)
+		_ship(pos, -PI * 0.5)
+	if tt >= flash_at and tt < dash + 0.2:
+		_hint(pos, Loc.t("돌진!"), true, false, tt >= dash, 34.0)
+	if evaded and tt < 5.9:
+		_txt(Loc.t("완전 동조!"), pos + Vector2(-110, -24), P.AMBER[4], true)
+		_txt(Loc.t("광선 흡수 · 다음 차지 크게 강화"), pos + Vector2(-130, 34), P.BONE[4])
+	return Loc.t("1박 · 2박 → 3박에 맞춰 돌진하면 퍼펙트 회피!")

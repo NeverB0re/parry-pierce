@@ -22,3 +22,14 @@ const LIST := [
 
 const MAP_STAGES := 9                # 월드 맵의 스테이지 수 (목적지는 그다음, 10번째)
 const DESTINATION := "목적지"
+const WEB_DEMO_STAGES := 2           # 웹(HTML5) 데모 빌드에서 플레이 가능한 스테이지 수 (1~2스테이지)
+
+static var force_web_demo := false   # 테스트용 웹 데모 강제 플래그
+
+
+static func is_web_demo() -> bool:
+	return force_web_demo or OS.has_feature("web")
+
+
+static func playable_count() -> int:
+	return mini(WEB_DEMO_STAGES, LIST.size()) if is_web_demo() else LIST.size()

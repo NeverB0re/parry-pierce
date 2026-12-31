@@ -1,15 +1,15 @@
-# itch.io 업로드 방법 (Parry Pierce v0.127)
+# itch.io 업로드 방법 (Parry Pierce v0.253)
 
 이 폴더(`itch/`)에는 itch.io 에 올리는 데 필요한 것이 모두 들어 있습니다.
 
 | 파일 | 용도 |
 |---|---|
-| `build/windows/` | **업로드할 게임 폴더** — `ParryPierce.exe` + `README.txt` (butler 로 올릴 때 이 폴더를 통째로) |
-| `ParryPierce-v0.127-windows.zip` | 같은 내용의 **zip** (웹 대시보드에서 직접 올릴 때) |
-| `build/web/`, `ParryPierce-v0.127-web.zip` | **브라우저 실행판** (HTML5) — `index.html` 이 zip 맨 위에 있다 |
+| `build/windows/` | **업로드할 게임 폴더 (전체 7보스)** — `ParryPierce.exe` + `README.txt` (butler 로 올릴 때 이 폴더를 통째로) |
+| `ParryPierce-v0.253-windows.zip` | 같은 내용의 **zip** (48.8 MB, 웹 대시보드에서 직접 올릴 때) |
+| `build/web/`, `ParryPierce-v0.253-web.zip` | **브라우저 경량 데모 (1~2스테이지)** (HTML5, 15.8 MB) — `index.html` 이 zip 맨 위에 있다 |
 | `cover.png` | 표지 이미지 (게임 커버 그림, 1408×1117 — itch 권장 630×500 과 같은 비율이라 그대로 올리면 된다) |
-| `screenshots/01~12_*.png` | 스크린샷 12장 (1280×720, 영어 화면: 메인 화면, 보스 다섯, 항로도, 동력 코어). v0.127 에 09~12 (모함) 추가 |
-| `DEVLOG_v0.127.md` | 개발 로그 글 (영어 + 한국어, 이미지 넣을 자리 표시) |
+| `screenshots/01~10_*.png` | 최신 도트 스크린샷 10장 (1440×900, 영어 화면: 타이틀, 7종 보스, 항로도, 3×3 동력 코어) |
+| `DEVLOG_v0.253.md` | 개발 로그 글 (영어 + 한국어, 이미지 넣을 자리 표시) |
 | `STORE_PAGE.md` | 페이지에 붙여 넣을 소개문 (영어 + 한국어), 태그, 설정 값 |
 
 `exe`/`zip` 은 용량이 커서 git 에는 올리지 않습니다 (`.gitignore`). 새 버전을 만들면 아래 "새 버전 만들기"로 다시 만드세요.
@@ -29,13 +29,13 @@
 9. **Genre** `Action`, **Tags** 는 `STORE_PAGE.md` 참고, **Languages** 에 `English`, `Korean`.
 10. **Visibility & access** 를 처음엔 **Draft**(비공개)로 두고 *Save* → 미리보기로 확인 → 문제 없으면 **Public** 으로 바꾸고 저장.
 
-## 이미 올린 페이지 업데이트 (→ v0.127)
+## 이미 올린 페이지 업데이트 (→ v0.253)
 
-1. 대시보드 *Edit game* → **Uploads** 에서 예전 `ParryPierce-v0.xx-windows.zip`·`-web.zip` 을 지우고(또는 *Replace*) `ParryPierce-v0.127-windows.zip`·`ParryPierce-v0.127-web.zip` 을 올린 뒤 **Windows** 체크. (butler 를 쓰면 아래 방법 B 한 줄)
-   웹 zip 은 **This file will be played in the browser** 체크.
-2. **Description** 을 `STORE_PAGE.md` 의 소개문으로 바꾼다 (v0.127: 콜로서스 목록에 5. 모함이 늘었다).
-3. **Screenshots** 에 `09~12` (모함) 네 장을 더한다. 표지는 그대로.
-4. 저장 후 *Devlog* → *Create new post* 에 `DEVLOG_v0.127.md` 를 붙여 넣는다 (`[이미지: ...]` 줄 자리에 그 스크린샷을 넣는다). 팔로워에게 알림이 간다.
+1. 대시보드 *Edit game* → **Uploads** 에서 예전 `ParryPierce-v0.xx-windows.zip`·`-web.zip` 을 지우고(또는 *Replace*) `ParryPierce-v0.253-windows.zip`·`ParryPierce-v0.253-web.zip` 을 올린 뒤 Windows zip 에 **Windows** 체크, 웹 zip 에 **This file will be played in the browser** 체크.
+   - 웹 Embed 설정: *Viewport dimensions* `1440 × 900`, *Fullscreen button* 켜기, *Automatically start* 끄기, *SharedArrayBuffer* 끄기, *Mobile friendly* 끄기.
+2. **Description** 을 `STORE_PAGE.md` 의 최신 소개문으로 교체한다 (7종 콜로서스, 통일 도트 리워크, 코어 2.0, 웹 1~2스테이지 데모 안내).
+3. **Screenshots** 를 기존 구 스크린샷 대신 `screenshots/01~10_*.png` (10장)으로 교체한다. 표지(`cover.png`)는 그대로.
+4. 저장 후 *Devlog* → *Create new post* 에 `DEVLOG_v0.253.md` 를 붙여 넣는다. 팔로워에게 알림이 간다.
 
 ## 브라우저에서 바로 실행 (웹판 추가)
 
