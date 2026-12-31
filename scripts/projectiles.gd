@@ -409,7 +409,7 @@ func draw_tails(ci: CanvasItem) -> void:
 		var p0 := pos[i] - d * r * 0.65
 		var half_width := r * (0.25 if k == Kind.SMALL else 0.32)
 		var ramp: Array = DotFx.P.CYAN if mine[i] == 1 else (DotFx.P.VIOLET if k == Kind.PURPLE else DotFx.P.AMBER)
-		var body: Color = ramp[2 if k == Kind.PURPLE or mine[i] == 1 or k != Kind.BOLT else 3]   # 보라 탄 꼬리는 검보라(D2), 잔탄 꼬리는 주탄보다 어둡게
+		var body: Color = ramp[3 if k == Kind.PURPLE or (mine[i] == 0 and k == Kind.BOLT) else 2]   # 보라 탄 꼬리는 선명한 보라(VIOLET[3]), 잔탄 꼬리는 주탄보다 어둡게
 		if k == Kind.HOMING:
 			path.clear()
 			path.append(pos[i])

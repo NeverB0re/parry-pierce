@@ -19,6 +19,8 @@ const Lattice := preload("res://scripts/attacks/lattice.gd")
 const BarrierWall := preload("res://scripts/attacks/barrier_wall.gd")
 const NodeSpray := preload("res://scripts/attacks/node_spray.gd")
 const OpenBarrage := preload("res://scripts/attacks/open_barrage.gd")
+const PurpleSnipe := preload("res://scripts/attacks/purple_snipe.gd")
+const PurpleVolley := preload("res://scripts/attacks/purple_volley.gd")
 const Dot := preload("res://scripts/dot_art.gd")
 const DotFx := preload("res://scripts/dot_fx.gd")
 const Pal := preload("res://scripts/dot_palette.gd")
@@ -63,6 +65,8 @@ var last_fire := ""
 var fire_turn := true                        # 다음이 탄막 차례인가 (보라와 번갈아)
 var node_glow: Array[float] = []
 var opens := 0                               # 연 횟수 (텔레메트리)
+var p2_debut := false                        # 2페이즈 첫 보라 턴: 2연발 3박자 저격 보라 광선 보장
+var p2_bag: Array[String] = []               # 2페이즈 보라 셔플 백 (신규 2종 + 기존 4종)
 var cracks := 0                              # 결계에 간 금 (CRACKS_TO_OPEN 이면 열린다)
 var guard_t := 0.0                           # 닫힌 직후 단단한 결계가 남은 시간
 var layers: Array[Node2D] = []               # 뒤에서 앞으로: 날개 · 뒤쪽 띠 · 몸통 · 앞쪽 띠 (그 앞의 등과 게이지는 이 노드가 그린다)
@@ -99,6 +103,8 @@ func reset() -> void:
 	last_fire = ""
 	fire_turn = true
 	opens = 0
+	p2_debut = false
+	p2_bag.clear()
 	cracks = 0
 	guard_t = 0.0
 	node_glow.clear()
@@ -239,9 +245,14 @@ func _close() -> void:
 	emit(Ev.RING, CORE_POS)
 
 
-## 코어 체력이 절반 아래 (페이즈 2 몫: 더 촘촘하게)
+## 코어 체력이 절반 아래 (열림 탄막 강화)
 func phase_hard() -> bool:
 	return core.frac() > 0.5
+
+
+## 2페이즈 진입 조건: 결계를 한 번 이상 열었거나 코어 체력이 60% 이하 (손상률 >= 0.4)
+func is_phase2() -> bool:
+	return opens >= 1 or (core != null and core.frac() >= 0.4)
 
 
 func bolt_mult() -> float:
@@ -287,14 +298,28 @@ func _choose(ppos: Vector2) -> void:
 			since_seed = 0
 			_seed()
 		return
-	var kind := pick_move({                       # 박자와 비중은 그대로, 자리·상황으로 조금만 기울인다
-		"burst": {"zone": {"near": 0.8, "far": 1.2}, "sit": {"hurt": 1.3}},
-		"orbit": {"w": 0.8, "zone": {"corner": 1.3}, "sit": {"camp": 1.5}},
-		"lattice": {"w": 0.8, "zone": {"corner": 1.2}, "sit": {"camp": 1.3, "hurt": 0.7}},
-		"wall": {"w": 0.7, "zone": {"corner": 0.7}, "sit": {"dry": 1.5, "sync": 0.7, "hurt": 0.6}},   # 정석 완전 동조 기회: 딜이 막혔으면 자주, 이미 차 있으면 덜
-	}, ppos, last)
+	var kind := ""
+	if is_phase2():
+		if not p2_debut:
+			p2_debut = true
+			kind = "purple_snipe"
+		else:
+			kind = _draw_p2_purple()
+	else:
+		kind = pick_move({                       # 1페이즈: 기존 4종 보라 패턴
+			"burst": {"zone": {"near": 0.8, "far": 1.2}, "sit": {"hurt": 1.3}},
+			"orbit": {"w": 0.8, "zone": {"corner": 1.3}, "sit": {"camp": 1.5}},
+			"lattice": {"w": 0.8, "zone": {"corner": 1.2}, "sit": {"camp": 1.3, "hurt": 0.7}},
+			"wall": {"w": 0.7, "zone": {"corner": 0.7}, "sit": {"dry": 1.5, "sync": 0.7, "hurt": 0.6}},   # 정석 완전 동조 기회: 딜이 막혔으면 자주, 이미 차 있으면 덜
+		}, ppos, last)
 	last = kind
 	match kind:
+		"purple_snipe":                          # 2페이즈 시그니처: 코어 2연발 3박자 저격 보라 광선
+			start_attack(PurpleSnipe.new(func(_i: int) -> Vector2: return CORE_POS, 2))
+		"purple_orbit":                          # 2페이즈 외곽 고리 5노드 원형 보라 유도탄 산개 (2파)
+			start_attack(PurpleVolley.new(_orbit_purple_origins, 2, 340.0, 1, 0.4, true, func(v: float) -> void:
+				for i in NODES:
+					set_glow(i, v * 0.7)))
 		"burst":                                 # 결계 폭풍: 사방으로 도는 광선 (겉보기 압도적, 판정은 가는 심줄)
 			start_attack(RadialBurst.new(CORE_POS, BURST_BEAMS))
 		"orbit":
@@ -304,6 +329,25 @@ func _choose(ppos: Vector2) -> void:
 		"wall":                                  # 두 겹: 두 번째 벽이 조금 늦게 따라온다
 			start_attack(BarrierWall.new(ppos))
 			start_side(BarrierWall.new(ppos, 1.4))
+
+
+func _draw_p2_purple() -> String:
+	if p2_bag.is_empty():
+		p2_bag = ["purple_snipe", "purple_orbit", "burst", "orbit", "lattice", "wall"]
+		p2_bag.shuffle()
+	if p2_bag.size() > 1 and p2_bag[p2_bag.size() - 1] == last:
+		var tmp: String = p2_bag[p2_bag.size() - 1]
+		p2_bag[p2_bag.size() - 1] = p2_bag[0]
+		p2_bag[0] = tmp
+	return p2_bag.pop_back()
+
+
+func _orbit_purple_origins(w: int, _ppos: Vector2) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var off := w % 2
+	for k in 5:
+		out.append(node_pos((k * 2 + off) % NODES))
+	return out
 
 
 

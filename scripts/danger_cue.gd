@@ -52,6 +52,12 @@ static func _add(a, out: Dictionary) -> void:
 			for k in a.runs.size():
 				if a.runs[k]["phase"] == "warn":
 					out[[id, k]] = true
+		"purple_snipe":                             # 3박자 저격 보라 광선: 발사마다 1박 전 예고
+			if a.phase == "track":
+				out[[id, a.shot_idx]] = true
+		"purple_volley":                            # 보라 유도탄 산개: 첫 파 예고
+			if a.fired == 0 and a.t < a.wind:
+				out[[id, 0]] = true
 		_:
 			# 연계 묶음(kids)은 빼고, 안에 든 공격이 각자 울린다.
 			if not ("kids" in a) and a.melee_warning():

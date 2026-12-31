@@ -8,7 +8,7 @@ const Projectiles := preload("res://scripts/projectiles.gd")
 const WIND := 1.0
 const RINGS := 8
 const INTERVAL := 0.4
-const COUNT := 20                    # 고리 하나의 잔탄 수
+const COUNT := 16                    # 고리 하나의 잔탄 수 (v0.250: 20 → 16, 잔탄 밀도 20% 완화)
 const TWIST := 0.35                  # 고리마다 도는 양 (탄 사이 간격의 비율)
 const START_R := 150.0               # 반응로 장갑 바깥에서 나온다
 const SMALL_SPEED := 210.0
@@ -45,6 +45,10 @@ func step(_dt: float, _ppos: Vector2) -> void:
 			for q in 4:
 				var md := Vector2.from_angle(off + q * PI * 0.5 + PI * 0.25)
 				boss.shots.spawn(origin + md * START_R, md * MAIN_SPEED * m, 9.0)
+		elif rings > 0:
+			for q in 2:                                      # 짝수 고리마다 대칭 보라 유도탄 2발 혼합 (2P 보라 압박)
+				var pd := Vector2.from_angle(off + q * PI)
+				boss.shots.spawn(origin + pd * START_R, pd * (MAIN_SPEED * 1.05) * m, 5.2, 0.0, 0.0, Projectiles.Kind.PURPLE)
 		boss.emit(Ev.BOLT, origin)
 		rings += 1
 	if rings >= rings_n and ft >= (rings_n - 1) * INTERVAL + AFTER:

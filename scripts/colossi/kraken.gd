@@ -34,6 +34,8 @@ const Barrage := preload("res://scripts/attacks/barrage.gd")
 const Snipe := preload("res://scripts/attacks/snipe.gd")
 const Rings := preload("res://scripts/attacks/rings.gd")
 const EyeSweep := preload("res://scripts/attacks/eye_sweep.gd")
+const PurpleSnipe := preload("res://scripts/attacks/purple_snipe.gd")
+const PurpleVolley := preload("res://scripts/attacks/purple_volley.gd")
 const Dot := preload("res://scripts/dot_art.gd")
 const Dots := preload("res://scripts/kraken_dots.gd")
 const Pal := preload("res://scripts/dot_palette.gd")
@@ -110,6 +112,9 @@ var eye_charge := 0.0                         # 코어 단계: 눈알이 패리 
 var emit_glow: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # 발사점 발광 (0~5 촉수 끝, 6·7 배경 다리)
 var _ppos := Vector2(0, -400)
 var since_special := 0
+var p2_debut := false                        # 코어 페이즈 첫 패턴: 외눈 3박자 저격 보라 광선 보장 (캠페인 최초 등장)
+var p2_purple_bag: Array[String] = []        # 코어 페이즈 보라 셔플 백 (저격 광선 · 촉수 유도탄 · 눈알 쓸기)
+var last_was_purple := false                 # 보라 패턴 2연속 방지
 var shot_due := false                        # 이번 탄막·눈알 쓸기의 저격(금색 한 발)을 아직 안 쐈다
 var crowd_t := 0.0                           # 탄이 걷히길 기다린 시간
 var last_fire := ""
@@ -176,6 +181,9 @@ func reset() -> void:
 	for k in 8:
 		emit_glow[k] = 0.0
 	since_special = 0
+	p2_debut = false
+	p2_purple_bag.clear()
+	last_was_purple = false
 	shot_due = false
 	crowd_t = 0.0
 	last_fire = ""
@@ -292,6 +300,7 @@ func _shatter() -> void:
 	open_t = 0.0
 	atk = null
 	lingering.clear()
+	want = ""
 	next_t = open_time + 1.0
 	emit(Ev.CORE_OPEN, core.center)
 	shield_flash = 1.0
@@ -596,6 +605,13 @@ func emit_glow_set(id: int, v: float) -> void:
 func _choose(ppos: Vector2) -> void:
 	var hard := phase == 3
 	var ready := fighters_ready()
+	if hard and not p2_debut:                                 # 코어 페이즈 진입 첫 패턴: 외눈 3박자 저격 보라 광선 1발 확정
+		p2_debut = true
+		want = ""
+		since_special = 0
+		rot_k += 1
+		_start("purple_snipe", ready, ppos, true)
+		return
 	if want != "":                                           # 근접 패턴이 탄이 걷히길 기다리는 중
 		want_t += 0.2
 		if is_lingering("snipe") or (not _shots_clear(ppos) and want_t < CLEAR_WAIT):
@@ -622,12 +638,13 @@ func _choose(ppos: Vector2) -> void:
 	crowd_t = 0.0
 	since_special += 1
 	var kind := ""
+	var spec_every := 2 if hard else SPECIAL_EVERY
 	if crowded and not melee_turn:                            # 탄막을 더 얹지 않고 근접으로 바꾼다 (차례는 그대로: 다음이 다시 근접 차례가 되지 않게)
 		kind = melee
-	elif not melee_turn and since_special >= SPECIAL_EVERY and (since_special >= SPECIAL_EVERY + 2 or randf() < 0.55):    # 드물게, 그러나 너무 오래 빠지지는 않게: 눈알 쓸기 (패리 불가, 탄막 차례 하나를 대신)
+	elif not melee_turn and not last_was_purple and since_special >= spec_every and (since_special >= spec_every + 2 or randf() < 0.55):    # 보라 패턴: 1P 눈알 쓸기, 코어 페이즈는 셔플 백(보라 2연속 금지)
 		since_special = 0
 		rot_k += 1
-		kind = "eye_beam"
+		kind = _draw_p2_purple() if hard else "eye_beam"
 	elif melee_turn and melee != "":
 		rot_k += 1
 		kind = melee
@@ -635,12 +652,34 @@ func _choose(ppos: Vector2) -> void:
 		if not melee_turn:                                    # 근접 차례인데 쓸 촉수가 없으면 다음에도 근접 차례
 			rot_k += 1
 		kind = _pick_fire(ppos)
-	if not RANGED_KINDS.has(kind) and kind != "eye" and kind != "eye_beam" and not _shots_clear(ppos):   # 근접·그물: 날아오는 탄이 걷힐 때까지 기다린다 (요격하려면 멈춰야 하므로)
+	var is_purple := kind == "eye" or kind == "eye_beam" or kind == "purple_snipe" or kind == "purple_tent"
+	if not RANGED_KINDS.has(kind) and not is_purple and not _shots_clear(ppos):   # 근접·그물: 날아오는 탄이 걷힐 때까지 기다린다 (요격하려면 멈춰야 하므로)
 		want = kind
 		want_t = 0.0
 		next_t = 0.2
 		return
 	_start(kind, ready, ppos, hard)
+
+
+func _draw_p2_purple() -> String:
+	if p2_purple_bag.is_empty():
+		p2_purple_bag = ["purple_snipe", "purple_tent", "eye_beam"]
+		p2_purple_bag.shuffle()
+	return p2_purple_bag.pop_back()
+
+
+func _purple_tent_origins(_wave: int, _ppos: Vector2) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for id: int in [0, 1, 6, 7, 2, 3]:
+		var p := emitter_pos(id)
+		if p != Vector2.INF:
+			out.append(p)
+			if out.size() >= 4:
+				break
+	if out.is_empty():
+		out.append(CORE_POS + Vector2(-260.0, 120.0))
+		out.append(CORE_POS + Vector2(260.0, 120.0))
+	return out
 
 
 ## 탄막 하나: 자리(_zone_w) × 상황. 직전 탄막은 피한다
@@ -708,7 +747,8 @@ func _zone_w(kind: String, p: Vector2) -> float:
 
 func _start(kind: String, ready: Array[int], ppos: Vector2, hard: bool) -> void:
 	var fires := RANGED_KINDS.has(kind)
-	pick_note = "barrage" if fires else ("eye" if kind.begins_with("eye") else "melee")
+	last_was_purple = kind == "eye_beam" or kind == "purple_snipe" or kind == "purple_tent" or kind == "eye"
+	pick_note = "barrage" if fires else ("eye" if last_was_purple else "melee")
 	shot_due = fires or kind == "eye_beam"
 	if fires:
 		last_fire = kind
@@ -717,6 +757,10 @@ func _start(kind: String, ready: Array[int], ppos: Vector2, hard: bool) -> void:
 	match kind:
 		"eye_beam":                                          # 패리 불가: 외눈 광선이 한 바퀴 돌며 동심원 하나
 			_pick("eye_beam", EyeSweep.new(CORE_POS))
+		"purple_snipe":                                      # 코어 페이즈 시그니처: 외눈 3박자 저격 보라 광선 1발
+			_pick("purple_snipe", PurpleSnipe.new(func(_i: int) -> Vector2: return CORE_POS, 1, func(_i: int, v: float) -> void: eye_charge = maxf(eye_charge, v)))
+		"purple_tent":                                       # 코어 페이즈 촉수 끝 보라 유도탄 산개 (2파)
+			_pick("purple_tent", PurpleVolley.new(_purple_tent_origins, 2, 340.0, 1, 0.45))
 		"pound":
 			first_melee = false
 			_pick("pound", _pound(ready, ppos))

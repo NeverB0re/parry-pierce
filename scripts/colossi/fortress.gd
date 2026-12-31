@@ -27,6 +27,7 @@ const Overload := preload("res://scripts/attacks/overload.gd")
 const BigGun := preload("res://scripts/attacks/big_gun.gd")
 const Snipe := preload("res://scripts/attacks/snipe.gd")
 const Drizzle := preload("res://scripts/attacks/drizzle.gd")
+const PurpleVolley := preload("res://scripts/attacks/purple_volley.gd")
 const Dot := preload("res://scripts/dot_art.gd")
 const Dots := preload("res://scripts/fortress_dots.gd")
 const Pal := preload("res://scripts/dot_palette.gd")
@@ -81,21 +82,21 @@ const LINKS_CORE := ["snipe", "snipe", "special"]         # 코어 페이즈: �
 const SPECIAL_WAIT := 3                                  # 특수기 없이 잇는 수가 이만큼 지나면 다음은 특수기 (받아치기만 이어지지 않게)
 const SNIPE_LEAD := Snipe.TRACK + Snipe.CONTACT_AT        # 저격을 시작하고 첫 탄이 닿기까지
 const LIGHT_WAVES := 3               # 여는 부채 (곁가지로 붙는 부채는 SIDE_WAVES)
-const LIGHT_COUNT := 11
+const LIGHT_COUNT := 9               # v0.250: 11 → 9 (2스테이지 잔탄 밀도 ~20% 완화)
 const SIDE_WAVES := 2
-const SIDE_COUNT := 9
+const SIDE_COUNT := 7                # v0.250: 9 → 7
 
 # 대형 탄막 (요새 전용 값. 탄 사이 틈은 모듈 기본값과 같게)
 const FAN_WAVES := 4                 # 좌우 번갈아 두 번씩
-const FAN_COUNT := 15
+const FAN_COUNT := 12                # v0.250: 15 → 12
 const FAN_SPREAD := 2.1
-const FAN_COUNT_HARD := 21
+const FAN_COUNT_HARD := 17           # v0.250: 21 → 17
 const FAN_SPREAD_HARD := 1.9
 const SPIRAL_SWEEP := 1.05
 const SPIRAL_DURATION := 3.4
 const SPIRAL_DURATION_HARD := 4.0
-const SPIRAL_RATE := 0.102           # 휘두르는 속도가 빨라진 만큼 촘촘히
-const SPIRAL_RATE_HARD := 0.081
+const SPIRAL_RATE := 0.122           # v0.250: 0.102 → 0.122 (잔탄 간격 ~20% 여유)
+const SPIRAL_RATE_HARD := 0.098      # v0.250: 0.081 → 0.098
 const OVERLOAD_RINGS := 10
 const VOLLEY_SHOTS := 2              # 연발 저격 발수 (2·3페이즈는 VOLLEY_SHOTS_LATE)
 const VOLLEY_SHOTS_LATE := 3
@@ -120,7 +121,9 @@ var spin := 0.0                      # 지붕 포탑이 돈 각
 var debris: Array[Dictionary] = []
 var last := ""                       # 직전에 고른 주 공격 (같은 탄막 반복 방지)
 var beat := 0                        # 한 바퀴의 몇 번째 박인가
-var core_cycle := false              # 코어 페이즈의 바퀴를 돌고 있다
+var core_cycle := false
+var p2_debut := false                # 2P(코어 개방) 진입 직후 첫 수로 보라 포격 확정 공개
+var last_was_purple := false         # 보라 패턴 2연속 금지              # 코어 페이즈의 바퀴를 돌고 있다
 var links: Array = []                # 이번 바퀴에 남은 잇는 수
 var want := ""                       # 다음 잇는 수로 정해 둔 것 (공정해질 때까지 기다린다)
 var hold := 0.0                      # 이 박이 필드가 비기를 기다린 시간
@@ -147,6 +150,8 @@ func reset() -> void:
 	last = ""
 	beat = 0
 	core_cycle = false
+	p2_debut = false
+	last_was_purple = false
 	links.clear()
 	want = ""
 	hold = 0.0
@@ -206,9 +211,15 @@ func gun_muzzle() -> Vector2:
 	return gun_center() + Vector2.from_angle(gun_aim) * SHELL_OUT
 
 
-## 닫힌 포방패: 보조 시스템이 대는 전력으로 잠겨 있다. 돌진·차지·리버스 드라이브·반사탄 모두 튕긴다 (1페이즈)
+## 닫힌 포방패: 1페이즈 문이 닫혀 있을 때는 돌진·반사탄이 막히지 않고 그대로 통과한다 (v0.250: 중앙 동선 막힘 해소)
 func gate_closed() -> bool:
 	return phase == 1 and not dead and part_alive(BIG) and not gun_exposed
+
+
+func part_targetable(i: int) -> bool:
+	if i == BIG and gate_closed():
+		return false
+	return super(i)
 
 
 func _hits_gate(hit: Dictionary) -> bool:
@@ -455,11 +466,18 @@ func _bare_core() -> void:
 ## 공격 고르기: 바퀴(CYCLE)의 지금 박에 맞는 수 하나. 박이 요구하는 조건(빈 필드 등)이 안 맞으면 0.1초씩 기다렸다 다시 본다 (GUN_HOLD 까지).
 ## 탄막 발사점은 살아 있는 후보(보조 포탑·회전 포탑·배경 포탑·닫힌 포문) 중 플레이어에게서 먼 쪽 — 보조 시스템을 부숴도 차례는 그대로, 방향만 바뀐다
 func _choose(ppos: Vector2) -> void:
-	if phase >= 2 and not core_cycle:                  # 코어가 드러났다: 새 바퀴
+	if phase >= 2 and not core_cycle:                  # 코어가 드러났다: 새 바퀴 + 보라 포격 확정 데뷔
 		core_cycle = true
+		p2_debut = true
 		beat = 0
 		links.clear()
 		want = ""
+	if p2_debut:
+		p2_debut = false
+		beat += 1
+		pick_note = "p2_debut"
+		_start_move("purple_barrage", "heavy", ppos)
+		return
 	var cycle: Array = CYCLE_CORE if core_cycle else CYCLE
 	var role: String = cycle[beat % cycle.size()]
 	var calm: bool = lingering.is_empty() and shots.size() <= CALM_SHOTS
@@ -495,13 +513,15 @@ func _pick_light(ppos: Vector2, calm: bool) -> String:
 	return kind
 
 
-## 큰 탄막: 넓은 부채가 기본, 필드가 잦아들었으면 나선, 코어 페이즈엔 폭주
+## 큰 탄막: 넓은 부채가 기본, 필드가 잦아들었으면 나선, 코어 페이즈엔 폭주와 보라 포격 (보라 2연속 금지)
 func _pick_heavy(ppos: Vector2, calm: bool) -> String:
 	var kind := pick_move({
 		"fan": {"zone": {"near": 0.7, "far": 1.2, "corner": 0.6}},
 		"spiral": {"ok": calm and (phase == 3 or last_light != "spiral"), "zone": {"corner": 0.5}, "sit": {"hurt": 0.5}},
-		"overload": {"ok": phase == 3 and last_heavy != "overload", "w": 1.3,
+		"overload": {"ok": phase == 3 and last_heavy != "overload", "w": 1.2,
 			"zone": {"near": 0.5, "far": 1.3}, "sit": {"camp": 1.5, "crowd": 0.5}},
+		"purple_barrage": {"ok": phase == 3 and not last_was_purple and last_heavy != "purple_barrage", "w": 1.4,
+			"zone": {"far": 1.2}, "sit": {"camp": 1.3}},
 	}, ppos, last_heavy)
 	last_heavy = kind
 	return kind
@@ -518,7 +538,7 @@ func _pick_link(ppos: Vector2, calm: bool) -> String:
 			"zone": {"far": 1.3, "near": 0.8}, "sit": {"crowd": 0.6, "dry": 1.5}},
 		"press": {"ok": special, "w": (0.7 if ppos.y < Press.STOP_Y else 0.15) * _again("press"),
 			"zone": {"near": 1.5}, "sit": {"sync": 2.0, "camp": 1.5, "hurt": 0.5}},
-		"rings": {"ok": special, "w": 0.5 * _again("rings"), "sit": {"camp": 1.5, "hurt": 0.5}},
+		"rings": {"ok": special and not last_was_purple, "w": 0.5 * _again("rings"), "sit": {"camp": 1.5, "hurt": 0.5}},
 	}
 	if want == "" or not moves[want]["ok"]:
 		want = pick_move(moves, ppos)
@@ -599,6 +619,9 @@ func _start_move(kind: String, role: String, ppos: Vector2) -> void:
 			var worn: bool = phase == 1 and part_hp[BIG] * 2 <= BIG_HP
 			if alone and (worn or last_light == "fan" and phase == 1 or randf() < 0.45):   # 유도탄이 곁들여진다: 가끔, 부채로 연 바퀴(모양을 바꾼다)와 주포가 반 넘게 깎인 뒤엔 늘
 				start_side(Homing.new())
+		"purple_barrage":
+			var pv := PurpleVolley.new(func(_w: int, _p: Vector2) -> Array[Vector2]: return [BG_GUNS[0], BG_GUNS[1]], 2, 330.0, 2, 0.52)
+			_pick("purple_barrage", pv)
 		_:
 			var ov := Overload.new(REACTOR_POS)
 			ov.rings_n = OVERLOAD_RINGS
@@ -616,6 +639,7 @@ func _light_fan(c: int, org: Vector2, ppos: Vector2, waves := LIGHT_WAVES, count
 
 func _pick(kind: String, a) -> void:
 	last = kind
+	last_was_purple = kind in ["rings", "purple_barrage"]
 	start_attack(a)
 
 

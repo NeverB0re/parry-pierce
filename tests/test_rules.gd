@@ -49,6 +49,7 @@ func _process(_d: float) -> bool:
 	_combo_test()
 	_score_test()
 	_core_rework_test()
+	_midboss_purple_test()
 	print("FAILS ", fails)
 	quit(fails)
 	return false
@@ -1405,11 +1406,11 @@ func _v035_test() -> void:
 		sh_left += 1 if b.shots.kind[k] == b.shots.Kind.SHELL else 0
 	_check("sync clear leaves heavy shells (%d)" % sh_left, sh_left == 2)
 	b.shots.clear()
-	# 반격 코어로 되돌린 주포 탄: 열린 코어에 크게 (닫혀 있으면 보통 규칙)
+	# 반격 코어로 되돌린 주포 탄: 열린 코어에 크게 (닫혀 있으면 통과·피해 없음)
 	var hp_s: int = b.part_hp[b.BIG]
+	b.gun_exposed = true
 	var sh_hit: Dictionary = b.strike_hit(b.gun_center(), 40.0)
 	sh_hit["shell"] = true
-	b.gun_exposed = true
 	b.damage(sh_hit, 3)
 	_check("a returned heavy shell hits the open core for SHELL_RETURN_DMG (%d -> %d)" % [hp_s, b.part_hp[b.BIG]], b.part_hp[b.BIG] == hp_s - b.SHELL_RETURN_DMG)
 	b.gun_exposed = false
@@ -3328,7 +3329,7 @@ func _big_barrage_test() -> void:
 		seen[b.attack_kind()] = b.atk
 	var f = seen.get("fan")
 	var sp = seen.get("spiral")
-	_check("fortress fan: four waves of 15 over 2.1, same gap", f != null and f.wave_n == 4 and f.count == 15 and is_equal_approx(f.spread, 2.1) and is_equal_approx(f.spread / (f.count - 1), 0.15))
+	_check("fortress fan: four waves of 12 over 2.1 (v0.250 eased density)", f != null and f.wave_n == 4 and f.count == 12 and is_equal_approx(f.spread, 2.1))
 	_check("fortress fan: left and right emitters take turns", f != null and f.pair.size() == 2 and f.pair[0][1].x < 0.0 and f.pair[1][1].x > 0.0)
 	_check("fortress spiral: wider and longer", sp != null and is_equal_approx(sp.sweep, 1.05) and is_equal_approx(sp.duration, 3.4))
 	if f != null:
@@ -3352,7 +3353,7 @@ func _big_barrage_test() -> void:
 				else:
 					right += 1
 			b.next_t = 99.0
-		_check("fortress fan: a broken battery silences its side only (left %d, right %d)" % [left, right], left == 0 and right == 30)
+		_check("fortress fan: a broken battery silences its side only (left %d, right %d)" % [left, right], left == 0 and right == 24)
 	var ov = b.Overload.new(b.REACTOR_POS)
 	b.gun_exposed = true                     # 닫힌 주포문은 피해를 안 받는다: 열고 부순다
 	for i in b.part_count():
@@ -4957,21 +4958,13 @@ func _observer_pair_test() -> void:
 	_check("shared attacks retain single-volley defaults", load("res://scripts/attacks/homing.gd").new().bursts == 1 and load("res://scripts/attacks/halo_shot.gd").new().bursts == 1 and load("res://scripts/attacks/rings.gd").new(Vector2.ZERO).count == 1)
 
 
-## 닫힌 주포문 = 완전 차단 (2026-12-01): 어떤 공격도 튕기고, 보조 시스템이 다 부서지면 열린 채로 남는다
+## 닫힌 주포문 = 완전 통과 (v0.250): 닫혀 있는 동안은 충돌·튕김 없이 자유 통과, 열리거나 보조 시스템이 다 부서지면 타격·반사탄 가능
 func _test_fortress_door() -> void:
 	main.start_stage(1)
 	var b = main.boss
 	b.next_t = 99.0
-	var hit: Dictionary = b.strike_hit(b.gun_center(), 40.0)
-	var through: Array = []
-	for kind in ["dash", "charge", "power"]:
-		if not b.blocks_strike(hit, kind, true, true):
-			through.append(kind)
-	_check("closed door blocks every strike, even the strongest (%s)" % str(through), through.is_empty())
-	_check("closed door takes no reflected shot", not b.takes_reflect(hit))
-	var hp0: int = b.part_hp[b.BIG]
-	b.damage(hit, 16)
-	_check("closed door loses no hp and flashes (%d -> %d, flash %.2f)" % [hp0, b.part_hp[b.BIG], b.shield_flash], b.part_hp[b.BIG] == hp0 and b.shield_flash > 0.0)
+	var hit_closed: Dictionary = b.strike_hit(b.gun_center(), 40.0)
+	_check("closed door is pass-through (no collision hit)", hit_closed.is_empty())
 	var has_door := func() -> bool:
 		for tg in b.assist_targets():
 			if tg["pos"].distance_to(b.gun_center()) < 1.0:
@@ -4981,13 +4974,15 @@ func _test_fortress_door() -> void:
 	var side: Dictionary = b.strike_hit(b.part_pos(0), 20.0)
 	_check("sub-systems are not blocked", not b.blocks_strike(side, "dash", false, false) and b.takes_reflect(side))
 	b.gun_exposed = true
-	_check("open door: strikes and reflected shots land, aim assist finds it", not b.blocks_strike(hit, "dash", false, false) and b.takes_reflect(hit) and has_door.call())
+	var hit: Dictionary = b.strike_hit(b.gun_center(), 40.0)
+	_check("open door: strikes and reflected shots land, aim assist finds it", not hit.is_empty() and not b.blocks_strike(hit, "dash", false, false) and b.takes_reflect(hit) and has_door.call())
 	b.gun_exposed = false
 	for i in 4:
 		b.damage_part(i, 999)
 	for k in int(2.0 / DT):
 		b.step(DT, Vector2(300, -1300))
-	_check("all sub-systems down: the door stays open and takes damage", b.gun_exposed and not b.blocks_strike(hit, "dash", false, false))
+	var hit_open: Dictionary = b.strike_hit(b.gun_center(), 40.0)
+	_check("all sub-systems down: the door stays open and takes damage", b.gun_exposed and not hit_open.is_empty() and not b.blocks_strike(hit_open, "dash", false, false))
 	# 포신 조준: 발사점이 있는 포대는 겨눈 방향의 포구에서 쏜다
 	main.start_stage(1)
 	b = main.boss
@@ -5170,5 +5165,68 @@ func _core_rework_test() -> void:
 	b.shots.spawn(p.position + Vector2(40, 0), Vector2(-100, 0), 5.0, 0.0, 0.0, b.shots.Kind.SMALL, b.shots.SNIPE)
 	b.shots.push_small_near(p.position, 220.0)
 	_check("gale core: snipe shot is untouched by wind push", b.shots.vel[0].x < 0.0)
+
+	main.start_stage(0)
+
+
+## v0.250 2단계 중간 보스(요새·크라켄·위성) 보라 패턴 개편 검증
+func _midboss_purple_test() -> void:
+	# 1. 스테이지 2 탄막 요새: 2P 진입 첫 공격 purple_barrage 보장 + 보라 유도탄 생성 + overload 보라탄 혼재
+	main.start_stage(1)
+	var b = main.boss
+	b.phase = 3
+	b.p2_debut = false
+	b.atk = null
+	b.next_t = 0.01
+	b.step(0.02, Vector2(0, -1100))
+	_check("fortress 2P debuts purple_barrage (kind %s)" % [b.atk.kind if b.atk != null else "none"],
+		b.atk != null and b.atk.kind == "purple_volley" and b.last_was_purple)
+	b.shots.clear()
+	for _k in int(1.0 / DT):
+		b.step(DT, Vector2(0, -1100))
+	_check("fortress purple_barrage spawns purple homing bullets (%d)" % b.shots.kind.count(b.shots.Kind.PURPLE),
+		b.shots.kind.count(b.shots.Kind.PURPLE) >= 4)
+	b.shots.clear()
+	b.start_attack(b.Overload.new(b.REACTOR_POS))
+	for _k in int(3.0 / DT):
+		b.step(DT, Vector2(0, -1100))
+	_check("fortress overload mixes purple homing bullets on even rings (%d)" % b.shots.kind.count(b.shots.Kind.PURPLE),
+		b.shots.kind.count(b.shots.Kind.PURPLE) >= 2)
+
+	# 2. 스테이지 3 크라켄: 코어 페이즈 첫 공격 1발 저격 보라 광선 보장 + 촉수 보라 유도탄
+	main.start_stage(2)
+	b = main.boss
+	b.phase = 3
+	b.p2_debut = false
+	b.atk = null
+	b.next_t = 0.01
+	b.step(0.02, Vector2(0, -1000))
+	_check("kraken core phase debuts 1-shot purple_snipe (kind %s, shots %d)" % [b.atk.kind if b.atk != null else "none", b.atk.shots_total if b.atk != null and b.atk.kind == "purple_snipe" else 0],
+		b.atk != null and b.atk.kind == "purple_snipe" and b.atk.shots_total == 1 and b.last_was_purple)
+	b.shots.clear()
+	b._start("purple_tent", b.fighters_ready(), Vector2(0, -1000), true)
+	for _k in int(1.0 / DT):
+		b.step(DT, Vector2(0, -1000))
+	_check("kraken purple_tent spawns purple homing bullets (%d)" % b.shots.kind.count(b.shots.Kind.PURPLE),
+		b.shots.kind.count(b.shots.Kind.PURPLE) >= 2)
+
+	# 3. 스테이지 4 결계 위성: 2페이즈 조건(결계 1회 개방 또는 체력 60% 이하) + 2연발 저격 보라 광선 + 궤도 보라 유도탄
+	main.start_stage(3)
+	b = main.boss
+	_check("satellite starts in phase 1 (is_phase2 false)", not b.is_phase2())
+	b.opens = 1
+	_check("satellite enters phase 2 after 1 barrier open", b.is_phase2())
+	b.fire_turn = true
+	b.atk = null
+	b.next_t = 0.01
+	b.step(0.02, Vector2(0, -900))
+	_check("satellite 2P debuts 2-shot purple_snipe (kind %s, shots %d)" % [b.atk.kind if b.atk != null else "none", b.atk.shots_total if b.atk != null and b.atk.kind == "purple_snipe" else 0],
+		b.atk != null and b.atk.kind == "purple_snipe" and b.atk.shots_total == 2)
+	b.shots.clear()
+	b.start_attack(b.PurpleVolley.new(b._orbit_purple_origins, 2, 340.0, 1, 0.4, true))
+	for _k in int(1.0 / DT):
+		b.step(DT, Vector2(0, -900))
+	_check("satellite purple_orbit spawns 5+ radial purple bullets (%d)" % b.shots.kind.count(b.shots.Kind.PURPLE),
+		b.shots.kind.count(b.shots.Kind.PURPLE) >= 5)
 
 	main.start_stage(0)
