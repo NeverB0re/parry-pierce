@@ -641,7 +641,7 @@ func _choose(ppos: Vector2) -> void:
 	var spec_every := 2 if hard else SPECIAL_EVERY
 	if crowded and not melee_turn:                            # 탄막을 더 얹지 않고 근접으로 바꾼다 (차례는 그대로: 다음이 다시 근접 차례가 되지 않게)
 		kind = melee
-	elif not melee_turn and not last_was_purple and since_special >= spec_every and (since_special >= spec_every + 2 or randf() < 0.55):    # 보라 패턴: 1P 눈알 쓸기, 코어 페이즈는 셔플 백(보라 2연속 금지)
+	elif not melee_turn and not last_was_purple and not is_lingering("snipe") and since_special >= spec_every and (since_special >= spec_every + 2 or randf() < 0.55):    # 보라 패턴: 1P 눈알 쓸기, 코어 페이즈는 셔플 백(보라 2연속·저격 동시 겹침 금지)
 		since_special = 0
 		rot_k += 1
 		kind = _draw_p2_purple() if hard else "eye_beam"

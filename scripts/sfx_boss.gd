@@ -53,11 +53,12 @@ static func voices() -> Dictionary:
 			var growl := 0.62 + 0.38 * sin(TAU * 31.0 * t)
 			return tanh(1.25 * throat * growl * exp(-t * 4.2) + 0.55 * _noise(t, 3000.0) * exp(-t * 26.0))],
 
-		# 결계 위성: 방전 — 지직거리는 불꽃과 맞부딪히는 두 전류. 결계가 닫히면 거꾸로 잠긴다
-		"satellite_beam": [0.46, func(t: float) -> float:
-			var arc := _pulse(TAU * 440.0 * t) * sin(TAU * 97.0 * t)
-			var spark := _noise(t, 11000.0) * (1.0 if _noise(t + 3.0, 70.0) > -0.2 else 0.15)
-			return tanh((1.25 * arc + 0.72 * spark) * exp(-t * 6.0) + 0.9 * sin(_glide(t, 900.0, 120.0, 30.0)) * exp(-t * 22.0))],
+		# 결계 위성: 궤도 에너지 광선 — 맑고 단단한 플라즈마 방출 (금속성 링모드 제거). 결계가 닫히면 거꾸로 잠긴다
+		"satellite_beam": [0.48, func(t: float) -> float:
+			var zap := sin(_glide(t, 980.0, 155.0, 16.0)) * exp(-t * 7.5)
+			var core := (sin(TAU * 155.0 * t) + 0.42 * sin(TAU * 310.0 * t)) * exp(-t * 5.2)
+			var hiss := _noise(t, 8200.0) * exp(-t * 15.0)
+			return tanh(1.05 * zap + 0.85 * core + 0.52 * hiss)],
 		"satellite_ring": [0.60, func(t: float) -> float:
 			var seal := _pulse(TAU * (330.0 * t + 210.0 * t * t)) * (0.65 + 0.35 * sin(TAU * 44.0 * t))
 			var lock_age := maxf(0.0, t - 0.40)

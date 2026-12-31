@@ -594,7 +594,7 @@ func _step_effects(dt: float) -> void:
 ## - 1페이즈 전반 (셀 2개 생존): 깃 포격(보라 탄 혼합) → 어깨(저격↔미사일, 어깨 없으면 급강하) → 교차 광선(1회) → 돌풍
 ## - 1페이즈 후반 (셀 1개 파괴): 깃 포격 → 보라 깃털(2파, 해금) → 어깨(저격↔미사일, 어깨 없으면 급강하) → 돌풍↔교차 광선
 ## - 2페이즈 진입기 (가슴 코어 개방 직후 첫 수): 연속 급강하(요격) 확정 1회
-## - 2페이즈 본편 (가슴 코어): 쌍둥이 나선 → 저격형 보라 광선(3발, 해금) → 어깨(3연발 저격↔미사일, 어깨 없으면 나선) → 보라 깃털(3파) → 연속 급강하(3회) → 교차 광선(왕복)
+## - 2페이즈 본편 (가슴 코어): 쌍둥이 나선 → 저격형 보라 광선(3발, 해금) → 연속 급강하(3회) → 보라 깃털(3파) → 어깨(3연발 저격↔미사일, 어깨 없으면 나선) → 교차 광선(왕복)
 func _choose(ppos: Vector2) -> void:
 	if phase == 2 or run > 0:
 		next_t = 0.2
@@ -635,9 +635,9 @@ func _next_pattern(hot: bool) -> String:
 		match p2_step % 6:
 			0: return "rotary"
 			1: return "cut"
-			2: return _shoulder_pick() if not live_shoulders().is_empty() else "rotary"
+			2: return "dives"
 			3: return "feathers"
-			4: return "dives"
+			4: return _shoulder_pick() if not live_shoulders().is_empty() else "rotary"
 			_: return "cross"
 	var damaged := cell_dead(0) or cell_dead(1)
 	if not damaged:

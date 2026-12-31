@@ -106,6 +106,7 @@ var eruption_cd := 0.0                       # 1P 후반 보라 분출 쿨다운
 var fury_debut := false                      # 발악(3P) 진입 첫 공격: 2연발 3박자 저격 보라 광선 확정
 var fury_purple_bag: Array[String] = []      # 발악 보라 셔플 백 (저격 보라 광선 · 강화 보라 분출 · 양분 광선)
 var last_was_purple := false                 # 보라 패턴 2연속 방지
+var last_was_snipe := false                  # 저격 계열(금탄 저격·보라 저격·양분 꼬리 snipe2) 2연속 방지
 var script_i := 0                            # 소개 순서
 var last_pick := ""
 
@@ -148,6 +149,7 @@ func reset() -> void:
 	fury_debut = false
 	fury_purple_bag.clear()
 	last_was_purple = false
+	last_was_snipe = false
 	script_i = 0
 	last_pick = ""
 	port_use = [0.0, 0.0]
@@ -687,6 +689,7 @@ func _choose(ppos: Vector2) -> void:
 			k = _draw_fury_purple(ppos)
 	last_pick = k
 	last_was_purple = k == "divide" or k == "purple_snipe" or k == "purple_eruption"
+	last_was_snipe = k == "snipe" or k == "purple_snipe" or k == "divide"
 	match k:
 		"rows":                                      # 보조탄은 자리를 내준 채 돌고, 그 사이 조준하는 공격이 겹친다
 			start_side(Rows.new(10 if fury else 7))
@@ -725,10 +728,13 @@ func _draw_fury_purple(ppos: Vector2) -> String:
 		fury_purple_bag.shuffle()
 	for i in range(fury_purple_bag.size() - 1, -1, -1):
 		var cand: String = fury_purple_bag[i]
-		if cand != "divide" or _can("divide", ppos):
-			fury_purple_bag.remove_at(i)
-			return cand
-	return "purple_snipe"
+		if cand == "divide" and not _can("divide", ppos):
+			continue
+		if cand == "purple_snipe" and last_was_snipe:
+			continue
+		fury_purple_bag.remove_at(i)
+		return cand
+	return "purple_eruption" if last_was_snipe else "purple_snipe"
 
 
 func _snipe_origin(_idx: int) -> Vector2:
@@ -766,7 +772,7 @@ func _can(k: String, ppos: Vector2) -> bool:
 		"fan":
 			return answer_clear(1.2, ppos)
 		"snipe":
-			return answer_clear(1.6, ppos)
+			return not is_lingering("snipe") and not last_was_snipe and answer_clear(1.6, ppos)
 		"bore":                                      # 드릴 아래에 붙잡아 둘 자리가 있을 때만 (날아다니는 탄은 빨아들여 없앤다)
 			return phase == 1 and bore_cd <= 0.0 and jam_t <= 0.0 and body_y < BORE_LOW
 		"divide":
@@ -774,7 +780,7 @@ func _can(k: String, ppos: Vector2) -> bool:
 		"purple_eruption":
 			return not last_was_purple and phase == 1 and parts_left() <= 2 and eruption_cd <= 0.0 and not core.broken
 		"fury_purple":
-			return not last_was_purple and phase == 3 and not core.broken and lingering.is_empty()
+			return not last_was_purple and not is_lingering("snipe") and phase == 3 and not core.broken and lingering.is_empty()
 	return true
 
 

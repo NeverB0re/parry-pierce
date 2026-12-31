@@ -5255,6 +5255,30 @@ func _midboss_purple_test() -> void:
 	b.next_t = 0.01
 	b.step(0.02, Vector2(400, -900))
 	_check("reactor fury debuts 2-shot purple_snipe (kind %s, shots %d)" % [b.atk.kind if b.atk != null else "none", b.atk.shots_total if b.atk != null and b.atk.kind == "purple_snipe" else 0],
-		b.atk != null and b.atk.kind == "purple_snipe" and b.atk.shots_total == 2 and b.last_was_purple)
+		b.atk != null and b.atk.kind == "purple_snipe" and b.atk.shots_total == 2 and b.last_was_purple and b.last_was_snipe)
+	_check("reactor blocks gold snipe immediately after purple_snipe", not b._can("snipe", Vector2(400, -900)))
+	b.last_was_snipe = false
+	var ling_s = b.Snipe.new(b.PORT_R, 2)
+	b.start_side(ling_s)
+	_check("reactor blocks snipe and fury_purple while divide snipe2 is lingering",
+		not b._can("snipe", Vector2(400, -900)) and not b._can("fury_purple", Vector2(400, -900)))
+	b.lingering.clear()
+	b.atk = null
+	b.last_was_snipe = true
+	b.fury_purple_bag.assign(["purple_snipe"])
+	_check("reactor avoids purple_snipe immediately after gold snipe", b._draw_fury_purple(Vector2(400, -900)) != "purple_snipe")
+
+	# 5. 스테이지 7 강철 새: 2페이즈에서 저격형 보라 광선(cut)과 금탄 저격(snipe)이 연달아 나오지 않음
+	main.start_stage(6)
+	b = main.boss
+	b.phase = 3
+	b.p2_opened = true
+	b.shoulder_alt = 0
+	var seq: Array[String] = []
+	for step_i in 6:
+		b.p2_step = step_i
+		seq.append(b._next_pattern(true))
+	_check("bird 2P separates cut and snipe and alternates purple (%s)" % str(seq),
+		seq == ["rotary", "cut", "dives", "feathers", "snipe", "cross"])
 
 	main.start_stage(0)
