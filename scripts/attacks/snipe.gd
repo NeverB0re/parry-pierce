@@ -155,22 +155,23 @@ func draw() -> void:
 	_draw_ring(canvas)
 
 
-## 조준선: 공격 레이저로 오해하지 않도록 외곽선 없는 가늘고 반투명한 점선(레이저 사이트)으로 포구 → 기체까지만 잇는다
+## 조준선: 공격 레이저로 오해하지 않도록 외곽선 없는 선명한 점선(레이저 사이트)으로 포구 → 기체까지만 잇는다
 static func draw_aim(canvas: CanvasItem, from: Vector2, to: Vector2, charge: float, hot: float, u := DotFx.U) -> void:
 	var d := to - from
 	var dist := d.length()
 	if dist < u * 2.0:
 		return
 	var dir := d / dist
-	var col_base: Color = P.AMBER[4 if hot > 0.2 else (3 if charge > 0.55 else 2)]
-	var col := Color(col_base.r, col_base.g, col_base.b, clampf(0.35 + 0.35 * charge + 0.25 * hot, 0.35, 0.88))
-	var dash := 5.0 * u
-	var step_len := 10.0 * u
+	var col_base: Color = P.AMBER[5 if hot > 0.2 else (4 if charge > 0.4 else 3)]
+	var col := Color(col_base.r, col_base.g, col_base.b, clampf(0.62 + 0.26 * charge + 0.12 * hot, 0.62, 0.96))
+	var w := 3.0 if hot > 0.25 else 2.0
+	var dash := 7.0 * u
+	var step_len := 13.0 * u
 	var x := 0.0
 	while x < dist:
 		var a := from + dir * x
 		var b := from + dir * minf(x + dash, dist)
-		DotFx.line(canvas, a, b, col, 1.0, 0.0, u)
+		DotFx.line(canvas, a, b, col, w, 0.0, u)
 		x += step_len
 
 
@@ -180,15 +181,12 @@ func _draw_ring(canvas: CanvasItem) -> void:
 	if beat_t < 0.0:
 		if not waiting and t >= TRACK - PRE_LOCK:
 			draw_lock(canvas, at, 0.0, RING_FROM, RING_TO, false, DotFx.U, true)
-			draw_beats(canvas, at + Vector2(0.0, -(RING_FROM + 26.0)), 0, DotFx.U)
 		return
 	if beat_t > CONTACT_AT + Projectiles.SNIPE_SETTLE:
 		return
 	var k := clampf(beat_t / FIRE_AT, 0.0, 1.0)
 	var lit := maxf(warning_pulse(beat_t / TICK_FLASH), warning_pulse((beat_t - BEAT) / FLASH))
-	var beats_on := 3 if k >= 1.0 else (2 if beat_t >= BEAT else 1)
 	draw_lock(canvas, at, k, RING_FROM, RING_TO, k >= 1.0 or lit > 0.4)
-	draw_beats(canvas, at + Vector2(0.0, -(RING_FROM + 26.0)), beats_on, DotFx.U)
 
 
 ## 조준경 그림 (튜토리얼도 쓴다). 안쪽 금색 기준 원 + 수축하는 바깥 원호 넷 + 눈금 넷.
@@ -211,26 +209,3 @@ static func draw_lock(canvas: CanvasItem, at: Vector2, k: float, from: float, to
 		var mark := at + (Vector2.from_angle(turn) * r / u).round() * u
 		var long := roundf(tick / dir.length() / u) * u
 		DotFx.line(canvas, mark + dir * long, mark - dir * roundf(long / u * 0.7) * u, notch, 1.0, 0.0 if pre else 1.0, u, out_col)
-
-
-## 조준경 위 3박자 점 (■ ■ ◆): 1박·2박 빨강 → 3박 금색 마름모
-static func draw_beats(canvas: CanvasItem, at: Vector2, beats_on: int, u := DotFx.U) -> void:
-	var c := (at / u).round() * u
-	for i in 3:
-		var bx := c.x + (i - 1) * 11.0 * u
-		var by := c.y
-		var on := i < beats_on
-		if i == 2:
-			var col: Color = P.AMBER[5] if on else P.AMBER[1]
-			for dy in range(-3, 4):
-				var hw := (3 - absi(dy)) * u
-				canvas.draw_rect(Rect2(bx - hw - u, by + dy * u, hw * 2.0 + 3.0 * u, u), P.IRON[0])
-			for dy in range(-2, 3):
-				var hw := (2 - absi(dy)) * u
-				canvas.draw_rect(Rect2(bx - hw, by + dy * u, hw * 2.0 + u, u), col)
-			if on:
-				canvas.draw_rect(Rect2(bx, by, u, u), P.AMBER[6])
-		else:
-			var col: Color = P.BLOOD[5] if on else P.BLOOD[1]
-			canvas.draw_rect(Rect2(bx - 3.0 * u, by - 3.0 * u, 7.0 * u, 7.0 * u), P.IRON[0])
-			canvas.draw_rect(Rect2(bx - 2.0 * u, by - 2.0 * u, 5.0 * u, 5.0 * u), col)
