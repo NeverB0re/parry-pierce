@@ -238,7 +238,7 @@ H.collar=L=>{const y=x=>-412-32*Math.pow(Math.abs(x)/154,2);
  for(let i=0;i<6;i++){round(L,ROOT[i],25,(a,b,d)=>d>24?I[0]:I[1]);}
  shape(L,ID,[[-11,-414],[11,-414],[18,-386],[-18,-386]],x=>I[x<-5?5:x<5?4:2],{hi:1});ringA(L,SIPH,8,15,I,5);round(L,SIPH,8.5,(a,b,d)=>d>7.5?I[0]:b>2?E[1]:I[0]);};
 // 어깨: 볼트 박힌 원판
-H.boss=(L,c,hot)=>{ringA(L,c,15,24,I,5);for(let k=0;k<8;k++){const a=(k+.5)*PI/4;stud(L,[c[0]+Math.cos(a)*19.5,c[1]+Math.sin(a)*19.5]);}ball(L,c,15.5,3);ringA(L,c,5,10,I,4);round(L,c,5,(i,j,d)=>d>4?I[0]:(hot<0?I:hot?E:C)[i<0&&j<0?3:hot<0?1:2]);};
+H.boss=(L,c,hot)=>{ringA(L,c,15,24,I,5);for(let k=0;k<8;k++){const a=(k+.5)*PI/4;stud(L,[c[0]+Math.cos(a)*19.5,c[1]+Math.sin(a)*19.5]);}ball(L,c,15.5,3);ringA(L,c,5,10,I,4);round(L,c,5,(i,j,d)=>d>4?I[0]:(hot<0?I:hot?M:S)[i<0&&j<0?(hot<0?3:5):hot<0?1:4]);};
 // 굵은 데는 길고 가는 데는 짧은 마디
 const cuts=(q,n)=>{const f=walk(q,200),w=[];let s=0;for(let i=0;i<n;i++){w.push(s);s+=1-.62*i/n;}return w.concat(s).map(v=>{const k=Math.round(v/s*200);return {p:f[k],v:k/200};});};
 // 마디 하나: tf 자리에서 +x 로 l 만큼. w·e = 양 끝 반폭, sd = 바깥쪽, pi = 안쪽에 피스톤 홈이 난 뿌리 쪽 마디.
@@ -249,7 +249,7 @@ H.link=(L,tf,l,w,e,sd,pi)=>{const g=.92,W=w*g,Q=e*g,li=Math.cos(tf.a)*LY-Math.si
   if(pi&&x>l*.3&&x<l*.84){const v=-sd*f;if(v>.3&&v<.78)return v<.4||v>.68||x<l*.3+1||x>l*.84-1?I[1]:I[x<l*.62?5:3];}
   return I[k>.5?6:k>.05?5:k>-.55?4:3];},{hi:1,lo:0,solid:1});};
 // 관절 고리. q = 불빛 색 계단 (null 이면 꺼짐)
-H.joint=(L,c,e,q)=>{const r=Math.max(4,e*.6),h=Math.max(2,r*.44);ringA(L,c,h,r,I,5);round(L,c,h+.6,(x,y,d)=>d>h-.4?I[0]:q?q[x<0&&y<0?3:q===E?2:1]:I[1]);};
+H.joint=(L,c,e,q)=>{const r=Math.max(4,e*.6),h=Math.max(2,r*.44);ringA(L,c,h,r,I,5);round(L,c,h+.6,(x,y,d)=>d>h-.4?I[0]:q?q[x<0&&y<0?(q===S||q===M?4:3):q===E?2:(q===S||q===M?3:1)]:I[1]);};
 H.rodAt=(L,tf,l)=>rod(L,tf,[[0,0],[l,0]],4.6,'iron',5,{solid:1});
 H.knob=(L,c)=>round(L,c,5,(x,y,d)=>d>4?I[0]:d>2?I[(x*LX+y*LY)/d>.2?6:4]:I[1]);
 H.arm=(L,q,o)=>{const n=o.hunter?19:H.n,c=o.hunter?walk(q,n).map(p=>({p})):cuts(q,n),A5=o.hot?E:C,sd=q[80][0]<0?-1:1;

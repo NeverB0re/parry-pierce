@@ -1411,9 +1411,9 @@ func _pick_mode(s: int) -> String:
 
 # ── 그리기 ─────────────────────────────────────────────
 ## 그림판: art/pixel/carrier.png (tools/art/pixel/export_carrier.js). 모든 도트가 같은 크기(D)이고, 부위와 효과의 어긋남도 한 칸 단위다
-const SHIP_TINT := Color(0.6, 0.65, 0.78)    # 모함은 멀리 있다: 어둡고 푸르게 (같은 강철색인 드론이 그 앞에서 도드라지게)
+const SHIP_TINT := Color(0.52, 0.57, 0.72)    # 모함은 멀리 있다: 어둡고 푸르게 (앞 편대·탄막이 선명하게 도드라지도록 깊이감 보강)
 const FIRE_TINT := Color(1.0, 0.92, 0.9)     # 불은 스스로 빛난다
-const REAR_TINT := Color(0.58, 0.63, 0.76)   # 뒤에 있는 드론 (모함과 같은 거리)
+const REAR_TINT := Color(0.52, 0.57, 0.70)   # 뒤에 있는 드론 (모함과 같은 거리)
 const WRECK_TINT := Color(0.42, 0.42, 0.5)
 const TAIL_X := -268                         # 이보다 뒤(꼬리)는 헤엄치듯 휜다 (도트)
 const SWIM := 3.5                            # 〃 폭 (도트)

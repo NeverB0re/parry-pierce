@@ -486,9 +486,9 @@ func _step_debris(dt: float) -> void:
 ## 움직임은 칸 단위로만 하고, 색은 공용 팔레트 단색만 쓴다 (반투명·번짐 없음)
 func _draw() -> void:
 	_draw_halo()
-	_put("cloak", Vector2.ZERO, sin(t * 0.9) * 2.0)
+	_put("cloak", Vector2.ZERO, sin(t * 0.9) * 2.0, BODY_TINT)
 	_draw_vents()
-	_put("legs")
+	_put("legs", Vector2.ZERO, 0.0, BODY_TINT)
 	_draw_torso()
 	_draw_core()
 	_draw_arms()
@@ -539,11 +539,11 @@ func _rim(id: String, k: float, flash: float) -> void:
 
 
 func _draw_torso() -> void:
-	_put("torso")
+	_put("torso", Vector2.ZERO, 0.0, BODY_TINT)
 	if dead or wake_k < 0.5:                                           # 잠들거나 멎으면 이음매 빛이 꺼진다
-		_put("seam_dark")
+		_put("seam_dark", Vector2.ZERO, 0.0, BODY_TINT)
 	elif sin(t * 1.8) > 0.6:
-		_put("seam_lit")
+		_put("seam_lit", Vector2.ZERO, 0.0, BODY_TINT)
 
 
 ## 동력 코어: 가슴 갑옷 한가운데 박힌 하트 컷 보석. 위로 굵은 동력관 둘이 몸속으로 이어져 맥박마다 빛이 흘러 들어간다.
@@ -704,17 +704,17 @@ func _draw_arms() -> void:
 		var el := _elbow(a, f)
 		var fc := Dot.corner(f)
 		var ang := rad_to_deg((f - el).angle())                        # 아래팔 방향
-		_put("upper" + side, Dot.corner(sh), rad_to_deg((el - sh).angle()))
-		_put("fore" + side, fc, ang)
+		_put("upper" + side, Dot.corner(sh), rad_to_deg((el - sh).angle()), BODY_TINT)
+		_put("fore" + side, fc, ang, BODY_TINT)
 		if ang > 55.0 and ang < 125.0:                                 # 거의 아래로 뻗으면 손을 똑바로 세운 그림
-			_put("hand" + side, fc)
+			_put("hand" + side, fc, 0.0, BODY_TINT)
 		else:
-			_put("hand_turn", fc, ang)
-		_put("cuff" + side, fc, ang)
-		_put("elbow", Dot.cell(el))
+			_put("hand_turn", fc, ang, BODY_TINT)
+		_put("cuff" + side, fc, ang, BODY_TINT)
+		_put("elbow", Dot.cell(el), 0.0, BODY_TINT)
 		if a == 0:
 			_draw_shield()
-		_put("shoulder" + side)
+		_put("shoulder" + side, Vector2.ZERO, 0.0, BODY_TINT)
 		_draw_cannon(a)
 
 
@@ -816,7 +816,7 @@ static func _moved(runs: PackedVector2Array, by: Vector2) -> PackedVector2Array:
 ## 탑 방패: 언제나 똑바로 선다. 동심원을 모으면 수정이 보라로 차오르고 빛이 빨려 들며, 탄막을 쏠 때는 금빛
 func _draw_shield() -> void:
 	var c := Dot.corner(shield_center())
-	_put("shield", c)
+	_put("shield", c, 0.0, BODY_TINT)
 	var g := shield_glow
 	if g > 0.05 and g >= eye_glow:
 		_put("gem_violet", c, 1.0 + g * 2.0)
@@ -834,7 +834,7 @@ func _draw_shield() -> void:
 func _draw_cannon(a: int) -> void:
 	var side := "_r" if a == 1 else "_l"
 	if not part_alive(a):
-		_put("stump" + side)
+		_put("stump" + side, Vector2.ZERO, 0.0, BODY_TINT)
 		var p: Vector2 = (cannon_base(a) + (MUZZLES[a] - cannon_base(a)).normalized() * 40.0) / Dot.D
 		if not dead:
 			for k in 4:
@@ -859,7 +859,7 @@ func _draw_debris() -> void:
 ## 감시 후광 (관측자의 상징, 그림만): 머리 뒤에 걸린 거대한 렌즈 고리. 렌즈가 돌며 차례로 밝아지고
 ## 플레이어 쪽 렌즈가 늘 밝다. 헤일로 사격을 할 렌즈만 금빛으로 달아오른다
 func _draw_halo() -> void:
-	_put("ring")
+	_put("ring", Vector2.ZERO, 0.0, BODY_TINT)
 	var to_p := (look_at - HALO_C).angle()
 	for k in LENSES:
 		var a := k * TAU / LENSES + t * 0.06
@@ -869,7 +869,7 @@ func _draw_halo() -> void:
 			lv = 4 if g > 0.4 else 3
 		elif (not dead or death_t < k * 0.1) and wake_k * LENSES > k:   # 깨어날 때 차례로 켜지고, 죽으면 차례로 꺼진다
 			lv = 2 if sin(t * 2.2 - k * 0.8) > 0.75 or absf(angle_difference(a, to_p)) < TAU / LENSES else 1
-		_put("lens%d" % lv, Dot.cell(lens_pos(k)))
+		_put("lens%d" % lv, Dot.cell(lens_pos(k)), 0.0, Color.WHITE if lv >= 3 else BODY_TINT)
 
 
 ## 등 뒤 배기 연기: 양쪽에서 끊임없이 피어올라 점점 작아진다
@@ -908,9 +908,9 @@ func _draw_head() -> void:
 		o = Vector2(roundf(clampf(look_at.x / 1200.0, -1.0, 1.0) * 4.0), roundf(sin(t * 1.2) * 1.6))
 		look = (look_at - EYES[0].lerp(EYES[1], 0.5)).normalized() * 2.0
 		look = look.round()
-	_put("head", o)
+	_put("head", o, 0.0, BODY_TINT)
 	if dead or wake_k < 0.5:   # 숨구멍의 불빛도 갈비 틈과 함께 꺼진다
-		_put("head_dark", o)
+		_put("head_dark", o, 0.0, BODY_TINT)
 	var glow := (0.55 + 0.45 * eye_glow) * (0.08 + 0.92 * wake_k)   # 잠든 동안은 눈이 꺼져 있다
 	if dead:
 		glow = maxf(0.0, 0.55 - death_t * 0.4)

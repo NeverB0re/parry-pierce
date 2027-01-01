@@ -826,8 +826,8 @@ func _seq(n: String, v: float, o := Vector2.ZERO, col := Color.WHITE) -> void:
 	DotArt.put(self, Dots.SHEET, DotArt.frame(Dots.SEQ[n], v), o, col)
 
 
-func _loop(n: String, v: float, o := Vector2.ZERO) -> void:
-	_seq(n, posmod(int(floor(v)), Dots.SEQ[n]["f"].size()), o)
+func _loop(n: String, v: float, o := Vector2.ZERO, col := Color.WHITE) -> void:
+	_seq(n, posmod(int(floor(v)), Dots.SEQ[n]["f"].size()), o, col)
 
 
 func _box(x0: float, y0: float, x1: float, y1: float, col: Color) -> void:
@@ -843,14 +843,14 @@ func _draw_hull() -> void:
 		_box(-HULL_X, y, HULL_X, y + 12.0, Pal.IRON[2])
 		_box(-HULL_X, y + 12.0, HULL_X, y + 13.0, Pal.IRON[0])
 		y -= 44.0
-	_one("plates")
+	_one("plates", Vector2.ZERO, BODY_TINT)
 
 
 func _draw_radiators() -> void:
 	for i in 4:
 		var o := Vector2(RAD_X[i], 0.0)
 		if not part_alive(i):
-			_seq("rad_dead", i, o)
+			_seq("rad_dead", i, o, BODY_TINT)
 			continue
 		_one("rad_cool", o)
 		if heat[i] > 0.0:                            # 아래부터 차오른다
@@ -865,19 +865,19 @@ func _draw_radiators() -> void:
 
 
 func _draw_band() -> void:
-	_one("bands")
+	_one("bands", Vector2.ZERO, BODY_TINT)
 	for g in 4:
 		if hole_t[g] > 0.0:
 			_one("holes_on", Vector2(HOLE_X[g], 0.0))
 	for i in 2:
 		var o := Vector2(GUN.x * (-1.0 if i == 0 else 1.0), 0.0)
 		if port_open[i] > 0.6:
-			_seq("port", rad_to_deg(PI * 0.5 - aim[i]), o)
+			_seq("port", rad_to_deg(PI * 0.5 - aim[i]), o, BODY_TINT)
 		elif port_open[i] > 0.15:
-			_one("port_half", o)
+			_one("port_half", o, BODY_TINT)
 	for s in [-1.0, 1.0]:
-		_loop("gear_big", gear_a * 12.0 * s, Vector2(271.0 * s, -58.0))
-		_loop("gear_small", -gear_a * 16.0 * s, Vector2(275.0 * s, -126.0))
+		_loop("gear_big", gear_a * 12.0 * s, Vector2(271.0 * s, -58.0), BODY_TINT)
+		_loop("gear_small", -gear_a * 16.0 * s, Vector2(275.0 * s, -126.0), BODY_TINT)
 
 
 func _draw_tower() -> void:
@@ -896,28 +896,29 @@ func _draw_tower() -> void:
 			DotArt.put(self, Dots.SHEET, [f[0], f[1], f[2], h, f[4], 0], lift + Vector2(0.0, y))
 			y += f[3]
 		var hot_drill := (drill_spin > 1.6 or stab_t >= 0.0 or seized())
-		_loop("drill_hot" if hot_drill else "drill", drill_a * 15.0 / TAU * 2.0, lift + Vector2(0.0, ext))
+		var drill_col := Color.WHITE if (phase >= 2 or hot_drill) else BODY_TINT
+		_loop("drill_hot" if hot_drill else "drill", drill_a * 15.0 / TAU * 2.0, lift + Vector2(0.0, ext), drill_col)
 		if core.stage >= 1:
 			_seq("drill_crack", core.stage, lift)
 		if phase >= 2 and maxf(core.flash, focus_glow if phase == 3 else 0.0) > 0.0:
 			_one("drill_rim", lift, Color(C_TARGET.lerp(Color.WHITE, core.flash), maxf(core.flash, focus_glow)))
-		_one("collar", lift)
-		_one("claws", lift)
+		_one("collar", lift, BODY_TINT)
+		_one("claws", lift, BODY_TINT)
 	if open > 0.35:
-		_one("column", Vector2(0.0, roundf(-60.0 * (1.0 - g))))
+		_one("column", Vector2(0.0, roundf(-60.0 * (1.0 - g))), BODY_TINT)
 		for i in 4:
-			_one("link_%d" % i, Vector2(0.0, roundf(-i * 15.0 * (1.0 - g))))
+			_one("link_%d" % i, Vector2(0.0, roundf(-i * 15.0 * (1.0 - g))), BODY_TINT)
 	for i in range(0, 5):
 		var o := Vector2(0.0, roundf(i * 15.0 * g))
-		_one("tier_%d" % i, o)
+		_one("tier_%d" % i, o, BODY_TINT)
 		if g > 0.5 and (i == 1 or i == 3):
 			_one("tier_lit_%d" % i, o)
 	if open > 0.35:
 		var down := Vector2(0.0, roundf(-70.0 * (1.0 - g)))
-		_one("mouth", down)
+		_one("mouth", down, BODY_TINT)
 		if core.broken and not dead:
 			_draw_core(down)
-		_one("petals", down)
+		_one("petals", down, BODY_TINT)
 
 
 func _draw_core(down: Vector2) -> void:
@@ -944,6 +945,6 @@ func _draw_jets() -> void:
 func _draw_walls() -> void:
 	var y := -900.0
 	while y < 20.0:
-		_one("rail_l", Vector2(0.0, y))
-		_one("rail_r", Vector2(0.0, y))
+		_one("rail_l", Vector2(0.0, y), BODY_TINT)
+		_one("rail_r", Vector2(0.0, y), BODY_TINT)
 		y += 28.0

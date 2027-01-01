@@ -1,7 +1,7 @@
 // 크라켄(강철 오징어) 부위 도트 → art/pixel/kraken.png (1칸 = 기준 도트 1개) + scripts/kraken_dots.gd
 // 실행: node tools/art/pixel/export_kraken.js   (kraken_draft.js 의 D안 그림을 그대로 부위별로 잘라 낸다)
 const fs=require('fs'),path=require('path'),X=require('./pix.js'),K=require('./kraken_draft.js');
-const {cv,H,ROOT:RT,EYE,at}=K,{R}=X,I=R.iron,E=R.blood,C=R.cyan,ROOT=path.resolve(__dirname,'../../..'),DEG=Math.PI/180;
+const {cv,H,ROOT:RT,EYE,at}=K,{R}=X,I=R.iron,E=R.blood,C=R.cyan,S=R.steel,M=R.ember,ROOT=path.resolve(__dirname,'../../..'),DEG=Math.PI/180;
 const W=cv.W,Hh=cv.H,sprites=[],one={},seq={},AT=[0,-460],AX=cv.CX+AT[0],AY=cv.CY+AT[1],WHITE=255;
 const LY=f=>{const L=cv.layer();f(L);return L;};
 // ax, ay = 기준 칸. 게임은 (기준 위치의 칸 + ox, oy) 에 왼쪽 위 모서리를 맞춘다
@@ -26,7 +26,7 @@ for(const [id,h] of [['boss',0],['boss_hot',1],['boss_off',-1]])pin(id,(L,c)=>H.
 // 촉수 마디: 뿌리(0)에서 끝(N-1)까지. 길이 비율은 kraken.gd 가 같은 표를 쓴다
 const N=H.n,L0=41.2,LEN=[];for(let i=0;i<N;i++)LEN.push(L0*(1-.62*i/N));const sum=LEN.reduce((a,b)=>a+b),cum=[0];for(const l of LEN)cum.push(cum[cum.length-1]+l/sum);
 for(let i=0;i<N;i++){const w=K.wid(cum[i]),e=K.wid(cum[i+1]);for(const [n,s] of [['l',-1],['r',1]])if(s<0||i<3)turn(`link_${n}${i}`,3,(L,a)=>H.link(L,at(AT,a),LEN[i],w,e,s,i<3));else seq['link_r'+i]=seq['link_l'+i];
- pin('joint_'+i,(L,c)=>H.joint(L,c,e,C));pin('joint_hot_'+i,(L,c)=>H.joint(L,c,e,E));}
+ pin('joint_'+i,(L,c)=>H.joint(L,c,e,S));pin('joint_hot_'+i,(L,c)=>H.joint(L,c,e,M));}
 const HL=38;turn('rod',2,(L,a)=>H.rodAt(L,at(AT,a),HL));pin('knob',H.knob);
 turn('tip',5,(L,a)=>H.tip(L,AT,a));turn('club',5,(L,a)=>H.club(L,AT,a));
 

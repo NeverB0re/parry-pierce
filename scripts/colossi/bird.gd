@@ -835,15 +835,15 @@ func _draw_front() -> void:
 	var tick := tilt_i * 3 + int(t * 12.0) % 3
 	var ring := tilt_i * 4 + int(t * 8.0) % 4
 	if both:
-		_put("gone_b", tilt_i, Vector2.ZERO)
-		_put("jet_low", tick, Vector2.ZERO)
+		_put("gone_b", tilt_i, Vector2.ZERO, BODY_TINT)
+		_put("jet_low", tick, Vector2.ZERO, Color(0.92, 0.95, 0.98, 1.0))
 	else:
-		_put("ring_b", ring, Vector2.ZERO)
-		_put("jet", tick, Vector2.ZERO)
-	_put("wing_l", pose_frame(0), wing_shift(0))
-	_put("wing_r", pose_frame(1), wing_shift(1))
+		_put("ring_b", ring, Vector2.ZERO, BODY_TINT)
+		_put("jet", tick, Vector2.ZERO, Color(0.92, 0.95, 0.98, 1.0))
+	_put("wing_l", pose_frame(0), wing_shift(0), BODY_TINT)
+	_put("wing_r", pose_frame(1), wing_shift(1), BODY_TINT)
 	_draw_guns()
-	_put("body", tilt_i, Vector2.ZERO)
+	_put("body", tilt_i, Vector2.ZERO, BODY_TINT)
 	_draw_head()
 	if chest > 0.05:
 		_put("lit", tilt_i, Vector2.ZERO, Color(1, 1, 1, chest))
@@ -852,25 +852,27 @@ func _draw_front() -> void:
 		if core.flash > 0.0:
 			_put("core", int(ceil(chest * 5.0)) - 1, shift, Color(2.0, 2.0, 2.0, core.flash * 0.7))
 	for i in 2:
-		_put(("shod%d" if shoulder_dead(i) else "sho%d") % i, tilt_i, Vector2.ZERO)
-		if part_flash[i + 2] > 0.0 and not shoulder_dead(i):
+		var sd := shoulder_dead(i)
+		_put(("shod%d" if sd else "sho%d") % i, tilt_i, Vector2.ZERO, BODY_TINT if sd else Color.WHITE)
+		if part_flash[i + 2] > 0.0 and not sd:
 			_put("sho%d" % i, tilt_i, Vector2.ZERO, Color(2.2, 2.2, 2.2, part_flash[i + 2] * 0.7))
 	for i in 2:
-		_put(("dead%d" if cell_dead(i) else "cell%d") % i, tilt_i, Vector2.ZERO)
-		if not cell_dead(i) and part_flash[i] > 0.0:
+		var cd := cell_dead(i)
+		_put(("dead%d" if cd else "cell%d") % i, tilt_i, Vector2.ZERO, BODY_TINT if cd else Color.WHITE)
+		if not cd and part_flash[i] > 0.0:
 			_put("cell%d" % i, tilt_i, Vector2.ZERO, Color(2.2, 2.2, 2.2, part_flash[i] * 0.7))
 	if both:
-		_put("gone_f", tilt_i, Vector2.ZERO)
+		_put("gone_f", tilt_i, Vector2.ZERO, BODY_TINT)
 	else:
-		_put("ring_f", ring, Vector2.ZERO)
+		_put("ring_f", ring, Vector2.ZERO, BODY_TINT)
 
 
-## 머리는 몸과 따로 돈다: 늘 기체 쪽을 내려다본다
+## 머리는 몸과 따로 돈다: 늘 기체 쪽을 내려다본다 (눈빛 위압감 유지)
 func _draw_head() -> void:
 	var i := clampi(tilt_i - int(roundf(look * 1.4)), 0, Dots.TILT.size() - 1)
 	var at_neck := turn(HEAD) - HEAD.rotated(Dots.TILT[i])
 	var nod := clampf((seen_p.y - at.y) / 1400.0, 0.0, 1.0) * 2.0 + jolt * 0.1
-	_put("head", i, (at_neck + Vector2(look * 3.0, nod) + hit_head_snap).round())
+	_put("head", i, (at_neck + Vector2(look * 3.0, nod) + hit_head_snap).round(), Color(0.92, 0.94, 0.98, 1.0))
 
 
 func on_hit_react(dir: Vector2, tier: int, sync: bool, deferred: bool, knock_amount: float) -> void:

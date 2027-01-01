@@ -388,8 +388,10 @@ func _make_layers() -> void:
 
 
 func _process(_dt: float) -> void:
-	for l in layers:
-		l.self_modulate = self_modulate                    # 맞은 순간의 번쩍임은 자식에게 물려지지 않는다
+	const SAT_MID := Color(0.80, 0.84, 0.91, 1.0)
+	for i in layers.size():
+		# 태양전지판(0)·가시 고리(1, 3)는 묵직한 중경 톤, 중앙 몸통/결계 레이어(2)는 부품별로 분리
+		layers[i].self_modulate = self_modulate if i == 2 else self_modulate * SAT_MID
 	if _drawn == Vector2(t, death_t):
 		return
 	_drawn = Vector2(t, death_t)
@@ -416,12 +418,12 @@ func _draw() -> void:
 		draw_front(self)
 
 
-func _one(c: CanvasItem, id: String, o := Vector2.ZERO) -> void:
-	Dot.put(c, Dots.SHEET, Dots.ONE[id], HUB + o)
+func _one(c: CanvasItem, id: String, o := Vector2.ZERO, col := Color.WHITE) -> void:
+	Dot.put(c, Dots.SHEET, Dots.ONE[id], HUB + o, col)
 
 
-func _seq(c: CanvasItem, id: String, i: int, o := Vector2.ZERO) -> void:
-	Dot.put(c, Dots.SHEET, Dots.SEQ[id][i], HUB + o)
+func _seq(c: CanvasItem, id: String, i: int, o := Vector2.ZERO, col := Color.WHITE) -> void:
+	Dot.put(c, Dots.SHEET, Dots.SEQ[id][i], HUB + o, col)
 
 
 ## 띠 k 위 각도 a 의 자리 (칸, z + = 앞쪽)
@@ -539,14 +541,14 @@ func _draw_charge() -> void:
 ## 몸통: 뒤쪽 등 → 살·톱니 고리·허브 → 코일 → 코어 → 결계 → 앞쪽 가시·포탑
 func _draw_body(c: CanvasItem) -> void:
 	_draw_lamps(c, false)
-	_one(c, "body")
+	_one(c, "body", Vector2.ZERO, BODY_TINT)
 	if dead:
-		_one(c, "coil_off")
+		_one(c, "coil_off", Vector2.ZERO, BODY_TINT)
 	else:
-		_seq(c, "coil", int(t * lerpf(9.0, 20.0, open_k)) % 5)              # 열 코일의 빛이 코어로 흘러든다 (열리면 빨라진다)
+		_seq(c, "coil", int(t * lerpf(9.0, 20.0, open_k)) % 5, Vector2.ZERO, BODY_TINT)
 		for i in 32:                                         # 톱니 고리를 도는 표시등
 			if (i % 4 == 1 or i % 4 == 2) and sin(t * 2.5 - i * 0.6) > 0.5:
-				_one(c, "lamp", (Vector2.from_angle((i + 0.5) / 32.0 * TAU) * 109.5).floor())
+				_one(c, "lamp", (Vector2.from_angle((i + 0.5) / 32.0 * TAU) * 109.5).floor(), BODY_TINT)
 	_draw_core(c)
 	_draw_barrier(c)
 	_draw_mounts(c, true)

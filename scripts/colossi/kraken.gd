@@ -977,9 +977,9 @@ func _put(id: String, o := Vector2.ZERO, v := 0.0, col := Color.WHITE) -> void:
 
 
 ## 방향 a 로 돌린 부품 (각도마다 따로 그린 한 장)
-func _turn(id: String, p: Vector2, a: float) -> void:
+func _turn(id: String, p: Vector2, a: float, col := Color.WHITE) -> void:
 	var step: float = Dots.SEQ[id]["step"]
-	_put(id, Dot.corner(p), fposmod(rad_to_deg(a) + step * 0.5, 360.0) - step * 0.5)
+	_put(id, Dot.corner(p), fposmod(rad_to_deg(a) + step * 0.5, 360.0) - step * 0.5, col)
 
 
 ## 작은 불티 (2×2 칸)
@@ -1116,13 +1116,13 @@ func _chain(path: PackedVector2Array, from: int, count: int, side: String, hot: 
 		if over < -SOCKET * Dot.D:                           # 뿌리로 거의 다 들어간 마디: 더 밀어 넣으면 어깨 원판 위로 삐져나온다. 다음 마디가 원판 밑에서 바로 시작한다
 			continue
 		if absf(over) > 4.0:                                 # 늘어나면 한 장 더 겹쳐 이어 주고, 줄어들면 어깨 원판 밑으로 들어간다
-			_turn("link_%s%d" % [side, j], a + dir * over, dir.angle())
+			_turn("link_%s%d" % [side, j], a + dir * over, dir.angle(), BODY_TINT)
 		if over > -4.0:
-			_turn("link_%s%d" % [side, j], a, dir.angle())
+			_turn("link_%s%d" % [side, j], a, dir.angle(), BODY_TINT)
 		var before := c[n - 1].distance_to(a) if n > 0 else 0.0      # 바로 앞 마디가 원판 밑으로 사라졌으면 이 마디를 그 밑까지 이어 틈을 막는다
 		if before >= 1.0 and before < (Dots.LINK_LEN[from + (n - 1) / times] - SOCKET) * Dot.D:
-			_turn("link_%s%d" % [side, j], a - dir * minf(before, 12.0 * Dot.D), dir.angle())
-		_put(("joint_hot_%d" if hot else "joint_%d") % j, Dot.corner(b))
+			_turn("link_%s%d" % [side, j], a - dir * minf(before, 12.0 * Dot.D), dir.angle(), BODY_TINT)
+		_put(("joint_hot_%d" if hot else "joint_%d") % j, Dot.corner(b), 0.0, BODY_TINT)
 
 
 func _draw_arm(i: int) -> void:
@@ -1130,7 +1130,7 @@ func _draw_arm(i: int) -> void:
 	var root := Dot.corner(ROOTS[i])
 	if grown[i] <= 0.02:                                  # 떨어져 나간 자리: 뜯긴 소켓 + 끊긴 케이블 + 튀는 불꽃
 		if not hunter:
-			_put("stump_%d" % i)
+			_put("stump_%d" % i, Vector2.ZERO, 0.0, BODY_TINT)
 			var u := fmod(t * 1.7 + i * 0.37, 1.0)
 			if u < 0.4:
 				_spark(ROOTS[i] + Vector2(sin(floorf(t * 1.7 + i * 0.37) * 9.0) * 60.0 * u, 60.0 + 420.0 * u * u))
@@ -1149,21 +1149,21 @@ func _draw_arm(i: int) -> void:
 				continue
 			var dir := (c[n + 1] - c[n]) / gap
 			for piece in maxi(1, ceili(gap / (Dots.ROD_LEN * Dot.D) - 0.1)):
-				_turn("rod", c[n] + dir * minf(piece * Dots.ROD_LEN * Dot.D, gap - Dots.ROD_LEN * Dot.D), dir.angle())   # 짧아진 막대는 몸 뒤로 들어간다
-			_put("knob", Dot.corner(c[n + 1]))
-		_turn("club", sp[N - 1], tip_a)
+				_turn("rod", c[n] + dir * minf(piece * Dots.ROD_LEN * Dot.D, gap - Dots.ROD_LEN * Dot.D), dir.angle(), BODY_TINT)   # 짧아진 막대는 몸 뒤로 들어간다
+			_put("knob", Dot.corner(c[n + 1]), 0.0, BODY_TINT)
+		_turn("club", sp[N - 1], tip_a, BODY_TINT)
 		return
 	var hot := phase >= 2 and not dead                   # 코어 페이즈에 되살아난 촉수: 관절이 붉게 달아오른다
 	_chain(path, 0, Dots.LINK_LEN.size(), "r" if i % 2 else "l", hot)
 	var hurt: bool = phase == 1 and part_stage[i] >= 2    # 한 번 요격당한 촉수: 어깨 불이 깜빡이고 불꽃이 튄다 (다음 요격이면 끊어진다)
 	var out_light := dead or (hurt and int(t * 12.0 + i) % 3 == 0)
-	_put("boss_off" if out_light else ("boss_hot" if hot or hurt else "boss"), root)
+	_put("boss_off" if out_light else ("boss_hot" if hot or hurt else "boss"), root, 0.0, BODY_TINT)
 	if hurt:
 		for k in 2:
 			var u := fmod(t * 2.3 + k * 0.5 + i * 0.21, 1.0)
 			if u < 0.45:
 				_spark(sp[PART_AT] + Vector2(sin(floorf(t * 2.3 + k * 0.5 + i * 0.21) * 7.0 + k * 3.0) * 260.0 * u, -160.0 * u + 700.0 * u * u))
-	_turn("tip", sp[N - 1], tip_a)
+	_turn("tip", sp[N - 1], tip_a, BODY_TINT)
 
 
 # ── 몸통 ──
@@ -1195,7 +1195,7 @@ func _put_bent(id: String, rise: int) -> void:
 		var h := 1
 		while y + h < end and _bend(y + h) == s:
 			h += 1
-		Dot.put(self, Dots.SHEET, [f[0], f[1] + y - f[5], f[2], h, f[4], y], Vector2(s, -rise))
+		Dot.put(self, Dots.SHEET, [f[0], f[1] + y - f[5], f[2], h, f[4], y], Vector2(s, -rise), BODY_TINT)
 		y += h
 
 
@@ -1210,7 +1210,7 @@ func _put_fin(n: int, sd: int, rise: int) -> void:
 		var w := 1
 		while x + w < f[2] and _flap(f[4] + x + w, n, amp) == s:
 			w += 1
-		Dot.put(self, Dots.SHEET, [f[0] + x, f[1], w, f[3], f[4] + x, f[5]], o + Vector2(0, s))
+		Dot.put(self, Dots.SHEET, [f[0] + x, f[1], w, f[3], f[4] + x, f[5]], o + Vector2(0, s), BODY_TINT)
 		x += w
 
 
@@ -1234,7 +1234,7 @@ func _draw_mantle() -> void:
 		for w in Dots.WINDOWS:
 			if sin(t * 3.0 + w[2] * 0.016) > 0.55:
 				draw_rect(Rect2((Vector2(w[1] + _bend(w[2]) - 2, w[2] - roundi(2.0 * w[0] * b) - 1)) * Dot.D, Vector2(5, 3) * Dot.D), Pal.BLOOD[5])
-	_put("collar")
+	_put("collar", Vector2.ZERO, 0.0, BODY_TINT)
 	var u := fmod(t / 3.8, 1.0)                            # 내쉴 때 분사구에서 김이 샌다
 	if not dead and u > 0.7:
 		Fx.put(self, Fx.seq("smoke_7", (u - 0.7) / 0.3), SIPHON + Vector2(0, 40.0 + 260.0 * (u - 0.7)))
@@ -1248,7 +1248,7 @@ func _draw_cables() -> void:
 		if panel_gone[i]:
 			continue
 		var on: bool = part_hp[i] >= PART_HP or int(t * 12.0 + i) % 3 != 0
-		_put("cable_%d" % i, Vector2.ZERO, 0.0, Color.WHITE if on else Pal.IRON[6])
+		_put("cable_%d" % i, Vector2.ZERO, 0.0, BODY_TINT if on else Pal.IRON[5])
 		if on:                                               # 판으로 흘러가는 빛 알갱이
 			var line: Array = Dots.CABLES[i]
 			var u := fmod(t * 0.8 + i * 0.17, 1.0) * (line.size() - 1)

@@ -798,11 +798,11 @@ const CORE_BEAT := 0.6                       # 열린 코어의 맥박 간격 (�
 
 
 func _draw() -> void:
-	_put("body")
+	_put("body", Vector2.ZERO, 0.0, BODY_TINT_DARK)
 	if dead:
-		_put("body_off")
+		_put("body_off", Vector2.ZERO, 0.0, BODY_TINT_DARK)
 	elif phase >= 2:
-		_put("body_hot")
+		_put("body_hot", Vector2.ZERO, 0.0, BODY_TINT_DARK)
 	_draw_stacks()
 	_draw_bg_guns()
 	_draw_ciws()
@@ -814,7 +814,7 @@ func _draw() -> void:
 	_draw_batteries()
 	_draw_silos()
 	_draw_treads()
-	_put("ram")
+	_put("ram", Vector2.ZERO, 0.0, BODY_TINT_DARK)
 	_draw_core_marks()
 	_draw_debris()
 	_draw_shards()
@@ -837,20 +837,20 @@ func _put(id: String, o := Vector2.ZERO, v := 0.0, col := Color.WHITE) -> void:
 
 
 ## 방향 a 로 돌린 부품 (그림은 0~360도, step 도마다 한 장)
-func _turn(id: String, p: Vector2, a: float) -> void:
+func _turn(id: String, p: Vector2, a: float, col := Color.WHITE) -> void:
 	var step: float = Dots.SEQ[id]["step"]
-	_put(id, Dot.corner(p), fposmod(rad_to_deg(a) + step * 0.5, 360.0) - step * 0.5)
+	_put(id, Dot.corner(p), fposmod(rad_to_deg(a) + step * 0.5, 360.0) - step * 0.5, col)
 
 
 ## 문틀 안에서 옆으로 밀린 그림: 틀 밖으로 나간 만큼은 잘라 낸다
-func _slide(f: Array, left: bool, s: int) -> void:
+func _slide(f: Array, left: bool, s: int, col := Color.WHITE) -> void:
 	var g := f.duplicate()
 	g[2] -= s
 	if left:
 		g[0] += s
 	else:
 		g[4] += s
-	Dot.put(self, Dots.SHEET, g)
+	Dot.put(self, Dots.SHEET, g, Vector2.ZERO, col)
 
 
 func _paint(runs: PackedVector2Array, col: Color, o: Vector2) -> void:
@@ -930,8 +930,8 @@ func _draw_stacks() -> void:
 ## 배경 포탑 둘 (부서지지 않는 발사점)
 func _draw_bg_guns() -> void:
 	for k in 2:
-		_turn("bg_gun", BG_GUNS[k], emitter_angle(-5 - k))
-		_put("bg", Dot.corner(BG_GUNS[k]))
+		_turn("bg_gun", BG_GUNS[k], emitter_angle(-5 - k), BODY_TINT_DARK)
+		_put("bg", Dot.corner(BG_GUNS[k]), 0.0, BODY_TINT_DARK)
 		_lamp(BG_GUNS[k], glow[7 + k])
 
 
@@ -940,7 +940,7 @@ func _draw_ciws() -> void:
 	for n in CIWS.size() * 2:
 		var p: Vector2 = CIWS[n >> 1] * Vector2(1.0 if n % 2 else -1.0, 1.0)
 		var a := (look_at - p).angle()
-		_turn("ciws", p, a)
+		_turn("ciws", p, a, BODY_TINT_DARK)
 		if not dead and int(t * 9.0 + n * 5.0) % 23 == 0:
 			CombatArt.DotFx.put(self, CombatArt.DotFx.seq("fire_8", 0.2), p + Vector2.from_angle(a) * 62.0)
 
@@ -949,10 +949,10 @@ func _draw_ciws() -> void:
 func _draw_spire() -> void:
 	var c := Dot.corner(SPIRE_TOP)
 	var g := glow[4]
-	_put("spire", c, fposmod(rad_to_deg(spin) + 1.5, 90.0) - 1.5)
+	_put("spire", c, fposmod(rad_to_deg(spin) + 1.5, 90.0) - 1.5, BODY_TINT_DARK)
 	if g > 0.01 or aim_hold.has(-1):
-		_turn("spire_gun", SPIRE_TOP, emitter_angle(-1))
-	_put("spire_cap", c)
+		_turn("spire_gun", SPIRE_TOP, emitter_angle(-1), BODY_TINT_DARK)
+	_put("spire_cap", c, 0.0, BODY_TINT_DARK)
 	_lamp(SPIRE_TOP, g)
 
 
@@ -967,8 +967,8 @@ func _draw_side_guns() -> void:
 		var ph := fmod(t * 0.45 + (n >> 1) * 0.31 + (0.5 if s > 0.0 else 0.0), 1.0)
 		var d := Vector2.from_angle(a)
 		var kick := 0.0 if dead else 26.0 * maxf(0.0, 1.0 - ph * 8.0)
-		_turn("side_gun_%d" % gun[2], p - d * kick, a)
-		_put("side_%d" % gun[2], Dot.corner(p))
+		_turn("side_gun_%d" % gun[2], p - d * kick, a, BODY_TINT_DARK)
+		_put("side_%d" % gun[2], Dot.corner(p), 0.0, BODY_TINT_DARK)
 		if not dead and ph < 0.06:
 			CombatArt.DotFx.put(self, CombatArt.DotFx.seq("fire_18", ph / 0.06), p + d * (180.0 + 25.0 * gun[2] - kick))
 
@@ -978,15 +978,16 @@ func _draw_gate() -> void:
 	var c := Dot.corner(REACTOR_POS)
 	var open := 1.0 if phase >= 2 else gun_open
 	var lit := open > 0.0 and not dead
+	var gate_col := Color.WHITE if lit else BODY_TINT_DARK
 	if open > 0.0:
 		_draw_core_room(c)
 	if open < 1.0 or part_alive(BIG):
 		var s := roundi(open * LEAF_SLIDE)
 		for i in 2:
-			_slide(Dots.ONE[("leaf_lit" if lit else "leaf") + ("_r" if i else "_l")], i == 0, s)
+			_slide(Dots.ONE[("leaf_lit" if lit else "leaf") + ("_r" if i else "_l")], i == 0, s, gate_col)
 		for i in 4:                                                    # 자물쇠 네 쪽 = 보조 시스템 넷. 부순 만큼 꺼진다
-			_slide(Dots.SEQ["lock_on" if part_alive(i) and not lit and not dead else "lock_off"]["f"][i], i % 2 == 0, s)
-	_put("gate_lit" if lit else "gate")
+			_slide(Dots.SEQ["lock_on" if part_alive(i) and not lit and not dead else "lock_off"]["f"][i], i % 2 == 0, s, gate_col)
+	_put("gate_lit" if lit else "gate", Vector2.ZERO, 0.0, gate_col)
 	if lit and gate_burst > 0.65:                                      # 열리는 순간: 보석 테두리가 한 번 번쩍
 		_put("gem_rim", Vector2.ZERO, 0.0, Pal.BLOOD[7])
 	var hit := shield_flash if gate_closed() else 0.0
@@ -1102,7 +1103,7 @@ func _draw_part_state(i: int, id: String) -> void:
 
 
 func _draw_wreck(id: String, p: Vector2) -> void:
-	_put(id + "_dead")
+	_put(id + "_dead", Vector2.ZERO, 0.0, BODY_TINT_DARK)
 	if not dead:
 		_draw_part_smoke(p / Dot.D)
 
@@ -1118,14 +1119,14 @@ func _draw_pipes() -> void:
 	var hit := shield_flash if gate_closed() else 0.0
 	for i in 4:
 		if not part_alive(i):
-			_put("pipe_dead_%d" % i)
+			_put("pipe_dead_%d" % i, Vector2.ZERO, 0.0, BODY_TINT_DARK)
 			if not dead and int(t * 11.0 + i * 3) % 5 < 2:             # 끊긴 끝에서 튀는 불꽃
 				var e := _path_at(Dots.PIPES[i], 0.13).floor() + Vector2(0, 14)
 				_paint(Dot.line(Vector2(0, 0), Vector2.from_angle(PI * 0.5 + sin(t * 37.0 + i)) * 8.0, 2), Pal.CYAN[4], e)
 			continue
-		_put("pipe_%d" % i)
+		_put("pipe_%d" % i, Vector2.ZERO, 0.0, BODY_TINT)
 		if gate_closed():
-			_put("flow_%d" % i, Vector2.ZERO, int(t * 7.0) % 5)
+			_put("flow_%d" % i, Vector2.ZERO, int(t * 7.0) % 5, BODY_TINT)
 		if hit > 0.0:
 			var p := _path_at(Dots.PIPES[i], (1.0 - hit) * 1.4).round()
 			_paint(_orb(6.0), Pal.CYAN[4], p)
@@ -1148,7 +1149,7 @@ static func _path_at(pts: Array, u: float) -> Vector2:
 
 ## 무한궤도: 제자리에서 천천히 돌며 바닥을 긁어 불똥이 튄다
 func _draw_treads() -> void:
-	_put("treads", Vector2.ZERO, 0 if dead else int(t * 5.0) % 10)
+	_put("treads", Vector2.ZERO, 0 if dead else int(t * 5.0) % 10, BODY_TINT_DARK)
 	if dead:
 		return
 	for n in 6:

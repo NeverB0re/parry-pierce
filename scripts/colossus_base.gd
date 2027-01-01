@@ -15,6 +15,8 @@ const C_HEART := Color(1.0, 0.42, 0.22)          # 약점(외부 시스템·코�
 const C_TARGET := Color(1.0, 0.3, 0.24)          # 표적 윤곽선 (차지·패리 조준 중에만. 금빛은 패리할 수 있는 것에만 쓴다)
 const C_PLATE_EDGE := Color(0.62, 0.3, 0.14)     # 상시 표적 → 달궈진 가장자리
 const C_CAVITY := Color(0.10, 0.03, 0.04)
+const BODY_TINT := Color(0.84, 0.86, 0.92, 1.0)       # 비타격 본체·잔해 중경 톤 (위압감·순흑 외곽선 보존, 타격 부위·기체·탄막과 분리)
+const BODY_TINT_DARK := Color(0.90, 0.91, 0.95, 1.0)  # 이미 어두운 선체(탄막 요새)용 절제 톤
 
 var phase := 1
 var t := 0.0
