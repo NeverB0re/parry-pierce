@@ -48,7 +48,7 @@ func step(dt: float, ppos: Vector2) -> void:
 				for g in range(sheds % 2, 7, 2):
 					for s in 2:
 						if s * 7 + g in boss.live_guns(s):
-							boss.shots.spawn(boss.cannon_origin(s * 7 + g), Vector2((-1.0 if s == 1 else 1.0) * (0.24 + 0.3 * sin(sheds * 0.9)), 1.0) * SHED_SPEED * boss.bolt_mult(), 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+							boss.shots.spawn(boss.cannon_origin(s * 7 + g), Vector2((-1.0 if s == 1 else 1.0) * (0.26 + 0.24 * sin(sheds * PI * 0.5)), 1.0) * SHED_SPEED * boss.bolt_mult(), 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 				if sheds % 2 == 0:               # 살아 있는 어깨 포대: 바람을 타는 잔탄 추가 견제 (부수면 사라진다)
 					for c in boss.live_shoulders():
 						var flip := 1.0 if c % 2 == 1 else -1.0

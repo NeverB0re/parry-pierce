@@ -5376,4 +5376,30 @@ func _midboss_purple_test() -> void:
 	_check("carrier giant purple cannon beam grants Full Sync and dissolves on Perfect Evade",
 		cp.buffed and cp.buff_strong and cc.dodged and cb.beam_hit(cp.position, cp.RADIUS) == Vector2.ZERO)
 
+	# 10. Phase 4 탄막 미학 + 확장 경기장 탄 경계 + 페이즈 진입 보라·금탄 저격 겹침 방지
+	_check("projectiles KILL_X covers widened 1450 arena", main.boss.shots.KILL_X >= 1550.0)
+	main.start_stage(2)
+	var kb = main.boss
+	kb.phase = 3
+	kb.p2_debut = false
+	kb.atk = null
+	kb.lingering.clear()
+	kb.start_side(kb.Snipe.new(0, 1))
+	kb.next_t = 0.01
+	kb.step(0.02, Vector2(0, -1000))
+	_check("kraken delays p2_debut purple_snipe while gold snipe is lingering",
+		kb.atk == null and not kb.p2_debut)
+	main.start_stage(5)
+	var rb = main.boss
+	rb.phase = 3
+	rb.fury_debut = false
+	rb.push_left = 0.0
+	rb.atk = null
+	rb.lingering.clear()
+	rb.start_side(rb.Snipe.new(rb.PORT_R, 1))
+	rb.next_t = 0.01
+	rb.step(0.02, Vector2(400, -900))
+	_check("reactor delays fury_debut purple_snipe while gold snipe is lingering",
+		rb.atk == null and not rb.fury_debut)
+
 	main.start_stage(0)

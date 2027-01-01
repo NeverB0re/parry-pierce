@@ -54,8 +54,10 @@ func _boom() -> void:
 	var m: float = boss.bolt_mult()
 	var ro := randf() * TAU
 	for k in RING_A:
-		var d := Vector2.from_angle(ro + k * TAU / RING_A)
-		boss.shots.spawn(target + d * 30.0, d * SPEED_A * m, LIFE, 0.0, 0.0, Projectiles.Kind.SMALL)
+		var local_a := k * TAU / RING_A
+		var d := Vector2.from_angle(ro + local_a)
+		var wave := 1.0 + 0.14 * cos(8.0 * local_a)          # 8각 성운형 대공 파편 꽃
+		boss.shots.spawn(target + d * 30.0, d * SPEED_A * wave * m, LIFE, 0.0, 0.0, Projectiles.Kind.SMALL)
 	for k in RING_B:
 		var d := Vector2.from_angle(ro + (k + 0.5) * TAU / RING_B)
 		boss.shots.spawn(target + d * 30.0, d * SPEED_B * m, LIFE, 0.0, 0.0, Projectiles.Kind.SMALL)

@@ -606,6 +606,9 @@ func _choose(ppos: Vector2) -> void:
 	var hard := phase == 3
 	var ready := fighters_ready()
 	if hard and not p2_debut:                                 # 코어 페이즈 진입 첫 패턴: 외눈 3박자 저격 보라 광선 1발 확정
+		if is_lingering("snipe"):                             # 금탄 저격과 보라 저격 동시 겹침 방지
+			next_t = 0.2
+			return
 		p2_debut = true
 		want = ""
 		since_special = 0

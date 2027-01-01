@@ -7,7 +7,8 @@ const Projectiles := preload("res://scripts/projectiles.gd")
 const FIRST := 0.45                  # 구멍이 켜지고 첫 줄까지
 const INTERVAL := 0.42
 const SPEED := 290.0
-const FAN := 0.2                     # 이웃 구멍의 방향 차이 (라디안)
+const FAN := 0.03                    # 거의 평행한 정밀 격자 줄로 묶음 간 엉킴을 완전히 없앤다
+const WEDGE := [0.92, 1.05, 1.05, 0.92]   # 4발 묶음마다 깔끔한 쐐기형 대형으로 하강
 
 var waves := 7
 var fired := 0
@@ -24,13 +25,13 @@ func step(_dt: float, _ppos: Vector2) -> void:
 			boss.light_holes(g)
 	if t < FIRST + fired * INTERVAL:
 		return
-	var tilt := 0.2 * sin(fired * 1.3)
+	var tilt := 0.08 * sin(fired * PI * 0.5)
 	for g in 4:
 		if g % 2 != fired % 2:
 			continue
 		for k in 4:
 			var a := PI * 0.5 - (k - 1.5) * FAN + tilt
-			boss.shots.spawn(boss.holes_pos(g, k), Vector2.from_angle(a) * SPEED * boss.bolt_mult(), 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+			boss.shots.spawn(boss.holes_pos(g, k), Vector2.from_angle(a) * SPEED * WEDGE[k] * boss.bolt_mult(), 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 	boss.emit(Ev.BOLT, boss.holes_pos(1 + fired % 2, 1))
 	fired += 1
 	if fired >= waves:

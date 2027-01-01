@@ -7,11 +7,14 @@ extends "res://scripts/attacks/attack.gd"
 const Projectiles := preload("res://scripts/projectiles.gd")
 const WIND := 1.0
 const RINGS := 8
-const INTERVAL := 0.4
-const COUNT := 16                    # 고리 하나의 잔탄 수 (v0.250: 20 → 16, 잔탄 밀도 20% 완화)
-const TWIST := 0.35                  # 고리마다 도는 양 (탄 사이 간격의 비율)
+const INTERVAL := 0.44
+const COUNT := 20                    # 4엽 성화 바람개비 (꽃잎당 5발 밀집 화살촉 + 꽃잎 사이 넓은 통로)
+const TWIST := 0.28                  # 고리마다 도는 라디안 (4줄기 선명한 회전 꽃잎 궤적)
+const PETALS := 4
+const PETAL_ARC := 0.46              # 꽃잎 하나의 각도 폭 (라디안, ~26도 → 사이 통로 ~64도)
+const PETAL_SPD := [0.84, 1.02, 1.18, 1.02, 0.84]
 const START_R := 150.0               # 반응로 장갑 바깥에서 나온다
-const SMALL_SPEED := 210.0
+const SMALL_SPEED := 215.0
 const MAIN_SPEED := 300.0
 const AFTER := 0.4
 const C_WARN := Color(1.0, 0.3, 0.25)
@@ -37,10 +40,16 @@ func step(_dt: float, _ppos: Vector2) -> void:
 	var ft := t - WIND
 	var m: float = boss.bolt_mult()
 	while rings < rings_n and rings * INTERVAL <= ft:
-		var off := base_ang + turn * rings * TWIST * TAU / COUNT
-		for j in COUNT:
-			var d := Vector2.from_angle(off + j * TAU / COUNT)
-			boss.shots.spawn(origin + d * START_R, d * SMALL_SPEED * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+		var off := base_ang + turn * rings * TWIST
+		var per_petal := COUNT / PETALS
+		for p in PETALS:
+			var center_a := off + p * TAU / float(PETALS)
+			for k in per_petal:
+				var u := (float(k) / maxf(1.0, float(per_petal - 1))) - 0.5
+				var a := center_a + u * PETAL_ARC
+				var spd: float = SMALL_SPEED * float(PETAL_SPD[k % PETAL_SPD.size()])
+				var d := Vector2.from_angle(a)
+				boss.shots.spawn(origin + d * START_R, d * spd * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 		if rings % 2 == 1:
 			for q in 4:
 				var md := Vector2.from_angle(off + q * PI * 0.5 + PI * 0.25)

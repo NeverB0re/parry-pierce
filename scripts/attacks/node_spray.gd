@@ -36,21 +36,26 @@ func step(_dt: float, _ppos: Vector2) -> void:
 			var o: Vector2 = boss.CORE_POS
 			var ro := (0.5 if done % 2 == 1 else 0.0) * TAU / RING_N
 			for k in RING_N:
-				var d := Vector2.from_angle(ro + k * TAU / RING_N)
+				var local_a := k * TAU / RING_N
+				var d := Vector2.from_angle(ro + local_a)
 				var main_k := (k + done * 5) % RING_MAIN_EVERY == 0   # 고리마다 두 방향에만 주탄 (차례마다 자리가 바뀐다)
-				boss.shots.spawn(o + d * RING_R, d * RING_SPEED * m, 8.0, 0.0, 0.0, Projectiles.Kind.BOLT if main_k else Projectiles.Kind.SMALL)
+				var wave := 1.0 if main_k else (1.0 + 0.15 * cos(6.0 * local_a))   # 6노드 육엽 꽃무늬 파형
+				boss.shots.spawn(o + d * RING_R, d * RING_SPEED * wave * m, 8.0, 0.0, 0.0, Projectiles.Kind.BOLT if main_k else Projectiles.Kind.SMALL)
 			boss.emit(Ev.BOLT, o)
 			done += 1
 			continue
 		var off := (0.5 if done % 2 == 1 else 0.0) * SPREAD / (FAN_N - 1)
 		var main_node: int = ids[done % ids.size()] if not ids.is_empty() else -1   # 한 차례에 주탄은 노드 하나에서만
+		var half_f := maxf(1.0, (FAN_N - 1) * 0.5)
 		for i in ids:
 			var o: Vector2 = boss.node_pos(i)
 			var base: float = (o - boss.CORE_POS).angle() - SPREAD * 0.5 + off
 			for k in FAN_N:
 				var a: float = base + k * SPREAD / (FAN_N - 1)
 				var main_k := k == FAN_N / 2 and i == main_node        # 부채 가운데 = 금색 주탄 (한 차례에 하나)
-				boss.shots.spawn(o, Vector2.from_angle(a) * SPEED * m, 8.0, 0.0, 0.0, Projectiles.Kind.BOLT if main_k else Projectiles.Kind.SMALL)
+				var norm := absf(float(k) - (FAN_N - 1) * 0.5) / half_f
+				var spd := SPEED * (1.0 if main_k else lerpf(1.08, 0.88, norm))
+				boss.shots.spawn(o, Vector2.from_angle(a) * spd * m, 8.0, 0.0, 0.0, Projectiles.Kind.BOLT if main_k else Projectiles.Kind.SMALL)
 			boss.set_glow(i, 1.0)
 		boss.emit(Ev.BOLT, boss.CORE_POS)
 		done += 1

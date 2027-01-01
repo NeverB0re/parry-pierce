@@ -86,16 +86,19 @@ func _live(c: int) -> bool:
 	return c < 0 or boss.part_alive(c)
 
 
-## 부채 하나: 한가운데 주탄, 나머지는 잔탄
+## 부채 하나: 한가운데 주탄(화살촉 끝), 나머지는 V자 대형으로 펼쳐지는 잔탄
 func _volley(c: int, o: Vector2, mid: float) -> void:
 	var m: float = boss.bolt_mult()
 	var half := (count - 1) / 2
+	var half_f := maxf(1.0, (count - 1) * 0.5)
 	for k in count:
 		var a := mid + (k - half) * spread / (count - 1)
 		if k == half:
 			boss.shots.spawn(o, Vector2.from_angle(a) * MAIN_SPEED * m, 9.0)
 		else:
-			boss.shots.spawn(o, Vector2.from_angle(a) * SMALL_SPEED * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+			var norm := absf(float(k) - (count - 1) * 0.5) / half_f
+			var spd := SMALL_SPEED * lerpf(1.12, 0.84, norm)
+			boss.shots.spawn(o, Vector2.from_angle(a) * spd * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 	boss.emit(Ev.BOLT, o)
 	boss.set_glow(c, 1.0)
 

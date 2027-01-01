@@ -104,12 +104,15 @@ func _tips() -> void:
 			var off := step_a * 0.5 if round_ % 2 == 1 else 0.0
 			var half := tips_n / 2
 			var base := (ARENA_C - o).angle() - TIPS_SPREAD * 0.5
+			var half_f := maxf(1.0, (tips_n - 1) * 0.5)
 			for k in tips_n:
 				var a := base + off + k * step_a
 				if k == half:
 					boss.shots.spawn(o, Vector2.from_angle(a) * MAIN_SPEED * m, 10.0)
 				else:
-					boss.shots.spawn(o, Vector2.from_angle(a) * SMALL_SPEED * m, 10.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+					var norm := absf(float(k) - (tips_n - 1) * 0.5) / half_f
+					var spd := SMALL_SPEED * lerpf(1.10, 0.86, norm)
+					boss.shots.spawn(o, Vector2.from_angle(a) * spd * m, 10.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 			boss.emit(Ev.BOLT, o)
 			boss.set_glow(id, 1.0)
 		done += 1
@@ -130,14 +133,23 @@ func _ring() -> void:
 	boss.set_glow(-1, minf(1.0, t / WIND))
 	var m: float = boss.bolt_mult()
 	while done < ring_count and t >= WIND + done * RING_GAP:
-		var off := (0.5 if done % 2 == 1 else 0.0) * TAU / ring_n + spin * 0.12 * done
-		for k in ring_n:
-			var a := off + k * TAU / ring_n
-			var v := Vector2.from_angle(a) * RING_SPEED * m
-			if k % 5 == 0:
-				boss.shots.spawn(o, v * 1.15, 10.0)
-			else:
-				boss.shots.spawn(o, v, 10.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+		var lobes := maxi(3, ring_n / 5)                   # 스테이지 3(20발) = 4엽 해성 초승달(금탄 4발이 화살촉 선두)
+		var per_lobe := maxi(3, ring_n / lobes)
+		var off := (0.5 if done % 2 == 1 else 0.0) * TAU / float(lobes) + spin * 0.18 * done
+		var arc := (TAU / float(lobes)) * 0.44             # 호 폭을 44%로 모아 56%의 넓은 통로와 또렷한 호 형태를 만든다
+		var mid := per_lobe / 2
+		var half_f := maxf(1.0, (per_lobe - 1) * 0.5)
+		for p in lobes:
+			var ca := off + p * TAU / float(lobes)
+			for j in per_lobe:
+				var u := (float(j) / maxf(1.0, float(per_lobe - 1))) - 0.5
+				var a := ca + u * arc
+				if j == mid:
+					boss.shots.spawn(o, Vector2.from_angle(a) * RING_SPEED * 1.22 * m, 10.0)
+				else:
+					var norm := absf(float(j) - (per_lobe - 1) * 0.5) / half_f
+					var spd := RING_SPEED * lerpf(1.12, 0.84, norm)
+					boss.shots.spawn(o, Vector2.from_angle(a) * spd * m, 10.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 		boss.emit(Ev.BOLT, o)
 		done += 1
 	if done >= ring_count:

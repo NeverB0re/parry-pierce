@@ -658,6 +658,9 @@ func _choose(ppos: Vector2) -> void:
 	attack_gap = FURY_GAP if fury else GAP
 	var k := ""
 	if fury and not fury_debut and not core.broken:      # 발악 진입 첫 패턴: 드릴 끝 2연발 3박자 저격 보라 광선 확정
+		if is_lingering("snipe"):                        # 앞선 금탄 저격과 보라 저격 동시 겹침 방지
+			next_t = 0.2
+			return
 		fury_debut = true
 		fury_purple_bag = ["divide", "purple_eruption"]
 		fury_purple_bag.shuffle()

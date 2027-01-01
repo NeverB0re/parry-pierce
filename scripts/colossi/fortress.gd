@@ -473,6 +473,9 @@ func _choose(ppos: Vector2) -> void:
 		links.clear()
 		want = ""
 	if p2_debut:
+		if is_lingering("snipe") or is_lingering("press"):   # 금탄 저격·프레스와 보라 포격 동시 겹침 방지
+			next_t = 0.15
+			return
 		p2_debut = false
 		beat += 1
 		pick_note = "p2_debut"

@@ -87,13 +87,18 @@ func _fire() -> void:
 	boss.emit(Ev.BOLT, m, {"sound": "cannon_fire"})
 
 
-## 흩뿌리는 잔탄: 코어에서 사방으로, 비울 방향(skip, 플레이어·포탄 쪽) 부채꼴만 빼고 속도와 각도를 조금씩 흐트러뜨린다
+## 흩뿌리는 잔탄: 코어에서 사방으로, 비울 방향(skip, 플레이어·포탄 쪽) 부채꼴을 둘러싼 대칭 연꽃잎 호를 그린다
 func _scatter(n: int, skip: float) -> void:
 	var c: Vector2 = boss.gun_center()
 	var span := TAU - SCATTER_GAP * 2.0
+	var petals := 3.0 if n >= 20 else 2.0
+	var denom := maxf(1.0, float(n - 1))
 	for k in n:
-		var a := skip + SCATTER_GAP + span * (k + randf_range(0.2, 0.8)) / n
-		var v: Vector2 = Vector2.from_angle(a) * randf_range(SCATTER_SPEED.x, SCATTER_SPEED.y) * boss.bolt_mult()
+		var u := float(k) / denom
+		var a := skip + SCATTER_GAP + span * u
+		var wave := 0.5 - 0.5 * cos(u * TAU * petals)
+		var spd := lerpf(185.0, 295.0, wave)
+		var v: Vector2 = Vector2.from_angle(a) * spd * boss.bolt_mult()
 		boss.shots.spawn(c + Vector2.from_angle(a) * 150.0, v, SCATTER_LIFE, Projectiles.WARMUP, 0.0, Projectiles.Kind.SMALL)
 
 

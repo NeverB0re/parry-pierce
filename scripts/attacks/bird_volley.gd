@@ -10,13 +10,14 @@ const WIND := 0.85
 const STEP := 0.1
 const WAVES := 3
 const REST := 0.36                   # 두 물결 사이
-const LEAN := [0.3, 0.52]            # 격자의 두 갈래가 수직에서 벌어진 각도 (물결마다 바꾼다)
-const RUNG := [285.0, 340.0, 395.0]  # 한 갈래 안의 세 발 (빠르기로 벌어진다)
+const LEAN := [0.22, 0.88]           # 깃털 부채가 쓸어가는 각도 범위 (물결 0: 바깥으로, 물결 2: 안쪽으로)
+const FEATHER_DA := [-0.10, -0.05, 0.0, 0.05, 0.10]   # 포구 하나가 쏘는 5발 강철 깃털 화살촉 각도
+const FEATHER_V := [295.0, 330.0, 365.0, 330.0, 295.0]   # 가운데가 앞서는 풍성한 V자 깃털 화살촉 속도
 const PETAL_GUN := 3                 # 꽃의 한가운데가 되는 포구
 const PETAL_N := 26
 const PETAL_SPEED := 300.0
 const GOLD_SPEED := 400.0
-const LIFT := Vector2(-0.4, 0.34)    # 쏘는 동안 날개가 오가는 자세 (치켜듦, 내림)
+const LIFT := Vector2(-0.24, 0.14)   # 쏘는 동안 날개가 부드럽게 여닫혀 무늬 중심을 유지한다
 
 var wave := 0
 var shot := 0
@@ -71,7 +72,7 @@ func step(_dt: float, ppos: Vector2) -> void:
 			set_phase("fire")
 		return
 	var k := smoothstep(0.0, 1.0, minf(1.0, t / (7.0 * STEP)))
-	var w := lerpf(LIFT.x, LIFT.y, k if wave % 2 == 0 else 1.0 - k)
+	var w := -0.14 if wave % 2 == 1 else lerpf(LIFT.x, LIFT.y, k)
 	boss.pose_want = [w, w]
 	while shot < 7 and t >= shot * STEP:
 		_fire(_gun(wave, shot), ppos)
@@ -99,10 +100,13 @@ func _fire(g: int, ppos: Vector2) -> void:
 		var flip := 1.0 if s == 1 else -1.0
 		var any := false
 		if wave % 2 == 0:
-			for arm in [-1.0, 1.0]:
-				var d := Vector2(sin(LEAN[(wave / 2) % 2] * arm) * flip, cos(LEAN[(wave / 2) % 2]))
-				for v in RUNG:
-					boss.shots.spawn(o, d * v * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+			var u := float(g) / 6.0
+			var base_a := lerpf(LEAN[0], LEAN[1], u if wave == 0 else (1.0 - u))
+			var sign_dir := 1.0 if wave == 0 else -1.0
+			for j in FEATHER_DA.size():
+				var a: float = base_a * sign_dir + float(FEATHER_DA[j])
+				var d := Vector2(sin(a) * flip, cos(a))
+				boss.shots.spawn(o, d * float(FEATHER_V[j]) * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 			if g == 2:
 				var dp := Vector2(sin(0.22) * -flip, cos(0.22))
 				boss.shots.spawn(o, dp * 330.0 * m, 8.0, 0.0, 0.0, Projectiles.Kind.PURPLE)
@@ -127,7 +131,8 @@ func _fire(g: int, ppos: Vector2) -> void:
 			var flip := 1.0 if c % 2 == 1 else -1.0
 			for k in 3:
 				var a := lerpf(0.28, 0.96, k / 2.0)
-				boss.shots.spawn(o, Vector2(sin(a) * flip, cos(a)) * 340.0 * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+				var sv := 355.0 if k == 1 else 315.0
+				boss.shots.spawn(o, Vector2(sin(a) * flip, cos(a)) * sv * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 			boss.fired(c, 0.5)
 
 
