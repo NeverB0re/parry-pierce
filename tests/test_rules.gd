@@ -1292,7 +1292,8 @@ func _v035_test() -> void:
 		var longest := 0.0
 		var kinds := {}
 		var began := false                                 # 첫 공격(시작 대기·개방 연출 뒤)부터 잰다
-		for k in int(30.0 / DT):
+		var dur := 45.0 if ph == 3 else 30.0
+		for k in int(dur / DT):
 			p.position = Vector2(-500 + 400.0 * sin(k * 0.01), -1500)
 			p.vel = Vector2.ZERO
 			p.invuln = 999.0
@@ -3105,7 +3106,7 @@ func _volley_test() -> void:
 	main.start_stage(1)
 	var b = main.boss
 	var spot := Vector2(100, -1200)
-	var want: int = roundi((2.0 * 0.38 + 0.04) / DT)
+	var want: int = roundi(b.Snipe.CONTACT_AT / DT)
 	var gap: int = roundi(0.25 / DT)
 	# 2발·3발이 끝까지, 매 발 같은 박자
 	for count in [2, 3]:
@@ -3247,7 +3248,7 @@ func _volley_absorb_test() -> void:
 	var pressed := false
 	var absorbed := false
 	for frame in 90:
-		if not pressed and s.beat_t >= 2.0 * 0.38 - 0.06:
+		if not pressed and s.beat_t >= s.FIRE_AT - 0.06:
 			p.parry_press()
 			pressed = true
 			b.shots.spawn(spot, Vector2.ZERO, 1.0, 0.0, 0.0, b.shots.Kind.SMALL)
@@ -3288,7 +3289,7 @@ func _volley_flow_test() -> void:
 	for frame in 1200:
 		if s.beat_t < 0.0:
 			pressed = false
-		elif not pressed and s.beat_t >= 2.0 * 0.38 - DT * 0.5:
+		elif not pressed and s.beat_t >= s.FIRE_AT - DT * 0.5:
 			p.parry_press()
 			pressed = true
 		if not p.aim_phase and p.dash_kind != "power":
@@ -5333,5 +5334,22 @@ func _midboss_purple_test() -> void:
 	main.tutorial.seen["parry"] = true
 	main.tutorial.reset_seen()
 	_check("tutorial.reset_seen clears seen state for New Game", main.tutorial.seen.is_empty())
+
+	# 8. 저격 3박 여유(0.42초 통일) + 차지 오토에임 축소(일반 표적 0.72배, 요격 표적 1.0배 유지)
+	var SnipeSc = load("res://scripts/attacks/snipe.gd")
+	var PSnipeSc = load("res://scripts/attacks/purple_snipe.gd")
+	_check("gold and purple snipe share 0.42s beat cadence",
+		is_equal_approx(SnipeSc.BEAT, 0.42) and is_equal_approx(PSnipeSc.BEAT, 0.42))
+	main.start_stage(0)
+	var pl = main.player
+	pl.reset(Vector2(0, -1400), false)
+	var tgt: Vector2 = main.boss.core.center
+	var to_tgt: Vector2 = (tgt - pl.position).normalized()
+	var edge_ang: float = pl.stats.assist_cone * 0.85 + asin(minf(1.0, (main.boss.core_assist_r + pl.RADIUS) / pl.position.distance_to(tgt)))
+	var dir_edge: Vector2 = to_tgt.rotated(edge_ang)
+	var drive_aim: Vector2 = pl._assisted(dir_edge, pl.UNLIMITED_REACH, pl.POWER_RADIUS, 1.0)
+	var charge_aim: Vector2 = pl._assisted(dir_edge, pl.UNLIMITED_REACH, 0.0, pl.CHARGE_ASSIST_SCALE)
+	_check("charge auto-aim cone is narrower than reverse drive on regular targets",
+		absf(angle_difference(drive_aim.angle(), to_tgt.angle())) < absf(angle_difference(charge_aim.angle(), to_tgt.angle())))
 
 	main.start_stage(0)

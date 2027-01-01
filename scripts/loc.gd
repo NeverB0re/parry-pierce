@@ -166,6 +166,7 @@ const EN := {
 	"돌진을 시작한 직후 스치듯 피하면 완전 동조 — 다음 차지 강습이 매우 강해집니다.": "Graze one right after starting a dash for Full Sync — your next Charge Strike becomes much stronger.",
 	"요격!": "Intercept!",
 	"좌클릭을 꾹 눌러 모았다 떼면 차지 강습 — 일반 돌진보다 훨씬 강한 일격입니다.": "Hold left-click, then release for a Charge Strike — much stronger than a normal dash.",
+	"차지 중에는 무적이 없고 표적을 향해 날아갑니다. 회피는 짧게 클릭해 돌진하세요.": "Charging has no invulnerability and launches toward targets. Tap briefly to dash-evade.",
 	"잔탄은 패리하면 흡수만 됩니다. 리버스 드라이브는 나가지 않습니다.": "Parrying a small bullet only absorbs it. No Reverse Drive.",
 	"잔탄에 맞으면 과열이 한 칸 쌓이고, 세 칸이 차면 실드 셀 하나가 깨집니다. 리버스 드라이브나 동조 드라이브로 적을 맞히면 과열이 한 칸 내려갑니다.": "Each small-bullet hit adds one heat; three heat breaks a shield cell. Hitting an enemy with a Reverse Drive or Sync Drive removes one heat.",
 	"탄을 향해 돌진하며 패리하면 리버스 드라이브가 더 강해집니다.": "Parry while dashing into a shot for a stronger Reverse Drive.",

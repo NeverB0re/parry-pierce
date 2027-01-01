@@ -51,6 +51,7 @@ const POWER_RADIUS := 8.0        # 패리 돌진은 타격 범위도 넓다
 # 직격 후: v0.6 방식 — 위로 솟구치고, 들어온 반대쪽으로 약간 밀리며, 마우스 좌우로 조종한다
 const BOUNCE_STEER := 750.0      # 튕길 때 마우스 좌우 방향으로 더하는 가로 속도 (좌우 조종)
 const ASSIST_SLACK := 60.0           # 사거리 여유
+const CHARGE_ASSIST_SCALE := 0.72    # 차지 강습 일반 표적 오토에임 각도 배수 (요격 표적은 1.0 유지, 빈 공간 회피 시 보스 쪽 빨림 완화)
 const BOUNCE_THRUST := 2.0       # 튕겨나는 동안 좌우 추진 배율
 const NORMAL_DRIVE_SHIELD := 0.5 # 일반 패리 드라이브: 착지·적중 후 짧은 무적
 const STRONG_SHIELD := 1.0       # PERFECT 리버스 드라이브·완전 동조 차지 적중 후 튕겨나는 동안 무적 (돌진하면 끝)
@@ -642,7 +643,7 @@ func step(dt: float) -> void:
 		if aim_phase:                                 # 에임 어시스트: 사거리 안 표적이 조준선 가까이 있으면 살짝 끌어당긴다
 			aim = _assisted(aim, parry_dash_reach(), POWER_RADIUS)
 		elif is_charged() or pending_kind == "charge":
-			aim = _assisted(aim, charge_reach(), 0.0)
+			aim = _assisted(aim, charge_reach(), 0.0, CHARGE_ASSIST_SCALE)
 	if aim_phase:
 		facing = lerp_angle(facing, aim.angle(), 1.0 - exp(-ROT_SPEED * 2.0 * dt))
 		queue_redraw()
@@ -768,10 +769,10 @@ func step(dt: float) -> void:
 				fall_cap = lerpf(BASE_FALL, DIVE_FALL, aim.y)
 			else:
 				fall_cap = lerpf(BASE_FALL, stats.glide_fall, -aim.y)
-		if is_hovering_charge():              # 차지 중엔 공중에서 거의 멈춰 조준한다
-			vel.y += GRAVITY * 0.2 * dt
-			vel.y = move_toward(vel.y, 0.0, 1500.0 * dt)
-			vel.x -= vel.x * 4.0 * dt
+		if is_hovering_charge():              # 차지 중엔 완전히 멈추지 않고 서서히 가라앉는다 (공중 정지 회피 습관 방지, 짧은 요격 차지는 유지)
+			vel.y += GRAVITY * 0.55 * dt
+			vel.y = move_toward(vel.y, 0.0, 500.0 * dt)
+			vel.x -= vel.x * 2.0 * dt
 		else:
 			vel.y += GRAVITY * dt
 			vel.x -= vel.x * AIR_DRAG * dt
@@ -1106,18 +1107,20 @@ static func _recoil(kind: String, strongest: bool) -> float:
 ## 에임 어시스트: 사거리 안에서 조준선이 표적 가장자리 일정 각도(약 24도) 이내면 표적 중심으로 달라붙는다.
 ## 가장자리에서 멀수록 천천히 풀려(연속) 튀지 않는다. 가장 가까운 표적 하나만 대상.
 ## v0.48: 요격할 수 있는 공격(intercept 표적)이 조준 범위 안에 있으면 부위·코어보다 먼저 잡는다
-func _assisted(a: Vector2, reach: float, extra_r: float) -> Vector2:
-	var cone := stats.assist_cone
+func _assisted(a: Vector2, reach: float, extra_r: float, cone_scale := 1.0) -> Vector2:
 	var ang := a.angle()
 	var best_score := INF
 	var best_da := 0.0
 	var best_err := 0.0
+	var best_cone := stats.assist_cone
 	var best_t := {}
 	for t in boss.assist_targets(position):
 		var d: Vector2 = t["pos"] - position
 		var dist := d.length()
 		var r: float = float(t["r"]) + RADIUS + extra_r
-		var rr := UNLIMITED_REACH if t.get("intercept", false) else reach    # 요격은 사거리 무제한
+		var is_int: bool = bool(t.get("intercept", false))
+		var cone: float = stats.assist_cone * (1.0 if is_int else cone_scale)
+		var rr := UNLIMITED_REACH if is_int else reach    # 요격은 사거리 무제한
 		if dist < 1.0 or dist - r > rr + ASSIST_SLACK:
 			continue
 		var da := wrapf(d.angle() - ang, -PI, PI)
@@ -1125,16 +1128,17 @@ func _assisted(a: Vector2, reach: float, extra_r: float) -> Vector2:
 		if err > cone:
 			continue
 		var score := maxf(err, 0.0) * 10.0 + absf(da)
-		if not t.get("intercept", false):
+		if not is_int:
 			score += 100.0                       # 요격 표적이 하나라도 범위 안에 있으면 그쪽이 이긴다
 		if score < best_score:
 			best_score = score
 			best_da = da
 			best_err = err
+			best_cone = cone
 			best_t = t
 	if best_t.is_empty():
 		return a
-	var s := 1.0 - smoothstep(cone * 0.5, cone, maxf(best_err, 0.0))     # 가까우면 완전히 붙고, 멀면 풀린다
+	var s := 1.0 - smoothstep(best_cone * 0.5, best_cone, maxf(best_err, 0.0))     # 가까우면 완전히 붙고, 멀면 풀린다
 	if s > 0.5:
 		assist_lock = true
 		assist_pos = best_t["pos"]
@@ -1457,10 +1461,15 @@ func _draw() -> void:
 		DotFx.arc(self, c, 59.0, P.CYAN[1])
 		DotFx.arc(self, c, 59.0, P.CYAN[3] if aim_boost else P.CYAN[4], 2.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(aim_left / total, 0.001, 1.0))   # 돌진패리: 청록
 		_laser(aim, aim_line_reach(), P.CYAN)
-	elif is_hovering_charge() and is_charged():      # 차지 완료: 몸을 감싼 고리와 공격 사거리 선. (차지 중엔 떨림만)
+	elif is_hovering_charge() and is_charged():      # 차지 완료: 몸을 감싼 고리와 공격 사거리 선
 		var ramp: Array = P.CYAN if buffed and buff_strong else P.AMBER
 		DotFx.dashes(self, c, 52.0 + 4.0 * float(int(now / 100) % 2), ramp[-3], 4, 0.6, aim.angle() + PI * 0.25, 2.0)
 		_laser(aim, aim_line_reach(), ramp)
+	elif is_hovering_charge():                       # 차지 모으는 중: 회피(청록)와 구분되는 주황 공격 충전 아크
+		var ck := clampf(charge_t / maxf(charge_need(), 0.01), 0.05, 1.0)
+		var cramp: Array = P.CYAN if buffed and buff_strong else P.AMBER
+		DotFx.arc(self, c, 48.0, cramp[1], 1.0)
+		DotFx.arc(self, c, 48.0, cramp[4], 2.0, -PI * 0.5, -PI * 0.5 + TAU * ck, 0.0)
 
 	# 요격 표적: 차지·조준 중이면 겨누기 전에도 어두운 조준점으로 노릴 곳을 보여준다
 	for m in intercept_marks():

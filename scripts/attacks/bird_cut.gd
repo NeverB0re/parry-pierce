@@ -3,11 +3,12 @@ extends "res://scripts/attacks/attack.gd"
 ## 발사 직전까지 플레이어를 계속 추적하므로 평소 이동만으로는 피할 수 없다 — 3박에 맞춰 좌클릭 돌진(퍼펙트 회피 → 완전 동조 + 광선 흡수)으로 뚫는다.
 ## 두 날개가 번갈아 쏜다 (발사 간격이 돌진 쿨다운 0.9초보다 넉넉해 모든 발을 퍼펙트 회피할 수 있다).
 
+const PurpleSnipe := preload("res://scripts/attacks/purple_snipe.gd")
 const DotFx := CombatArt.DotFx
 const P := CombatArt.P
 const TRACK := 0.50                  # 1박 전의 따라오는 조준
 const TRACK_NEXT := 0.35             # 이어받는 줄기의 조준 (발사 간격 약 1.4초 > 돌진 쿨다운 0.9초)
-const BEAT := 0.38                   # 박자 간격 (snipe.gd 와 동일). 3박 = 1박에서 2 × BEAT 뒤
+const BEAT := 0.42                   # 박자 간격 (snipe.gd · purple_snipe.gd 와 통일)
 const FIRE_AT := 2.0 * BEAT          # 발사 시각 (3박)
 const TICK_FLASH := 0.14             # 1박 점멸
 const FLASH := 0.16                  # 2박 번쩍임
@@ -141,49 +142,4 @@ func draw() -> void:
 	for g in 7:                              # 포신들에서 한 점으로 모이는 가는 빛
 		var o: Vector2 = boss.cannon_origin(side * 7 + g)
 		DotFx.line(c, o, o.lerp(n, k), Color(C_CORE, 0.25 + 0.4 * k), 1.0, 0.0)
-	match phase:
-		"track":
-			DotFx.line(c, n, e, Color(C_CORE, 0.3 + 0.3 * k), 1.0, 0.0)
-			CombatArt.node(c, n, HALF * (0.4 + 0.6 * k))
-		"beats":
-			var tick := _pulse(beat_t / TICK_FLASH)
-			var p2 := _pulse((beat_t - BEAT) / FLASH) if beat_t >= BEAT else 0.0
-			var hot := maxf(tick * 0.7, p2)
-			var thick := roundf(2.0 * hot)
-			DotFx.line(c, n, e, P.VIOLET[5 if hot > 0.2 else 4], 1.0, 1.0, DotFx.U, P.VIOLET[0], thick)
-			if thick > 0.0:
-				DotFx.line(c, n, e, P.VIOLET[6], 1.0, 0.0, DotFx.U, P.VIOLET[0], thick - 1.0)
-			CombatArt.node(c, n, HALF * (1.0 + 0.6 * clampf(beat_t / FIRE_AT, 0.0, 1.0) + 0.4 * hot))
-			_draw_lock(c, clampf(beat_t / FIRE_AT, 0.0, 1.0), hot > 0.35)
-		"fire":
-			if t < GRACE:
-				var q := clampf(t / GRACE, 0.0, 1.0)
-				DotFx.line(c, n, e, P.VIOLET[6], 1.0, 1.0, DotFx.U, P.VIOLET[0], 2.0)
-				CombatArt.node(c, n, HALF * lerpf(1.4, 2.0, q))
-				_draw_lock(c, 1.0, true)
-			else:
-				var fade := 1.0 - smoothstep(0.68, 1.0, (t - GRACE) / (FIRE - GRACE))
-				CombatArt.beam(c, n, e, HALF * 2.0 * maxf(fade, 0.25))
-				CombatArt.node(c, n, HALF * 1.8 * maxf(fade, 0.4))
-				CombatArt.node(c, e, HALF * 2.4 * maxf(fade, 0.4))
-
-
-## 보라 락온 조준경 (snipe.gd 의 조준경과 같은 구조, 보라 팔레트 → 3박 돌진 순간 청록 번쩍임)
-func _draw_lock(canvas: CanvasItem, k: float, lit: bool) -> void:
-	var u := DotFx.U
-	var at := DotFx.snap(ship - boss.position)
-	var r := roundf(lerpf(RING_FROM, RING_TO, k) / u) * u
-	var spin := LOCK_SPIN * pow(1.0 - k, 2.0)
-	var tick := maxf(3.0, roundf(RING_TO / u * 0.2)) * u
-	DotFx.arc(canvas, at, RING_TO, P.VIOLET[2], 1.0, 0.0, TAU, 0.0, u)
-	var press := k >= 1.0
-	var ring: Color = P.CYAN[4] if press else P.VIOLET[5 if lit else 4]
-	var notch: Color = P.CYAN[5] if press else P.VIOLET[6 if lit else 5]
-	for i in 4:
-		var turn := spin + i * PI * 0.5
-		var mid := turn + PI * 0.25
-		DotFx.arc(canvas, at, r, ring, 3.0 if lit or press else 2.0, mid - ARC_HALF, mid + ARC_HALF, 1.0, u, P.VIOLET[0])
-		var dir := Vector2.from_angle(roundf(turn / (PI * 0.25)) * PI * 0.25).round()
-		var mark := at + (Vector2.from_angle(turn) * r / u).round() * u
-		var long := roundf(tick / dir.length() / u) * u
-		DotFx.line(canvas, mark + dir * long, mark - dir * roundf(long / u * 0.7) * u, notch, 1.0, 1.0, u, P.VIOLET[0])
+	PurpleSnipe.draw_beam_phase(c, n, e, phase, t, track, beat_t, ship - boss.position, HALF)

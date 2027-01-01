@@ -68,7 +68,7 @@ static func _add_veil(a, id: int, out: Dictionary) -> void:
 	match a.mode:
 		"cross":
 			for k in a.lances.size():
-				if a.lances[k]["phase"] == "aim" or a.lances[k]["phase"] == "lock":
+				if a.lances[k]["phase"] == "track":
 					out[[id, k]] = true
 		"pulse":
 			# 다음 파동을 모으기 시작했다 (모으는 시간 PULSE_WIND). 편대장이 떨어지면 더 쏘지 않는다.

@@ -25,10 +25,11 @@ const BEAM_WARN := [0.8, 0.5]            # 방마다 두 번 이어 쓴다: 가�
 const BEAM_TIME := [1.45, 1.15]
 const BEAM_EDGE := 15.0                  # 방의 벽에서 이만큼 안쪽까지 쓴다 (벽에 붙어서는 피할 수 없다)
 const BEAM_HALF := 24.0
+const PurpleSnipe := preload("res://scripts/attacks/purple_snipe.gd")
 const SNIPE_SHOTS := 2                   # 통로 구간 저격 보라 광선 연발 수 (제자리 플립으로 회피·흡수)
 const SNIPE_TRACK := 0.34
 const SNIPE_TRACK_NEXT := 0.24
-const SNIPE_BEAT := 0.38
+const SNIPE_BEAT := 0.42
 const SNIPE_FIRE_AT := 2.0 * SNIPE_BEAT
 const SNIPE_GRACE := 0.10
 const SNIPE_FIRE := 0.32
@@ -596,33 +597,8 @@ func draw() -> void:
 	if snipe_phase != "" and not snipe_dodged:
 		var m := _muzzle()
 		var e := _snipe_end(snipe_th)
-		var P := CombatArt.P
-		match snipe_phase:
-			"track":
-				var need := SNIPE_TRACK if snipe_shot == 0 else SNIPE_TRACK_NEXT
-				var k := clampf(snipe_t / need, 0.0, 1.0)
-				CombatArt.DotFx.line(c, m, e, Color(C_CORE, 0.35 + 0.35 * k), 1.0, 0.0)
-				CombatArt.node(c, m, SNIPE_HALF * (0.4 + 0.6 * k))
-			"beats":
-				var w1 := sin(PI * clampf(snipe_beat / TICK_FLASH, 0.0, 1.0))
-				var w2 := sin(PI * clampf((snipe_beat - SNIPE_BEAT) / FLASH, 0.0, 1.0)) if snipe_beat >= SNIPE_BEAT else 0.0
-				var hot := maxf(w1 * w1 * 0.7, w2 * w2)
-				var thick := roundf(2.0 * hot)
-				CombatArt.DotFx.line(c, m, e, P.VIOLET[5 if hot > 0.2 else 4], 1.0, 1.0, CombatArt.DotFx.U, P.VIOLET[0], thick)
-				if thick > 0.0:
-					CombatArt.DotFx.line(c, m, e, P.VIOLET[6], 1.0, 0.0, CombatArt.DotFx.U, P.VIOLET[0], thick - 1.0)
-				CombatArt.node(c, m, SNIPE_HALF * (1.0 + 0.6 * clampf(snipe_beat / SNIPE_FIRE_AT, 0.0, 1.0) + 0.4 * hot))
-				_draw_snipe_lock(c, clampf(snipe_beat / SNIPE_FIRE_AT, 0.0, 1.0), hot > 0.35)
-			"fire":
-				if snipe_t < SNIPE_GRACE:
-					var q := clampf(snipe_t / SNIPE_GRACE, 0.0, 1.0)
-					CombatArt.DotFx.line(c, m, e, P.VIOLET[6], 1.0, 1.0, CombatArt.DotFx.U, P.VIOLET[0], 2.0)
-					CombatArt.node(c, m, SNIPE_HALF * lerpf(1.3, 1.8, q))
-					_draw_snipe_lock(c, 1.0, true)
-				else:
-					var fade := 1.0 - smoothstep(0.68, 1.0, (snipe_t - SNIPE_GRACE) / (SNIPE_FIRE - SNIPE_GRACE))
-					CombatArt.beam(c, m, e, SNIPE_HALF * 2.0 * maxf(fade, 0.25))
-					CombatArt.node(c, m, SNIPE_HALF * 1.6 * maxf(fade, 0.4))
+		var need := SNIPE_TRACK if snipe_shot == 0 else SNIPE_TRACK_NEXT
+		PurpleSnipe.draw_beam_phase(c, m, e, snipe_phase, snipe_t, need, snipe_beat, snipe_ship - boss.position, SNIPE_HALF)
 	if phase == "gather":
 		var k := clampf(t / GATHER, 0.0, 1.0)
 		for i in 10:                             # 빛이 모여들며 대형탄 크기까지 부푼다

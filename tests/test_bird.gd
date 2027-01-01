@@ -190,6 +190,7 @@ func _charge() -> void:
 		b.next_t = 999.0
 		b.force_attack(k, main.player.position)
 		var was: Array = b.glow.duplicate()
+		var was_flash: Array = b.flash.duplicate()
 		var shots := 0
 		var dim := 1.0
 		var lost := 0
@@ -198,12 +199,13 @@ func _charge() -> void:
 			b.next_t = 999.0
 			_tick()
 			for c in b.glow.size():
-				if b.flash[c] > 0.95:
+				if b.flash[c] > 0.95 and was_flash[c] <= 0.95:
 					shots += 1
 					dim = minf(dim, was[c])
 				elif was[c] - b.glow[c] > 0.25:
 					lost += 1
 			was = b.glow.duplicate()
+			was_flash = b.flash.duplicate()
 			if b.atk == null:
 				break
 		_check(shots > 0 and dim >= 0.75, "%s: every shot leaves at full charge (%d shots, dimmest %.2f)" % [k, shots, dim])

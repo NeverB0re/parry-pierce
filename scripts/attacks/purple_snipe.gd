@@ -8,7 +8,8 @@ const DotFx := CombatArt.DotFx
 const P := CombatArt.P
 const TRACK := 0.48                  # 첫 발 1박 전 따라오는 조준
 const TRACK_NEXT := 0.36             # 연발 후속 발 조준 (발사 간격 약 1.4초 > 돌진 쿨다운 0.9초)
-const BEAT := 0.38                   # 박자 간격 (snipe.gd · bird_cut.gd 와 동일)
+const PRE_LOCK := 0.30               # 1박 전 바깥 조준경 사전 예고
+const BEAT := 0.42                   # 박자 간격 (snipe.gd · bird_cut.gd 와 통일)
 const FIRE_AT := 2.0 * BEAT          # 발사 시각 (3박)
 const TICK_FLASH := 0.14             # 1박 점멸
 const FLASH := 0.16                  # 2박 번쩍임
@@ -140,13 +141,15 @@ func draw() -> void:
 	draw_beam_phase(boss.ink, o, arena_end(o, th), phase, t, track, beat_t, ship - boss.position, HALF)
 
 
-## 3박자 저격 보라 광선 공용 그리기 (squad_veil.gd 등 다른 공격 모듈에서도 직접 호출)
+## 3박자 저격 보라 광선 공용 그리기 (squad_veil.gd · bird_cut.gd 등 다른 공격 모듈에서도 직접 호출)
 static func draw_beam_phase(c: CanvasItem, o: Vector2, e: Vector2, ph: String, tt: float, track_len: float, bt: float, lock_at: Vector2, half := HALF) -> void:
 	match ph:
 		"track":
 			var k := clampf(tt / maxf(0.05, track_len), 0.0, 1.0)
 			DotFx.line(c, o, e, Color(C_CORE, 0.3 + 0.35 * k), 1.0, 0.0)
 			CombatArt.node(c, o, half * (0.4 + 0.6 * k))
+			if tt >= maxf(0.0, track_len - PRE_LOCK):
+				draw_lock(c, lock_at, 0.0, false, 0, true)
 		"beats":
 			var tick := beat_pulse(bt / TICK_FLASH)
 			var p2 := beat_pulse((bt - BEAT) / FLASH) if bt >= BEAT else 0.0
@@ -156,13 +159,14 @@ static func draw_beam_phase(c: CanvasItem, o: Vector2, e: Vector2, ph: String, t
 			if thick > 0.0:
 				DotFx.line(c, o, e, P.VIOLET[6], 1.0, 0.0, DotFx.U, P.VIOLET[0], thick - 1.0)
 			CombatArt.node(c, o, half * (1.0 + 0.6 * clampf(bt / FIRE_AT, 0.0, 1.0) + 0.4 * hot))
-			draw_lock(c, lock_at, clampf(bt / FIRE_AT, 0.0, 1.0), hot > 0.35)
+			var beats_on := 2 if bt >= BEAT else 1
+			draw_lock(c, lock_at, clampf(bt / FIRE_AT, 0.0, 1.0), hot > 0.35, beats_on)
 		"fire":
 			if tt < GRACE:
 				var q := clampf(tt / GRACE, 0.0, 1.0)
 				DotFx.line(c, o, e, P.VIOLET[6], 1.0, 1.0, DotFx.U, P.VIOLET[0], 2.0)
 				CombatArt.node(c, o, half * lerpf(1.4, 2.0, q))
-				draw_lock(c, lock_at, 1.0, true)
+				draw_lock(c, lock_at, 1.0, true, 3)
 			else:
 				var fade := 1.0 - smoothstep(0.68, 1.0, (tt - GRACE) / (FIRE - GRACE))
 				CombatArt.beam(c, o, e, half * 2.0 * maxf(fade, 0.25))
@@ -170,22 +174,49 @@ static func draw_beam_phase(c: CanvasItem, o: Vector2, e: Vector2, ph: String, t
 				CombatArt.node(c, e, half * 2.2 * maxf(fade, 0.4))
 
 
-## 보라 락온 조준경 (3박 도달 순간 청록으로 번쩍이며 돌진 타이밍을 알린다)
-static func draw_lock(canvas: CanvasItem, at_local: Vector2, k: float, lit: bool) -> void:
+## 보라 락온 조준경: 청록 기준 원 + 3박자 점(■ ■ ◆) + 3박 도달 순간 청록 번쩍임
+static func draw_lock(canvas: CanvasItem, at_local: Vector2, k: float, lit: bool, beats_on := -1, pre := false) -> void:
 	var u := DotFx.U
 	var at := DotFx.snap(at_local)
 	var r := roundf(lerpf(RING_FROM, RING_TO, k) / u) * u
 	var spin := LOCK_SPIN * pow(1.0 - k, 2.0)
 	var tick := maxf(3.0, roundf(RING_TO / u * 0.2)) * u
-	DotFx.arc(canvas, at, RING_TO, P.VIOLET[2], 1.0, 0.0, TAU, 0.0, u)
 	var press := k >= 1.0
-	var ring: Color = P.CYAN[4] if press else P.VIOLET[5 if lit else 4]
-	var notch: Color = P.CYAN[5] if press else P.VIOLET[6 if lit else 5]
+	var inner_col: Color = P.CYAN[5] if press else (P.CYAN[3] if lit else Color(P.CYAN[2], 0.55 if pre else 0.9))
+	DotFx.arc(canvas, at, RING_TO, inner_col, 2.0 if press else 1.0, 0.0, TAU, 1.0 if press else 0.0, u, P.CYAN[0])
+	var ring: Color = P.CYAN[4] if press else (Color(P.VIOLET[4], 0.55) if pre else P.VIOLET[5 if lit else 4])
+	var notch: Color = P.CYAN[5] if press else (Color(P.VIOLET[5], 0.55) if pre else P.VIOLET[6 if lit else 5])
+	var out_col: Color = P.CYAN[0] if press else P.VIOLET[0]
 	for i in 4:
 		var turn := spin + i * PI * 0.5
 		var mid := turn + PI * 0.25
-		DotFx.arc(canvas, at, r, ring, 3.0 if lit or press else 2.0, mid - ARC_HALF, mid + ARC_HALF, 1.0, u, P.VIOLET[0])
+		DotFx.arc(canvas, at, r, ring, 3.0 if (lit or press) else (1.0 if pre else 2.0), mid - ARC_HALF, mid + ARC_HALF, 0.0 if pre else 1.0, u, out_col)
 		var dir := Vector2.from_angle(roundf(turn / (PI * 0.25)) * PI * 0.25).round()
 		var mark := at + (Vector2.from_angle(turn) * r / u).round() * u
 		var long := roundf(tick / dir.length() / u) * u
-		DotFx.line(canvas, mark + dir * long, mark - dir * roundf(long / u * 0.7) * u, notch, 1.0, 1.0, u, P.VIOLET[0])
+		DotFx.line(canvas, mark + dir * long, mark - dir * roundf(long / u * 0.7) * u, notch, 1.0, 0.0 if pre else 1.0, u, out_col)
+	if beats_on >= 0:
+		draw_beats(canvas, at + Vector2(0.0, -(RING_FROM + 26.0)), beats_on, u)
+
+
+## 보라 저격 3박자 점 (■ ■ ◆): 1박·2박 보라 → 3박 청록 마름모
+static func draw_beats(canvas: CanvasItem, at: Vector2, beats_on: int, u := DotFx.U) -> void:
+	var c := (at / u).round() * u
+	for i in 3:
+		var bx := c.x + (i - 1) * 11.0 * u
+		var by := c.y
+		var on := i < beats_on
+		if i == 2:
+			var col: Color = P.CYAN[4] if on else P.CYAN[1]
+			for dy in range(-3, 4):
+				var hw := (3 - absi(dy)) * u
+				canvas.draw_rect(Rect2(bx - hw - u, by + dy * u, hw * 2.0 + 3.0 * u, u), P.IRON[0])
+			for dy in range(-2, 3):
+				var hw := (2 - absi(dy)) * u
+				canvas.draw_rect(Rect2(bx - hw, by + dy * u, hw * 2.0 + u, u), col)
+			if on:
+				canvas.draw_rect(Rect2(bx, by, u, u), P.CYAN[5])
+		else:
+			var col: Color = P.VIOLET[5] if on else P.VIOLET[1]
+			canvas.draw_rect(Rect2(bx - 3.0 * u, by - 3.0 * u, 7.0 * u, 7.0 * u), P.IRON[0])
+			canvas.draw_rect(Rect2(bx - 2.0 * u, by - 2.0 * u, 5.0 * u, 5.0 * u), col)

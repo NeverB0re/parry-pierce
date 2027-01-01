@@ -6,7 +6,8 @@ const Projectiles := preload("res://scripts/projectiles.gd")
 const DotFx := CombatArt.DotFx
 const P := CombatArt.P
 const TRACK := 0.86                  # 1박 전의 따라오는 조준 (보스 패턴 속도를 따른다)
-const BEAT := 0.38                   # 박자 간격. 누를 박자(3박)는 1박에서 2 × BEAT 뒤
+const PRE_LOCK := 0.35               # 1박 이 시간 전부터 바깥 조준경이 기체 둘레에 미리 나타나 예고한다
+const BEAT := 0.42                   # 박자 간격 (v0.255: 0.38 → 0.42, 초보 대응 여유). 3박 = 1박에서 2 × BEAT 뒤
 const FLASH := 0.16                  # 2박의 번쩍임
 const FIRE_AT := 2.0 * BEAT          # 발사 = 3박: 차지음이 끝나며 발사음("빵!")이 나는 순간이 곧 누를 순간이다 (소리만 듣고도 막게)
 const FLIGHT := 0.04                 # 발사부터 패리 범위에 닿기까지. 그 뒤 Projectiles.SNIPE_SETTLE 동안 몸으로 파고들고,
@@ -136,11 +137,12 @@ static func warning_pulse(progress: float) -> float:
 
 func draw() -> void:
 	var canvas: CanvasItem = boss.ink
+	var at := DotFx.snap(ship - boss.position)
 	if not fired:
 		var charge := clampf(t / TRACK, 0.0, 1.0)
 		var tick := warning_pulse(beat_t / TICK_FLASH) if beat_t >= 0.0 else 0.0
 		var pulse := warning_pulse((beat_t - BEAT) / FLASH) if prefire_warning() else 0.0
-		draw_aim(canvas, origin, origin + direction * 3800.0, charge, maxf(tick * 0.6, pulse))
+		draw_aim(canvas, origin, at, charge, maxf(tick * 0.6, pulse))
 		var hot := maxf(tick * 0.7, pulse)
 		if hot > 0.05:
 			CombatArt.glow(canvas, origin, 11.0 * hot, P.AMBER)
@@ -153,40 +155,82 @@ func draw() -> void:
 	_draw_ring(canvas)
 
 
-## 조준선: 어두운 테두리 안에 금색 한 줄. 차지할수록 밝아지고, 박자(hot)마다 굵고 하얗게 번쩍인다
+## 조준선: 공격 레이저로 오해하지 않도록 외곽선 없는 가늘고 반투명한 점선(레이저 사이트)으로 포구 → 기체까지만 잇는다
 static func draw_aim(canvas: CanvasItem, from: Vector2, to: Vector2, charge: float, hot: float, u := DotFx.U) -> void:
-	var thick := roundf(2.0 * hot)                         # 양옆으로 굵어지는 도트 수
-	DotFx.line(canvas, from, to, P.AMBER[2 if charge < 0.35 else (3 if charge < 0.7 else 4)], 1.0, 1.0, u, P.AMBER[0], thick)
-	if thick > 0.0:
-		DotFx.line(canvas, from, to, P.AMBER[6], 1.0, 0.0, u, P.AMBER[0], thick - 1.0)
+	var d := to - from
+	var dist := d.length()
+	if dist < u * 2.0:
+		return
+	var dir := d / dist
+	var col_base: Color = P.AMBER[4 if hot > 0.2 else (3 if charge > 0.55 else 2)]
+	var col := Color(col_base.r, col_base.g, col_base.b, clampf(0.35 + 0.35 * charge + 0.25 * hot, 0.35, 0.88))
+	var dash := 5.0 * u
+	var step_len := 10.0 * u
+	var x := 0.0
+	while x < dist:
+		var a := from + dir * x
+		var b := from + dir * minf(x + dash, dist)
+		DotFx.line(canvas, a, b, col, 1.0, 0.0, u)
+		x += step_len
 
 
-## 락온 조준경: 1박에 나타나 돌며 쉬지 않고 조여 들고, 3박(발사 = 누를 순간)에 바로 선 모양으로 맞물린다
+## 락온 조준경: 1박 PRE_LOCK 전부터 바깥 크기로 미리 나타나고, 1박~3박 동안 안쪽 금색 기준 원에 맞물리도록 조여 든다
 func _draw_ring(canvas: CanvasItem) -> void:
-	if beat_t < 0.0 or beat_t > CONTACT_AT + Projectiles.SNIPE_SETTLE:
+	var at := DotFx.snap(ship - boss.position)              # 몸 떨림(boss.position)을 상쇄해 기체에 맞춘다
+	if beat_t < 0.0:
+		if not waiting and t >= TRACK - PRE_LOCK:
+			draw_lock(canvas, at, 0.0, RING_FROM, RING_TO, false, DotFx.U, true)
+			draw_beats(canvas, at + Vector2(0.0, -(RING_FROM + 26.0)), 0, DotFx.U)
+		return
+	if beat_t > CONTACT_AT + Projectiles.SNIPE_SETTLE:
 		return
 	var k := clampf(beat_t / FIRE_AT, 0.0, 1.0)
 	var lit := maxf(warning_pulse(beat_t / TICK_FLASH), warning_pulse((beat_t - BEAT) / FLASH))
-	var at := DotFx.snap(ship - boss.position)              # 몸 떨림(boss.position)을 상쇄해 기체에 맞춘다
+	var beats_on := 3 if k >= 1.0 else (2 if beat_t >= BEAT else 1)
 	draw_lock(canvas, at, k, RING_FROM, RING_TO, k >= 1.0 or lit > 0.4)
+	draw_beats(canvas, at + Vector2(0.0, -(RING_FROM + 26.0)), beats_on, DotFx.U)
 
 
-## 조준경 그림 (튜토리얼도 쓴다). k: 0 = 1박, 1 = 누를 박자. 원호 네 조각 + 안쪽을 가리키는 눈금 네 개.
-## 색은 진홍이고 누를 박자에만 금색 (색 규칙의 예외: 탄·조준선은 늘 금색). 적의 조준경은 둥글고, 네모는 내 조준경(player.gd _reticle)이다. u = 도트 한 칸의 크기
-static func draw_lock(canvas: CanvasItem, at: Vector2, k: float, from: float, to: float, lit: bool, u := DotFx.U) -> void:
+## 조준경 그림 (튜토리얼도 쓴다). 안쪽 금색 기준 원 + 수축하는 바깥 원호 넷 + 눈금 넷.
+## 줄어드는 바깥 링이 안쪽 금색 원과 딱 겹치는 순간(k = 1.0)이 패리 타이밍이다.
+static func draw_lock(canvas: CanvasItem, at: Vector2, k: float, from: float, to: float, lit: bool, u := DotFx.U, pre := false) -> void:
 	var r := roundf(lerpf(from, to, k) / u) * u
 	var spin := LOCK_SPIN * pow(1.0 - k, 2.0)               # 3박에 0: 점점 느려지다 멈춘다
 	var tick := maxf(3.0, roundf(to / u * 0.2)) * u
-	DotFx.arc(canvas, at, to, P.BLOOD[2], 1.0, 0.0, TAU, 0.0, u)          # 맞물릴 자리 (패리 범위)
-	# 색: 조여 드는 동안은 진홍, 1박·2박에는 밝고 굵은 선홍으로 번쩍, 누를 3박에만 패리의 금색 (금색 조준경 = 지금 누른다)
 	var press := k >= 1.0
-	var ring: Color = P.AMBER[4] if press else P.BLOOD[4 if lit else 3]
-	var notch: Color = P.AMBER[5] if press else P.BLOOD[5 if lit else 4]
+	var inner_col: Color = P.AMBER[6] if press else (P.AMBER[4] if lit else Color(P.AMBER[3], 0.55 if pre else 0.9))
+	DotFx.arc(canvas, at, to, inner_col, 2.0 if press else 1.0, 0.0, TAU, 1.0 if press else 0.0, u, P.AMBER[0])
+	var ring: Color = P.AMBER[5] if press else (Color(P.BLOOD[4], 0.55) if pre else P.BLOOD[5 if lit else 4])
+	var notch: Color = P.AMBER[6] if press else (Color(P.BLOOD[5], 0.55) if pre else (P.AMBER[4] if lit else P.BLOOD[5]))
+	var out_col: Color = P.AMBER[0] if press else P.BLOOD[0]
 	for i in 4:
 		var turn := spin + i * PI * 0.5
 		var mid := turn + PI * 0.25                          # 눈금 사이에 원호, 눈금 자리는 비운다
-		DotFx.arc(canvas, at, r, ring, 3.0 if lit else 2.0, mid - ARC_HALF, mid + ARC_HALF, 1.0, u, P.BLOOD[0])
-		var dir := Vector2.from_angle(roundf(turn / (PI * 0.25)) * PI * 0.25).round()      # 눈금은 가로·세로·대각선으로만 (비스듬하면 삐뚤어 보인다)
+		DotFx.arc(canvas, at, r, ring, 3.0 if (lit or press) else (1.0 if pre else 2.0), mid - ARC_HALF, mid + ARC_HALF, 0.0 if pre else 1.0, u, out_col)
+		var dir := Vector2.from_angle(roundf(turn / (PI * 0.25)) * PI * 0.25).round()
 		var mark := at + (Vector2.from_angle(turn) * r / u).round() * u
 		var long := roundf(tick / dir.length() / u) * u
-		DotFx.line(canvas, mark + dir * long, mark - dir * roundf(long / u * 0.7) * u, notch, 1.0, 1.0, u, P.BLOOD[0])
+		DotFx.line(canvas, mark + dir * long, mark - dir * roundf(long / u * 0.7) * u, notch, 1.0, 0.0 if pre else 1.0, u, out_col)
+
+
+## 조준경 위 3박자 점 (■ ■ ◆): 1박·2박 빨강 → 3박 금색 마름모
+static func draw_beats(canvas: CanvasItem, at: Vector2, beats_on: int, u := DotFx.U) -> void:
+	var c := (at / u).round() * u
+	for i in 3:
+		var bx := c.x + (i - 1) * 11.0 * u
+		var by := c.y
+		var on := i < beats_on
+		if i == 2:
+			var col: Color = P.AMBER[5] if on else P.AMBER[1]
+			for dy in range(-3, 4):
+				var hw := (3 - absi(dy)) * u
+				canvas.draw_rect(Rect2(bx - hw - u, by + dy * u, hw * 2.0 + 3.0 * u, u), P.IRON[0])
+			for dy in range(-2, 3):
+				var hw := (2 - absi(dy)) * u
+				canvas.draw_rect(Rect2(bx - hw, by + dy * u, hw * 2.0 + u, u), col)
+			if on:
+				canvas.draw_rect(Rect2(bx, by, u, u), P.AMBER[6])
+		else:
+			var col: Color = P.BLOOD[5] if on else P.BLOOD[1]
+			canvas.draw_rect(Rect2(bx - 3.0 * u, by - 3.0 * u, 7.0 * u, 7.0 * u), P.IRON[0])
+			canvas.draw_rect(Rect2(bx - 2.0 * u, by - 2.0 * u, 5.0 * u, 5.0 * u), col)
