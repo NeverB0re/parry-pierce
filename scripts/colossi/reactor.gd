@@ -120,6 +120,11 @@ func _init() -> void:
 	flinch_on_hit = false
 
 
+## 지핵 굴착기는 양옆 레일이 달린 수직 굴착 샤프트이므로 기존 1150 반폭을 유지한다
+func arena_half() -> float:
+	return 1150.0
+
+
 func _ready() -> void:
 	var outline: Array = []
 	for i in 12:

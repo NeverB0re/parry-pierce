@@ -7,7 +7,7 @@ extends "res://scripts/attacks/attack.gd"
 const WIND := 1.0
 const MOVE := 3.6                    # 끝에서 끝까지
 const HALF := 30.0                   # 판정 반폭 (돌진 무적 0.16초 안에 지나갈 두께)
-const WALL := 1150.0
+const WALL := 1450.0
 const TOP := -3080.0
 const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
 const C_UNPARRY_CORE := Color("dba9f6")   # VIOLET[5]
@@ -16,6 +16,8 @@ var x0 := -WALL
 var x1 := WALL
 var x := -WALL
 var x_prev := -WALL
+var _wall_synced := false
+var _from_right := false
 
 
 var wait := 0.0
@@ -25,14 +27,21 @@ func _init(ppos: Vector2, wait_ := 0.0) -> void:
 	kind = "wall"
 	wait = wait_
 	phase = "wait" if wait > 0.0 else "wind"
-	if ppos.x < 0.0:                     # 플레이어가 왼쪽이면 오른쪽 끝에서 출발
-		x0 = WALL
-		x1 = -WALL
+	_from_right = ppos.x < 0.0           # 플레이어가 왼쪽이면 오른쪽 끝에서 출발
+	_apply_wall(WALL)
+
+
+func _apply_wall(w: float) -> void:
+	x0 = w if _from_right else -w
+	x1 = -x0
 	x = x0
 	x_prev = x0
 
 
 func step(_dt: float, _ppos: Vector2) -> void:
+	if not _wall_synced and boss != null:
+		_wall_synced = true
+		_apply_wall(boss.arena_half())
 	match phase:
 		"wait":
 			if t >= wait:

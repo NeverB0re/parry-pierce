@@ -116,10 +116,11 @@ func unparry_point(ppos: Vector2) -> Vector2:
 
 
 func end_at(o: Vector2, a: float) -> Vector2:
+	var w: float = boss.arena_half() if boss != null else 1450.0
 	var d := Vector2.from_angle(a)
 	var k := 4000.0
 	if absf(d.x) > 0.001:
-		k = minf(k, ((1150.0 if d.x > 0.0 else -1150.0) - o.x) / d.x)
+		k = minf(k, ((w if d.x > 0.0 else -w) - o.x) / d.x)
 	if absf(d.y) > 0.001:
 		k = minf(k, ((0.0 if d.y > 0.0 else -3080.0) - o.y) / d.y)
 	return o + d * maxf(k, 0.0)

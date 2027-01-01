@@ -117,11 +117,11 @@ func beam_hit(p: Vector2, r: float) -> Vector2:
 	return dir.orthogonal() * (1.0 if dir.orthogonal().dot(rel) >= 0.0 else -1.0)
 
 
-static func arena_end(o: Vector2, a: float) -> Vector2:
+static func arena_end(o: Vector2, a: float, wall := 1450.0) -> Vector2:
 	var d := Vector2.from_angle(a)
 	var k := 4000.0
 	if absf(d.x) > 0.001:
-		k = minf(k, ((1150.0 if d.x > 0.0 else -1150.0) - o.x) / d.x)
+		k = minf(k, ((wall if d.x > 0.0 else -wall) - o.x) / d.x)
 	if absf(d.y) > 0.001:
 		k = minf(k, ((0.0 if d.y > 0.0 else -3080.0) - o.y) / d.y)
 	return o + d * maxf(k, 0.0)
@@ -138,7 +138,7 @@ func draw() -> void:
 	var o := _origin()
 	if o == Vector2.INF:
 		return
-	draw_beam_phase(boss.ink, o, arena_end(o, th), phase, t, track, beat_t, ship - boss.position, HALF)
+	draw_beam_phase(boss.ink, o, arena_end(o, th, boss.arena_half()), phase, t, track, beat_t, ship - boss.position, HALF)
 
 
 ## 3박자 저격 보라 광선 공용 그리기 (squad_veil.gd · bird_cut.gd 등 다른 공격 모듈에서도 직접 호출)

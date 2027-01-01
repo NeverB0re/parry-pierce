@@ -1,6 +1,6 @@
 extends "res://scripts/attacks/attack.gd"
 ## 주포 (모함 본체, 패리 불가 = 보라): 뱃머리 아래 거대한 주포가 플레이어를 겨눈다 — 가는 조준선이 플레이어를 따라오다(aim) 멈추고 깜빡인 뒤(lock),
-## 아주 굵은 광선 한 줄기를 한 번 쏘고 지나간다(fire). 굵어서 회피 무적으로 뚫을 수 없고 퍼펙트 회피(완전 동조)도 안 된다 — 멈춘 줄 밖으로 빠져나가야 한다 (v0.129).
+## 아주 굵은 광선 한 줄기를 한 번 쏘고 지나간다(fire). 모든 보라 공격과 통일해 퍼펙트 회피 시 완전 동조·흡수가 가능하다 (Phase 2).
 ## boss 에 필요한 것: cannon_world(), aim_cannon(p), cannon_aim, set_cannon_aim(a), set_cannon_glow(v), cannon_kick(), emit
 
 const AIM := 1.8
@@ -31,7 +31,8 @@ func step(dt: float, ppos: Vector2) -> void:
 		"aim":
 			var pvel := Vector2.ZERO if prev_ppos == Vector2.INF or dt <= 0.0001 else ((ppos - prev_ppos) / dt).limit_length(750.0)
 			prev_ppos = ppos
-			var target := Vector2(clampf(ppos.x + pvel.x * LEAD, -1100.0, 1100.0), clampf(ppos.y + pvel.y * LEAD, -2800.0, -80.0))
+			var lim: float = (boss.arena_half() if boss != null else 1450.0) - 50.0
+			var target := Vector2(clampf(ppos.x + pvel.x * LEAD, -lim, lim), clampf(ppos.y + pvel.y * LEAD, -2800.0, -80.0))
 			if aim_pt == Vector2.INF:
 				aim_pt = target
 			aim_pt = aim_pt.lerp(target, 1.0 - exp(-TRACK * dt))
@@ -62,13 +63,17 @@ func _end() -> Vector2:
 	return origin + dir * LEN
 
 
-## 아주 굵다 (돌진 한 번으로 못 건넌다): 완전 동조로 흡수할 수 없다 — 줄 밖으로 빠져나가야 한다 (v0.129)
+## 모함 주포 거대 보라 광선: 굵기는 유지하되 게임 전체 보라 규칙 통일을 위해 퍼펙트 회피(완전 동조·흡수)를 허용한다
 func strand_width() -> float:
 	return HALF * 2.0
 
 
+func absorbable() -> bool:
+	return true
+
+
 func beam_hit(p: Vector2, r: float) -> Vector2:
-	if phase != "fire":
+	if phase != "fire" or dodged:
 		return Vector2.ZERO
 	var q: Vector2 = boss.seg_closest(p, origin, _end())
 	if q.distance_to(p) >= HALF + r:
@@ -78,11 +83,11 @@ func beam_hit(p: Vector2, r: float) -> Vector2:
 
 
 func unparry_point(_ppos: Vector2) -> Vector2:
-	return origin if phase != "fade" and t >= 0.0 else Vector2.INF
+	return origin if phase != "fade" and t >= 0.0 and not dodged else Vector2.INF
 
 
 func draw() -> void:
-	if t < 0.0 or aim_pt == Vector2.INF:            # 아직 첫 진행 전
+	if t < 0.0 or aim_pt == Vector2.INF or dodged:            # 아직 첫 진행 전이거나 퍼펙트 회피로 흡수됨
 		return
 	var c: CanvasItem = boss.ink
 	var e := _end()

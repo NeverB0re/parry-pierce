@@ -397,6 +397,9 @@ func _apply_theme() -> void:
 	bg.set_orbit(orbit)
 	lava.set_orbit(orbit)
 	lava_front.set_orbit(orbit)
+	var aw: float = boss.arena_half()
+	lava.set_arena(aw)
+	lava_front.set_arena(aw)
 
 
 ## 장착한 동력 코어를 플레이어 수치에 반영
@@ -843,6 +846,8 @@ func _update_platform(dt: float) -> void:
 	lava.plat_half = Player.PLAT_HALF
 	lava.plat_sink = plat_sink
 	lava.plat_crack = clampf(plat_sink * 3.0, 0.0, 1.0) if plat_dir > 0.0 else 0.0
+	lava.ship_x = player.position.x
+	lava.ship_y = player.position.y
 
 
 func _update_camera(delta: float) -> void:
@@ -865,7 +870,9 @@ func _update_camera(delta: float) -> void:
 	zoom_punch = move_toward(zoom_punch, 0.0, delta * 2.5)
 	cam.zoom = cam.zoom.lerp(Vector2(z, z), 1.0 - exp(-(8.0 + 16.0 * zoom_punch) * delta))
 	# 화면이 전장보다 넓으면 (긴 화면비·조준 줌아웃) 한쪽으로 쏠리지 않고 가운데를 본다
-	var half := maxf(CAM_HALF, get_viewport_rect().size.x * 0.5 / cam.zoom.x)
+	var aw: float = boss.arena_half()
+	var cam_lim: float = (aw + 120.0) if aw > 1200.0 else CAM_HALF
+	var half := maxf(cam_lim, get_viewport_rect().size.x * 0.5 / cam.zoom.x)
 	cam.limit_left = -int(half)
 	cam.limit_right = int(half)
 	bg.cam = cam.get_screen_center_position()

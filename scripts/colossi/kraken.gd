@@ -931,8 +931,9 @@ func _step_debris(dt: float) -> void:
 		var v: Vector2 = d["vel"]
 		v.y += 1500.0 * dt
 		var p: Vector2 = d["pos"] + v * dt
-		if absf(p.x) > 1150.0:
-			p.x = signf(p.x) * 1150.0
+		var aw := arena_half()
+		if absf(p.x) > aw:
+			p.x = signf(p.x) * aw
 			v.x = -v.x * 0.45
 		d["vel"] = v
 		d["pos"] = p

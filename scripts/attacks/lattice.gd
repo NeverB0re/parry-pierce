@@ -10,7 +10,7 @@ const STEP_T := 0.8                  # 차례 간격 (v0.125: 1.35 → 0.8, 패�
 const HOLD := 0.9                    # 마지막 선이 켜진 뒤 이만큼 더 남는다
 const STEP := 520.0                  # 마지막 칸 크기 (처음 두 차례는 그 두 배)
 const HALF := 14.0
-const WALL := 1150.0
+const WALL := 1450.0
 const TOP := -3080.0
 const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
 const C_UNPARRY_CORE := Color("dba9f6")   # VIOLET[5]
@@ -18,16 +18,23 @@ const C_UNPARRY_CORE := Color("dba9f6")   # VIOLET[5]
 var lines: Array[Dictionary] = []    # {vert, at, round}
 var absorbed: Array[int] = []        # 퍼펙트 회피로 빨아들여 사라진 선
 var fired := 0
+var wall_x := WALL
 
 
 func _init() -> void:
 	kind = "lattice"
+	_build(WALL)
+
+
+func _build(w: float) -> void:
+	wall_x = w
+	lines.clear()
 	var off := Vector2(randf() * STEP * 2.0, randf() * STEP * 2.0)
-	for x in _spaced(-WALL, WALL, off.x, STEP * 2.0):
+	for x in _spaced(-w, w, off.x, STEP * 2.0):
 		lines.append({"vert": true, "at": x, "round": 0})
 	for y in _spaced(TOP, 0.0, off.y, STEP * 2.0):
 		lines.append({"vert": false, "at": y, "round": 1})
-	for x in _spaced(-WALL, WALL, off.x + STEP, STEP * 2.0):
+	for x in _spaced(-w, w, off.x + STEP, STEP * 2.0):
 		lines.append({"vert": true, "at": x, "round": 2})
 	for y in _spaced(TOP, 0.0, off.y + STEP, STEP * 2.0):
 		lines.append({"vert": false, "at": y, "round": 3})
@@ -101,8 +108,8 @@ func draw() -> void:
 		if t < start:
 			continue
 		var at: float = ln["at"]
-		var a := Vector2(at, TOP) if ln["vert"] else Vector2(-WALL, at)
-		var b := Vector2(at, 0) if ln["vert"] else Vector2(WALL, at)
+		var a := Vector2(at, TOP) if ln["vert"] else Vector2(-wall_x, at)
+		var b := Vector2(at, 0) if ln["vert"] else Vector2(wall_x, at)
 		if t < _on_at(i):                                   # 예고: 옅게 나타나 짙어진다
 			var kk := (t - start) / WARN
 			CombatArt.DotFx.line(c, a, b, Color(C_UNPARRY, 0.05 + 0.12 * kk), CombatArt.DotFx.odd(60.0 * kk / CombatArt.U), 0.0)

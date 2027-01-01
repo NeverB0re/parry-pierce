@@ -88,8 +88,8 @@ const LAUNCH_FLOAT := 0.25       # 발사 직후 중력 없음
 const LAUNCH_STEER := 0.25       # 발사 방향에 마우스 좌우가 반영되는 정도
 const ROT_SPEED := 12.0          # 머리가 마우스를 따라 도는 빠르기
 const AIM_DEADZONE := 40.0       # 마우스가 기체에 이만큼 가까우면 방향 유지 (떨림 방지)
-const WALL_L := -1150.0
-const WALL_R := 1150.0
+const WALL_L := -1450.0
+const WALL_R := 1450.0
 const CEILING := -3080.0         # 보이는 천장 아랫면 (뿔 끝 -3030 바로 위)
 const PLAT_CENTER := Vector2(650, -40)   # 시작 발판 윗면 중앙
 const PLAT_HALF := 90.0
@@ -870,14 +870,16 @@ func _move(dt: float) -> void:
 			if hull != Vector2.ZERO:
 				_on_hull(hull)
 				return
-		# 벽/천장 (사거리 무제한 돌진은 여기서 끝난다)
-		if dash_t > 0.0 and _unlimited() and ((position.x < WALL_L + RADIUS and vel.x < 0.0) or (position.x > WALL_R - RADIUS and vel.x > 0.0) or (position.y < CEILING + RADIUS and vel.y < 0.0)):
+		# 벽/천장 (사거리 무제한 돌진은 여기서 끝난다. 보스별 arena_half 연동)
+		var wall_r: float = boss.arena_half() if boss != null else WALL_R
+		var wall_l: float = -wall_r
+		if dash_t > 0.0 and _unlimited() and ((position.x < wall_l + RADIUS and vel.x < 0.0) or (position.x > wall_r - RADIUS and vel.x > 0.0) or (position.y < CEILING + RADIUS and vel.y < 0.0)):
 			dash_t = minf(dash_t, 0.0001)
-		if position.x < WALL_L + RADIUS:
-			position.x = WALL_L + RADIUS
+		if position.x < wall_l + RADIUS:
+			position.x = wall_l + RADIUS
 			vel.x = absf(vel.x) * 0.5
-		elif position.x > WALL_R - RADIUS:
-			position.x = WALL_R - RADIUS
+		elif position.x > wall_r - RADIUS:
+			position.x = wall_r - RADIUS
 			vel.x = -absf(vel.x) * 0.5
 		if position.y < CEILING + RADIUS:
 			position.y = CEILING + RADIUS

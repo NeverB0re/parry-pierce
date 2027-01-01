@@ -11,7 +11,7 @@ const ACTIVE := 3.6
 const SPIN := 0.3                    # 평균 회전 (rad/s)
 const SLOW := 0.6                    # 처음 속도 (평균의 배수). 끝은 1.4배
 const HALF := 16.0                   # 판정 반폭 = 그림 9도트
-const WALL := 1150.0
+const WALL := 1450.0
 const TOP := -3080.0
 const C_UNPARRY_CORE := Color("dba9f6")   # VIOLET[5]
 
@@ -71,12 +71,13 @@ func unparry_point(_ppos: Vector2) -> Vector2:
 
 
 func end_at(a: float) -> Vector2:
+	var w: float = boss.arena_half() if boss != null else WALL
 	var d := Vector2.from_angle(a)
 	var k := 99999.0
 	if d.x < -0.001:
-		k = minf(k, (-WALL - origin.x) / d.x)
+		k = minf(k, (-w - origin.x) / d.x)
 	elif d.x > 0.001:
-		k = minf(k, (WALL - origin.x) / d.x)
+		k = minf(k, (w - origin.x) / d.x)
 	if d.y > 0.001:
 		k = minf(k, (0.0 - origin.y) / d.y)
 	elif d.y < -0.001:

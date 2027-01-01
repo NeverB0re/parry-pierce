@@ -211,7 +211,13 @@ static func weighted_pick(w: Dictionary, avoid := "") -> String:
 
 
 # ── 플레이어 읽기 (docs/DESIGN_pattern_framework.md 4·5장): 위치 구역 하나 + 상황 하나로 패턴 가중치를 고른다 ──
-const WALL_X := 1150.0               # 경기장 양옆 벽 (player.gd 의 WALL_R)
+const DEFAULT_ARENA_HALF := 1450.0   # 표준 전장 반폭 (가로 2900px, 기존 2300px 대비 +26%)
+const WALL_X := DEFAULT_ARENA_HALF   # 경기장 양옆 벽 기본값 (보스별은 arena_half() 사용)
+
+
+## 이 스테이지의 좌우 전장 반폭 (px). 천장 샤프트형 보스(지핵 굴착기)는 1150으로 덮어쓴다
+func arena_half() -> float:
+	return DEFAULT_ARENA_HALF
 const ZONE_WALL := 300.0             # 양옆 벽 이 거리 안 = 구석
 const ZONE_FLOOR := 400.0            # 용암 위 이 거리 안 = 구석
 const ZONE_NEAR := 950.0             # 가장 가까운 표적까지 차지 강습 한 번 거리 = 가까움
@@ -241,7 +247,7 @@ func _read_player(dt: float, ppos: Vector2) -> void:
 
 ## 플레이어가 있는 구역: corner(벽·용암 곁) / near(표적이 차지 강습 거리 안) / far
 func zone(ppos: Vector2) -> String:
-	if absf(ppos.x) > WALL_X - ZONE_WALL or ppos.y > -ZONE_FLOOR:
+	if absf(ppos.x) > arena_half() - ZONE_WALL or ppos.y > -ZONE_FLOOR:
 		return "corner"
 	return "near" if target_pos(ppos).distance_to(ppos) <= ZONE_NEAR else "far"
 

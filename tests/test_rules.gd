@@ -734,7 +734,8 @@ func _pattern_choice_test() -> void:
 	main.start_stage(1)
 	var b = main.boss
 	var c: Vector2 = b.position
-	_check("zone: side wall and lava edge are corners", b.zone(Vector2(1000, -1500)) == "corner" and b.zone(Vector2(-1000, -1500)) == "corner" and b.zone(Vector2(0, -200)) == "corner")
+	var corner_x: float = b.arena_half() - 100.0
+	_check("zone: side wall and lava edge are corners", b.zone(Vector2(corner_x, -1500)) == "corner" and b.zone(Vector2(-corner_x, -1500)) == "corner" and b.zone(Vector2(0, -200)) == "corner")
 	var got := {}
 	for x in range(-800, 801, 100):
 		for y in range(-2900, -500, 200):
@@ -4606,7 +4607,7 @@ func _reactor_test() -> void:
 	_check("breaking a radiator cuts the beam", b.beam_hit(on_beam, 12.0) == Vector2.ZERO)
 	var cn = load("res://scripts/attacks/carrier_cannon.gd").new()
 	var lt = load("res://scripts/attacks/lattice.gd").new()
-	_check("the carrier main cannon cannot be absorbed either, a thin lattice line can (%s, %s)" % [cn.absorbable(), lt.absorbable()], not cn.absorbable() and lt.absorbable())
+	_check("carrier main cannon and thin lattice line are both absorbable for Full Sync (%s, %s)" % [cn.absorbable(), lt.absorbable()], cn.absorbable() and lt.absorbable())
 	_drill_test(far)
 	main.debug.god = false
 	main.start_stage(0)
@@ -5351,5 +5352,28 @@ func _midboss_purple_test() -> void:
 	var charge_aim: Vector2 = pl._assisted(dir_edge, pl.UNLIMITED_REACH, 0.0, pl.CHARGE_ASSIST_SCALE)
 	_check("charge auto-aim cone is narrower than reverse drive on regular targets",
 		absf(angle_difference(drive_aim.angle(), to_tgt.angle())) < absf(angle_difference(charge_aim.angle(), to_tgt.angle())))
+
+	# 9. Phase 2 전장 폭 확장(±1450, 굴착기만 ±1150 유지) + 모함 주포 보라 거대 빔 퍼펙트 회피 완전 동조
+	main.start_stage(0)
+	_check("standard bosses use widened 1450 arena_half", is_equal_approx(main.boss.arena_half(), 1450.0))
+	main.start_stage(5)
+	_check("reactor shaft preserves 1150 arena_half", is_equal_approx(main.boss.arena_half(), 1150.0))
+	main.start_stage(4)
+	var cb = main.boss
+	var cp = main.player
+	var cc = load("res://scripts/attacks/carrier_cannon.gd").new()
+	cb.start_attack(cc)
+	cc.origin = Vector2(0, -2400)
+	cc.dir = Vector2.DOWN
+	cc.phase = "fire"
+	cc.t = 0.05
+	cp.reset(Vector2(0, -1400), false)
+	cp.on_platform = false
+	cp.buffed = false
+	cp.buff_strong = false
+	_dash_dir("dash", Vector2.RIGHT)
+	main._check_attacks()
+	_check("carrier giant purple cannon beam grants Full Sync and dissolves on Perfect Evade",
+		cp.buffed and cp.buff_strong and cc.dodged and cb.beam_hit(cp.position, cp.RADIUS) == Vector2.ZERO)
 
 	main.start_stage(0)

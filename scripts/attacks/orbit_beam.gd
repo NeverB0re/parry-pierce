@@ -11,7 +11,7 @@ const SWEEP := 2.2
 const SLOW := 0.3                    # 처음 속도 (평균의 배수). 끝은 1.7배
 const SIDE := 0.15                   # 수평에서 이만큼 아래부터 (양 끝 각도)
 const HALF := 20.0                   # 판정 반폭 = 그림 11도트 (고리와 같은 폭)
-const WALL := 1150.0
+const WALL := 1450.0
 const TOP := -3080.0
 const C_UNPARRY := Color("7634ad")        # 공용 팔레트 VIOLET[3]
 const C_UNPARRY_CORE := Color("dba9f6")   # VIOLET[5]
@@ -61,12 +61,13 @@ func unparry_point(_ppos: Vector2) -> Vector2:
 
 ## 광선 끝점: origin 에서 각도 a 로 쏜 광선이 벽·천장·바닥에 닿는 곳
 func end_at(a: float) -> Vector2:
+	var w: float = boss.arena_half() if boss != null else WALL
 	var d := Vector2.from_angle(a)
 	var k := 99999.0
 	if d.x < -0.001:
-		k = minf(k, (-WALL - origin.x) / d.x)
+		k = minf(k, (-w - origin.x) / d.x)
 	elif d.x > 0.001:
-		k = minf(k, (WALL - origin.x) / d.x)
+		k = minf(k, (w - origin.x) / d.x)
 	if d.y > 0.001:
 		k = minf(k, (0.0 - origin.y) / d.y)
 	elif d.y < -0.001:
