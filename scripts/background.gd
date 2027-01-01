@@ -1,64 +1,72 @@
 extends Node2D
-## 실크송풍 원경. 패럴랙스 층마다 한 번만 그려 두고, 매 프레임에는 위치만 옮긴다.
-## 카메라 중심(cam)에 패럴랙스 계수를 곱해 이동. 떠다니는 먼지만 매 프레임 그린다.
+## 외곽선 없는 저대비 도트 배경(4구역: 폐허·궤도·지핵·폭풍권) + 미세 패럴랙스 + 떠다니는 먼지.
+## 카메라 중심(cam)에 아주 약한 패럴랙스 계수를 곱해 원경 깊이감을 주며, 탄막·보스보다 항상 낮은 명도를 유지한다.
+
+const BG_PATHS := {
+	"ruins": "res://art/pixel/bg_ruins.png",
+	"orbit": "res://art/pixel/bg_orbit.png",
+	"reactor": "res://art/pixel/bg_reactor.png",
+	"storm": "res://art/pixel/bg_storm.png",
+}
 
 var cam := Vector2.ZERO
 var t := 0.0
-var spires: Array[Vector3] = []     # x, 폭, 높이
-var chains: Array[Vector2] = []     # x, 길이
-var arches: Array[Vector2] = []     # x, 폭
 var motes: Array[Vector3] = []      # x, y, 속도
-var orbit := false                  # 궤도 무대 (결계 위성): 폐허 대신 우주·별·행성
-var stars: Array[Vector3] = []      # x, y, 밝기 (궤도)
+var orbit := false                  # 하위 호환 플래그 (궤도 무대 여부)
+var biome := "ruins"
+var bg_tint := Color.WHITE
+var _tex_cache: Dictionary = {}
+var _tex: Texture2D = null
 
-var sky_low: Node2D
-var sky_high: Node2D
-var far: Node2D                     # 첨탑 (0.15)
-var mid: Node2D                     # 아치 (0.35)
-var near: Node2D                    # 사슬 (0.5)
-var dust: Node2D                    # 먼지 (0.7, 매 프레임)
+var backdrop: Node2D                # 도트 원경 (NEAREST 필터, 미세 패럴랙스)
+var dust: Node2D                    # 떠다니는 먼지·불티 (매 프레임, 극저명도)
 
 
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
-	var x := -2200.0
-	while x < 2200.0:
-		spires.append(Vector3(x, rng.randf_range(60, 160), rng.randf_range(500, 1500)))
-		x += rng.randf_range(90, 260)
-	for i in 18:
-		chains.append(Vector2(rng.randf_range(-1800, 1800), rng.randf_range(300, 1100)))
-	x = -2400.0
-	while x < 2400.0:
-		arches.append(Vector2(x, rng.randf_range(260, 420)))
-		x += rng.randf_range(500, 800)
 	for i in 36:
 		motes.append(Vector3(rng.randf_range(0, 1), rng.randf_range(0, 1), rng.randf_range(0.2, 1.0)))
-	for i in 220:
-		stars.append(Vector3(rng.randf_range(-2600, 2600), rng.randf_range(-2600, 900), rng.randf_range(0.2, 1.0)))
 
-	sky_low = _layer_node()
-	sky_high = _layer_node()
-	far = _layer_node()
-	mid = _layer_node()
-	near = _layer_node()
+	backdrop = _layer_node()
+	backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	dust = _layer_node()
-	sky_low.draw.connect(_draw_sky.bind(sky_low, false))
-	sky_high.draw.connect(_draw_sky.bind(sky_high, true))
-	far.draw.connect(_draw_far.bind(far))
-	mid.draw.connect(_draw_mid.bind(mid))
-	near.draw.connect(_draw_near.bind(near))
+	backdrop.draw.connect(_draw_backdrop.bind(backdrop))
 	dust.draw.connect(_draw_dust.bind(dust))
+	_load_biome_tex(biome)
 	get_viewport().size_changed.connect(_on_resized)
 
 
-## 무대 바꾸기 (main.gd 가 스테이지를 시작할 때)
-func set_orbit(v: bool) -> void:
-	if orbit == v:
+## 구역별 도트 배경 전환 (main.gd 가 스테이지를 시작할 때 호출)
+func set_biome(name: String, tint := Color.WHITE) -> void:
+	var next := name if BG_PATHS.has(name) else "ruins"
+	if biome == next and bg_tint.is_equal_approx(tint) and _tex != null:
 		return
-	orbit = v
-	for n in [sky_low, sky_high, far, mid, near]:
-		n.queue_redraw()
+	biome = next
+	orbit = (biome == "orbit")
+	bg_tint = tint
+	_load_biome_tex(biome)
+	if backdrop != null:
+		backdrop.queue_redraw()
+
+
+## 하위 호환: 기존 궤도 전환 호출 유지
+func set_orbit(v: bool) -> void:
+	set_biome("orbit" if v else "ruins", Color.WHITE)
+
+
+func _load_biome_tex(name: String) -> void:
+	if _tex_cache.has(name):
+		_tex = _tex_cache[name]
+		return
+	var path: String = BG_PATHS.get(name, BG_PATHS["ruins"])
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	if tex == null and name != "ruins" and ResourceLoader.exists(BG_PATHS["ruins"]):
+		tex = load(BG_PATHS["ruins"]) as Texture2D
+	_tex_cache[name] = tex
+	_tex = tex
 
 
 func _layer_node() -> Node2D:
@@ -68,111 +76,57 @@ func _layer_node() -> Node2D:
 
 
 func _on_resized() -> void:
-	sky_low.queue_redraw()
-	sky_high.queue_redraw()
+	if backdrop != null:
+		backdrop.queue_redraw()
 
 
 func _process(delta: float) -> void:
 	t += delta
-	var s := get_viewport_rect().size
-	sky_high.modulate.a = clampf(-cam.y / 2800.0, 0.0, 1.0)   # 높이 올라갈수록 밝은 푸른 안개
-	far.position = -cam * 0.15 + s * 0.5
-	mid.position = -cam * 0.35 + s * 0.5
-	near.position = -cam * 0.5 + s * 0.5
+	backdrop.queue_redraw()
 	dust.queue_redraw()
 
 
-## 하늘 그라데이션(낮은 팔레트 위에 높은 팔레트를 알파로 겹침) + 빛줄기
-func _draw_sky(n: Node2D, high: bool) -> void:
+## 도트 배경: 화면 비율에 맞춰 빈틈없이 채우고(12% 여유), 카메라 이동에 맞춰 부드럽게 패럴랙스
+func _draw_backdrop(n: Node2D) -> void:
 	var s := get_viewport_rect().size
-	if orbit:
-		if not high:
-			_draw_space(n, s)
+	if _tex == null:
+		n.draw_rect(Rect2(Vector2.ZERO, s), Color(0.06, 0.08, 0.11))
 		return
-	var top := Color(0.24, 0.29, 0.35) if high else Color(0.17, 0.21, 0.27)
-	var bot := Color(0.14, 0.17, 0.22) if high else Color(0.08, 0.10, 0.13)
-	n.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]),
-		PackedColorArray([top, top, bot, bot]))
-	if high:
+	var ts := _tex.get_size()
+	if ts.x <= 0.0 or ts.y <= 0.0:
 		return
-	for i in 5:
-		var bx := fmod(i * 410.0 + 4000.0, s.x + 600.0) - 300.0
-		var w := 60.0 + 40.0 * sin(i * 1.7)
-		var a := 0.04
-		n.draw_polygon(PackedVector2Array([Vector2(bx, 0), Vector2(bx + w, 0), Vector2(bx + w + 380, s.y), Vector2(bx + 380, s.y)]),
-			PackedColorArray([Color(0.8, 0.85, 0.9, a), Color(0.8, 0.85, 0.9, a), Color(0.8, 0.85, 0.9, 0), Color(0.8, 0.85, 0.9, 0)]))
+	var sc := maxf(s.x / ts.x, s.y / ts.y) * 1.12
+	var draw_sz := ts * sc
+	var max_off := (draw_sz - s) * 0.5
+	var par := Vector2(
+		clampf(-cam.x * 0.035, -max_off.x, max_off.x),
+		clampf((-cam.y - 360.0) * 0.025, -max_off.y, max_off.y)
+	)
+	var pos := ((s - draw_sz) * 0.5 + par).round()
+	n.draw_texture_rect(_tex, Rect2(pos, draw_sz.round()), false, bg_tint)
 
 
-func _draw_far(n: Node2D) -> void:
-	if orbit:                                          # 먼 별 (천천히 흐른다)
-		for st in stars:
-			n.draw_rect(Rect2(st.x, st.y, 3, 3), Color(0.85, 0.9, 1.0, 0.25 + 0.6 * st.z))
-		return
-	var far_c := Color(0.2, 0.24, 0.3)
-	for sp in spires:
-		var base := Vector2(sp.x, 350)
-		var w := sp.y * 0.5
-		var h := sp.z * 0.6
-		var pts := PackedVector2Array([
-			base + Vector2(-w, 400), base + Vector2(-w, -h), base + Vector2(-w * 0.4, -h - 40),
-			base + Vector2(0, -h - 110 - w), base + Vector2(w * 0.4, -h - 40), base + Vector2(w, -h), base + Vector2(w, 400)])
-		n.draw_colored_polygon(pts, far_c)
-		for j in 3:
-			var wy := base.y - h * (0.3 + j * 0.2)
-			n.draw_rect(Rect2(base.x - 3, wy, 6, 16), Color(0.55, 0.6, 0.62, 0.07))
-
-
-func _draw_mid(n: Node2D) -> void:
-	if orbit:
-		return
-	var mid_c := Color(0.13, 0.16, 0.2)
-	for ar in arches:
-		var base := Vector2(ar.x, 500)
-		var w := ar.y
-		n.draw_rect(Rect2(base.x - w * 0.5, base.y - 1400, 70, 1900), mid_c)
-		n.draw_rect(Rect2(base.x + w * 0.5 - 70, base.y - 1400, 70, 1900), mid_c)
-		var arc := PackedVector2Array()
-		for j in 17:
-			var a := PI + PI * j / 16.0
-			arc.append(Vector2(base.x + cos(a) * w * 0.5, base.y - 1400 + sin(a) * w * 0.45))
-		arc.append(Vector2(base.x + w * 0.5, base.y - 1400 - w * 0.6))
-		arc.append(Vector2(base.x - w * 0.5, base.y - 1400 - w * 0.6))
-		n.draw_colored_polygon(arc, mid_c)
-
-
-func _draw_near(n: Node2D) -> void:
-	if orbit:
-		return
-	for ch in chains:
-		var top_p := Vector2(ch.x, -1900)
-		var end_p := top_p + Vector2(0, ch.y)
-		n.draw_line(top_p, end_p, Color(0.1, 0.12, 0.15), 3.0)
-		n.draw_circle(end_p, 10.0, Color(0.1, 0.12, 0.15))
-
-
-## 우주: 짙은 남색 그라데이션 + 아래로 행성 곡면(대기 띠가 빛난다) + 먼 성운
-func _draw_space(n: Node2D, s: Vector2) -> void:
-	var top := Color(0.02, 0.025, 0.06)
-	var bot := Color(0.05, 0.07, 0.14)
-	n.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]), PackedColorArray([top, top, bot, bot]))
-	for i in 3:                                        # 성운
-		var c := Vector2(s.x * (0.2 + 0.3 * i), s.y * (0.25 + 0.1 * (i % 2)))
-		n.draw_circle(c, s.x * 0.22, Color(0.35, 0.12, 0.4, 0.05))
-		n.draw_circle(c + Vector2(40, 20), s.x * 0.12, Color(0.2, 0.35, 0.6, 0.05))
-	var pr := s.x * 1.6                                # 행성: 화면 아래에 걸린 큰 원의 윗부분
-	var pc := Vector2(s.x * 0.5, s.y + pr - s.y * 0.16)
-	n.draw_circle(pc, pr + 26.0, Color(0.35, 0.6, 1.0, 0.18))
-	n.draw_circle(pc, pr + 10.0, Color(0.5, 0.75, 1.0, 0.3))
-	n.draw_circle(pc, pr, Color(0.06, 0.1, 0.18))
-	n.draw_arc(pc, pr, PI * 1.25, PI * 1.75, 96, Color(0.6, 0.85, 1.0, 0.7), 3.0)
-
-
-## 떠다니는 먼지 (화면 순환): 작은 사각형으로 그려 호출 비용을 줄인다
+## 떠다니는 먼지·불티 (화면 순환): 탄보다 눈에 띄지 않게 적고 어둡게
 func _draw_dust(n: Node2D) -> void:
 	var s := get_viewport_rect().size
+	var base_c := Color(0.60, 0.66, 0.74)
+	var vx := 0.0
+	var vy := -14.0
+	match biome:
+		"orbit":
+			base_c = Color(0.62, 0.74, 0.90)
+			vy = -6.0
+		"reactor":
+			base_c = Color(0.84, 0.54, 0.36)
+			vy = -22.0
+		"storm":
+			base_c = Color(0.66, 0.72, 0.80)
+			vx = -28.0
+			vy = -10.0
 	for k in range(0, motes.size(), 2):      # 절반만: 탄보다 눈에 띄지 않게 적고 어둡게
 		var m: Vector3 = motes[k]
-		var px := fposmod(m.x * (s.x + 100) - cam.x * 0.7 * m.z + sin(t * 0.5 + m.y * 9.0) * 20.0, s.x + 100) - 50
-		var py := fposmod(m.y * (s.y + 100) - cam.y * 0.7 * m.z - t * 14.0 * m.z, s.y + 100) - 50
-		var d := 2.0 + m.z * 2.6
-		n.draw_rect(Rect2(px - d * 0.5, py - d * 0.5, d, d), Color(0.6, 0.66, 0.74, 0.08 + 0.14 * m.z))
+		var px := fposmod(m.x * (s.x + 100) - cam.x * 0.55 * m.z + t * vx * m.z + sin(t * 0.5 + m.y * 9.0) * 18.0, s.x + 100) - 50
+		var py := fposmod(m.y * (s.y + 100) - cam.y * 0.55 * m.z + t * vy * m.z, s.y + 100) - 50
+		var d := 2.0 + m.z * 2.0
+		var a := (0.06 + 0.10 * m.z) if biome != "orbit" else (0.08 + 0.14 * m.z)
+		n.draw_rect(Rect2(floorf(px), floorf(py), d, d), Color(base_c.r, base_c.g, base_c.b, a))

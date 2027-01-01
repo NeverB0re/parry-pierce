@@ -391,10 +391,32 @@ func reset_run() -> void:
 	cam.reset_smoothing()
 
 
-## 스테이지 무대 (궤도 = 결계 위성): 배경·바닥 그림만 바뀐다 (판정은 같다)
+## 스테이지 무대 (구역별 도트 배경·바닥 그림만 바뀐다, 판정은 같다)
 func _apply_theme() -> void:
-	var orbit: bool = Stages.LIST[stage_idx].get("theme", "") == "orbit"
-	bg.set_orbit(orbit)
+	var st: Dictionary = Stages.LIST[stage_idx]
+	var sid: String = st.get("id", "")
+	var orbit: bool = st.get("theme", "") == "orbit"
+	var biome := "ruins"
+	var tint := Color.WHITE
+	match sid:
+		"observer":
+			biome = "ruins"
+			tint = Color(0.95, 0.99, 1.08)
+		"fortress":
+			biome = "ruins"
+			tint = Color(1.07, 0.92, 0.90)
+		"kraken":
+			biome = "ruins"
+			tint = Color(0.84, 0.94, 1.04)
+		"satellite", "carrier":
+			biome = "orbit"
+		"reactor":
+			biome = "reactor"
+		"bird":
+			biome = "storm"
+		_:
+			biome = "orbit" if orbit else "ruins"
+	bg.set_biome(biome, tint)
 	lava.set_orbit(orbit)
 	lava_front.set_orbit(orbit)
 	var aw: float = boss.arena_half()
