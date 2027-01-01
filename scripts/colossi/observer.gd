@@ -112,7 +112,7 @@ var intro: Array[String] = []
 
 
 func _init() -> void:
-	attack_gap = Vector2(0.5, 0.9)               # 멍때릴 틈 없이 (기본 1.0~1.8 은 길었다)
+	attack_gap = Vector2(0.45, 0.78)             # 1스테이지: 입문 여유를 유지하며 살짝 압축
 
 
 func _ready() -> void:

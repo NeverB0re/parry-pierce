@@ -6,9 +6,9 @@ const Projectiles := preload("res://scripts/projectiles.gd")
 ## 2페이즈는 쓸어 올린 뒤 그대로 되짚어 내려온다. 한 공격이 보라 두 줄기를 쓰는 예외는 docs/RULES.md 9장.
 
 const MeleeWarn := preload("res://scripts/melee_warn.gd")
-const WIND := 1.25
+const WIND := 1.05
 const SWEEP := 2.1
-const BACK_WAIT := 0.55              # 되짚어 내려오기 전에 위에서 멈춘 시간
+const BACK_WAIT := 0.35              # 되짚어 내려오기 전에 위에서 멈춘 시간 (템포 압축)
 const FROM := PI * 0.5 + 0.9         # 왼쪽 줄기의 시작 (바깥 아래). 오른쪽은 거울상
 const TO := -0.42                    # 끝 (안쪽, 수평보다 조금 위)
 const HALF := 26.0

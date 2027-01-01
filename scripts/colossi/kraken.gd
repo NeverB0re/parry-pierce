@@ -80,20 +80,20 @@ const PART_R := 52.0
 const ZAP_TIME := 0.4                        # 요격 피해가 촉수 뿌리에서 코어로 흐르는 전류 줄기
 
 # ── 공격 고르기 ────────────────────────────────────────
-const GAP := Vector2(0.45, 0.8)               # 근접 뒤 쉬는 시간
-const GAP_CORE := Vector2(0.3, 0.55)
-const GAP_FIRE := Vector2(0.25, 0.5)         # 탄막 뒤 (멍때릴 틈을 주지 않는다)
+const GAP := Vector2(0.28, 0.50)              # 3스테이지 근접 뒤 쉬는 시간 (중반 난이도 커브)
+const GAP_CORE := Vector2(0.18, 0.34)
+const GAP_FIRE := Vector2(0.18, 0.34)        # 탄막 뒤 (멍때릴 틈을 주지 않는다)
 const RANGED_KINDS := ["ink", "fan", "tips", "ring"]
 const ROTATION := 2                          # 탄막 → 근접 을 되풀이한다 (근접 차례에 쓸 촉수가 없으면 다음 차례로 미룬다)
-const CLEAR_WAIT := 2.5                      # 그래도 이 시간이 지나면 시작한다 (탄이 오래 남아 있을 때)
+const CLEAR_WAIT := 1.2                      # 그래도 이 시간이 지나면 시작한다 (눈알 광선 뒤 11초 공백 해소)
 const CROWD_R := 1300.0                      # 플레이어 둘레 이 안에
-const CROWD_CAP := 30                        # 적 탄이 이보다 많으면 다음 공격을 미룬다 (화면을 꽉 채우지 않는다)
+const CROWD_CAP := 42                        # 적 탄이 이보다 많으면 다음 공격을 미룬다 (확장 전장 기준)
 const SPECIAL_EVERY := 4                    # 눈알 쓸기(패리 불가)는 공격 이만큼마다 (드물게)
 const COMBO_HITS := 3                        # 연타 타수
 const SWEEPERS := [6, 7]                     # 휩쓸기는 사냥 촉수 둘이 맡는다, 항상 바깥 → 안쪽으로 (방향을 가늠하기 쉽게)
 const SNIPER_PAIRS := [[0, 1], [6, 7]]       # 저격 발사점: 치켜든 두 촉수, 못 쓰면 사냥 촉수
 const SNIPE_LEAD := Snipe.TRACK + Snipe.CONTACT_AT   # 저격을 시작하고 탄이 닿기까지
-const CROWD_WAIT := 1.5                      # 탄이 많아도 이만큼만 기다린다 (탄막 차례였으면 근접으로 바꾼다)
+const CROWD_WAIT := 0.8                      # 탄이 많아도 이만큼만 기다린다 (탄막 차례였으면 근접으로 바꾼다)
 const EYE_SHOT_AT := 1.5                     # 눈알 쓸기: 광선이 이만큼 돈 뒤부터 저격이 끼어들 수 있다
 
 # ── 색 ─────────────────────────────────────────────────

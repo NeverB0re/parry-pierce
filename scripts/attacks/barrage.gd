@@ -21,10 +21,10 @@ const TIPS_N := 7                    # 부채 하나의 탄 수 (+ 스테이지 
 const TIPS_SPREAD := PI * 0.8        # 부채 폭: 발사점에서 경기장 가운데(ARENA_C) 쪽을 가운데로
 const ARENA_C := Vector2(0, -1000)   # 고정 겨눔점 (플레이어가 아니라 경기장 가운데)
 # ring
-const RING_N := 16                   # + 스테이지 순번 × 2
+const RING_N := 24                   # + 스테이지 순번 × 2 (확장 전장에 맞춰 연속 꽃파형으로 풍성하게 채운다)
 const RING_COUNT := 3                # + 1 (2스테이지부터)
-const RING_GAP := 0.7
-const RING_SPEED := 240.0
+const RING_GAP := 0.58
+const RING_SPEED := 250.0
 
 var mode := "tips"
 var hard := false
@@ -133,23 +133,17 @@ func _ring() -> void:
 	boss.set_glow(-1, minf(1.0, t / WIND))
 	var m: float = boss.bolt_mult()
 	while done < ring_count and t >= WIND + done * RING_GAP:
-		var lobes := maxi(3, ring_n / 5)                   # 스테이지 3(20발) = 4엽 해성 초승달(금탄 4발이 화살촉 선두)
-		var per_lobe := maxi(3, ring_n / lobes)
-		var off := (0.5 if done % 2 == 1 else 0.0) * TAU / float(lobes) + spin * 0.18 * done
-		var arc := (TAU / float(lobes)) * 0.44             # 호 폭을 44%로 모아 56%의 넓은 통로와 또렷한 호 형태를 만든다
-		var mid := per_lobe / 2
-		var half_f := maxf(1.0, (per_lobe - 1) * 0.5)
-		for p in lobes:
-			var ca := off + p * TAU / float(lobes)
-			for j in per_lobe:
-				var u := (float(j) / maxf(1.0, float(per_lobe - 1))) - 0.5
-				var a := ca + u * arc
-				if j == mid:
-					boss.shots.spawn(o, Vector2.from_angle(a) * RING_SPEED * 1.22 * m, 10.0)
-				else:
-					var norm := absf(float(j) - (per_lobe - 1) * 0.5) / half_f
-					var spd := RING_SPEED * lerpf(1.12, 0.84, norm)
-					boss.shots.spawn(o, Vector2.from_angle(a) * spd * m, 10.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+		var off := (0.5 if done % 2 == 1 else 0.0) * TAU / ring_n + spin * 0.16 * done
+		var gold_every := maxi(5, roundi(float(ring_n) / 4.0))    # 고리당 금탄 4발 유지 (스테이지 3: 28발 중 4발)
+		var petals := 4.0                                         # 끊김 없는 360도 4엽 해성 꽃파동 (빈 구멍 제거)
+		for k in ring_n:
+			var local_a := k * TAU / ring_n
+			var a := off + local_a
+			if k % gold_every == 0:
+				boss.shots.spawn(o, Vector2.from_angle(a) * RING_SPEED * 1.24 * m, 10.0)
+			else:
+				var wave := 1.0 + 0.24 * cos(petals * local_a)
+				boss.shots.spawn(o, Vector2.from_angle(a) * RING_SPEED * wave * m, 10.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 		boss.emit(Ev.BOLT, o)
 		done += 1
 	if done >= ring_count:

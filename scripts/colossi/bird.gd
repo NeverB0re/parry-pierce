@@ -22,7 +22,7 @@ const D := DotArt.D
 
 const HOME := Vector2(0, -1420)          # 떠 있는 자리 (몸 가운데)
 const ROAM := Vector2(95, 42)            # 제자리에서 맴도는 폭
-const CLEAR_WAIT := 2.4                  # 급강하 전에 앞 탄막이 지나가기를 기다리는 한도
+const CLEAR_WAIT := 1.2                  # 급강하 전에 앞 탄막이 지나가기를 기다리는 한도 (템포 압축)
 const PERCH := Rect2(-260, -1560, 520, 270)   # 공격마다 옮겨 앉는 자리의 범위 (몸 가운데)
 const FLAP := 2.0                        # 날갯짓 한 번 (초). 서두르면 빨라진다
 const FLAP_UP := 0.56                    # 그중 치켜드는 동안
@@ -94,7 +94,7 @@ var view_h := 1960.0
 
 func _init() -> void:
 	open_time = 2.0
-	attack_gap = Vector2(0.15, 0.35)
+	attack_gap = Vector2(0.08, 0.20)
 	core_assist_r = 180.0
 	bolt_speedup = 0.07
 	bolt_speedup_core = 0.1

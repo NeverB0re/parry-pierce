@@ -5402,4 +5402,10 @@ func _midboss_purple_test() -> void:
 	_check("reactor delays fury_debut purple_snipe while gold snipe is lingering",
 		rb.atk == null and not rb.fury_debut)
 
+	# 11. 디버그 F9 데미지 5배 토글
+	_check("debug dmg_mult defaults to 1", main.debug.dmg_mult() == 1)
+	main.debug.dmg5x = true
+	_check("debug dmg_mult scales to 5 when dmg5x is enabled", main.debug.dmg_mult() == 5)
+	main.debug.dmg5x = false
+
 	main.start_stage(0)

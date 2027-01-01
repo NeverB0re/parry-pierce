@@ -6,13 +6,13 @@ const Projectiles := preload("res://scripts/projectiles.gd")
 ## 셀이 부서진 날개는 포구 절반이, 부서진 어깨는 그쪽 금색 탄이 꺼진다.
 ## boss 에 필요한 것: live_guns(side), live_shoulders(), cannon_origin(c), arm(c, left), fired(c, power), pose_want, bolt_mult()
 
-const WIND := 0.85
+const WIND := 0.65
 const STEP := 0.1
 const WAVES := 3
-const REST := 0.36                   # 두 물결 사이
-const LEAN := [0.22, 0.88]           # 깃털 부채가 쓸어가는 각도 범위 (물결 0: 바깥으로, 물결 2: 안쪽으로)
-const FEATHER_DA := [-0.10, -0.05, 0.0, 0.05, 0.10]   # 포구 하나가 쏘는 5발 강철 깃털 화살촉 각도
-const FEATHER_V := [295.0, 330.0, 365.0, 330.0, 295.0]   # 가운데가 앞서는 풍성한 V자 깃털 화살촉 속도
+const REST := 0.24                   # 두 물결 사이 (전환 공백 단축)
+const LEAN := [0.24, 0.72]           # 양갈래 대칭 깃털이 화면 중앙과 외곽을 동시에 수놓는 각도 범위
+const FEATHER_DA := [-0.048, 0.0, 0.048]   # 갈래당 3발 V자 강철 깃털 화살촉 각도
+const FEATHER_V := [310.0, 355.0, 310.0]   # 가운데가 앞서는 V자 깃털 화살촉 속도
 const PETAL_GUN := 3                 # 꽃의 한가운데가 되는 포구
 const PETAL_N := 26
 const PETAL_SPEED := 300.0
@@ -81,7 +81,8 @@ func step(_dt: float, ppos: Vector2) -> void:
 		_arm(wave, shot, -t)
 	elif wave + 1 < WAVES:
 		_arm(wave + 1, 0, 7 * STEP + REST - t)
-	if shot >= 7 and t >= 7 * STEP + REST:
+	var wait_tail := 0.08 if wave + 1 >= WAVES else REST
+	if shot >= 7 and t >= 7 * STEP + wait_tail:
 		wave += 1
 		shot = 0
 		t = 0.0
@@ -101,12 +102,12 @@ func _fire(g: int, ppos: Vector2) -> void:
 		var any := false
 		if wave % 2 == 0:
 			var u := float(g) / 6.0
-			var base_a := lerpf(LEAN[0], LEAN[1], u if wave == 0 else (1.0 - u))
-			var sign_dir := 1.0 if wave == 0 else -1.0
-			for j in FEATHER_DA.size():
-				var a: float = base_a * sign_dir + float(FEATHER_DA[j])
-				var d := Vector2(sin(a) * flip, cos(a))
-				boss.shots.spawn(o, d * float(FEATHER_V[j]) * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
+			var lean_a := lerpf(LEAN[0], LEAN[1], u if wave == 0 else (1.0 - u))
+			for arm in [-1.0, 1.0]:                          # 양갈래 교차 깃털 커튼: 화면 중앙과 외곽을 동시에 풍성하게 채운다
+				for j in FEATHER_DA.size():
+					var a: float = lean_a * arm + float(FEATHER_DA[j])
+					var d := Vector2(sin(a) * flip, cos(a))
+					boss.shots.spawn(o, d * float(FEATHER_V[j]) * m, 9.0, 0.0, 0.0, Projectiles.Kind.SMALL)
 			if g == 2:
 				var dp := Vector2(sin(0.22) * -flip, cos(0.22))
 				boss.shots.spawn(o, dp * 330.0 * m, 8.0, 0.0, 0.0, Projectiles.Kind.PURPLE)

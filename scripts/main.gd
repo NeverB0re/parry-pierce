@@ -1149,7 +1149,7 @@ func _clash(hb: Dictionary, p: Vector2) -> void:
 	var contact: Vector2 = hb["pos"]
 	var dir: Vector2 = player.vel.normalized()
 	var kind: String = player.dash_kind
-	var dmg: int = player.intercept_damage() if (hb.has("part") or hb.has("core") or hb.has("fling")) else 0
+	var dmg: int = (player.intercept_damage() * debug.dmg_mult()) if (hb.has("part") or hb.has("core") or hb.has("fling")) else 0
 	player.pass_target = {}                      # 요격은 표적 원과 무관하다
 	player.bounce_off(dir, kind, true)           # 먼저 튕긴다 (리버스 드라이브가 끝나며 풀어 주는 경직이 이번 요격의 경직을 풀지 않게)
 	hb["dir"] = dir                              # 촉수는 부딪힌 방향으로 크게 튕겨 나간다
@@ -1488,7 +1488,7 @@ func _step_aftershocks(dt: float) -> void:
 				continue
 		elif hkind == "core" and boss.core_sealed():
 			continue
-		var dmg := int(s["dmg"])
+		var dmg: int = int(s["dmg"]) * debug.dmg_mult()
 		var pos: Vector2 = s["pos"]
 		var dir: Vector2 = s["dir"]
 		var col := ICE if bool(s["sync"]) else HOT
@@ -1729,6 +1729,7 @@ func _drain_boss_events() -> void:
 					hud.flash(0.14, Color(0.7, 0.9, 1.0))
 				if dmg <= 0 or not boss.takes_reflect(ev["hit"]):
 					continue
+				dmg *= debug.dmg_mult()
 				tele.hit("reflect", dmg)
 				if boss.damage(ev["hit"], dmg):
 					_core_destroyed(pos)
@@ -1979,6 +1980,7 @@ func on_strike(hit: Dictionary, dmg: int, pos: Vector2, dir: Vector2, kind := "d
 		fx.burst(contact, 18, HOT, 1200.0, 0.35, 4.0)
 		shake = maxf(shake, 22.0)
 		sfx.play("break", 2.0)
+	dmg *= debug.dmg_mult()
 	if boss.damage(hit, dmg):                  # 동력 코어가 부서짐 = 승리
 		_core_destroyed(contact)
 		return

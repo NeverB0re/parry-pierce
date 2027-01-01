@@ -4,9 +4,9 @@ const Projectiles := preload("res://scripts/projectiles.gd")
 ## 이동으로 이길 수 있는 세기이고 돌진하면 벗어난다. 용암 쪽으로는 밀지 않는다. 셀을 부순 쪽은 바람이 약해 숨을 곳이 된다.
 ## 바람 속으로 두 어깨 포대의 금색 탄이 박자를 맞춰 오고(바람에 밀리지 않는다), 날개가 흘린 잔탄 줄기가 바람을 타고 휘어 쏟아진다.
 
-const WIND := 1.0
+const WIND := 0.8
 const BLOW := 3.0
-const COOL := 0.6
+const COOL := 0.25
 const FORCE := 260.0                 # 초당 밀리는 거리
 const WEAK := 0.45                   # 셀이 부서진 쪽
 const GOLD_FROM := 0.45
